@@ -36,8 +36,8 @@ enum ThingReader {
     }
 
     private static let shapes: Set<String> = ["arrow", "line", "path", "polygon", "blob", "text", "span", "angle", "circle", "matrix", "area", "bars", "stamp"]
-    /// What it is, behind a formula that says so already.
-    private static let kinds: Set<String> = ["dot", "dots", "curve", "number"]
+    /// What it is, behind a formula that says so already, as the instructions have it.
+    private static let kinds = Set(["dot", "dots", "curve", "number", "path", "equation", "field"].flatMap { [$0, "(\($0))"] })
 
     /// The words about how it looks stand at the end, in any order.
     private static func takeLook(_ words: inout ArraySlice<String>) -> Look {

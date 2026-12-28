@@ -164,6 +164,13 @@ enum StageWords {
         return split(inside).count == 2 ? inside : word
     }
 
+    /// `(0,0),(7,0),(7,7)` and `A,B,C` are several places. `1,2` is one, and so is `a,b`, whatever these are.
+    private static func separate(_ word: String) -> [String] {
+        let parts = split(word)
+        let isRow = parts.allSatisfy { bare($0) != $0 } || parts.count > 2 && (parts.allSatisfy(isName) || parts.count.isMultiple(of: 2) && parts.allSatisfy { Double($0) != nil })
+        return parts.count > 1 && isRow ? parts : [word]
+    }
+
     /// What stands between the commas outside of all brackets.
     static func split(_ word: String) -> [String] {
         var (parts, depth) = ([""], 0)
@@ -193,7 +200,7 @@ enum StageWords {
 
     /// Two plain numbers next to each other are meant as one place, although there should be a comma.
     static func places(_ words: ArraySlice<String>) throws -> [Place] {
-        var (places, rest) = ([Place](), words)
+        var (places, rest) = ([Place](), words.flatMap(separate)[...])
         while let word = rest.popFirst() {
             if let next = rest.first, Double(word) != nil, Double(next) != nil {
                 rest = rest.dropFirst()

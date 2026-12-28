@@ -11,10 +11,12 @@ final class MeantLinesTests: XCTestCase {
         for (written, meant) in [
             // Copied from the instructions, where it says what a line makes.
             ("@put a 1/n 1..20 dots \"1/n\"", "@put a 1/n 1..20 \"1/n\""), ("@put f x^2 curve coral", "@put f x^2 coral"), ("@put P 1,2 dot", "@put P 1,2"),
+            ("@put a 1/n 1..20 (dots) sage", "@put a 1/n 1..20 sage"), ("@put c cos(t),sin(t) 0..2pi path", "@put c cos(t),sin(t) 0..2pi"),
             ("@put h 2 number \"h\"", "@put h 2 \"h\""),
             ("@put t1 polygon(A,B,C) sage", "@put t1 polygon A B C sage"), ("@put t1 polygon(A, B, C)", "@put t1 polygon A B C"),
             ("@put l line((0,3),(7,3))", "@put l line 0,3 7,3"), ("@put l line (0,3) (7,3)", "@put l line 0,3 7,3"), ("@put c circle((0,0),2)", "@put c circle 0,0 2"),
-            ("@put c circle(A,2)", "@put c circle A 2"), ("@put P (1,2)", "@put P 1,2"), ("@put T matrix((2,1),(0,1))", "@put T matrix 2,1 0,1"),
+            ("@put c circle(A,2)", "@put c circle A 2"), ("@put P (1,2)", "@put P 1,2"),
+            ("@put S polygon (0,0),(7,0),(7,7),(0,7) faint", "@put S polygon 0,0 7,0 7,7 0,7 faint"), ("@put S polygon A,B,C", "@put S polygon A B C"), ("@put T matrix((2,1),(0,1))", "@put T matrix 2,1 0,1"),
             ("@put a area f -1 1 \"about 68%\"", "@put a area f -1..1 \"about 68%\""), ("@put a area f g 0 2 faint", "@put a area f g 0..2 faint"),
             ("@put b bars f 0 2 8 left", "@put b bars f 0..2 8 left"),
         ] {
