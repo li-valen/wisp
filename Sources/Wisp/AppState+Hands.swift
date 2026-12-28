@@ -219,8 +219,9 @@ extension AppState {
 
     /// The person stopped it. Wisp falls silent, and only shows why: whoever brushed the mouse would wonder otherwise.
     func stopped(by reason: StopReason) {
+        let log = hands.log
         cancel()
-        notice = hands.log.words(forStopBy: reason)
+        notice = log.words(forStopBy: reason)
     }
 }
 

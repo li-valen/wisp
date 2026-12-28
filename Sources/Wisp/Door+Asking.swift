@@ -8,7 +8,7 @@ extension Door {
         guard let state else { return .failure(DoorReport("Wisp is being closed.", hasFailed: true)) }
         if let refusal = refusal(for: visitor) { return .failure(refusal) }
         guard words.contains(where: { !$0.isWhitespace }) else { return .failure(DoorReport("Say what Wisp should do.", hasFailed: true)) }
-        let task = DoorTask(words, for: visitor, log: state.hands.log)
+        let task = DoorTask(words, for: visitor)
         begin(task, for: visitor) { state.ask(words) }
         // Wisp answers some things by itself, and those are over at once.
         if state.phase == .thinking { state.speaker.paper.show(heard: words, from: visitor.sender.name) }
@@ -18,12 +18,8 @@ extension Door {
     /// The work is over. Mostly there was an answer long before, and this does nothing.
     func ended(_ task: DoorTask) {
         guard !task.isOver, let state else { return }
-        let isReplaced = state.replyTask != nil && state.replyTask != task.work
-        if !isReplaced, case let .failed(reason) = state.phase { return task.finish(DoorWords.cut(reason, task)) }
-        guard task.work?.isCancelled != true else {
-            // The person may have begun something else by now, and then the notes are about that.
-            return task.finish(DoorWords.stopped(task, isKnown: !isReplaced, isLocked: state.shortcut == .locked))
-        }
+        guard task.work?.isCancelled != true else { return task.finish(DoorWords.stopped(task, isLocked: state.shortcut == .locked)) }
+        if task.work == state.replyTask, case let .failed(reason) = state.phase { return task.finish(DoorWords.cut(reason, task)) }
         // Wisp needed no Claude for it.
         task.finish(DoorReport(task.said.isEmpty ? state.notice ?? "Done." : task.said.joined(separator: " ")))
     }

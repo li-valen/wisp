@@ -76,4 +76,26 @@ final class DoorTalkTests: DoorAppCase {
         XCTAssertEqual(app.lastReply, "")
         await app.shutdown()
     }
+
+    // MARK: - Tasks
+
+    func testABrokenOffTaskIsToldToWhoeverWantedIt() async throws {
+        answer(Self.answerToSend, "Owls.", "What do you mean?", "Fine.", Self.answerToSend, "Okay.", "Hm.")
+        let app = try openApp(cues: NotedCues())
+        try await ask(app, "Send it")  // no, says the person
+        _ = await call(.ask("What is on the screen?"))
+        XCTAssertFalse(try sent(1).prompt.contains("they said no to a step"))
+        try await over(app)
+        try await ask(app, "Go on")
+        XCTAssertTrue(try sent(2).prompt.contains("they said no to a step"), "Nobody else has used it up")
+        try await ask(app, "What time is it?")
+
+        _ = await call(.ask("Send it now"))
+        try await over(app)
+        try await ask(app, "What is this?")
+        XCTAssertFalse(try sent(5).prompt.contains("they said no to a step"))
+        _ = await call(.ask("Go on"))
+        XCTAssertTrue(try sent(6).prompt.contains("they said no to a step"), "They hear what became of theirs")
+        await app.shutdown()
+    }
 }

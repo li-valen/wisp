@@ -105,6 +105,8 @@ final class AppState: ObservableObject {
     var isShutDown = false
     var shownProblem: Problem?
     private(set) var replyTask: Task<Void, Never>?
+    /// What became of the task that was stopped last.
+    private(set) var stoppedLog: TaskLog?
     var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
@@ -305,7 +307,7 @@ final class AppState: ObservableObject {
         dictation.cancel()
         speaker.resume()
         if phase == .listening { phase = press.before }
-        if press.hasStoppedTask { notice = hands.log.words(forStopBy: .talkShortcut) }
+        if press.hasStoppedTask { notice = stoppedLog?.words(forStopBy: .talkShortcut) }
     }
 
     private func endPress() {
@@ -356,6 +358,7 @@ final class AppState: ObservableObject {
         replyTask?.cancel()  // which lets go of every key and button before it returns
         replyTask = nil
         headStart.stopAnswer()
+        if isActing { stoppedLog = hands.log }
         isActing = false
         if notice != nil { notice = nil }
         keepInterruptedReply()

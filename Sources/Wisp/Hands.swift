@@ -162,7 +162,9 @@ final class Hands {
 @MainActor
 final class HandsLink: HandsBrain, HandsStage {
     let camera: TaskCamera
-    let log = TaskLog()
+    /// Of whoever is answered.
+    var log: TaskLog { state?.door.guest?.log ?? ownLog }
+    private let ownLog = TaskLog()
     weak var state: AppState?
     /// Where the controls of the newest list are, and nothing else of it.
     private(set) var controls: [CGRect] = []

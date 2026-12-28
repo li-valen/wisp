@@ -13,11 +13,14 @@ final class DoorVisitor {
     var task: DoorTask?
 
     var conversation = Conversation()
+    /// What became of its tasks.
+    let log = TaskLog()
 
     init(_ sender: DoorSender, host: DoorHost) { (self.sender, self.host) = (sender, host) }
 
     func forget() {
         conversation = Conversation()
+        log.forget()
     }
 
     /// Whoever unlocks the Mac may be somebody else, and what was seen before is not for them.

@@ -35,18 +35,17 @@ enum DoorWords {
     }
 
     /// It ended before that.
-    /// - Parameter isKnown: Whether what is noted is still about this one.
-    static func stopped(_ task: DoorTask, isKnown: Bool, isLocked: Bool) -> DoorReport {
+    static func stopped(_ task: DoorTask, isLocked: Bool) -> DoorReport {
         let reason = if task.isUnwanted { "Stopped, as you asked." } else if isLocked { locked + " Wisp stopped." } else {
             "The person stopped it. Ask them before you begin again."
         }
-        return cut(reason, task, isKnown: isKnown)
+        return cut(reason, task)
     }
 
     /// With what there was until then.
-    static func cut(_ reason: String, _ task: DoorTask, isKnown: Bool = true) -> DoorReport {
+    static func cut(_ reason: String, _ task: DoorTask) -> DoorReport {
         let said = task.said.isEmpty ? "" : "\nBefore that it had said: " + task.said.joined(separator: " ")
-        return report(reason + said, isKnown ? task.trace : nil, hasFailed: true)
+        return report(reason + said, task.trace, hasFailed: true)
     }
 
     /// The steps are a part of their own, because in Terminal nobody asks for them.

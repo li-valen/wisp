@@ -42,9 +42,9 @@ final class DoorTask {
     var isOver: Bool { report != nil }
     var isAwaited: Bool { !calls.isEmpty }
 
-    init(_ words: String, for visitor: DoorVisitor, log: TaskLog) {
-        (self.words, self.sender, self.host) = (words, visitor.sender, visitor.host)
-        (self.log, before) = (log, log.trace)
+    init(_ words: String, for visitor: DoorVisitor) {
+        (self.words, sender, host) = (words, visitor.sender, visitor.host)
+        (log, before) = (visitor.log, visitor.log.trace)
     }
 
     /// What was carried out of it. Nil as long as only the task before is known.

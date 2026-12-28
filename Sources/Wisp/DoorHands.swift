@@ -50,12 +50,10 @@ extension Door {
         }
         guard visitor.look != nil || !steps.contains(where: \.command.isAboutALook) else { return .failure(DoorWords.lookFirst) }
 
-        let task = DoorTask(lines.joined(separator: "\n"), for: visitor, log: hands.log)
+        let task = DoorTask(lines.joined(separator: "\n"), for: visitor)
         begin(task, for: visitor) {
             state.cancel()
             state.drawings.lookAway()
-            // If they stop it, Wisp must not tell them how the task before went. But what broke off there still has to be told to Claude.
-            if state.hands.log.note == nil { state.hands.log.begin() }
             state.phase = .thinking
             state.run { [weak self] in try await self?.work(on: steps, task, for: visitor) }
         }
@@ -73,14 +71,15 @@ extension Door {
             task.finish(refusal)
             return state.cancel()
         }
-        let end = try await hands.run(steps, seen: seen)
+        let end = try await hands.run(steps, seen: seen, noting: visitor.log)
         // Whatever the person has begun since then is not for this one to end.
         try Task.checkCancellation()
         state.isActing = false
         if case let .success(.stopped(reason)) = end.outcome {
+            let notice = hands.notice(for: reason, of: visitor.log)
             task.finish(DoorWords.steps(end, of: steps.count))
             state.cancel()
-            return state.notice = hands.notice(for: reason)
+            return state.notice = notice
         }
         task.place = end.place
         let look = task.isAwaited ? await newLook(for: visitor, in: end.place).parts : nil
@@ -102,16 +101,14 @@ final class DoorHands {
         let place: WispHandsCore.FrontApp?
     }
 
-    /// The person's own tasks have another one, and "go on" is about those.
-    let log = TaskLog()
     private weak var door: Door?
-    private lazy var steps = door?.state.map { state in
-        OwnSteps(tools: state.hands.plainTools.noting { [log] in log.note($0) }, stage: DoorStage(state, door, log), isTask: true)
+    private lazy var steps = door?.state.map { [weak door] state in
+        OwnSteps(tools: state.hands.plainTools.noting { [weak door] in door?.guest?.log.note($0) }, stage: DoorStage(state, door), isTask: true)
     }
 
     init(_ door: Door) { self.door = door }
 
-    func run(_ steps: [HandStep], seen: ScreenLook?) async throws -> End {
+    func run(_ steps: [HandStep], seen: ScreenLook?, noting log: TaskLog) async throws -> End {
         guard let state = door?.state, let own = self.steps else { throw CancellationError() }
         log.begin()
         var count = 0, place = seen?.list.app
@@ -120,15 +117,17 @@ final class DoorHands {
                 on: seen?.screens ?? [], seen: seen, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() },
                 onStep: { (count, place) = (count + 1, $0) }
             ) { _ in steps }
+            if case let .stopped(reason) = outcome { log.end(.stopped(reason)) } else { log.end(.finished) }
             return End(outcome: .success(outcome), count: count, place: place)
         } catch let failure as HandsFailure {
             log.failed(failure)
+            log.end(.gaveUp(.failures))
             return End(outcome: .failure(failure), count: count, place: place)
         }
     }
 
     /// What the person sees when it was stopped.
-    func notice(for reason: StopReason) -> String {
+    func notice(for reason: StopReason, of log: TaskLog) -> String {
         switch reason {
         case .declined: "Okay, I left it and stopped there."
         case .unanswered: log.words(forNoAnswerTo: log.lastQuestion)
@@ -142,9 +141,8 @@ final class DoorHands {
 private final class DoorStage: HandsStage {
     private weak var state: AppState?
     private weak var door: Door?
-    private let log: TaskLog
 
-    init(_ state: AppState, _ door: Door?, _ log: TaskLog) { (self.state, self.door, self.log) = (state, door, log) }
+    init(_ state: AppState, _ door: Door?) { (self.state, self.door) = (state, door) }
 
     /// Unlike for Claude's steps, nothing watches the screens, so macOS shows no sign.
     func willAct() async {
@@ -158,7 +156,7 @@ private final class DoorStage: HandsStage {
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
 
     func confirm(_ question: RiskQuestion) async -> Bool {
-        guard let state, let door else { return false }
+        guard let state, let door, let log = door.guest?.log else { return false }
         let question = door.signed(question)
         state.cues.play(.ask)
         log.asked(question)
