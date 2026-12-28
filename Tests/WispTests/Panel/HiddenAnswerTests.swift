@@ -144,6 +144,10 @@ final class HiddenAnswerTests: HandsTestCase {
         _ = drawings.words(in: "@circle 1206 706 70 30 \"And here\"\n")
         XCTAssertEqual(drawings.boards.map(\.frame), [board.frame], "It does not run away from its own frame")
         XCTAssertEqual(drawings.outline?.marks.count, 1)
+        guard let outline = drawings.outline, case let .box(around, _, _)? = outline.marks.first else { return XCTFail("There is no frame") }
+        let sheet = CGRect(x: outline.displayFrame.minX + around.minX, y: outline.displayFrame.maxY - around.maxY, width: around.width, height: around.height)
+        XCTAssertEqual(sheet.size, board.paper, "Around the paper, and the buttons are above it")
+        XCTAssertEqual(CGPoint(x: sheet.maxX, y: sheet.minY), CGPoint(x: board.frame.maxX, y: board.frame.minY))
         XCTAssertEqual(drawings.screens.flatMap(\.marks).count, 2)
         try await eventually("it waits") { clock.sleeping == 1 }
         clock.advance(by: .seconds(5))

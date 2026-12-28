@@ -130,6 +130,9 @@ struct OpenBoard: Equatable, Identifiable {
     /// The board whose text goes on on this one, see `ContinuedText`.
     var continues: UUID?
 
+    /// The part of the window that is paper. The buttons stand above it.
+    var sheet: CGRect { CGRect(x: frame.maxX - paper.width, y: frame.minY, width: paper.width, height: paper.height) }
+
     func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,

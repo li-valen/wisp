@@ -28,13 +28,13 @@ extension Drawings {
         put(screen.marking(point.fitted(to: keeper.fit(), on: screens), by: keeper.fit()), on: screen)
     }
 
-    /// Frames a board that is open already.
+    /// Frames the sheet of a board that is open already.
     func pointOut(_ board: OpenBoard, _ label: String) {
-        let middle = CGPoint(x: board.frame.midX, y: board.frame.midY)
+        let sheet = board.sheet, middle = CGPoint(x: sheet.midX, y: sheet.midY)
         guard let display = displays().first(where: { $0.frame.contains(middle) }) else { return }
         let size = PixelSize(width: Int(display.frame.width), height: Int(display.frame.height))
         let blank = DrawnScreen(id: 1, displayFrame: display.frame, picture: size)
-        let framed = blank.adding(.box(around: blank.inPicture(board.frame), label: label, screen: blank.id))
+        let framed = blank.adding(.box(around: blank.inPicture(sheet), label: label, screen: blank.id))
         outline = framed
         Task { [weak self, clock] in
             // Nothing cancels this. Whatever was pointed out since then is another one.
