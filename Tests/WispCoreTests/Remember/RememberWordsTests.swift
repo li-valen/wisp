@@ -75,7 +75,7 @@ final class RememberWordsTests: XCTestCase {
         assertKept("From now on, in Mail, sign with Best, Sam", "Sign with Best, Sam", in: Self.mail)
         assertKept("From now on, whenever I'm in Mail, be formal", "Be formal", in: Self.mail)
         assertKept("In Mail from now on sign with Best, Sam", "Sign with Best, Sam", in: Self.mail)
-        assertKept("Remember that in VS Code I use tabs", "I use tabs", in: Self.code)
+        assertKept("Remember that in VS Code I use tabs", "I use tabs", in: Self.code.called("VS Code"))
         assertKept("Remember that in Visual Studio Code I use tabs", "I use tabs", in: Self.code)
         assertKept("Remember that in this app I write in lowercase", "I write in lowercase", in: Self.front)
         assertKept("Remember that I write in lowercase in this app", "I write in lowercase", in: Self.front)

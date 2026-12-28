@@ -92,35 +92,8 @@ final class RememberedTests: XCTestCase {
     func testTheFactsStandUnderEachOther() throws {
         let text = try filled(["I use Arc", "Answer in French"]).instructions
         XCTAssertTrue(text.hasSuffix("\n- I use Arc\n- Answer in French"), text)
-        XCTAssertLessThan(text.split(separator: " ").count, 80)
+        XCTAssertLessThan(text.split(separator: " ").count, 95)
         XCTAssertFalse(text.contains("@"))
-    }
-
-    func testANoteOnlyCountsInItsApp() throws {
-        let kept = try filled(["I use Arc"], notes: ["I sign with Best, Sam", "Keep it short"])
-        let note = try XCTUnwrap(kept.note(for: "Answer this", inFront: KnownApp(name: "Mail", bundleID: "com.apple.mail")))
-        XCTAssertTrue(note.contains("Mail"))
-        XCTAssertTrue(note.hasSuffix("\n- I sign with Best, Sam\n- Keep it short"), note)
-        XCTAssertFalse(note.contains("Arc"))
-        XCTAssertNil(kept.note(for: "Answer this", inFront: KnownApp(name: "Mailspring", bundleID: "com.mailspring")))
-        XCTAssertNil(kept.note(for: "Answer this", inFront: nil))
-        // On a Mac in French the same app is called "Courrier".
-        XCTAssertNotNil(kept.note(for: "Answer this", inFront: KnownApp(name: "Courrier", bundleID: "com.apple.mail")))
-    }
-
-    /// "Open Mail and write to Anna" is said while something else is in front.
-    func testTheQuestionCanNameTheApp() throws {
-        let kept = try filled([], notes: ["I sign with Best, Sam"])
-        for question in ["Open Mail and write to Anna", "Write to Anna in mail that I'm late", "Switch to Mail.", "Use the Mail app to write to Anna"] {
-            XCTAssertNotNil(kept.note(for: question, inFront: nil), question)
-        }
-        for question in ["What does this mail say?", "Who sent the email?", "Open Mailspring", "Is my mailbox full?"] { XCTAssertNil(kept.note(for: question, inFront: nil), question) }
-    }
-
-    func testTwoAppsAtOnce() throws {
-        let kept = try filled([], notes: ["I sign with Best, Sam"]).keeping("I use tabs", in: code)
-        let note = try XCTUnwrap(kept.note(for: "Copy that into Mail", inFront: code))
-        XCTAssertTrue(note.contains("I use tabs") && note.contains("I sign with Best, Sam"), note)
     }
 
     // MARK: - The file

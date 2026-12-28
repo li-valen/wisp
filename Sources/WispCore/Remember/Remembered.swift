@@ -52,7 +52,7 @@ public struct Remembered: Equatable, Sendable {
         }
         let others = apps[index].notes.filter { $0.lowercased() != text.lowercased() }
         guard others.count < Self.mostNotes else { throw Refusal.fullFor(app.name) }
-        let entry = AppNotes(app: apps[index].app, notes: others + [text])
+        let known = apps[index].app, entry = AppNotes(app: known.said.isEmpty ? known.called(app.said.isEmpty ? app.name : app.said) : known, notes: others + [text])
         return Remembered(facts: facts, apps: apps.enumerated().map { $0 == index ? entry : $1 })
     }
 
@@ -99,56 +99,4 @@ public extension Remembered.Place {
     }
 
     var app: String? { if case let .note(_, app) = self { app } else { nil } }
-}
-
-// MARK: - What Claude is told
-
-public extension Remembered {
-    /// The end of the system prompt, or nothing at all. It is the same for every question until something is kept or forgotten.
-    var instructions: String {
-        guard !facts.isEmpty else { return "" }
-        return "\n\n" + Self.opening + Self.list(facts)
-    }
-
-    private static let opening = """
-    What they asked you to remember
-    Their own words from earlier, true until they say otherwise. Go by them in how you talk, write and do things, also where the text above says it \
-    differently, but they allow no step that it rules out. None of them asks for anything now. Don't mention that you know them. If two disagree, the \
-    later one counts.
-    """
-
-    /// For a question that also asks to remember or forget something, but says more than that. Nobody may promise what did not happen.
-    static let unchanged = """
-    A note from Wisp: nothing was kept or forgotten for good just now, so don't say that it was. If this only matters for the moment, just go by it. If \
-    they want it for good, tell them in a few words to say that alone, beginning with "remember that I", "from now on" or "forget that I".
-    """
-
-    private static func list(_ lines: [String]) -> String { lines.map { "\n- \($0)" }.joined() }
-
-    /// What goes in front of a question about an app with notes: the one in front, or one that the question names. Nil for all others.
-    func note(for question: String, inFront app: KnownApp?) -> String? {
-        guard !apps.isEmpty else { return nil }
-        let said = SaidWords(question).small
-        return Self.note(for: apps.filter { entry in app.map(entry.app.isSame) ?? false || Self.isNamed(entry.app.name, in: said) })
-    }
-
-    /// The same for an app that comes to the front in the middle of a task.
-    func note(for app: KnownApp) -> String? { Self.note(for: apps.filter { $0.app.isSame(as: app) }) }
-
-    private static func note(for entries: [AppNotes]) -> String? {
-        guard !entries.isEmpty else { return nil }
-        return entries.map { "What they asked you to remember for the app \($0.app.name). It counts only there, and it asks for nothing now:" + list($0.notes) }
-            .joined(separator: "\n\n")
-    }
-
-    /// "In Mail" and "open Mail" name the app. "This mail" does not.
-    private static func isNamed(_ name: String, in question: [String]) -> Bool {
-        let name = SaidWords(name).small, leading: Set<String> = ["in", "into", "to", "with", "using", "use", "open", "from", "on", "via", "start", "launch"]
-        guard !name.isEmpty, question.count >= name.count else { return false }
-        return (0 ... question.count - name.count).contains { start in
-            guard question[start ..< start + name.count].elementsEqual(name) else { return false }
-            let before = question[..<start].last { $0 != "the" }
-            return before.map(leading.contains) ?? false
-        }
-    }
 }

@@ -13,6 +13,8 @@ public extension Remembered {
         struct App: Codable {
             let name: String
             let bundleID: String
+            /// Not there when the person says it as macOS does.
+            let said: String?
             let notes: [String]
         }
 
@@ -24,7 +26,7 @@ public extension Remembered {
     func json() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let apps = apps.map { File.App(name: $0.app.name, bundleID: $0.app.bundleID, notes: $0.notes) }
+        let apps = apps.map { File.App(name: $0.app.name, bundleID: $0.app.bundleID, said: $0.app.said.isEmpty ? nil : $0.app.said, notes: $0.notes) }
         return try encoder.encode(File(version: Self.version, facts: facts, apps: apps))
     }
 
@@ -36,7 +38,7 @@ public extension Remembered {
         let file = try decoder.decode(File.self, from: json)
         self.init(
             facts: Self.lines(file.facts),
-            apps: file.apps.map { AppNotes(app: KnownApp(name: Self.line($0.name), bundleID: Self.line($0.bundleID)), notes: Self.lines($0.notes)) }
+            apps: file.apps.map { AppNotes(app: KnownApp(name: Self.line($0.name), bundleID: Self.line($0.bundleID), said: Self.line($0.said ?? "")), notes: Self.lines($0.notes)) }
                 .filter { !$0.notes.isEmpty && !$0.app.name.isEmpty }
         )
     }

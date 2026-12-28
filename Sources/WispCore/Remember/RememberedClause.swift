@@ -106,8 +106,8 @@ struct RememberedClause {
         let isFollowed = { (body: SaidWords) in starts.contains(where: body.starts(with:)) }
         if let body = rest.after(["this", "app"]), isFollowed(body) { return (apps.inFront(), body) }
         for count in (1 ... mostWordsInApp).reversed() where named.count > count {
-            let next = named.dropFirst(count), body = next.after(["app"]) ?? next
-            if isFollowed(body), let app = apps.named(named.prefix(count).said) { return (app, body) }
+            let next = named.dropFirst(count), body = next.after(["app"]) ?? next, name = named.prefix(count).said
+            if isFollowed(body), let app = apps.named(name) { return (app.called(name), body) }
         }
         return nil
     }
