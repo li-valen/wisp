@@ -69,6 +69,11 @@ struct InkStroke: Sendable {
         InkStroke(points: points, halfWidths: halfWidths.map { $0 + extra / 2 }, isFlat: isFlat)
     }
 
+    /// Upside down around a line across.
+    func mirrored(at y: CGFloat) -> InkStroke {
+        InkStroke(points: points.map { CGPoint(x: $0.x, y: 2 * y - $0.y) }, halfWidths: halfWidths, isFlat: isFlat)
+    }
+
     /// Partway between two strokes, for a line that moves when the layout changes.
     func mixed(from old: InkStroke, by part: CGFloat) -> InkStroke {
         guard points.count > 1, old.points.count > 1 else { return self }

@@ -14,8 +14,10 @@ struct InkMotion: Sendable {
     /// How long the paper takes to reach under something new.
     static let unroll: TimeInterval = 0.09
     static let exit: TimeInterval = 0.14
+    /// A mark makes room while the companion flies on.
+    static let markExit: TimeInterval = 0.2
     private static let waitStep: TimeInterval = 0.014
-    /// After this long nothing moves, so the clock can stop.
+    /// After this long nothing moves that has no time of its own.
     static let longest = max(CanvasTheme.arrival + CanvasTheme.longestWait, glide)
 
     let elements: [InkElement]
@@ -26,6 +28,8 @@ struct InkMotion: Sendable {
     private let origins: [InkElement.Key: InkPose]
     private let movedAt: Date
     private let leaving: [Leaving]
+    /// When nothing moves any more, so the clock can stop.
+    let restsAt: Date
 
     init() { self.init(elements: [], version: 0, isSettled: true, births: [:], origins: [:], movedAt: .distantPast, leaving: []) }
 
@@ -40,6 +44,7 @@ struct InkMotion: Sendable {
         self.origins = origins
         self.movedAt = movedAt
         self.leaving = leaving
+        restsAt = elements.compactMap(\.span?.end).reduce(movedAt.addingTimeInterval(Self.longest), max)
     }
 
     /// New elements start to arrive, known ones glide from wherever they are now, and missing ones fade out.
@@ -51,15 +56,15 @@ struct InkMotion: Sendable {
         var origins: [InkElement.Key: InkPose] = [:]
         for element in next {
             if let old = known[element.key] {
-                births[element.key] = self.births[element.key]
+                births[element.key] = element.span?.start ?? self.births[element.key]
                 origins[element.key] = pose(of: old, at: now) ?? old.pose
             } else {
-                births[element.key] = now.addingTimeInterval(waits[element.key] ?? 0)
+                births[element.key] = element.span?.start ?? now.addingTimeInterval(waits[element.key] ?? 0)
                 origins[element.key] = element.host.flatMap { known[$0] }.map { pose(of: $0, at: now) ?? $0.pose }
             }
         }
         let gone = elements.filter { !kept.contains($0.key) }.map { Leaving(element: $0, pose: pose(of: $0, at: now) ?? $0.pose, since: now) }
-        let going = leaving.filter { now.timeIntervalSince($0.since) < Self.exit }
+        let going = leaving.filter { now.timeIntervalSince($0.since) < Self.exit(of: $0.element) }
         return InkMotion(
             elements: next, version: version + 1, isSettled: false, births: births, origins: origins, movedAt: now, leaving: going + gone
         )
@@ -77,6 +82,8 @@ struct InkMotion: Sendable {
         }
     }
 
+    private static func exit(of element: InkElement) -> TimeInterval { element.span == nil ? exit : markExit }
+
     /// The same drawing at rest.
     func settled() -> InkMotion {
         InkMotion(
@@ -87,15 +94,17 @@ struct InkMotion: Sendable {
     func draw(in context: CGContext, at now: Date, isFade: Bool) {
         guard !isSettled else { return elements.forEach { $0.draw(in: context, .init()) } }
         for item in leaving {
-            let part = max(0, min(1, now.timeIntervalSince(item.since) / Self.exit))
+            let part = max(0, min(1, now.timeIntervalSince(item.since) / Self.exit(of: item.element)))
             let host = elements.first { $0.key == item.element.host }
-            item.element.draw(in: context, .init(opacity: 1 - part, pose: host.map { pose(of: $0, at: now) ?? $0.pose } ?? item.pose))
+            // One that the pen has not come to yet must not flash up on its way out.
+            let drawn = item.element.span.map { CGFloat($0.progress(at: item.since)) } ?? 1
+            item.element.draw(in: context, .init(progress: drawn, opacity: 1 - part, pose: host.map { pose(of: $0, at: now) ?? $0.pose } ?? item.pose))
         }
         for element in elements {
             let pose = isFade ? nil : pose(of: element, at: now)
             let hostProgress = element.host.map { progress(of: $0, at: now) }
             element.draw(in: context, .init(
-                progress: progress(of: element.key, at: now), hostProgress: hostProgress, pose: pose, isFade: isFade
+                progress: element.span.map { CGFloat($0.progress(at: now)) } ?? progress(of: element.key, at: now), hostProgress: hostProgress, pose: pose, isFade: isFade
             ))
         }
     }

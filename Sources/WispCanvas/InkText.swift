@@ -9,6 +9,8 @@ enum InkType: Hashable, Sendable {
     /// The value of a bar, and the value and the name of the one that counts most.
     case figure, loudFigure, loudName
     case mark
+    /// The label of a mark on a screen.
+    case pill
     case number
 
     var font: CTFont { InkFonts.font(for: self) }
@@ -30,6 +32,7 @@ private enum InkFonts {
     static let heading = serif(CanvasTheme.headingType, .bold)
     static let lead = serif(CanvasTheme.headingType, .bold)
     static let mark = NSFont.systemFont(ofSize: 14, weight: .semibold) as CTFont
+    static let pill = NSFont.systemFont(ofSize: 14, weight: .bold) as CTFont
     static let number = serif(15, .heavy)
     static let figure = evenDigits(serif(CanvasTheme.smallestType, .medium))
     static let loudFigure = evenDigits(serif(CanvasTheme.headingType, .bold))
@@ -45,6 +48,7 @@ private enum InkFonts {
         case .heading: return heading
         case let .node(kind): return nodes[kind] ?? mark
         case .mark: return mark
+        case .pill: return pill
         case .number: return number
         case .figure: return figure
         case .loudFigure: return loudFigure
