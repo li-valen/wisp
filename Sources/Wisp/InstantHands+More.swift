@@ -5,7 +5,7 @@ extension InstantHands {
     static let withoutVolume = "This sound output has no volume of its own."
     static let withoutCursor = "Click where it should go, then say it again."
     static let onlyCopied = "Copied. In a terminal each line would run, so paste it yourself."
-    static let copiedAsWell = "It’s on your clipboard, too."
+    static let copiedAsWell = "It's on your clipboard, too."
 
     // MARK: - The words
 

@@ -9,8 +9,12 @@ import XCTest
 final class LastAnswerShots: InstantTestCase {
     private func picture(_ view: some View) throws -> NSBitmapImageRep {
         let host = NSHostingView(rootView: view.frame(width: PanelView.width - 36).padding(18).font(Theme.bodyFont).foregroundStyle(Theme.ink.ink.color).background { PaperSheet() }.environment(\.colorScheme, .light))
-        host.frame = CGRect(origin: .zero, size: host.fittingSize)
-        host.layoutSubtreeIfNeeded()
+        // A long answer only gets its height once it was laid out.
+        for _ in 0 ..< 3 {
+            host.frame = CGRect(origin: .zero, size: host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now + 0.05)
+        }
         let image = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: image)
         return image
@@ -47,7 +51,7 @@ final class LastAnswerShots: InstantTestCase {
         func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: PanelView.width - 36).font(Theme.bodyFont)).fittingSize.height }
         let row = height(ConversationSection(state: app))
         let caption = height(Text("Last answer").panelCaption()), answer = height(AnswerText(answer: app.lastReply))
-        XCTAssertLessThan(row, caption + answer + 24)
+        XCTAssertLessThanOrEqual(row, caption + answer + 8, "no higher than without them")
         await app.shutdown()
     }
 }
