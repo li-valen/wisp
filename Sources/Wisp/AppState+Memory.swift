@@ -76,9 +76,8 @@ extension AppState {
 
     /// Opens the panel at the list, where a click crosses something off.
     private func showMemory() {
-        memory.askedFor()
         onDoublePress?()
-        isShowingMore = true
+        (isShowingMore, rows) = (true, rows.showingMemory)
     }
 
     // MARK: - In the panel

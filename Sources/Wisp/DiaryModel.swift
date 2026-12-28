@@ -100,12 +100,6 @@ enum DiaryWording {
         }
     }
 
-    /// Under the switch in the panel. It is one line in every state, so the panel keeps its height.
-    static func note(for diary: Diary) -> String {
-        guard diary.isOn else { return "Wisp forgets them when it quits." }
-        return diary.book.entries.isEmpty ? "None kept yet." : "\(diary.book.entries.count) kept on this Mac."
-    }
-
     /// Before the switch goes off. Without a question there is a file that could not be read.
     static func warning(_ count: Int) -> String { count == 0 ? "Delete what is there?" : "Delete \(Self.count(count))?" }
 

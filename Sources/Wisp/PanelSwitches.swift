@@ -1,14 +1,24 @@
 import HeadStartCore
 import SwiftUI
 
-/// What the user can turn on and off, one line for each. A new `Switch` gets its line here by itself.
-struct SwitchesSection: View {
+/// What the user can turn on and off in one place, a line for each. A new `Switch` gets its line by itself, where its `place` says.
+struct SwitchLines: View {
+    let place: Switch.Place
     let defaults: UserDefaults
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Switch.allCases, id: \.self) { SwitchRow($0, defaults: defaults) }
+            ForEach(Switch.at(place), id: \.self) { SwitchRow($0, defaults: defaults) }
         }
+    }
+}
+
+/// The few that are always in sight, side by side.
+struct EverydaySwitches: View {
+    let defaults: UserDefaults
+
+    var body: some View {
+        HStack(spacing: 24) { ForEach(Switch.at(.everyday), id: \.self) { SwitchRow($0, defaults: defaults) } }
     }
 }
 

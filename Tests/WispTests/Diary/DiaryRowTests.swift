@@ -13,15 +13,28 @@ final class DiaryRowTests: ShortcutAppCase {
         let window = panel(app)
         XCTAssertFalse(texts(in: window).contains(Self.title))
         app.isShowingMore = true
-        let off = texts(in: window)
-        XCTAssertEqual(off.filter { $0 == Self.title }.count, 1)
-        XCTAssertTrue(off.contains("Wisp forgets them when it quits."))
-        XCTAssertFalse(off.contains("Questions"), "there is nothing to show")
+        XCTAssertEqual(texts(in: window).filter { $0 == Self.title }.count, 1)
         let height = window.frame.height
         app.diary.turnOn()
-        let on = texts(in: window)
-        XCTAssertTrue(on.contains("None kept yet.") && on.contains("Questions"), "\(on)")
+        app.rows.question = .deleteQuestions
+        XCTAssertTrue(texts(in: window).contains("Delete what is there?"))
         XCTAssertEqual(window.frame.height, height, "the panel keeps its height")
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    /// Beside the boards, always in sight, and only as long as questions are kept.
+    func testTheListIsOneClickAway() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        let window = panel(app)
+        XCTAssertTrue(texts(in: window).contains("Boards"))
+        XCTAssertFalse(texts(in: window).contains("Questions"), "there is nothing to show")
+        var shown = 0
+        app.diary.onShow = { shown += 1 }
+        app.diary.turnOn()
+        press("Questions", in: window)
+        XCTAssertEqual(shown, 1)
         app.isPanelOpen = false
         await app.shutdown()
     }

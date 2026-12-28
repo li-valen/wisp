@@ -55,6 +55,20 @@ final class PanelReadyShots: ShortcutAppCase {
             $0.notice = "Stopped. Part of it is done."
         },
         Scene(name: "more") { $0.isShowingMore = true },
+        Scene(name: "more-sayings") { ($0.isShowingMore, $0.rows.unfolded) = (true, [.sayings]) },
+        Scene(name: "more-connection") { ($0.isShowingMore, $0.rows.unfolded, $0.rows.question) = (true, [.connection], .removeKey) },
+        Scene(name: "more-shortcut") {
+            $0.isShowingMore = true
+            $0.shortcuts.change()
+        },
+        Scene(name: "more-press-keys") {
+            $0.isShowingMore = true
+            $0.shortcuts.record()
+        },
+        Scene(name: "more-delete") {
+            $0.diary.turnOn()
+            ($0.isShowingMore, $0.rows.question) = (true, .deleteQuestions)
+        },
         Scene(name: "more-asking", login: asking) {
             $0.isShowingMore = true
             $0.isHidden = true

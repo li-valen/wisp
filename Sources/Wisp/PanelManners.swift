@@ -10,9 +10,13 @@ extension AppState {
         typed.callCursor()
     }
 
-    /// Escape, or Command and W. Whoever talks drops that first, and the panel stays.
+    /// Escape, or Command and W. The panel stays while there is something smaller to leave: a talk, the choice of new keys, or a question
+    /// that waits for a yes.
     func leavePanel(_ close: () -> Void) {
-        if !dropTalk() { close() }
+        if dropTalk() { return }
+        if shortcuts.stage != .resting { return shortcuts.cancel() }
+        if rows.question != nil { return rows.question = nil }
+        close()
     }
 
     /// Whether a click outside of the panel closes it. Not while somebody talks who has clicked the microphone in it, and not during setup, which

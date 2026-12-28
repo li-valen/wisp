@@ -1,50 +1,45 @@
 import SwiftUI
 
-/// The switch for the list of questions, and the way to it. It stands behind More.
+/// The switch for the list of questions, under More. Turning it off deletes what is there, so it asks first, in the same line.
 struct DiaryRow: View {
     @ObservedObject var diary: Diary
-    /// Whether the person is about to turn it off, which deletes what is there.
-    @State private var isConfirming: Bool
+    @Binding var isConfirming: Bool
 
-    /// Of a button. The line below the switch always has it, so nothing moves when a button comes or goes.
-    private static let lineHeight: CGFloat = 26
-
-    init(diary: Diary, isConfirming: Bool = false) {
-        self.diary = diary
-        _isConfirming = State(initialValue: isConfirming)
-    }
+    /// Of a line with a switch. The buttons reach into the gaps above and below it, so nothing moves.
+    private static let lineHeight: CGFloat = 17
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Toggle(isOn: isOn) { Text("Keep my questions").frame(maxWidth: .infinity, alignment: .leading) }
-                .toggleStyle(InkSwitchStyle())
-                .help("The last 200 questions with their answers and steps, in a file on this Mac. Of what Wisp typed, only the length is kept.")
-            HStack(spacing: 8) { if isConfirming { confirmation } else { summary } }
-                .frame(minHeight: Self.lineHeight)
+        VStack(alignment: .leading, spacing: 6) {
+            Group { if isConfirming { confirmation } else { line } }.frame(height: Self.lineHeight)
+            if let problem = diary.problem { Text(problem).panelCaption() }
         }
+    }
+
+    private var line: some View {
+        Toggle(isOn: isOn) { Text("Keep my questions").frame(maxWidth: .infinity, alignment: .leading) }
+            .toggleStyle(InkSwitchStyle())
+            .help("The last 200 questions with their answers and steps, in a file on this Mac. Of what Wisp typed, only the length is kept. "
+                + "With this off, Wisp forgets them when it quits.")
     }
 
     private var isOn: Binding<Bool> {
         Binding { diary.isOn } set: { wantsOn in
-            if wantsOn { diary.turnOn() } else if diary.hasNothing { diary.turnOff() } else { isConfirming.toggle() }
+            if wantsOn { diary.turnOn() } else if diary.hasNothing { diary.turnOff() } else { isConfirming = true }
         }
     }
 
-    @ViewBuilder private var summary: some View {
-        Text(diary.problem ?? DiaryWording.note(for: diary)).panelCaption()
-        Spacer(minLength: 0)
-        if diary.isOn { Button("Questions") { diary.onShow?() }.buttonStyle(PillStyle(seed: "Questions")) }
-    }
-
-    @ViewBuilder private var confirmation: some View {
-        Text(DiaryWording.warning(diary.book.entries.count)).lineLimit(1)
-        Spacer(minLength: 0)
-        Button("Keep") { isConfirming = false }.buttonStyle(PillStyle(seed: "Keep"))
-        Button("Delete") {
-            isConfirming = false
-            diary.turnOff()
+    private var confirmation: some View {
+        HStack(spacing: 8) {
+            Text(DiaryWording.warning(diary.book.entries.count)).lineLimit(1)
+            Spacer(minLength: 0)
+            Button("Keep") { isConfirming = false }.buttonStyle(PillStyle(seed: "Keep"))
+            Button("Delete") {
+                isConfirming = false
+                diary.turnOff()
+            }
+            .buttonStyle(PillStyle(isProminent: true, seed: "Delete"))
         }
-        .buttonStyle(PillStyle(isProminent: true, seed: "Delete"))
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -1,65 +1,97 @@
 import SwiftUI
 import WispCore
 
-/// What is rarely changed, behind one row that keeps the panel short: the shortcut, where pictures go, and the voice. A setting that
-/// takes more than a switch belongs in here.
+/// Beside the name of Wisp, where it never moves: a click puts the settings in the place of the last answer, and the next one takes them away.
 ///
-/// The row opens by itself when the shortcut needs the user, and it is closed again the next time the panel opens.
-struct MoreSection: View {
+/// They open by themselves when the shortcut needs the user, and are closed again the next time the panel opens.
+struct MoreButton: View {
     @ObservedObject var state: AppState
     @ObservedObject private var shortcuts: ShortcutStore
+    @ObservedObject private var memory: Memory
+    @ObservedObject private var diary: Diary
 
     init(state: AppState) {
         self.state = state
-        shortcuts = state.shortcuts
+        (shortcuts, memory, diary) = (state.shortcuts, state.memory, state.diary)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Button { state.isShowingMore.toggle() } label: { row }
-                .buttonStyle(.plain)
-                .accessibilityLabel("More settings")
-                .accessibilityValue(state.isShowingMore ? "Open" : hint ?? "Closed")
-            if state.isShowingMore { settings }
+        Button { state.isShowingMore.toggle() } label: {
+            HStack(spacing: 5) {
+                // Something in there is worth knowing, but nothing is broken.
+                if !state.isShowingMore, let hint { InkDot(color: Theme.apricot).help(hint) }
+                Text("More")
+                FoldArrow(isOpen: state.isShowingMore)
+            }
+            .frame(height: 24)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More settings")
+        .accessibilityValue(state.isShowingMore ? "Open" : hint ?? "Closed")
         .onChange(of: shortcuts.needsUser, initial: true) { _, isNeeded in
             if isNeeded { state.isShowingMore = true }
         }
     }
 
-    private var hint: String? { shortcuts.hint?.message ?? state.memory.problem }
+    private var hint: String? { shortcuts.hint?.message ?? memory.problem ?? diary.problem }
+}
 
-    private var row: some View {
-        HStack(spacing: 8) {
-            Text("More").frame(maxWidth: .infinity, alignment: .leading)
-            // Something in there is worth knowing, but nothing is broken.
-            if !state.isShowingMore, let hint { InkDot(color: Theme.apricot).help(hint) }
-            InkGlyphView(glyph: .down, side: 17).rotationEffect(.degrees(state.isShowingMore ? 180 : 0))
+/// What is rarely changed, by subject. A setting that takes more than a switch belongs in here.
+struct MoreSection: View {
+    @ObservedObject var state: AppState
+    /// Whether the setup stands above all of this already.
+    let isSettingUp: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if state.rows.isMemoryFirst { memory }
+            talking
+            keeping
+            SwitchLines(place: .tasks, defaults: state.defaults)
+            PresenceSection(state: state)
+            folded
+            ReportRow(state: state)
         }
-        .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var settings: some View {
+    private var talking: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ShortcutSection(shortcuts: shortcuts)
-            Text(Self.wayBack(isShortcutOn: state.shortcut == .ready, shortcut: shortcuts.shortcut)).panelCaption()
+            ShortcutSection(shortcuts: state.shortcuts, tip: Self.wayBack(isShortcutOn: state.shortcut == .ready, shortcut: state.shortcuts.shortcut))
+            HearingSection(ears: state.ears)
+            if let voice = state.speaker.natural {
+                VoiceSection(voice: voice, onChoice: state.playSample)
+                VoiceNotice(voice: voice)
+            }
+            SwitchLines(place: .talking, defaults: state.defaults).padding(.top, 4)
         }
-        HearingSection(ears: state.ears)
-        MemorySection(state: state)
-        Text(Self.sentences).panelCaption()
-        Text(Self.commands).panelCaption()
-        PresenceSection(state: state)
-        PictureFolderRow(state: state)
-        DiaryRow(diary: state.diary)
-        if let voice = state.speaker.natural { VoiceSection(voice: voice, onChoice: state.playSample) }
-        ReportRow(state: state)
     }
 
-    /// What Wisp understands by itself, which nobody would guess.
-    static let sentences = """
-    You can say “summarize this page”, “check my proof”, “copy that as LaTeX”, “play it again”, “bring back the kernel board” or “hide yourself”. \
-    Circle something while you talk, and “this” means that.
-    """
+    private var keeping: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SwitchLines(place: .keeping, defaults: state.defaults)
+            DiaryRow(diary: state.diary, isConfirming: asks(.deleteQuestions))
+            PictureFolderRow(state: state)
+        }
+    }
+
+    private var folded: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            if !isSettingUp { ConnectionRow(state: state, isOpen: isOpen(.connection)) }
+            SayingsSection(isOpen: isOpen(.sayings))
+            if !state.rows.isMemoryFirst { memory }
+        }
+    }
+
+    private var memory: some View { MemorySection(state: state, isOpen: isOpen(.memory)) }
+
+    private func isOpen(_ fold: PanelRows.Fold) -> Binding<Bool> {
+        Binding { state.rows.unfolded.contains(fold) } set: { state.rows.unfolded = $0 ? state.rows.unfolded.union([fold]) : state.rows.unfolded.subtracting([fold]) }
+    }
+
+    private func asks(_ question: PanelRows.Question) -> Binding<Bool> {
+        Binding { state.rows.question == question } set: { state.rows.question = $0 ? question : nil }
+    }
 
     /// How to open the panel without its icon. The double tap only works while the shortcut does.
     static func wayBack(isShortcutOn: Bool, shortcut: TalkShortcut = .standard) -> String {

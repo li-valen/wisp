@@ -15,7 +15,7 @@ final class PanelCursorTests: ShortcutAppCase {
         try XCTUnwrap(views(NSTextField.self, in: window.contentView).first { $0.accessibilityLabel() == hint }, hint)
     }
 
-    private func question(in window: NSWindow) throws -> NSTextField { try field("Type a question instead", in: window) }
+    private func question(in window: NSWindow) throws -> NSTextField { try field("Type a question", in: window) }
 
     private func type(_ text: String, in window: NSWindow) throws {
         let editor = try XCTUnwrap(window.firstResponder as? NSTextView, "nobody takes the typing")
@@ -147,14 +147,19 @@ final class PanelCursorTests: ShortcutAppCase {
             return CGRect(x: frame.minX, y: (window.contentView?.bounds.height ?? 0) - frame.maxY, width: frame.width, height: frame.height)
         }
         let long = "Claude did not answer, because the connection was lost in the middle of it. Look at your network, and then ask the same question again."
+        let place = try microphone()
         for before in [nil, "Done.", "This is a sentence that needs two lines in the panel.", long] {
             app.phase = before == long ? .failed(long) : .idle
             app.notice = before == long ? nil : before
-            let place = try microphone()
+            XCTAssertEqual(try microphone(), place, before ?? "nothing")
             app.clickMicrophone()
             XCTAssertTrue(app.isTalking)
             XCTAssertEqual(try microphone(), place, before ?? "nothing")
             app.dropTalk()
+        }
+        for isShowingMore in [true, false] {
+            app.isShowingMore = isShowingMore
+            XCTAssertEqual(try microphone(), place, "With More open and closed")
         }
         app.isPanelOpen = false
         await app.shutdown()

@@ -71,7 +71,7 @@ final class MemoryShots: ShortcutAppCase {
             XCTAssertLessThanOrEqual(zip(pictures[0], pictures[1]).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }, 1, scene.name)
             if ["some", "crossed", "unreadable"].contains(scene.name) {
                 app.isPanelOpen = true
-                app.isShowingMore = scene.name != "unreadable"
+                (app.isShowingMore, app.rows.unfolded) = (scene.name != "unreadable", [.memory])
                 if scene.name == "some" { app.notice = RememberReply.list(app.memory.kept) }
                 _ = try save(panel(app), folder.appending(path: "panel-\(scene.name).png"))
             }
@@ -96,7 +96,7 @@ final class MemoryShots: ShortcutAppCase {
         let state: AppState
 
         var body: some View {
-            MemorySection(state: state)
+            MemorySection(state: state, isOpen: .constant(true))
                 .frame(width: PanelView.width - 36, alignment: .leading)
                 .padding(18)
                 .fixedSize(horizontal: false, vertical: true)

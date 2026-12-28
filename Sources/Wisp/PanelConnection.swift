@@ -23,6 +23,39 @@ struct ConnectionSection: View {
     }
 }
 
+// MARK: - Where it stands
+
+/// The setup. It is above everything else while something of it is missing or broken, and otherwise folded away under More.
+struct SetupSections: View {
+    @ObservedObject var state: AppState
+    @ObservedObject var permissions: Permissions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PermissionsSection(permissions: permissions, isShortcutBroken: state.shortcut == .notAllowed, next: state.nextStep)
+            PanelDivider(seed: "permissions")
+            ConnectionSection(state: state, isNext: state.nextStep == .connect)
+        }
+    }
+}
+
+/// The same under More, once it is done.
+struct ConnectionRow: View {
+    @ObservedObject var state: AppState
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        FoldRow(title: "Connection", note: state.connection.kind.title, isOpen: $isOpen) {
+            VStack(alignment: .leading, spacing: 10) {
+                ConnectionSection(state: state, isNext: state.nextStep == .connect)
+                PermissionsSection(permissions: state.permissions, isShortcutBroken: state.shortcut == .notAllowed, next: state.nextStep)
+            }
+        }
+    }
+}
+
+// MARK: - The plan
+
 private struct PlanSection: View {
     @ObservedObject var state: AppState
     let isNext: Bool

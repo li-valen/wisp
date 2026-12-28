@@ -71,8 +71,6 @@ final class InstantShots: InstantTestCase {
 final class InstantPanelTests: XCTestCase {
     @MainActor
     func testTheCommandsInThePanelAreUnderstood() {
-        let named = MoreSection.commands.matches(of: #/“([^”]+)”/#).map { String($0.1) }
-        XCTAssertEqual(named.count, 7)
-        for sentence in named { XCTAssertNotNil(InstantWords.wish(in: sentence), sentence) }
+        for sentence in SayingsSection.doneAtOnce { XCTAssertNotNil(InstantWords.wish(in: sentence), sentence) }
     }
 }

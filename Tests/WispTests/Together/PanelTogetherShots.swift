@@ -39,6 +39,10 @@ final class PanelTogetherShots: TogetherTestCase {
         Scene(name: "closed"),
         Scene(name: "fresh", question: nil),
         Scene(name: "more", prepare: { $0.isShowingMore = true }),
+        Scene(name: "more-open", facts: Array(facts.prefix(3)), prepare: {
+            ($0.isShowingMore, $0.rows.unfolded) = (true, [.connection, .sayings, .memory])
+        }),
+        Scene(name: "forgotten", prepare: { $0.clearHistory() }),
         Scene(name: "long", reply: .init(text: long)),
         Scene(name: "memory-empty", question: nil, isAtMemory: true),
         Scene(name: "memory-full", question: nil, facts: facts, isAtMemory: true),
@@ -70,8 +74,7 @@ final class PanelTogetherShots: TogetherTestCase {
             try await scene.prepare(app)
             for desk in Self.desks {
                 if scene.isAtMemory {
-                    app.isShowingMore = true
-                    app.memory.askedFor()
+                    (app.isShowingMore, app.rows) = (true, app.rows.showingMemory)
                 }
                 let picture = try await picture(of: PanelView(state: app, mostHeight: desk.place.mostHeight, onClose: {}, onSizeChange: { _ in }))
                 print("\(scene.name) on \(desk.name): \(picture.size.height) of \(desk.place.mostHeight)")

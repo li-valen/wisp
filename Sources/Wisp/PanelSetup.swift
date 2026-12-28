@@ -138,7 +138,6 @@ struct KeySection: View {
     let isNext: Bool
     @State var draft = ""
     @State var check = Check.none
-    @State private var isConfirmingRemoval = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -189,16 +188,16 @@ struct KeySection: View {
     }
 
     @ViewBuilder private func savedRow(_ text: String, isUsable: Bool = true) -> some View {
-        if isConfirmingRemoval {
+        if state.rows.question == .removeKey {
             HStack(spacing: 8) {
                 Text("Remove the API key?").frame(maxWidth: .infinity, alignment: .leading)
-                Button("Keep") { isConfirmingRemoval = false }.buttonStyle(PillStyle(seed: "Keep"))
+                Button("Keep") { state.rows.question = nil }.buttonStyle(PillStyle(seed: "Keep"))
                 Button("Remove", action: remove).buttonStyle(PillStyle(isProminent: true, seed: "Remove"))
             }
         } else {
             HStack(spacing: 8) {
                 MarkRow(text: text, isDone: isUsable)
-                Button("Remove") { isConfirmingRemoval = true }.buttonStyle(PillStyle(seed: "Remove"))
+                Button("Remove") { state.rows.question = .removeKey }.buttonStyle(PillStyle(seed: "Remove"))
             }
         }
     }
@@ -215,7 +214,7 @@ struct KeySection: View {
     }
 
     private func remove() {
-        isConfirmingRemoval = false
+        state.rows.question = nil
         state.removeKey()
     }
 }

@@ -111,15 +111,9 @@ final class DiaryModelTests: DiaryTestCase {
         ])
     }
 
-    func testTheRowInThePanelTellsTheTruth() async throws {
-        let app = try await app()
-        XCTAssertEqual(DiaryWording.note(for: app.diary), "Wisp forgets them when it quits.")
-        app.diary.turnOn()
-        try await eventually("it was read") { app.diary.isLoaded }
-        XCTAssertEqual(DiaryWording.note(for: app.diary), "None kept yet.")
-        app.diary.begin("Where?")
-        app.diary.end(answer: "Here.", steps: [], ending: .answered, note: nil)
-        XCTAssertEqual(DiaryWording.note(for: app.diary), "1 kept on this Mac.")
-        await app.shutdown()
+    /// On the buttons in the panel.
+    func testTheButtonsForWhatWasKeptSayHowMuchItIs() {
+        XCTAssertEqual([0, 1, 12].map { KeptRow.name("board", $0) }, ["Boards", "1 board", "12 boards"])
+        XCTAssertEqual([0, 1, 12].map { KeptRow.name("question", $0) }, ["Questions", "1 question", "12 questions"])
     }
 }

@@ -33,6 +33,28 @@ final class PanelMannersTests: ShortcutAppCase {
         await app.shutdown()
     }
 
+    /// Each press leaves the smallest thing that is open.
+    func testEscapeLeavesASmallQuestionBeforeItClosesThePanel() async throws {
+        let app = try app()
+        var closed = 0
+        app.isPanelOpen = true
+        app.isShowingMore = true
+        for question in [PanelRows.Question.removeKey, .deleteQuestions] {
+            app.rows.question = question
+            app.leavePanel { closed += 1 }
+            XCTAssertNil(app.rows.question)
+        }
+        app.shortcuts.change()
+        app.leavePanel { closed += 1 }
+        XCTAssertEqual(app.shortcuts.stage, .resting)
+        XCTAssertEqual(closed, 0)
+        XCTAssertTrue(app.isShowingMore)
+        app.leavePanel { closed += 1 }
+        XCTAssertEqual(closed, 1)
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     func testAClickElsewhereClosesItUnlessSomebodyTalks() async throws {
         let app = try app(), elsewhere = CGPoint(x: 400, y: 400), icon = CGRect(x: 1200, y: 949, width: 24, height: 33)
         app.isPanelOpen = true

@@ -61,10 +61,12 @@ extension AppState {
         connector.resetConversation()
     }
 
-    /// Switches between the Claude plan and the API key.
+    /// Switches between the Claude plan and the API key. A click on the one that is on settles it, and stops nothing.
     func use(_ kind: ConnectionKind) {
-        cancel()
-        tutor.cut()  // nothing more comes over a connection that is off
+        if kind != connection.kind {
+            cancel()
+            tutor.cut()  // nothing more comes over a connection that is off
+        }
         connector.choose(kind)
     }
 

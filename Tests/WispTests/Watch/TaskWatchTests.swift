@@ -134,7 +134,7 @@ final class TaskWatchTests: WatchTestCase {
             ("Stop in the panel", { app, _ in app.cancel() }), ("a new question", { app, _ in app.ask("What color is it?") }),
             ("the shortcut", { app, _ in app.beginListening() }), ("the mouse", { _, hands in hands.watcher.onStop?(.mouse) }),
             ("Escape", { _, hands in hands.watcher.onStop?(.escape) }), ("a locked screen", { app, _ in app.gate.onLock?() }),
-            ("Forget conversation", { app, _ in app.clearHistory() }), ("another connection", { app, _ in app.use(.apiKey) }),
+            ("Forget conversation", { app, _ in app.clearHistory() }), ("another connection", { app, _ in app.use(.plan) }),
         ]
         for (name, end) in ends {
             let (app, hands) = try await acting()

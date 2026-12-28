@@ -1,6 +1,6 @@
 import Foundation
 
-/// The switches in the panel, from top to bottom.
+/// The switches in the panel.
 enum Switch: String, CaseIterable {
     case sounds
     case speakAnswers
@@ -23,6 +23,20 @@ enum Switch: String, CaseIterable {
         case .headStart: "Head start"
         }
     }
+
+    /// Where its line is. Only what changes with the situation is always in sight, the rest is under More with what it belongs to.
+    enum Place { case everyday, talking, keeping, tasks }
+
+    var place: Place {
+        switch self {
+        case .speakAnswers, .hintsFirst: .everyday
+        case .sounds, .drawings: .talking
+        case .boards: .keeping
+        case .askBeforeRisky, .watchTasks, .headStart: .tasks
+        }
+    }
+
+    static func at(_ place: Place) -> [Switch] { allCases.filter { $0.place == place } }
 
     /// What it is until the user chose. A new switch has to say so here.
     var isOnAtFirst: Bool {

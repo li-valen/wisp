@@ -17,8 +17,7 @@ struct DiaryView: View {
         .font(Theme.bodyFont)
         .foregroundStyle(Theme.ink.ink.color)
         .tint(Theme.coral)
-        // The same as behind the boards on the shelf.
-        .background(Theme.ink.ink.opacity(0.07).over(Theme.ink.paper).color)
+        .background { PaperSheet() }
         .clipShape(RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous))
         .environment(\.colorScheme, .light)
     }

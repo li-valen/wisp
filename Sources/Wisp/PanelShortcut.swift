@@ -5,6 +5,7 @@ import WispCore
 /// The keys to hold, and how to choose others.
 struct ShortcutSection: View {
     @ObservedObject var shortcuts: ShortcutStore
+    var tip = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -20,8 +21,8 @@ struct ShortcutSection: View {
     /// The keys go between the title and the button. A long row of them gets a line of its own.
     private var row: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { title; keys(hasNames: true).frame(maxWidth: .infinity, alignment: .leading); button }
-            HStack(spacing: 8) { title; keys(hasNames: false).frame(maxWidth: .infinity, alignment: .leading); button }
+            line(hasNames: true)
+            line(hasNames: false)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) { title.frame(maxWidth: .infinity, alignment: .leading); button }
                 keys(hasNames: false)
@@ -33,15 +34,19 @@ struct ShortcutSection: View {
         }
     }
 
+    private func line(hasNames: Bool) -> some View {
+        SettingRow(title: "Shortcut") {
+            HStack(spacing: 8) { keys(hasNames: hasNames).frame(maxWidth: .infinity, alignment: .leading); button }
+        }
+    }
+
     private var title: some View { Text("Shortcut").accessibilityHidden(true) }
 
     @ViewBuilder private var button: some View {
         if shortcuts.stage == .resting {
-            Button("Change", action: shortcuts.change)
-                .buttonStyle(PillStyle(seed: "Change"))
-                .accessibilityLabel("Change the shortcut")
+            Button("Change", action: shortcuts.change).panelLink().accessibilityLabel("Change the shortcut")
         } else {
-            Button("Cancel", action: shortcuts.cancel).buttonStyle(PillStyle(seed: "Cancel"))
+            Button("Cancel", action: shortcuts.cancel).panelLink()
         }
     }
 
@@ -55,7 +60,7 @@ struct ShortcutSection: View {
                 KeyCaps(caps: shortcuts.recorder.held.caps, hasNames: hasNames, isPressed: true)
             }
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys).help(tip)
     }
 
     private var spokenKeys: String { shortcuts.stage == .recording ? "Press the new keys" : shortcuts.shortcut.name }

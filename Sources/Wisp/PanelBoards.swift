@@ -1,25 +1,24 @@
 import AppKit
 import SwiftUI
 
-/// How to get to the boards that Wisp kept, and to those that were forgotten just now.
-struct BoardsSection: View {
+/// The way to what Wisp kept: the boards, and the questions if the person wants those.
+struct KeptRow: View {
     @ObservedObject var shelf: BoardShelf
-    let diary: Diary
+    @ObservedObject var diary: Diary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(count).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Boards") { shelf.onShow?("") }.buttonStyle(PillStyle(seed: "Boards"))
-            }
+        HStack(spacing: 8) {
+            Text("Kept").frame(maxWidth: .infinity, alignment: .leading)
+            Button(Self.name("board", shelf.entries.count)) { shelf.onShow?("") }.buttonStyle(PillStyle(seed: "Boards"))
+            if diary.isOn { Button(Self.name("question", diary.book.entries.count)) { diary.onShow?() }.buttonStyle(PillStyle(seed: "Questions")) }
         }
     }
 
-    private var count: String {
-        switch shelf.entries.count {
-        case 0: "No boards kept yet"
-        case 1: "1 board kept"
-        case let count: "\(count) boards kept"
+    static func name(_ thing: String, _ count: Int) -> String {
+        switch count {
+        case 0: "\(thing.capitalized)s"
+        case 1: "1 \(thing)"
+        default: "\(count) \(thing)s"
         }
     }
 }
@@ -38,7 +37,7 @@ struct PictureFolderRow: View {
         HStack(alignment: .firstTextBaseline) {
             Text("Pictures are saved in \(AppState.shortPath(folder))").panelCaption()
             Spacer()
-            Button("Change", action: chooseFolder).buttonStyle(.plain).font(Theme.captionFont).underline()
+            Button("Change", action: chooseFolder).panelLink()
                 .accessibilityLabel("Change the folder for pictures")
         }
     }

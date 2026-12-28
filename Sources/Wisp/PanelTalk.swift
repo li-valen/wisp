@@ -57,20 +57,3 @@ struct TalkButton: View {
         }
     }
 }
-
-/// Keeps what is under the status line in its place while somebody talks: the next click has to hit the microphone, too.
-struct SteadyStatus: ViewModifier {
-    let isTalking: Bool
-    @State private var height: CGFloat = 0
-
-    /// A button beside the text is higher than a line. It counts as one, or everything would move when it comes and goes.
-    static let line: CGFloat = 16
-    /// Two lines, which is what the status mostly has.
-    private static let least = line * 2
-
-    func body(content: Content) -> some View {
-        content
-            .frame(minHeight: isTalking ? max(height, Self.least) : Self.least, alignment: .top)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { if !isTalking { height = $0 } }
-    }
-}

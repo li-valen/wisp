@@ -7,29 +7,34 @@ import WispCore
 /// that nothing moves under the pointer and one more click brings it back.
 struct MemorySection: View {
     let state: AppState
+    @Binding var isOpen: Bool
     @ObservedObject private var memory: Memory
 
-    init(state: AppState) {
+    init(state: AppState, isOpen: Binding<Bool>) {
         self.state = state
+        _isOpen = isOpen
         memory = state.memory
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Remembered")
-            if let problem = memory.problem { MemoryProblem(text: problem, memory: memory) }
-            if !memory.listed.isEmpty {
-                MemoryCard { rows }
-                Text(Self.lasting).panelCaption()
-            } else if memory.isReadable {
-                Text(Self.example).panelCaption()
+            FoldRow(title: "Remembered", note: count, tip: Self.lasting, isOpen: $isOpen) {
+                Group {
+                    if !memory.listed.isEmpty {
+                        MemoryCard { rows }
+                    } else if memory.isReadable {
+                        Text(Self.example).panelCaption()
+                    }
+                }
+                .onDisappear(perform: memory.closed)
             }
+            if let problem = memory.problem { MemoryProblem(text: problem, memory: memory) }
         }
-        .background { Reveal(isWanted: memory.isAskedFor, onDone: memory.shown) }
-        .onDisappear(perform: memory.closed)
     }
 
-    static let example = "Nothing yet. Say “remember that I use Arc”, or “remember that in Mail I sign with Best, Sam”."
+    private var count: String { memory.kept.isEmpty ? "" : "\(memory.kept.places.count)" }
+
+    static let example = "Nothing yet. Say “remember that I use Arc”."
     static let lasting = "Forget conversation leaves these alone."
 
     private var rows: some View {
@@ -127,28 +132,6 @@ private struct MemoryProblem: View {
                     }
                 }
             }
-        }
-    }
-}
-
-/// Scrolls the panel once until what is in front of it is in sight, or its beginning if it is long. On a laptop the end of the panel is below
-/// the edge.
-private struct Reveal: NSViewRepresentable {
-    let isWanted: Bool
-    let onDone: () -> Void
-
-    func makeNSView(context: Context) -> NSView { NSView() }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        guard isWanted else { return }
-        // It has its place only after this pass.
-        DispatchQueue.main.async { [weak view] in
-            guard let view, let clip = view.enclosingScrollView?.contentView else { return }
-            view.window?.layoutIfNeeded()
-            let whole = view.convert(view.bounds, to: clip.documentView)
-            let height = min(whole.height, clip.bounds.height)
-            clip.documentView?.scrollToVisible(CGRect(x: whole.minX, y: whole.minY, width: whole.width, height: height))
-            onDone()
         }
     }
 }

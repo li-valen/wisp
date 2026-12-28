@@ -12,7 +12,7 @@ final class MemoryPanelTests: ShortcutAppCase {
         try memory.keep("I sign with Best, Sam", in: mail)
         let app = try app()
         app.isPanelOpen = true
-        app.isShowingMore = true
+        (app.isShowingMore, app.rows.unfolded) = (true, [.memory])
         return (app, panel(app))
     }
 
@@ -27,8 +27,12 @@ final class MemoryPanelTests: ShortcutAppCase {
         let texts = texts(in: window)
         for text in ["I use Arc", "In Mail", "I sign with Best, Sam", "Forget “I use Arc”", MemorySection.lasting] { XCTAssertTrue(texts.contains(text), text) }
         XCTAssertFalse(texts.contains(MemorySection.example))
+        app.rows.unfolded = []
+        let folded = self.texts(in: window)
+        XCTAssertFalse(folded.contains("I use Arc"))
+        XCTAssertTrue(folded.contains("Closed, 2"), "It says how many there are")
         app.isShowingMore = false
-        XCTAssertFalse(self.texts(in: window).contains("I use Arc"))
+        XCTAssertFalse(self.texts(in: window).contains("Remembered"))
         await close(app, window)
     }
 
@@ -52,41 +56,36 @@ final class MemoryPanelTests: ShortcutAppCase {
         settle(window)
         XCTAssertEqual(app.memory.listed, app.memory.kept, "Gone from memory, too")
         app.isPanelOpen = true
-        app.isShowingMore = true
+        (app.isShowingMore, app.rows.unfolded) = (true, [.memory])
         XCTAssertFalse(texts(in: window).contains("I use Arc"))
         await close(app, window)
     }
 
-    /// On a laptop the end of the panel is below the edge.
+    /// It stands above the settings then, so nothing has to be scrolled to, also on a laptop.
     func testAskingForTheListBringsItIntoSight() async throws {
         for number in 1 ... 12 { try memory.keep("Fact \(number)", in: nil) }
         for number in 1 ... 20 { try memory.keep("A note", in: KnownApp(name: "App \(number % 10)", bundleID: "app.\(number % 10)")) }
         let app = try app()
         app.isPanelOpen = true
         let window = window(PanelView(state: app, mostHeight: 560, onClose: {}, onSizeChange: { _ in }))
-        let scroller = try XCTUnwrap(Self.scroller(in: try XCTUnwrap(window.contentView)))
         app.isShowingMore = true
-        settle(window)
-        XCTAssertEqual(scroller.contentView.bounds.minY, 0, "Nobody asked for the list")
-        app.isShowingMore = false
-        settle(window)
+        XCTAssertFalse(texts(in: window).contains("Fact 1"), "Nobody asked for the list")
+        try XCTUnwrap(scroller(of: window)).contentView.scroll(to: CGPoint(x: 0, y: 150))
         app.onDoublePress = { app.isPanelOpen = true }
         XCTAssertNotNil(app.memoryAnswer(to: Sentence(text: "What do you know about me?")))
-        settle(window)
-        try await Task.sleep(for: .milliseconds(100))
-        let place = scroller.contentView.bounds
-        XCTAssertGreaterThan(place.minY, 100)
-        let document = try XCTUnwrap(scroller.documentView)
-        XCTAssertLessThan(place.minY, document.frame.height - place.height - 100, "The beginning of a long list, and not its end")
-        XCTAssertFalse(app.memory.isAskedFor)
+        try await rest(window)
+        XCTAssertEqual(try XCTUnwrap(scroller(of: window)).contentView.bounds.minY, 0)
+        let shown = texts(in: window)
+        XCTAssertLessThan(try XCTUnwrap(shown.firstIndex(of: "Fact 1")), try XCTUnwrap(shown.firstIndex(of: "Change the shortcut")))
         // Whoever crosses something off stays where they are.
-        scroller.contentView.scroll(to: CGPoint(x: 0, y: place.minY + 120))
+        try XCTUnwrap(scroller(of: window)).contentView.scroll(to: CGPoint(x: 0, y: 120))
         app.toggleMemory(.fact("Fact 9"))
-        settle(window)
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(scroller.contentView.bounds.minY, place.minY + 120)
+        try await rest(window)
+        XCTAssertEqual(try XCTUnwrap(scroller(of: window)).contentView.bounds.minY, 120)
         await close(app, window)
     }
+
+    private func scroller(of window: NSWindow) -> NSScrollView? { window.contentView.flatMap(Self.scroller) }
 
     private static func scroller(in view: NSView) -> NSScrollView? {
         (view as? NSScrollView) ?? view.subviews.lazy.compactMap(scroller).first
@@ -97,7 +96,7 @@ final class MemoryPanelTests: ShortcutAppCase {
         let day = try XCTUnwrap(memory.kept.places.first?.day)
         let app = try app()
         app.isPanelOpen = true
-        app.isShowingMore = true
+        (app.isShowingMore, app.rows.unfolded) = (true, [.memory])
         let window = panel(app)
         for text in ["My exam is on Friday", "Said on \(day)", "Forget “My exam is on Friday”"] { XCTAssertTrue(texts(in: window).contains(text), text) }
         await close(app, window)
@@ -106,12 +105,11 @@ final class MemoryPanelTests: ShortcutAppCase {
     func testAnEmptyListSaysWhatToSay() async throws {
         let app = try app()
         app.isPanelOpen = true
-        app.isShowingMore = true
+        (app.isShowingMore, app.rows.unfolded) = (true, [.memory])
         let window = panel(app)
         XCTAssertTrue(texts(in: window).contains(MemorySection.example))
         let named = MemorySection.example.matches(of: #/“([^”]+)”/#).map { String($0.1) }
-        let apps = AppNames(named: { [mail] in $0 == "Mail" ? mail : nil }, inFront: { nil })
-        XCTAssertEqual(named.map { RememberWords.wish(in: $0, apps: apps) }, [.keep("I use Arc", in: nil), .keep("I sign with Best, Sam", in: mail)], "They have to work")
+        XCTAssertEqual(named.map { RememberWords.wish(in: $0, apps: .none) }, [.keep("I use Arc", in: nil)], "It has to work")
         await close(app, window)
     }
 
@@ -127,6 +125,7 @@ final class MemoryPanelTests: ShortcutAppCase {
         app.isShowingMore = true
         for text in [problem, "Show the file", "Start over"] { XCTAssertTrue(texts(in: window).contains(text), text) }
         app.memory.startOver()
+        app.rows.unfolded = [.memory]
         XCTAssertTrue(texts(in: window).contains(MemorySection.example))
         await close(app, window)
     }

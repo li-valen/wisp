@@ -12,7 +12,10 @@ import WispHandsCore
 @MainActor
 final class AppState: ObservableObject {
     // These three are set only here and in extensions of this class.
-    @Published var phase: Phase = .idle
+    @Published var phase: Phase = .idle {
+        // The answer to a new question stands where the settings are.
+        didSet { if phase == .thinking, oldValue != .speaking, isShowingMore { isShowingMore = false } }
+    }
     @Published var lastReply = ""
     @Published var lastQuestion = ""
     /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
@@ -36,6 +39,8 @@ final class AppState: ObservableObject {
     @Published var notice: String?
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false
+    /// What else is open in the panel until it closes.
+    @Published var rows = PanelRows()
     /// Whether the companion is gone for now, see AppState+Presence.swift.
     @Published var isHidden = false {
         didSet { companionWentOrCame() }
@@ -84,7 +89,7 @@ final class AppState: ObservableObject {
     var isPanelOpen = false {
         didSet {
             shortcuts.panelChanged(isOpen: isPanelOpen)
-            if isPanelOpen != oldValue { isShowingMore = isPanelOpen && shortcuts.needsUser }
+            if isPanelOpen != oldValue { (isShowingMore, rows) = (isPanelOpen && shortcuts.needsUser, PanelRows()) }
             refreshSetup()
             guard !isPanelOpen else { return }
             dropTalk()  // or nobody could see that the microphone is on

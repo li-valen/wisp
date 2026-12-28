@@ -150,13 +150,13 @@ final class DiaryShots: DiaryTestCase {
     func testTheRowInThePanelKeepsItsHeight() async throws {
         let app = try await app()
         func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: PanelView.width - 36)).fittingSize.height }
-        let off = height(DiaryRow(diary: app.diary))
+        let off = height(DiaryRow(diary: app.diary, isConfirming: .constant(false)))
         app.diary.turnOn()
         try await eventually("it was read") { app.diary.isLoaded }
-        XCTAssertEqual(height(DiaryRow(diary: app.diary)), off)
+        XCTAssertEqual(height(DiaryRow(diary: app.diary, isConfirming: .constant(false))), off)
         (0 ..< DiaryBook.mostQuestions).forEach { app.diary.begin("Q\($0)"); app.diary.end(answer: "A", steps: [], ending: .answered, note: nil) }
-        XCTAssertEqual(height(DiaryRow(diary: app.diary)), off)
-        XCTAssertEqual(height(DiaryRow(diary: app.diary, isConfirming: true)), off)
+        XCTAssertEqual(height(DiaryRow(diary: app.diary, isConfirming: .constant(false))), off)
+        XCTAssertEqual(height(DiaryRow(diary: app.diary, isConfirming: .constant(true))), off)
         await app.shutdown()
     }
 
@@ -169,7 +169,7 @@ final class DiaryShots: DiaryTestCase {
         try await eventually("it was read") { app.diary.isLoaded }
         for entry in some { app.diary.begin(entry.question); app.diary.end(answer: entry.answer, steps: [], ending: .answered, note: nil) }
         try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "questions-panel-on")
-        try await save(paper(DiaryRow(diary: app.diary, isConfirming: true)), "questions-row-delete")
+        try await save(paper(DiaryRow(diary: app.diary, isConfirming: .constant(true))), "questions-row-delete")
         await app.shutdown()
     }
 
