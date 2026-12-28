@@ -95,7 +95,7 @@ extension Door {
             finish(task, refusal)
             return state.cancel()
         }
-        state.speaker.paper.show(task: SlipText.steps(steps, in: inFront?.name, for: visitor.sender.name))
+        state.speaker.paper.show(task: SlipText.steps(steps, in: (seen?.list.app ?? inFront)?.name, for: visitor.sender.name))
         let end = try await hands.run(steps, seen: seen, noting: visitor.log)
         // Whatever the person has begun since then is not for this one to end.
         try Task.checkCancellation()

@@ -42,6 +42,17 @@ final class DoorBehindTests: DoorAppCase {
         await app.shutdown()
     }
 
+    func testTheSlipNamesTheAppThatTheStepsAreAbout() async throws {
+        hands.slows = { _ in .milliseconds(400) }
+        let app = try opened()
+        _ = await call(.look)
+        hands.personGoes(to: TwoApps.list)
+        let running = begin(.steps(["type e1 \"Milk\""]))
+        try await eventually("it acts") { app.isActing && self.slip(app) == "Claude Code: 1 step in Mail" }
+        _ = await running.value
+        await app.shutdown()
+    }
+
     /// The numbers may mean something else by now, and nobody writes into the middle of their sentence.
     func testStepsAreNotDoneInAWindowThatThePersonHasUsedSince() async throws {
         let app = try opened()
