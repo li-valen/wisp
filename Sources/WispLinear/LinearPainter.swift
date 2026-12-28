@@ -29,6 +29,9 @@ public struct LinearPainter: StagePainter {
 /// It has to stand before a painter that draws shapes, or that has a picture for every stamp, and it answers nil for all that is theirs:
 /// `[WrittenPainter(), SketchPainter(reel), PlotPainter(), LinearPainter()]`.
 public struct WrittenPainter: StagePainter {
+    /// One of each kind for the prompt, among the names of the stamps. Each is one word there.
+    public static let taught = ["(1,2,3)", "d4/r2", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)"]
+
     public init() {}
 
     public func marks(_ figure: Figure, _ brush: Brush) -> [InkMark]? {

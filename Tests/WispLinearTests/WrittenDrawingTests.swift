@@ -24,6 +24,14 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
+    /// Whatever the prompt shows has to work as it stands there.
+    func testWhatIsTaughtIsDrawn() throws {
+        for word in WrittenPainter.taught {
+            XCTAssertFalse(word.contains(" "), word)
+            XCTAssertGreaterThan(try stamped(word).ink("s").count, 10, word)
+        }
+    }
+
     /// The step only says how it comes about. What is there at the end is the picture without a step.
     func testThePlayEndsOnTheStillPicture() throws {
         for word in words {
