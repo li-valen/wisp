@@ -46,7 +46,7 @@ final class MarkTests: XCTestCase {
             let spot = CGPoint(x: 300, y: row(index).midY)
             for command in [DrawCommand.step(number: 1, at: spot, label: "Pick this one"), .underline(at: CGPoint(x: 280, y: row(index).maxY), width: 80, label: "This one")] {
                 let sheet = MarkSheet(marks: [command], size: screen, screenshot: screen, screen: 1, texture: texture)
-                let tag = try XCTUnwrap(MarkLabels(bounds: CGRect(origin: .zero, size: screen), texture: texture).placed(sheet.shapes).first)
+                let tag = try XCTUnwrap(sheet.placed.first).tag
                 XCTAssertLessThan(texture.edges(in: tag.frame), 10, "the label of row \(index) covers words")
                 XCTAssertTrue(CGRect(origin: .zero, size: screen).contains(tag.frame))
                 guard case .pin = sheet.shapes[0].kind else { continue }
@@ -54,16 +54,6 @@ final class MarkTests: XCTestCase {
                 XCTAssertEqual(sheet.shapes[0].anchor.midY, spot.y, accuracy: 1, "pin \(index) points at another row")
             }
         }
-    }
-
-    func testABoxRunsBetweenTheRowsAroundIt() throws {
-        let texture = try XCTUnwrap(ScreenTexture(page, size: screen))
-        let ground = MarkGround(bounds: CGRect(origin: .zero, size: screen), texture: texture)
-        // Too tight at the top, where it would cut through the row above.
-        let around = CGRect(x: 40, y: row(3).minY - 26, width: 320, height: 60)
-        let fitted = ground.fitted(around)
-        XCTAssertEqual(texture.edges(in: CGRect(x: fitted.minX, y: fitted.minY - 4, width: fitted.width, height: 8)), 0, accuracy: 60)
-        XCTAssertEqual(MarkGround(bounds: ground.bounds).fitted(around), around.insetBy(dx: -5, dy: -5))
     }
 
     func testMakingATextureIsQuick() throws {

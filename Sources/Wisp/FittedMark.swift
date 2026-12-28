@@ -91,12 +91,7 @@ extension DrawnScreen {
     var middles: [CGPoint] { marks.compactMap(area).map { CGPoint(x: $0.midX, y: $0.midY) } }
 
     /// What its marks and their labels cover, in points from the top left corner of the display.
-    var room: [CGRect] {
-        MarksView.room(
-            of: marks, size: displayFrame.size, screenshot: CGSize(width: picture.width, height: picture.height), screen: id, texture: texture,
-            taken: taken, erased: erased
-        )
-    }
+    @MainActor var room: [CGRect] { MarksLayer(screen: self).marks.room }
 
     /// Another layer on this screen, to keep what the companion points at: a ring around its button, or a mark at the very place if no list
     /// knows a button there. Nil for anything else.
@@ -104,6 +99,6 @@ extension DrawnScreen {
         guard case let .point(at, label, _) = command else { return nil }
         let ring = fit.ring(around: onDesktop(CGRect(origin: at, size: .zero)).origin)
         let mark = ring.map { DrawCommand.circle(around: inPicture($0), label: label, screen: id) } ?? command
-        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(mark, isFixed: mark.isFixed(on: self, by: fit))
+        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(mark, isFixed: mark.isFixed(on: self, by: fit), isControl: ring != nil)
     }
 }

@@ -7,42 +7,15 @@ struct MarkGround {
     /// Where other marks are.
     var taken: [CGRect] = []
 
-    /// How far outside an element its box runs, when nothing speaks against it.
-    private static let boxAir: CGFloat = 5
-    /// How wide a line is with its rim, and a fine one.
-    private static let lineWidth: CGFloat = 8
-    private static let fineWidth: CGFloat = 6
-    /// Text this near a box touches its pen. The tail of one letter has more edges than this.
-    private static let crowdedReach: CGFloat = 6
-    private static let crowdedEdges: CGFloat = 4
     private static let pinGap: CGFloat = 8
     /// What it costs a pin when its label has no room beside it. Then it would hang from a line, next to something else.
     private static let homelessCost: CGFloat = 40
 
-    // MARK: Boxes and lines
+    // MARK: Lines
 
-    /// The box around an element, with each side in the emptiest place near it.
-    func fitted(_ rect: CGRect, isFine: Bool = false) -> CGRect {
-        let half = (isFine ? Self.fineWidth : Self.lineWidth) / 2
-        func air(_ band: (CGFloat) -> CGRect) -> CGFloat { quietest(-3 ... 9, near: Self.boxAir, band) }
-        let left = air { CGRect(x: rect.minX - $0 - half, y: rect.minY, width: half * 2, height: rect.height) }
-        let right = air { CGRect(x: rect.maxX + $0 - half, y: rect.minY, width: half * 2, height: rect.height) }
-        let top = air { CGRect(x: rect.minX, y: rect.minY - $0 - half, width: rect.width, height: half * 2) }
-        let bottom = air { CGRect(x: rect.minX, y: rect.maxY + $0 - half, width: rect.width, height: half * 2) }
-        return CGRect(x: rect.minX - left, y: rect.minY - top, width: rect.width + left + right, height: rect.height + top + bottom)
-    }
-
-    /// Whether other text comes right up to the box around an element. The border of the element itself does not count.
-    func isCrowded(_ rect: CGRect) -> Bool {
-        guard let texture else { return false }
-        let (line, reach) = (fitted(rect), Self.crowdedReach)
-        let around = line.insetBy(dx: -reach, dy: -reach)
-        return texture.edges(in: around) - texture.edges(in: line) > Self.crowdedEdges
-    }
-
-    /// Where a line under some words starts, between them and whatever comes below.
-    func underline(_ at: CGPoint, width: CGFloat) -> CGPoint {
-        let drop = quietest(1 ... 8, near: 4) { CGRect(x: at.x, y: at.y + $0 - 3.5, width: width, height: 7) }
+    /// Where a line under some words starts, between them and whatever comes below. The tails of high letters reach further down.
+    func underline(_ at: CGPoint, width: CGFloat, height: CGFloat = 0) -> CGPoint {
+        let drop = quietest(1 ... max(8, (height * 0.6).rounded()), near: 4) { CGRect(x: at.x, y: at.y + $0 - 3.5, width: width, height: 7) }
         return CGPoint(x: at.x, y: at.y + drop)
     }
 

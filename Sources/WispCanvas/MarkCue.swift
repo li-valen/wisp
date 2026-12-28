@@ -21,3 +21,38 @@ public struct InkSpan: Equatable, Sendable {
         return InkSpan(start: now.addingTimeInterval(-part * rest), length: rest)
     }
 }
+
+/// When a mark is drawn, and what of it can be seen.
+public struct MarkCue: Equatable, Sendable {
+    /// Marks that belong to the same words have the same number.
+    public let sentence: Int
+    /// Nil while its words have not been said.
+    public var pen: InkSpan?
+    /// It has made room for the next one.
+    public var isGone = false
+    public var hasLabel = true
+    public var isSeen: Bool { pen != nil && !isGone }
+    /// When its label comes. Nil while its words have not been said.
+    public var labelStart: Date? { pen?.end.addingTimeInterval(MarkBrush.labelWait) }
+
+    public init(sentence: Int, pen: InkSpan? = nil) { (self.sentence, self.pen) = (sentence, pen) }
+}
+
+public extension DrawCommand {
+    /// Lines, arrows and numbers build one picture together, so they stay when the next one comes. All others take turns.
+    var buildsPicture: Bool {
+        switch self {
+        case .arrow, .pen, .step: return true
+        default: return false
+        }
+    }
+
+    /// Nil for a line on a board.
+    internal var markLabel: String? {
+        switch self {
+        case let .point(_, label, _), let .circle(_, label, _), let .box(_, label, _), let .arrow(_, _, label, _), let .underline(_, _, label, _),
+             let .step(_, _, label, _), let .pen(_, label, _), let .marker(_, label, _): return label
+        case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
+        }
+    }
+}
