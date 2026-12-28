@@ -18,6 +18,8 @@ struct Press {
     let hasStoppedAnswer: Bool
     /// Whether a short command was being carried out, or asked about.
     let hasStoppedCommand: Bool
+    /// What that was opening. It starts all the same.
+    let stillOpening: String?
 
     /// - Parameter keys: The name of the shortcut.
     func nothingHeard(keys: String) -> String {

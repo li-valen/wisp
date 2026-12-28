@@ -36,6 +36,22 @@ final class StoppedCommandTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// It starts all the same, and nobody would know why it is not there yet.
+    func testTheNextCommandSaysWhatIsStillStarting() async throws {
+        hands.slows = { if case .open = $0 { .seconds(3) } else { .zero } }
+        let app = try opened()
+        app.ask("open github.com")
+        try await eventually("it is under way") { self.hands.performed.count == 1 }
+        app.ask("press command B")
+        try await eventually("it says so") { app.notice == "github.com is still starting." && self.hands.places.count == 1 }
+        app.ask("open github.com")
+        try await eventually("it is under way again") { self.hands.performed.count == 3 }
+        app.ask("stop")
+        try await eventually("nothing of that") { app.notice == "Stopped." }
+        XCTAssertEqual(hands.dropped, 1, "It shall not come forward any more")
+        await app.shutdown()
+    }
+
     /// With nothing going on it is about something on the screen.
     func testCancelThatIsForClaudeOnceTheCommandIsDone() async throws {
         answer("I pressed Cancel for you.")

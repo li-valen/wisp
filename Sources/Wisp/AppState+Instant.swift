@@ -18,6 +18,7 @@ extension AppState {
         if command.wish == .stop {
             cancel()  // Nothing is left of what it could stop, but for a sentence that comes from nowhere.
             hands.dropStarting()
+            stopNews = sentence.hasStoppedTask ? stopNews : nil  // it has nothing to say about what is still starting
             if sentence.hasStoppedCommand { showNews(Self.wordsForStopped) }
             return .done
         }

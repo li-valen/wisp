@@ -29,6 +29,8 @@ final class InstantHands {
     /// How many commands are being carried out, or asked about.
     private var atWork = 0
     var isAtWork: Bool { atWork > 0 }
+    /// What is being opened, as people call it.
+    private(set) var opening: String?
     /// The volume of the Mac, and what it was before it was turned to 0.
     var knob: SoundKnob, loudness: Double?
     private var last: (wish: InstantWish, at: ContinuousClock.Instant)?
@@ -92,7 +94,11 @@ final class InstantHands {
             if map.target(at: map.place(of: pointer)) == nil { return .says(HandsFailure.offScreen.inFewWords(for: wish)) }
         }
         stage.begin(wish)
-        defer { stage.end() }
+        opening = if case let .open(wish) = wish { wish.name } else { nil }
+        defer {
+            stage.end()
+            opening = nil
+        }
         var scroll: InstantScroll?
         do {
             let end = try await steps.run(

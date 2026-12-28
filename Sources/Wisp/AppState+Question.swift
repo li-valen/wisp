@@ -20,6 +20,8 @@ struct Sentence {
     var hasStoppedTask = false, hasStoppedAnswer = false
     /// Or a short command that was not done yet. Nothing else says that one was going on.
     var hasStoppedCommand = false
+    /// What that one was opening, which goes on starting.
+    var stillOpening: String?
     /// It was said and not typed. Then a full stop at its end comes from the recognizer.
     var isSpoken = false
     /// When the keys were let go, or Return was pressed. What the person does after that is something else.
@@ -84,7 +86,7 @@ extension AppState {
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
         if door.guest != nil { return answerForGuest(to: sentence) }
         defer { drawings.wordsAreKnown() }
-        stopNews = sentence.hasStoppedTask ? (stoppedLog ?? hands.log).wordsForStop : nil
+        stopNews = sentence.hasStoppedTask ? (stoppedLog ?? hands.log).wordsForStop : sentence.stillOpening.map { "\($0) is still starting." }
         for feature in knownSentences {
             guard let own = feature.answer(sentence) else { continue }
             if !feature.isInFront { ownDeed = .elsewhere }
