@@ -39,5 +39,41 @@ final class MoneyRiskTests: XCTestCase {
         assert(nil, ["Get Shorty (DVD) $9.99", "Join the Dots: a puzzle book £4.99"], kind: .link)
     }
 
+    // MARK: - Trials, upgrades and bids
+
+    func testStartingATrial() {
+        assert(.pay, [
+            "Start free trial", "Start your 7-day free trial", "Start Trial", "Begin free trial", "Activate trial", "Start my free trial", "Probeabo starten",
+            "Kostenlose Testphase starten", "Commencer l’essai gratuit", "Démarrer l’essai", "Iniciar prueba gratuita", "Comenzar prueba gratis", "开始免费试用", "開始試用",
+            "Inizia la prova gratuita", "無料トライアルを開始",
+        ])
+        assert(nil, [
+            "Get started", "Trial settings", "Trials", "View trial", "Trial ends in 3 days", "Start", "Cancel trial", "End trial", "Start date of the trial", "How to start a trial",
+            "Starten", "Commencer", "Iniciar", "开始",
+        ])
+        assert(nil, ["Start free trial"], kind: .link)
+    }
+
+    func testUpgrading() {
+        assert(.pay, [
+            "Upgrade", "Upgrade Now", "Upgrade to Pro", "Upgrade to Premium", "Upgrade plan", "Upgrade my plan", "Upgrade your subscription", "Upgrade to a paid plan",
+            "Jetzt upgraden", "Passer à Premium", "升级会员",
+        ])
+        assert(nil, [
+            "Upgrade notes", "Upgrade available", "Upgrade guide", "Upgrade later", "Upgrade to macOS 27", "Upgrade to version 5", "Upgrade complete", "Upgrade all packages",
+            "Upgrade your account security", "Upgrades", "Upgrading…", "Passer", "立即升级",
+        ])
+        for kind in [ElementKind.link, .tab, .row, .cell] { assert(nil, ["Upgrade"], kind: kind) }
+        for app in [AskKit.app("System Settings", AskKit.settings), AskKit.app("Notes", "com.apple.Notes"), AskKit.app("Photos", "com.apple.Photos")] {
+            assert(nil, ["Upgrade", "Upgrade Now"], in: app)
+        }
+        assert(.pay, ["Upgrade"], in: AskKit.app("Safari", "com.apple.Safari", window: "Notion"))
+    }
+
+    func testBidding() {
+        assert(.pay, ["Place bid", "Place your bid", "Bid now", "Confirm bid", "Submit bid", "Bid", "Increase bid", "Gebot abgeben", "Jetzt bieten", "Enchérir", "Pujar ahora", "出价"])
+        assert(nil, ["Bids", "Bid history", "View bids", "My bids", "Retract bid", "Highest bid", "Forbid", "Bidding ends soon"])
+    }
+
     // MARK: - A dialog that says what it costs
 }

@@ -69,7 +69,7 @@ extension RiskJudge {
 
     // MARK: - Apps and pages
 
-    private static func isBrowser(_ context: ActionContext) -> Bool { isApp(context, RiskWords.browsers, orID: "com.apple.Safari") }
+    static func isBrowser(_ context: ActionContext) -> Bool { isApp(context, RiskWords.browsers, orID: "com.apple.Safari") }
 
     private enum Service { case chat, mail, editor }
 
