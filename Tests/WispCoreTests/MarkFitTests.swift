@@ -47,6 +47,16 @@ final class MarkFitTests: XCTestCase {
         XCTAssertNil(fit(share).control(for: CGRect(x: 950, y: 44, width: 46, height: 18)), "the word before a button")
     }
 
+    /// Its middle is on the word, and only the end of the ring touches the button.
+    func testAShortWordBesideASmallButtonIsLeftAlone() {
+        let button = CGRect(x: 134, y: 100, width: 20, height: 20)
+        XCTAssertNil(fit(button).control(for: CGRect(x: 100, y: 100, width: 40, height: 20)))
+        XCTAssertNil(fit(button).control(for: CGRect(x: 104, y: 98, width: 36, height: 24)))
+        XCTAssertEqual(fit(button).control(for: button.offsetBy(dx: -10, dy: 0)), button)
+        let larger = CGRect(x: 100, y: 100, width: 28, height: 28)
+        XCTAssertEqual(fit(larger).control(for: larger.offsetBy(dx: 12, dy: 0)), larger, "The miss that the plan names")
+    }
+
     func testTheOneOfItsSizeIsMeant() {
         let row = CGRect(x: 100, y: 200, width: 300, height: 30), link = CGRect(x: 120, y: 205, width: 90, height: 20)
         XCTAssertEqual(fit(row, link).control(for: link.offsetBy(dx: 4, dy: 3)), link)
@@ -77,6 +87,28 @@ final class MarkFitTests: XCTestCase {
         let row = CGRect(x: 100, y: 200, width: 300, height: 30), page = CGRect(x: 300, y: 300, width: 400, height: 300)
         XCTAssertEqual(fit(row, page).spot(for: CGPoint(x: 140, y: 206)), CGPoint(x: 140, y: 215))
         XCTAssertEqual(fit(row, page).spot(for: CGPoint(x: 310, y: 306)), CGPoint(x: 310, y: 306), "a word on a page")
+    }
+
+    // MARK: What was only pointed at
+
+    func testARingForAPointIsAroundItsButton() {
+        XCTAssertEqual(fit(share).ring(around: CGPoint(x: 1010, y: 50)), share)
+        let row = CGRect(x: 100, y: 200, width: 900, height: 30), page = CGRect(x: 300, y: 300, width: 400, height: 300)
+        for (place, controls) in [(CGPoint(x: 140, y: 206), [row]), (CGPoint(x: 310, y: 306), [page]), (CGPoint(x: 5, y: 6), [share]), (CGPoint(x: 5, y: 6), [])] {
+            let ring = MarkFit(controls: controls, window: window).ring(around: place)
+            XCTAssertEqual([ring.midX, ring.midY], [place.x, place.y])
+            XCTAssertEqual([ring.width, ring.height], [44, 44], "Neither a page nor a line across the window")
+        }
+    }
+
+    func testWhatDoesNotScroll() {
+        let link = CGRect(x: 1010, y: 45, width: 20, height: 10), area = CGRect(x: 100, y: 100, width: 300, height: 200)
+        let fit = MarkFit(controls: [share, link, area], fixed: [share, area], window: window)
+        XCTAssertTrue(fit.isFixed(at: CGPoint(x: 1050, y: 50)))
+        XCTAssertFalse(fit.isFixed(at: CGPoint(x: 1015, y: 50)), "The smallest one counts")
+        XCTAssertFalse(fit.isFixed(at: CGPoint(x: 150, y: 150)), "What such a large one holds can scroll in it")
+        XCTAssertFalse(fit.isFixed(at: CGPoint(x: 500, y: 500)))
+        XCTAssertFalse(MarkFit.nothing.isFixed(at: .zero))
     }
 
     func testItTakesNoTime() {

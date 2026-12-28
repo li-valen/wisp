@@ -13,21 +13,29 @@ public struct MarkFit: Equatable, Sendable {
     private static let air: CGFloat = 32
     /// A smaller guess is about something in the control.
     private static let leastShare: CGFloat = 1 / 3
-    /// The part of the smaller one that has to lie on the other.
-    private static let leastOverlap: CGFloat = 0.25
+    /// The part of the smaller one that has to lie on the other, and that part if the middle of the guess is beside the control: the end
+    /// of a ring around a short word often lies on the small button after it.
+    private static let leastOverlap: CGFloat = 0.25, leastOverlapBeside: CGFloat = 0.5
     /// How much nearer than the next one a control has to be.
     private static let clearLead: CGFloat = 4
     private static let mostOfWindow: CGFloat = 1 / 3
     /// Up to this length a side is that of a button or a row, and a pin goes to its middle.
     private static let buttonSide: CGFloat = 48
+    /// A row across the whole window is too wide for a ring around one place on it.
+    private static let widestRing: CGFloat = 320
+    private static let usualRing = CGSize(width: 44, height: 44)
 
     private let controls: [CGRect]
+    private let fixed: [CGRect]
 
     /// All of these in the same coordinates, whichever those are.
-    /// - Parameter window: Where the controls are. Nil when that is not known.
-    public init(controls: [CGRect], window: CGRect?) {
+    /// - Parameters:
+    ///   - fixed: Those of them that stay where they are when something is scrolled.
+    ///   - window: Where the controls are. Nil when that is not known.
+    public init(controls: [CGRect], fixed: [CGRect] = [], window: CGRect?) {
         let most = window.map { $0.width * $0.height * Self.mostOfWindow } ?? .infinity
         self.controls = controls.filter { $0.width > 0 && $0.height > 0 && $0.width * $0.height <= most }
+        self.fixed = fixed
     }
 
     /// The control that this ring or frame is around, or nil when it is none or could be two.
@@ -40,20 +48,36 @@ public struct MarkFit: Equatable, Sendable {
 
     /// Where a pin or the companion points: the middle of a button, and the middle line of a row, if it was put on one.
     public func spot(for guess: CGPoint) -> CGPoint {
-        let around = controls.filter { $0.contains(guess) }.min { $0.width * $0.height < $1.width * $1.height }
-        guard let around else { return guess }
+        guard let around = smallest(at: guess) else { return guess }
         return CGPoint(
             x: around.width <= Self.buttonSide ? around.midX : guess.x, y: around.height <= Self.buttonSide ? around.midY : guess.y
         )
     }
 
+    /// The ring for a place that was only pointed at: around its button or row, or as large as a button when no list knows one there.
+    public func ring(around spot: CGPoint) -> CGRect {
+        if let around = smallest(at: spot), around.height <= Self.buttonSide, around.width <= Self.widestRing { return around }
+        let size = Self.usualRing
+        return CGRect(x: spot.x - size.width / 2, y: spot.y - size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// Whether what is at this place stays there when its window is scrolled, like a button in a toolbar. False when nobody knows. What a large
+    /// one holds can scroll in it.
+    public func isFixed(at spot: CGPoint) -> Bool {
+        smallest(at: spot).map { $0.height <= Self.buttonSide && fixed.contains($0) } ?? false
+    }
+
+    private func smallest(at spot: CGPoint) -> CGRect? {
+        controls.filter { $0.contains(spot) }.min { $0.width * $0.height < $1.width * $1.height }
+    }
+
     private static func mayMean(_ control: CGRect, _ guess: CGRect) -> Bool {
         let (size, guessed) = (control.width * control.height, guess.width * guess.height)
-        let shared = control.intersection(guess)
-        return control.insetBy(dx: -reach, dy: -reach).contains(CGPoint(x: guess.midX, y: guess.midY))
+        let (shared, middle) = (control.intersection(guess), CGPoint(x: guess.midX, y: guess.midY))
+        return control.insetBy(dx: -reach, dy: -reach).contains(middle)
             && guess.width <= control.width + air && guess.height <= control.height + air
             && guessed >= size * leastShare
-            && !shared.isNull && shared.width * shared.height >= min(size, guessed) * leastOverlap
+            && !shared.isNull && shared.width * shared.height >= min(size, guessed) * (control.contains(middle) ? leastOverlap : leastOverlapBeside)
     }
 }
 
