@@ -97,4 +97,22 @@ final class LoanTroubleTests: XCTestCase {
         XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["", ""])
         XCTAssertEqual(mac.loans, [])
     }
+
+    // MARK: - The window is in front
+
+    /// The panel stays open while something is typed in it. A click elsewhere would close it, and the rest of the question would go to Mail.
+    func testWithWispsPanelOpenNothingGoesToTheScreen() async throws {
+        for step in ["click 150 400", "scroll down 1", "type \"x\"", "drag 200 400 300 400"] {
+            let desk = Desk(area, new), mac = desk.mac
+            for isPanel in [true, false] {
+                if isPanel { mac.openOwnPanel(true) } else { mac.quirks.isSpotlightOpen = true }
+                let kit = WholeTaskKit(mac, limits: HandsLimits(patience: .milliseconds(600)), model: ScriptedModel { turn, _, write in
+                    write(turn == 1 ? "@do \(step)\n" : "no")
+                })
+                _ = try await kit.run("Do it")
+                XCTAssertEqual(mac.postedToScreen, [], "\(step), panel \(isPanel)")
+                mac.openOwnPanel(false)
+            }
+        }
+    }
 }

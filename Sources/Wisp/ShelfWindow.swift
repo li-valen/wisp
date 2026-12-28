@@ -41,7 +41,7 @@ final class ShelfWindow {
         panel.setFrame(Self.frame(), display: true)
         panel.makeKeyAndOrderFront(nil)
         panel.startSearching()
-        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
+        outsideClicks = OutsideClicks.watch { [weak self] in self?.hide() }
     }
 
     func hide() {

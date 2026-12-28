@@ -106,7 +106,7 @@ final class StatusItem: NSObject {
     /// Closes the panel on a click elsewhere, but not during setup, which sends the user to System Settings and back.
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
-        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        outsideClicks = OutsideClicks.watch { [weak self] in
             guard let self, self.state.canAsk, !self.state.isWaitingForUser else { return }
             // A click on the icon belongs to togglePanel, which would open the panel again if it closed here.
             if let icon = self.iconFrame, icon.contains(NSEvent.mouseLocation) { return }

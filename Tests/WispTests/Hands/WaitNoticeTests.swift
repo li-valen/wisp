@@ -33,6 +33,14 @@ final class WaitNoticeTests: HandsTestCase {
         ])
         await app.shutdown()
     }
+
+    /// Wisp clicks in the window of a task while the next question is being typed in the panel.
+    func testWhatWispClicksIsNoClickOutsideOfThePanel() throws {
+        let click = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left))
+        XCTAssertTrue(OutsideClicks.isTheirs(try XCTUnwrap(NSEvent(cgEvent: click))))
+        click.setIntegerValueField(.eventSourceUserData, value: HandsEventTag.value)
+        XCTAssertFalse(OutsideClicks.isTheirs(try XCTUnwrap(NSEvent(cgEvent: click))))
+    }
 }
 
 private func XCTAssertEqual(_ one: [Double], _ other: [Double], accuracy: Double, line: UInt = #line) {
