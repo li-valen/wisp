@@ -21,8 +21,8 @@ struct FilmMoment: Equatable, Sendable {
 /// A silent film rests, plays and rests. One with a voice goes the way of the board on the screen, by the same `Playback`: the finished picture is there
 /// first, each step waits for its words, and it ends when the voice and the movement are both done.
 struct FilmTimeline: Sendable {
-    /// Silence before the first word.
-    static let lead = 0.4
+    /// Silence before the first word. As on the board, the finished picture is seen for half a second before anything moves.
+    static let lead = 0.5
     /// As on the board: how long the finished picture takes to give way to the first moment of the play.
     private static let fade = 0.12
     /// How long the highlighter takes to come and to go.
