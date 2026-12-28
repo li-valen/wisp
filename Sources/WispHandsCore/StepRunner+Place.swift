@@ -86,13 +86,14 @@ extension StepRunner {
     /// The last thing that a step did was to open something, and that lies behind what the person has in front. If they have asked for it, it comes forward: at
     /// once for somebody who has touched nothing since, and once their hands rest for somebody who has only clicked or scrolled. Whoever has typed is in the
     /// middle of a text, and thinks about the next sentence when they pause. Otherwise they are told where it is.
+    /// - Parameter isAnswered: Whether Claude has looked at it and told them something. If they have not asked to see it, that was what they wanted.
     /// - Returns: Whether it comes forward.
     @discardableResult
-    func showWhatWasOpened() async -> Bool {
+    func showWhatWasOpened(isAnswered: Bool = false) async -> Bool {
         guard let openedBehind else { return false }
         let sight = await parts.listing.sight()
         guard [.behind, .elsewhere, .hidden].contains(sight) else { return false }
-        if sight == .behind, await mayShow(openedBehind) {
+        if sight == .behind, !(isAnswered && settings.showing == .atTheEnd), await mayShow(openedBehind) {
             await parts.hands.comeForward()
             return true
         }

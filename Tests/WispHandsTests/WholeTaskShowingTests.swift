@@ -43,6 +43,16 @@ final class WholeTaskShowingTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Notes")
     }
 
+    /// "What is on my list?" They hear it, and think about their next sentence.
+    func testWhatClaudeHasOnlyLookedAtStaysBehind() async throws {
+        let kit = kit(.atTheEnd) { turn, _, write in write(turn == 1 ? "Moment.\n@do open \"Notes\"\n" : "Milk and eggs.") }
+        let outcome = try await kit.run("What is on my list?")
+        XCTAssertEqual(outcome, .answered)
+        mac.personTypes("The house")
+        XCTAssertEqual(texts(), ["The house", ""])
+        XCTAssertEqual(kit.stage.behind, ["Notes"])
+    }
+
     func testTheirOwnAppInFrontIsWorkedInAsEver() async throws {
         mac.bringUp(notes.id)
         let kit = kit(.atTheEnd) { _, _, write in write("Sure.\n@do open \"Notes\"\n@do type \"Milk\"\n@do done \"Milk is on it.\"\n") }
