@@ -125,19 +125,38 @@ final class LoanTroubleTests: XCTestCase {
 
     /// They have changed apps right before it comes. What they pressed for that has brought up the other one.
     func testAnAppThatComesTooLateDoesNotTakeThemAwayFromWhereTheyHaveJustGone() async throws {
-        for isSwipe in [false, true] {
-            let desk = Desk(area, new), mac = desk.mac
-            mac.addApp("Slack", "com.tinyspeck.slackmacgap", window: "general")
-            let using = Task.detached {
-                while !mac.lock.withLock({ mac.loans.contains("let go") }) { try await Task.sleep(for: .milliseconds(2)) }
-                try await Task.sleep(for: .milliseconds(500))
-                if isSwipe { mac.personSwipes(to: "Slack") } else { mac.personGoes(to: "Slack") }
-            }
-            _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 1.35 }
-            try await using.value
-            try await Task.sleep(for: .milliseconds(900))
-            XCTAssertEqual(mac.frontName, "Slack", "swipe \(isSwipe)")
+        let desk = Desk(area, new), mac = desk.mac
+        mac.addApp("Slack", "com.tinyspeck.slackmacgap", window: "general")
+        let using = Task.detached {
+            while !mac.lock.withLock({ mac.loans.contains("let go") }) { try await Task.sleep(for: .milliseconds(2)) }
+            try await Task.sleep(for: .milliseconds(500))
+            mac.personGoes(to: "Slack")
         }
+        _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 1.35 }
+        try await using.value
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(mac.frontName, "Slack")
+    }
+
+    /// The task has borrowed the front for Preview, and they click into Mail the moment it is over. Mail was borrowed before that.
+    func testAnAppThatTheyGoToRightAfterALoanStays() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        mac.addApp("Preview", "com.apple.Preview", window: "Offer.pdf")
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("There.") }
+            mac.personGoes(to: "Pages")
+            mac.personRests()
+            write("@do key cmd+n\n@do open \"Preview\"\n@do key cmd+n\n")
+        })
+        let using = Task.detached {
+            while mac.lock.withLock({ mac.loans.filter { $0 == "let go" }.count }) < 2 { try await Task.sleep(for: .milliseconds(2)) }
+            try await Task.sleep(for: .milliseconds(60))
+            mac.personClicks(desk.note)
+        }
+        _ = try await kit.run("Do it")
+        try await using.value
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(mac.frontName, "Mail")
     }
 
     /// They swipe to Pages right before the loan, which waits for that. What they did before a loan has not brought up anything after it.

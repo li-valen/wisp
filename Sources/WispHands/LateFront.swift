@@ -48,7 +48,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
             while begin.duration(to: .now) < limit {
                 let now = fronts.front()
                 if now != app {
-                    if let now, now != theirs { (theirs, used) = (now, .now + HandsTiming.desktop) }
+                    if let now, now != theirs { (theirs, used) = (now, .now) }
                     seen = .now
                 } else {
                     // Whoever has gone there themselves stays there.
