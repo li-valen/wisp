@@ -280,11 +280,15 @@ final class AppOpeningTests: XCTestCase {
         XCTAssertEqual(desk.activated, [false])
     }
 
-    /// "Open Notes" in the panel ends with Return, and that is no sign that they do something else.
-    func testTheReturnThatHasAskedForItDoesNotHoldItBack() async throws {
-        let desk = Desk()
-        desk.input = .milliseconds(50)
-        desk.onLook = { desk, look in if look == 2 { desk.front = 7 } }
+    /// The click on "Go ahead", or the Return after a typed question.
+    func testWhatTheyDidRightBeforeTheStepIsNoSignThatTheyHaveGoneOn() async throws {
+        let desk = Desk(), begin = ContinuousClock.now
+        desk.windows = [7]
+        desk.onLook = { desk, look in
+            desk.input = .milliseconds(10) + begin.duration(to: .now)
+            if look == 3 { desk.front = 7 }
+        }
+        desk.input = .milliseconds(10)
         _ = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
         XCTAssertEqual(desk.activated, [true])
     }
