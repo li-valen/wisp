@@ -33,7 +33,7 @@ public struct Reel: Equatable, Sendable {
         (actors, slotCount) = (built.actors, built.slotCount)
         order = stage.things.compactMap { thing in built.actors.firstIndex { $0.thing.id == thing.id } }
         let scene = Scene(actors: built.actors, slotCount: built.slotCount, order: order)
-        let (beats, failed) = BeatBuilder(scene: scene, scope: built.scope).beats(for: stage.steps)
+        let (beats, failed) = BeatBuilder(scene: scene, scope: built.scope, view: stage.view).beats(for: stage.steps)
         let still = scene.forms(beats, parts: beats.map { _ in 1 })
         let flaws = Self.flaws(scene, beats, still, stage)
         (self.beats, problems, blank) = (beats, built.problems + failed + flaws.problems, flaws.blank)

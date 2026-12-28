@@ -89,6 +89,8 @@ struct Scene {
 struct BeatBuilder {
     let scene: Scene
     let scope: FormulaScope
+    /// What the paper shows, once that is known.
+    let view: StageView?
 
     /// From the last step to the first: each one ends where the next one starts.
     func beats(for steps: [Step]) -> ([Beat], [StageProblem]) {
@@ -155,15 +157,29 @@ struct BeatBuilder {
         }
     }
 
-    /// How far something has come. A curve has no place of its own, so `-4,0` means from that far away, and nobody knows where the middle of a shape
-    /// with corners is either. The name of a thing is that place.
+    /// How far something has come. A curve has no place of its own, so `-4,0` means from that far away. Nobody knows where the middle of a shape with
+    /// corners is either: Claude means from that far away as well, or where its first corner was. The first one counts if the shape is on the paper then.
+    /// The name of a thing is always a place.
     private func way(_ from: Place, to form: StageForm, _ after: Scene.Forms) throws -> Spot {
         let start = try spot(from, after)
-        let isFarAway = switch form {
-        case .polygon, .blob, .line, .path, .outline: from.isWritten && start.distance(to: .origin) > 1e-9
-        default: form.place == nil
+        switch form {
+        case .polygon, .blob, .line, .path, .outline:
+            guard from.isWritten, let corner = form.corners.first else { return start - (form.place ?? .origin) }
+            func isSeen(_ way: Spot) -> Bool { form.corners.allSatisfy { shows($0 + way) } }
+            let isFarAway = start.distance(to: .origin) > 1e-9 && (isSeen(start) || !isSeen(start - corner))
+            return isFarAway ? start : start - corner
+        default: return start - (form.place ?? .origin)
         }
-        return isFarAway ? start : start - (form.place ?? .origin)
+    }
+
+    /// Whether this is in the picture, or right beside it.
+    private func shows(_ spot: Spot) -> Bool {
+        guard let view else { return true }
+        func has(_ range: ClosedRange<Double>, _ value: Double) -> Bool {
+            let air = (range.upperBound - range.lowerBound) * 0.1
+            return (range.lowerBound - air ... range.upperBound + air).contains(value)
+        }
+        return has(view.x, spot.x) && has(view.y, spot.y)
     }
 
     /// What a stamp is that says all of it in its name.

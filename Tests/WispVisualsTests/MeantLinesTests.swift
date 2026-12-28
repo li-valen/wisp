@@ -101,7 +101,8 @@ final class MeantLinesTests: XCTestCase {
         XCTAssertEqual(try WispVisualsTests.stage(lever + "@move show bar, trace load \"both\"\nSo.\n").steps.map(\.caption), ["", "both"])
     }
 
-    /// "From four to the left" was taken as the place of its middle, and the triangle flew in from outside the picture.
+    /// "From four to the left" was taken as the place of its middle, and the triangle flew in from outside the picture. In another answer it was the place
+    /// of the first corner.
     func testAShapeSlidesFromSoFarAway() throws {
         func start(_ line: String) throws -> Spot? {
             let reel = try reel("@board sketch \"A\" -6..6 -4..4 play\n@put A 1,1\n@put tri polygon 1,1 3,1 1,4\n@put P 2,2\nLook.\n@move slide \(line)\nSo.\n")
@@ -110,7 +111,9 @@ final class MeantLinesTests: XCTestCase {
         }
         let middle = Spot(5.0 / 3, 2)
         assertEqual(try start("tri -4,0"), Spot(middle.x - 4, middle.y), accuracy: 0.01)
-        assertEqual(try start("tri 0,0"), .origin, accuracy: 0.01, "nobody means that it stays")
+        assertEqual(try start("tri 0,0"), Spot(middle.x - 1, middle.y - 1), accuracy: 0.01, "nobody means that it stays, so that is its first corner")
+        assertEqual(try start("tri 4,1"), Spot(middle.x + 3, middle.y), accuracy: 0.01, "four and one away it would be outside of the picture")
+        assertEqual(try start("tri -9,0"), Spot(middle.x - 9, middle.y), accuracy: 0.01, "it comes in from outside, whatever was meant")
         assertEqual(try start("tri A"), Spot(1, 1), accuracy: 0.01, "a name is a place")
         assertEqual(try start("P -4,0"), Spot(-4, 0), accuracy: 0.01, "a dot has a place of its own")
     }
