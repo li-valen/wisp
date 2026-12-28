@@ -70,6 +70,15 @@ final class KeyHoldTests: XCTestCase {
         XCTAssertFalse(bench.feeds(.keyDown, try key(6)))
     }
 
+    /// Their keys may be for another window of the very app that Wisp has borrowed, and that one has to have them again first.
+    func testAtTheLimitTheirWindowComesBackBeforeTheirKeys() throws {
+        let bench = bench
+        XCTAssertNotNil(KeyHold.begin(for: pages, bench.mac) { bench.note("window") })
+        XCTAssertTrue(bench.feeds(.keyDown, try key(4)))
+        bench.advance(by: KeyHold.limit)
+        XCTAssertEqual(bench.order.suffix(3), ["let go", "window", "down 4 to 7"], "and nothing is held any more while that takes a moment")
+    }
+
     /// The alarm runs on a queue, and that may be late. A key that comes after the limit is never held all the same.
     func testAKeyAfterTheLimitPassesAlsoWhenTheAlarmIsLate() throws {
         let hold = try XCTUnwrap(KeyHold.begin(for: pages, bench.mac))
@@ -151,14 +160,21 @@ final class HoldBench: @unchecked Sendable {
             order.append("tap")
             opened += 1
             self.keeps = keeps
-            return { [self] in closed += 1 }
+            return { [self] in
+                closed += 1
+                order.append("let go")
+            }
         }, isProtected: { [self] in isProtected }, deliver: { [self] event, app in
-            delivered.append("\(event.type == .keyDown ? "down" : "up") \(event.getIntegerValueField(.keyboardEventKeycode)) to \(app)")
+            let words = "\(event.type == .keyDown ? "down" : "up") \(event.getIntegerValueField(.keyboardEventKeycode)) to \(app)"
+            delivered.append(words)
+            order.append(words)
         }, now: { [self] in time }, after: { [self] wait, ring in
             order.append("alarm")
             alarms.append((time + wait, ring))
         })
     }
+
+    func note(_ words: String) { order.append(words) }
 
     /// Whether the event was held back.
     func feeds(_ type: CGEventType, _ event: CGEvent) -> Bool { keeps?(type, event) ?? false }

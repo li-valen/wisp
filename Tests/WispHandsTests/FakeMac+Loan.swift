@@ -58,10 +58,11 @@ extension FakeMac {
     func arrangement() -> Arrangement {
         lock.withLock {
             let theirs = front.flatMap { apps[$0] }, covers = place?.window.flatMap { window in order.firstIndex(of: window) }.map { order[..<$0] } ?? []
-            return Arrangement(app: theirs?.pid) { [self] in
+            let keysBack = { @Sendable [self] in lock.withLock { if let theirs, front == theirs.name { apps[theirs.name]?.window = theirs.window } } }
+            return Arrangement(app: theirs?.pid, window: theirs?.name == place?.app.name ? theirs?.window : nil, returnKeys: keysBack) { [self] in
                 lock.withLock {
                     loans.append("windows")
-                    if let theirs, front == theirs.name { apps[theirs.name]?.window = theirs.window }
+                    keysBack()
                     // Each comes right behind those of the app in front.
                     for window in covers.reversed() where items[window] != nil {
                         order.removeAll { $0 == window }

@@ -64,6 +64,7 @@ final class HandsPlaceTests: XCTestCase {
                 }
             }
         }
+        func namedWindow() async -> Int? { lock.withLock { focused[place?.pid ?? 0] } }
         func hasVisited(since moment: ContinuousClock.Instant) async -> Bool {
             lock.withLock { front?.pid == place?.pid || left[place?.pid ?? 0].map { start + $0 >= moment } ?? false }
         }
@@ -82,7 +83,8 @@ final class HandsPlaceTests: XCTestCase {
     }
 
     /// A click in Mail, and what happens after it.
-    private func end(front: FrontApp, _ happens: (Scene, StepRunner) async -> Void) async -> End {
+    /// - Parameter theirs: Another window of Mail that they use, or did before.
+    private func end(front: FrontApp, theirs: Int? = nil, _ happens: (Scene, StepRunner) async -> Void) async -> End {
         let scene = Scene(front: front), kit = LoopKit()
         let stop = TaskStop(gate: InputGate(poster: kit.poster))
         let parts = HandsParts(
@@ -95,7 +97,8 @@ final class HandsPlaceTests: XCTestCase {
         )
         await scene.work(in: mail)
         runner.begin(on: ScreenLook(pictures: [], screens: [], list: await scene.read()))
-        await runner.noteBegun(before: .click(.element(ElementID(1))))
+        if let theirs { scene.names(theirs, in: mail) }
+        await runner.noteBegun(before: .click(.element(ElementID(1))), isBehind: theirs != nil || front.pid != mail.pid)
         await happens(scene, runner)
         return End(
             app: runner.view?.pid, window: runner.view?.windowNumber, front: scene.frontPid, gaveBack: scene.gaveBack, needsLook: runner.needsLook
@@ -213,6 +216,26 @@ final class HandsPlaceTests: XCTestCase {
         XCTAssertEqual(theirs, End(app: 1, window: 10, front: 1))
     }
 
+    /// The app names it all the time. That says nothing about what the step has brought up.
+    func testTheirOwnWindowOfTheAppIsNotTaken() async {
+        for front in [mail, pages] {
+            let end = await end(front: front, theirs: 12) { scene, runner in
+                scene.at(0.6); await runner.follow()
+                scene.at(2); await runner.follow()
+            }
+            XCTAssertEqual(end, End(app: 1, window: 10, front: front.pid))
+        }
+    }
+
+    func testADialogOverTheirOwnWindowOfTheAppIsTaken() async {
+        let end = await end(front: mail, theirs: 12) { scene, runner in
+            scene.at(0.6); await runner.follow()
+            scene.at(0.8); scene.names(11, in: mail)
+            scene.at(2); await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 1, window: 11, front: 1))
+    }
+
     // MARK: - Opening
 
     /// They have gone on before Wisp opened something: it stays the app of the task, and they keep theirs.
@@ -223,5 +246,15 @@ final class HandsPlaceTests: XCTestCase {
             scene.at(1); await runner.follow(isWait: true)
         }
         XCTAssertEqual(end, End(app: 3, window: 30, front: 2, needsLook: true))
+    }
+
+    /// A page in a window of its own, in the browser that they are using. That names theirs again by then.
+    func testAWindowOfItsOwnStaysTheOneOfTheTask() async {
+        let end = await end(front: safari) { scene, runner in
+            await runner.moveOn(to: .opened(3, window: 31), of: .open("https://example.com"))
+            scene.at(1); await runner.follow(isWait: true)
+            scene.at(2); await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 3, window: 31, front: 3))
     }
 }

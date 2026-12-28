@@ -39,36 +39,41 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     // MARK: - Something else is in front
 
     /// Throws `NeedsHands` as long as nothing has arrived anywhere. Returns once everything is back.
-    func run(_ gate: InputGate, _ work: Work) async throws {
+    /// - Returns: The window that the step has brought up, if the person uses the app of the task themselves. That names theirs again by then.
+    func run(_ gate: InputGate, _ work: Work) async throws -> Int? {
         try gate.check()
-        guard mac.quiet() >= HandsTiming.rest, !mac.keys.isProtected(), !mac.isMenuOpen() else { throw NeedsHands() }
+        guard mac.canLend else { throw NeedsHands() }
         let before = try await probe.answer(probe.desktop.arrangement)
         let (pointer, posted) = (mac.pointer(), gate.toScreen.count)
         let back = Once { await giveBack(before, pointer, gate, since: posted) }
         guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
-        // Should the time run out while an app hangs, they need not wait for it.
-        guard let hold = KeyHold.begin(for: theirs, mac.keys, onLimit: { back.begin() }) else { throw HandsFailure.onlyInFront }
-        gate.lend { !hold.isOver }
-        let result = await outcome(of: work, holding: hold)
-        // In a task of its own: whoever has stopped or cancelled the step gets their front back all the same.
-        await back.isDone()
-        hold.finish()
-        gate.lend(while: nil)
-        guard case let .failure(error) = result else { return }
-        throw Self.hasDoneNothing(error, gate, since: posted) ? NeedsHands() : error
+        do {
+            return try await mac.holdingKeys(of: theirs, gate, back, first: before.returnKeys) { hold in
+                try await carryOut(work, holding: hold)
+                guard before.window != nil else { return nil }
+                await untilTakenIn(gate, since: posted)
+                return try broughtUp(besides: before)
+            }
+        } catch {
+            if error is LoanMac.NothingHeld { throw HandsFailure.onlyInFront }
+            throw Self.hasDoneNothing(error, gate, since: posted) ? NeedsHands() : error
+        }
     }
 
-    private func outcome(of work: Work, holding hold: KeyHold) async -> Result<Void, any Error> {
+    private func carryOut(_ work: Work, holding hold: KeyHold) async throws {
         let sleep: InputRunner.Sleep = { [probe] time in
             try await probe.sleep(time)
             if hold.hasCaught || hold.isOver { throw HandsFailure.interrupted }
         }
-        do {
-            try probe.desktop.comeForward()
-            let isThere = try await probe.with(sleep).waits(HandsTiming.front) { try await probe.answer(probe.desktop.sight) == .inFront }
-            guard isThere else { return .failure(HandsFailure.covered) }
-            return .success(try await work(sleep))
-        } catch { return .failure(error) }
+        try probe.desktop.comeForward()
+        let isThere = try await probe.with(sleep).waits(HandsTiming.front) { try await probe.answer(probe.desktop.sight) == .inFront }
+        guard isThere else { throw HandsFailure.covered }
+        try await work(sleep)
+    }
+
+    private func broughtUp(besides before: Arrangement) throws -> Int? {
+        let own = try probe.desktop.frontApp()?.windowNumber
+        return try probe.desktop.namedWindow().flatMap { [own, before.window].contains($0) ? nil : $0 }
     }
 
     /// Only what breaks off because of the person can be done later instead. Any other failure stays what it is.
@@ -120,52 +125,3 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     }
 }
 
-/// What a loan needs of macOS. Closures, so that no test borrows anything.
-struct LoanMac: Sendable {
-    /// How long the person has touched nothing at all, and how long ago they pressed or clicked something.
-    let quiet: @Sendable () -> Duration
-    let sinceInput: @Sendable () -> Duration
-    /// Whether a menu is open. It would close, and the person may be about to choose from it.
-    let isMenuOpen: @Sendable () -> Bool
-    /// Nil when nobody can say.
-    let pointer: @Sendable () -> CGPoint?
-    let movePointer: @Sendable (CGPoint) -> Void
-    let keys: KeyHold.Mac
-
-    /// Lends nothing.
-    static let none = LoanMac(
-        quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, isMenuOpen: { false }, pointer: { nil }, movePointer: { _ in }, keys: .none
-    )
-
-    static func live(_ person: PersonWatch) -> LoanMac {
-        LoanMac(
-            quiet: person.person.quiet, sinceInput: { person.sinceHeard() }, isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) },
-            pointer: { CGEvent(source: nil)?.location }, movePointer: { place in
-                // It tells no app, and macOS would leave the mouse without effect for a moment after it.
-                CGWarpMouseCursorPosition(place)
-                CGAssociateMouseAndMouseCursorPosition(1)
-                person.posts()
-            }, keys: .live
-        )
-    }
-}
-
-/// Work that is done once, whoever asks first. Nobody can cancel it.
-private final class Once: @unchecked Sendable {  // `task` is guarded by `lock`
-    private let lock = NSLock()
-    private let work: @Sendable () async -> Void
-    private var task: Task<Void, Never>?
-
-    init(_ work: @escaping @Sendable () async -> Void) { self.work = work }
-
-    @discardableResult
-    func begin() -> Task<Void, Never> {
-        lock.withLock {
-            let task = task ?? Task { [work] in await work() }
-            self.task = task
-            return task
-        }
-    }
-
-    func isDone() async { await begin().value }
-}

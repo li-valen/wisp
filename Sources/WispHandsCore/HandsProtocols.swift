@@ -57,6 +57,8 @@ public protocol ElementListing: Sendable {
     func canBeSeen() async -> Bool
     /// Whether the person was in the app that the task works in since then.
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
+    /// The number of the window that this app names as the one with its keys. That can be another one than the task's. Nil when nobody can say.
+    func namedWindow() async -> Int?
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
     func judges(_ asksBeforeRisky: Bool) async
     /// The first step is about to be aimed. Some apps only show then what is in their windows.
@@ -71,6 +73,7 @@ extension ElementListing {
     public func isUsed() async -> Bool { await sight() == .inFront }
     public func canBeSeen() async -> Bool { true }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
+    public func namedWindow() async -> Int? { nil }
     public func judges(_ asksBeforeRisky: Bool) async {}
     public func taskBegins() async {}
     // For stand-ins whose numbers never change.
@@ -132,8 +135,8 @@ public struct NoWaking: WindowWaking {
 public enum HandsEffect: Equatable, Sendable {
     /// The next step can go on from here.
     case done
-    /// This process has opened it, and the next step can go on there.
-    case opened(Int32)
+    /// This process has opened it, and the next step can go on there: in the window with that number, or without one in the window that it names now.
+    case opened(Int32, window: Int? = nil)
     /// Something was opened, but nothing of it is there yet: an app that lives in the menu bar, or a page the server has not
     /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it, if that is known.
     case notInSight(Int32?)

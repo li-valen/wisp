@@ -1,0 +1,84 @@
+import CoreGraphics
+import Foundation
+import WispHandsCore
+
+/// What a loan needs of macOS. Closures, so that no test borrows anything.
+struct LoanMac: Sendable {
+    /// How long the person has touched nothing at all, and how long ago they pressed or clicked something.
+    let quiet: @Sendable () -> Duration
+    let sinceInput: @Sendable () -> Duration
+    /// Whether a menu is open. It would close, and the person may be about to choose from it.
+    let isMenuOpen: @Sendable () -> Bool
+    /// Nil when nobody can say.
+    let pointer: @Sendable () -> CGPoint?
+    let movePointer: @Sendable (CGPoint) -> Void
+    let keys: KeyHold.Mac
+
+    /// Whether the person would hardly notice it now.
+    var canLend: Bool { quiet() >= HandsTiming.rest && !keys.isProtected() && !isMenuOpen() }
+
+    /// Lends nothing.
+    static let none = LoanMac(
+        quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, isMenuOpen: { false }, pointer: { nil }, movePointer: { _ in }, keys: .none
+    )
+
+    static func live(_ person: PersonWatch) -> LoanMac {
+        LoanMac(
+            quiet: person.person.quiet, sinceInput: { person.sinceHeard() }, isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) },
+            pointer: { CGEvent(source: nil)?.location }, movePointer: { place in
+                // It tells no app, and macOS would leave the mouse without effect for a moment after it.
+                CGWarpMouseCursorPosition(place)
+                CGAssociateMouseAndMouseCursorPosition(1)
+                person.posts()
+            }, keys: .live
+        )
+    }
+
+    // MARK: - Holding their keys meanwhile
+
+    /// macOS lets nobody hold them, so nothing was begun.
+    struct NothingHeld: Error {}
+
+    /// Does the work while what the person types is held back, and lets go once `back` has put everything where it was. That happens however the
+    /// work went, and also after a stop. Should the time run out while an app hangs, `back` begins at once, and they need not wait for it.
+    /// - Parameters:
+    ///   - app: Theirs, which gets the keys.
+    ///   - first: Gives the keys back to their window if the time has run out. It has to be short.
+    func holdingKeys<Value>(
+        of app: pid_t, _ gate: InputGate, _ back: Once, first: @escaping @Sendable () -> Void, _ work: (KeyHold) async throws -> Value
+    ) async throws -> Value {
+        let hold = KeyHold.begin(for: app, keys) {
+            first()
+            back.begin()
+        }
+        guard let hold else { throw NothingHeld() }
+        gate.lend { !hold.isOver }
+        let result: Result<Value, any Error>
+        do { result = .success(try await work(hold)) } catch { result = .failure(error) }
+        // In a task of its own: whoever has stopped or cancelled the step gets everything back all the same.
+        await back.isDone()
+        hold.finish()
+        gate.lend(while: nil)
+        return try result.get()
+    }
+}
+
+/// Work that is done once, whoever asks first. Nobody can cancel it.
+final class Once: @unchecked Sendable {  // `task` is guarded by `lock`
+    private let lock = NSLock()
+    private let work: @Sendable () async -> Void
+    private var task: Task<Void, Never>?
+
+    init(_ work: @escaping @Sendable () async -> Void) { self.work = work }
+
+    @discardableResult
+    func begin() -> Task<Void, Never> {
+        lock.withLock {
+            let task = task ?? Task { [work] in await work() }
+            self.task = task
+            return task
+        }
+    }
+
+    func isDone() async { await begin().value }
+}

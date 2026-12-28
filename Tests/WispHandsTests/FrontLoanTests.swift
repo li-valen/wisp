@@ -42,17 +42,18 @@ final class FrontLoanTests: XCTestCase {
     private struct Bench {
         let hands: MacHands<FakeMac>, reader: ElementReader<FakeMac>, gate: InputGate
 
-        func perform(_ command: HandCommand, mayTakeFront: Bool = true) async throws {
+        @discardableResult
+        func perform(_ command: HandCommand, mayTakeFront: Bool = true) async throws -> HandsEffect {
             let aim = try await reader.aim(command, on: [FakeMac.screen])
-            _ = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate)
+            return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate)
         }
     }
 
     private func assertFails<Failure: Error & Equatable>(
-        with expected: Failure, line: UInt = #line, _ work: () async throws -> Void
+        with expected: Failure, line: UInt = #line, _ work: () async throws -> HandsEffect
     ) async {
         do {
-            try await work()
+            _ = try await work()
             XCTFail("it was done", line: line)
         } catch { XCTAssertEqual(error as? Failure, expected, "\(error)", line: line) }
     }
@@ -101,6 +102,22 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertEqual(done.all, ["new in Mail"])
         XCTAssertEqual([mac.frontName ?? "", "\(mac.apps["Mail"]?.window ?? 0)"], ["Mail", "\(other.id)"])
         XCTAssertEqual(mac.order.first, other.id)
+    }
+
+    /// Their window has the keys again afterwards, and its app names that one: nobody else could tell what has come up.
+    func testAWindowThatComesUpInTheAppThatTheyUseIsTold() async throws {
+        let other = mac.openWindow("Re: Rent", in: "Mail")
+        mac.lock.withLock { mac.apps["Mail"]?.shortcuts[new] = { $0.openWindow("New Message", in: "Mail") } }
+        let bench = try await bench(), pid = try XCTUnwrap(mac.apps["Mail"]?.pid)
+        mac.personClicks(other)
+        mac.personRests()
+        let effect = try await bench.perform(.key(new))
+        let message = try XCTUnwrap(mac.apps["Mail"]?.windows.last)
+        XCTAssertEqual(mac.item(MacNode(mac: mac, id: message))?.title, "New Message")
+        XCTAssertEqual(effect, .opened(pid, window: message))
+        XCTAssertEqual(mac.apps["Mail"]?.window, other.id)
+        let nothing = try await bench.perform(.key(KeyChord(.character("a"), .command)))
+        XCTAssertEqual(nothing, .done)
     }
 
     /// A step that opens another app: whoever follows it decides who gets the front.
@@ -204,6 +221,24 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? HandsFailure, .interrupted) }
         XCTAssertEqual(mac.postedToScreen, posted, "and it does nothing more")
         XCTAssertEqual(mac.value(letter), "a")
+    }
+
+    /// The person uses another window of the very app that hangs.
+    func testAtTheLimitTheirKeysGoToTheirWindowOfTheSameApp() async throws {
+        let other = mac.openWindow("Re: Rent", in: "Mail"), reply = mac.add("AXTextArea", "Message", at: row(300), in: other), mac = mac
+        mac.putFocus(on: reply)
+        mac.change(subject) { $0.isDeaf = true }
+        let slow: InputRunner.Sleep = { time in if time == .milliseconds(4) { try await Task.sleep(for: .seconds(3)) } }
+        let bench = try await bench(sleep: slow)
+        mac.personClicks(other)
+        mac.personRests()
+        mac.onLoan = { mac in DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { mac.personTypes("a") } }
+        let running = Task { try await bench.perform(.type(text: "Rent for March", into: .element(ElementID(1)))) }
+        try await Task.sleep(for: .milliseconds(2_200))
+        XCTAssertEqual(mac.value(reply), "a")
+        XCTAssertFalse(mac.value(subject).contains("a"), mac.value(subject))
+        XCTAssertEqual(mac.apps["Mail"]?.window, other.id)
+        _ = await running.result
     }
 
     func testAFieldThatDoesNotTakeTheFocusIsTypedIntoWithALoan() async throws {

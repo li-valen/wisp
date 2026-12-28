@@ -227,7 +227,8 @@ final class StepRunner {
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
         let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command)
-        await noteBegun(before: command, isElsewhere: command.standsAlone ? !mayTakeFront : nil)
+        let isBehind = (aim.context.app?.sight ?? .inFront) != .inFront
+        await noteBegun(before: command, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: isBehind)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(command, in: aim.context)

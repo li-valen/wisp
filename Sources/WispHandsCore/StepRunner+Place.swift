@@ -6,14 +6,21 @@ extension StepRunner {
         let front: FrontApp?
         /// Whether that was another app than the one of the task, so that they get it back.
         let isElsewhere: Bool
+        /// The window that the app of the task named then, if that was another one than the task's: one that the person uses or has used.
+        let other: Int?
     }
 
     /// Call it right before a step.
-    /// - Parameter isElsewhere: Whether they have gone on with something else, if that is known. Otherwise the app in front says so.
-    func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil) async {
+    /// - Parameters:
+    ///   - isElsewhere: Whether they have gone on with something else, if that is known. Otherwise the app in front says so.
+    ///   - isBehind: Whether the window of the task is not in front. Only then its app can name another one.
+    func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil, isBehind: Bool = false) async {
         guard command.mayBringSomethingUp else { return }
-        let at = now(), front = await parts.listing.inFront()
-        begun = Begun(at: at, front: front, isElsewhere: isElsewhere ?? front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false)
+        let at = now(), front = await parts.listing.inFront(), named = isBehind ? await parts.listing.namedWindow() : nil
+        begun = Begun(
+            at: at, front: front, isElsewhere: isElsewhere ?? front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false,
+            other: named.flatMap { $0 == view?.windowNumber ? nil : $0 }
+        )
     }
 
     /// What was opened is where the task works from now on. Hands that do not say which process that is have it in front.
@@ -22,7 +29,10 @@ extension StepRunner {
         switch effect {
         case .done where command.standsAlone: await work(in: await parts.listing.inFront()?.withoutWindow)
         case .done: break
-        case let .opened(app): await work(in: FrontApp(name: "", bundleID: "", pid: app))
+        case let .opened(app, window):
+            await work(in: FrontApp(name: "", bundleID: "", pid: app, windowNumber: window))
+            // It lies behind their own window of that app, and that is the one the app names by now.
+            if window != nil { begun = nil }
         case let .notInSight(app):
             needsLook = true
             await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0) })
@@ -38,7 +48,7 @@ extension StepRunner {
 
     /// Looks what the last step that may bring something up has brought up. Another app comes from the step, unless the person could have
     /// changed apps themselves: typing and moving the mouse cannot do that. Another window of the same app does as well, unless they were in
-    /// that app since and touched something.
+    /// that app since and touched something, or the app has named it all the time.
     /// - Parameter isWait: Whether it took long until now. Then nobody knows who has brought up another app, and Claude looks first.
     func follow(isWait: Bool = false) async {
         guard let begun, let view else { return }
@@ -50,13 +60,18 @@ extension StepRunner {
         if hasChanged, isElsewhere, !isOurs || isWait { needsLook = true }
         if let front, isOurs, isElsewhere {
             await parts.listing.work(in: front.withoutWindow)
-        } else if isOurs || parts.person.sinceInput() >= age {
-            await parts.listing.work(in: view.withoutWindow)
-        } else if await !parts.listing.hasVisited(since: begun.at) {
+        } else if await mayBeNew(begun, isOurs: isOurs, age: age) {
             await parts.listing.work(in: view.withoutWindow)
         }
         if isOurs { await giveBack(begun, now: front) }
         self.view = await parts.listing.workplace() ?? view
+    }
+
+    /// Whether the window that the app of the task names now can come from the step.
+    private func mayBeNew(_ begun: Begun, isOurs: Bool, age: Duration) async -> Bool {
+        if let other = begun.other, await parts.listing.namedWindow() == other { return false }
+        if isOurs || parts.person.sinceInput() >= age { return true }
+        return await !parts.listing.hasVisited(since: begun.at)
     }
 
     /// Whether the task works in another window or app by now than it did.
@@ -70,6 +85,6 @@ extension StepRunner {
     /// the moment in which the app of the task was in front would count as a visit of theirs.
     private func giveBack(_ begun: Begun, now front: FrontApp?) async {
         if begun.isElsewhere, let theirs = begun.front { await parts.hands.giveFront(to: theirs) }
-        self.begun = Begun(at: now(), front: begun.isElsewhere ? begun.front : front, isElsewhere: begun.isElsewhere)
+        self.begun = Begun(at: now(), front: begun.isElsewhere ? begun.front : front, isElsewhere: begun.isElsewhere, other: begun.other)
     }
 }

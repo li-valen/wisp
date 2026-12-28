@@ -44,7 +44,8 @@ final class KeyHold: @unchecked Sendable {  // everything mutable is guarded by 
     /// Nil while typing is protected, and when macOS allows no tap.
     /// - Parameters:
     ///   - app: Theirs, which gets the keys afterwards.
-    ///   - onLimit: Called if it had to end by itself.
+    ///   - onLimit: Called if it had to end by itself, when nothing is held any more and before the keys go out: they may be for another window
+    ///     of the very app that was borrowed. Has to return soon.
     static func begin(for app: pid_t?, _ mac: Mac, onLimit: @escaping @Sendable () -> Void = {}) -> KeyHold? {
         guard !mac.isProtected() else { return nil }
         let hold = KeyHold(for: app, mac, onLimit: onLimit)
@@ -64,6 +65,8 @@ final class KeyHold: @unchecked Sendable {  // everything mutable is guarded by 
     /// Whether they have pressed or clicked anything since it began.
     var hasCaught: Bool { lock.withLock { caught } }
     var isOver: Bool { lock.withLock { over } }
+    /// Until the limit.
+    var left: Duration { isOver ? .zero : mac.now().duration(to: end) }
 
     /// The keys go out in order. The clicks do not: the pointer was not where the person thought.
     func finish() { finish(isLimit: false) }
@@ -77,8 +80,8 @@ final class KeyHold: @unchecked Sendable {  // everything mutable is guarded by 
         }
         guard let left else { return }
         left.close?()
-        if let app { left.keys.forEach { mac.deliver($0, app) } }
         if isLimit { onLimit() }
+        if let app { left.keys.forEach { mac.deliver($0, app) } }
     }
 
     private func keeps(_ type: CGEventType, _ event: CGEvent) -> Bool {

@@ -11,7 +11,10 @@ extension MacDesktop {
         guard let place = task.place, let front = Self.frontProcess()?.processIdentifier else { return Arrangement(app: nil) {} }
         let theirs = front == place.pid ? try Self.root(of: front).handle(kAXFocusedWindowAttribute) : nil
         let covers = place.number.map { WindowOrder.covers(of: $0, in: WindowOrder.windows(), without: getpid()) } ?? []
-        return Arrangement(app: front) { Self.putBack(theirs, under: covers.prefix(Self.mostCovers).map { $0 }) }
+        let window = try theirs.map(Self.base).flatMap { WindowCalls.number(of: $0.element) }
+        return Arrangement(app: front, window: window, returnKeys: { theirs?.takeKeys() }) {
+            Self.putBack(theirs, under: covers.prefix(Self.mostCovers).map { $0 })
+        }
     }
 
     /// Without the covers the window of the task would now lie over the PDF beside their text. A window that is raised comes right behind those of
@@ -27,9 +30,7 @@ extension MacDesktop {
                 windows[cover.app] = windows[cover.app] ?? []  // it does not answer, and is not asked again
             }
         }
-        do { try theirs?.set(kAXMainAttribute, to: kCFBooleanTrue) } catch {
-            // They have closed it.
-        }
+        theirs?.takeKeys()
     }
 
     public func comeForward() throws {
@@ -42,6 +43,13 @@ extension MacDesktop {
     }
 }
 
-private extension AXHandle {
+extension AXHandle {
     func raise() throws { try Self.check(AXUIElementPerformAction(element, kAXRaiseAction as CFString)) }
+
+    /// Of a window: its app gives it the keys.
+    func takeKeys() {
+        do { try set(kAXMainAttribute, to: kCFBooleanTrue) } catch {
+            // The person has closed it.
+        }
+    }
 }

@@ -160,6 +160,11 @@ extension FakeMac: AccessDesktop {
         lock.withLock { front.flatMap { apps[$0] }.map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid) } }
     }
 
+    func namedWindow() -> Int? {
+        asks()
+        return lock.withLock { place.flatMap { apps[$0.app.name]?.window } }
+    }
+
     func lastVisit() -> ContinuousClock.Instant? {
         lock.withLock { place.flatMap { $0.app.name == front ? .now : touches.left[$0.app.name] } }
     }

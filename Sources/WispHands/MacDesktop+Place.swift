@@ -186,6 +186,11 @@ extension MacDesktop {
 
     public func personsApp() -> FrontApp? { Self.frontProcess().map(Self.named) }
 
+    public func namedWindow() throws -> Int? {
+        guard let place = task.place, !place.hasQuit else { return nil }
+        return try Self.root(of: place.pid).handle(kAXFocusedWindowAttribute).flatMap { WindowCalls.number(of: try Self.base(of: $0).element) }
+    }
+
     public func lastVisit() -> ContinuousClock.Instant? {
         guard let place = task.place else { return nil }
         return Self.frontProcess()?.processIdentifier == place.pid ? .now : task.left

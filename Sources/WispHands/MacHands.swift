@@ -57,8 +57,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             case let .focus(name): return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
-                try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
-                return .done
+                return try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
             }
         } catch {
             try gate.check()  // after a stop that is the reason, whatever went wrong because of it
@@ -83,21 +82,27 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     // MARK: - Where the window is
 
-    private func reach(_ command: HandCommand, _ step: Step) async throws {
+    private func reach(_ command: HandCommand, _ step: Step) async throws -> HandsEffect {
         let sight = try await probe.answer(probe.desktop.sight)
         if sight == .closed { throw HandsFailure.gone }
         // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there.
         if sight == .inFront {
             let isFree = command.usesKeys ? try await probe.isKeyboardFree() : true
-            if isFree { return try await loan.inPlace(step.gate, returnsPointer: !command.isLongMove) { try await pausing($0).carryOut(command, step) } }
+            if isFree {
+                try await loan.inPlace(step.gate, returnsPointer: !command.isLongMove) { try await pausing($0).carryOut(command, step) }
+                return .done
+            }
         }
         do {
             try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, node: { try await node($0) }).carryOut(command)
+            return .done
         } catch is NeedsHands {
             // Bringing it up would move the person's whole screen to another desktop.
             if [.elsewhere, .hidden].contains(sight) { throw HandsFailure.onlyInFront }
             guard sight == .behind, step.mayTakeFront, try await !probe.answer(probe.desktop.isKeyboardTaken) else { throw NeedsHands() }
-            try await loan.run(step.gate) { try await pausing($0).carryOut(command, step) }
+            let window = try await loan.run(step.gate) { try await pausing($0).carryOut(command, step) }
+            guard let window, let app = try await probe.answer(probe.desktop.eventTarget) else { return .done }
+            return .opened(app.pid, window: window)
         }
     }
 

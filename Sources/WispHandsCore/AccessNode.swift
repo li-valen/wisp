@@ -59,6 +59,8 @@ public protocol AccessDesktop: Sendable {
     func isInWorkplace(_ node: Node) throws -> Bool
     /// The app that the person has in front, by name, bundle id and process. Asks that app for nothing.
     func personsApp() throws -> FrontApp?
+    /// The number of the window that the app of the task names as the one with its keys, whichever that is. Nil when it names none.
+    func namedWindow() throws -> Int?
     /// When the person was in the app of the task last. Now, if they are.
     func lastVisit() -> ContinuousClock.Instant?
 
@@ -115,6 +117,7 @@ extension AccessDesktop {
     public func sight() throws -> Sight { .inFront }
     public func isInWorkplace(_ node: Node) throws -> Bool { true }
     public func personsApp() throws -> FrontApp? { try frontApp() }
+    public func namedWindow() throws -> Int? { nil }
     public func lastVisit() -> ContinuousClock.Instant? { nil }
     public func eventTarget() throws -> ProcessTarget? { nil }
     public var pagesTakeClicks: Bool { false }
@@ -139,10 +142,16 @@ extension AccessDesktop {
 public struct Arrangement: Sendable {
     /// The person's app.
     public let app: Int32?
+    /// The number of their window, if they use another one of the app that the task works in.
+    public let window: Int?
+    /// Gives the keys back to that window. One short call, for when there is no time for more.
+    public let returnKeys: @Sendable () -> Void
     /// Puts their windows back over the one of the task, in their old order. Their app has to be in front again.
     public let putBack: @Sendable () -> Void
 
-    public init(app: Int32?, putBack: @escaping @Sendable () -> Void) { (self.app, self.putBack) = (app, putBack) }
+    public init(app: Int32?, window: Int? = nil, returnKeys: @escaping @Sendable () -> Void = {}, putBack: @escaping @Sendable () -> Void) {
+        (self.app, self.window, self.returnKeys, self.putBack) = (app, window, returnKeys, putBack)
+    }
 }
 
 /// The windows at one moment, as far as a click has to know them: which process gets it.

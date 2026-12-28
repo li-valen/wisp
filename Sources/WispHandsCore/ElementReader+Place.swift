@@ -71,6 +71,10 @@ extension ElementReader {
         do { return try desktop.sight() == .inFront && !desktop.isKeyboardTaken() } catch { return true }
     }
 
+    public func namedWindow() async -> Int? {
+        do { return try desktop.namedWindow() } catch { return nil }  // it does not answer, and then nothing is known
+    }
+
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool {
         desktop.lastVisit().map { $0 >= moment } ?? false
     }
