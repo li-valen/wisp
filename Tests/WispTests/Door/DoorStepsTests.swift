@@ -178,10 +178,13 @@ final class DoorStepsTests: DoorAppCase {
 
     func testThePersonStopsTheStepsAsTheyStopATask() async throws {
         let hands = NotedHands()
-        hands.slows = { _ in .seconds(20) }
+        hands.slows = { if case .key = $0 { .seconds(20) } else { .zero } }
         let app = try openApp(hands)
+        saysYes = true
+        answer(Self.answerToSend)
+        try await ask(app, "Send it")
         let running = begin(.steps(["key cmd+n", "key cmd+s"]))
-        try await eventually("it acts") { !hands.performed.isEmpty }
+        try await eventually("it acts") { hands.performed.count == 2 }
         XCTAssertTrue(app.isActing, "The panel says so, with Stop beside it")
         hands.watcher.onStop?(.escape)
         let end = await running.value
@@ -189,12 +192,13 @@ final class DoorStepsTests: DoorAppCase {
         XCTAssertEqual(app.notice, "Stopped.")
 
         let next = begin(.steps(["key cmd+n", "key cmd+s"]))
-        try await eventually("it acts again") { hands.performed.count == 2 }
+        try await eventually("it acts again") { hands.performed.count == 3 }
         app.beginListening()
         XCTAssertFalse(app.isActing, "At the press, and not only once it is a question")
         let cut = await next.value
         XCTAssertTrue(cut.text.hasPrefix("The person stopped it."), cut.text)
         app.abandonListening()
+        XCTAssertEqual(app.notice, "Stopped.", "What was sent before has nothing to do with it")
         await app.shutdown()
     }
 
