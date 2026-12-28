@@ -206,6 +206,19 @@ final class OwnWindowTests: XCTestCase {
         XCTAssertEqual(browser.named, 10)
     }
 
+    /// The browser hangs in the middle of it.
+    func testAtTheLimitTheirWindowComesBackBeforeTheirKeys() async throws {
+        browser.onSleep = { [weak self] browser in
+            guard browser.hold.order.last == "window 12" else { return }
+            do { try self?.type(4) } catch { XCTFail("\(error)") }
+            browser.note("typed")
+            browser.hold.advance(by: .seconds(2))
+        }
+        await assertFails(HandsFailure.interrupted)
+        XCTAssertEqual(Array(browser.hold.order.drop { $0 != "typed" }.prefix(4)), ["typed", "let go", "back to 10", "down 4 to 7"])
+        XCTAssertFalse(browser.hold.order.contains("page"))
+    }
+
     /// Wisp's main thread was busy between finding the window and sending the page.
     func testAPageIsNotSentWhenTheTimeForItIsOver() async throws {
         browser.onView = { $0.hold.advance(by: .milliseconds(1_000)) }

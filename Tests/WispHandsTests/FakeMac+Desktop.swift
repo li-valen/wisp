@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispHandsCore
 @testable import WispHands
 
@@ -237,6 +238,7 @@ struct MacNode: AccessNode {
     private func item() throws -> FakeMac.Item {
         mac.asks()
         guard let item = mac.item(self) else { throw AccessError.gone }
+        if item.role == "AXMenuItem", mac.quirks.itemTime > 0 { Thread.sleep(forTimeInterval: mac.quirks.itemTime) }
         return item
     }
 

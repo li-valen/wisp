@@ -61,7 +61,10 @@ struct OwnWindow: Sendable {
                 if item.bringsItsOwnWindow { return try await openAlone(item, in: app, gate, hold) }
                 return try await openInANewWindow(item, beside: theirs, in: app, gate, hold)
             }
-        } catch is LoanMac.NothingHeld { throw HandsFailure.theirWindow }
+        } catch is LoanMac.NothingHeld { throw HandsFailure.theirWindow } catch is LoanMac.TimeIsUp {
+            try gate.check()  // after a stop that is the reason
+            throw HandsFailure.interrupted
+        }
     }
 
     private func openInANewWindow(

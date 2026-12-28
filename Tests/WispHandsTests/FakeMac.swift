@@ -115,6 +115,8 @@ final class FakeMac: @unchecked Sendable {
     /// How often an app was asked for something through accessibility.
     var trips = 0
 
+    var quirks = Quirks()
+
     /// How long an app takes to open.
     let launchTime: Duration
 

@@ -5,6 +5,10 @@ import WispHandsCore
 
 /// What goes wrong now and then on a real Mac.
 extension FakeMac {
+    struct Quirks {
+        /// How long each item of a menu takes to answer, in seconds.
+        var itemTime = 0.0
+    }
 
     /// With three fingers, to an app in full screen. That is neither a key nor a click, and macOS only tells that the desktop has changed.
     func personSwipes(to app: String) {

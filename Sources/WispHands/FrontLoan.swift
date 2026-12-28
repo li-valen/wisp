@@ -44,18 +44,22 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         try gate.check()
         guard mac.canLend else { throw NeedsHands() }
         let before = try await probe.answer(probe.desktop.arrangement)
-        let (pointer, posted) = (mac.pointer(), gate.toScreen)
+        let (pointer, posted, own) = (mac.pointer(), gate.toScreen, ownApp())
         let back = Once { await giveBack(before, pointer, gate, since: posted.count) }
         guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
         do {
-            return try await mac.holdingKeys(of: theirs, gate, back, first: before.returnKeys) { hold in
+            return try await mac.holdingKeys(of: theirs, gate, back, first: { returnKeys(before, own) }) { hold in
                 try await carryOut(work, holding: hold)
                 guard before.window != nil else { return nil }
                 await untilTakenIn(gate, since: posted.count)
                 return broughtUp(besides: before)
             }
+        } catch is LoanMac.NothingHeld {
+            throw HandsFailure.onlyInFront
+        } catch is LoanMac.TimeIsUp {
+            try gate.check()  // after a stop that is the reason
+            throw HandsFailure.interrupted
         } catch {
-            if error is LoanMac.NothingHeld { throw HandsFailure.onlyInFront }
             throw Self.hasDoneNothing(error, gate, since: posted) ? NeedsHands() : error
         }
     }
@@ -96,6 +100,14 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         // Not if another app has come up: that is for whoever follows the step.
         if let app = before.app, let own = ownApp(), fronts.front() == own { await fronts.give(to: app) }
         before.putBack()
+    }
+
+    /// The time has run out, and the keys that were held go out next: with one short call, because the app of the task may hang.
+    private func returnKeys(_ before: Arrangement, _ own: Int32?) {
+        guard before.window == nil, let app = before.app, app != own else { return before.returnKeys() }
+        do { try fronts.push(app) } catch {
+            // Whoever gives everything back tries again.
+        }
     }
 
     /// The app has to have got the last event, or a shortcut would find it no longer active and do nothing.

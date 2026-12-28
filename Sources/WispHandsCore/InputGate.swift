@@ -57,13 +57,16 @@ public final class InputGate: @unchecked Sendable {
     public var toScreen: Posted { lock.withLock { posted } }
 
     /// The front is borrowed for as long as this says yes. After that nothing more goes to the screen, because it would land in the person's own
-    /// app, until this is called with nil. What is held down can still be let go of.
+    /// app, and nothing is pressed, because an app that is not active answers "ok" and may do nothing. Until this is called with nil. What is held
+    /// down can still be let go of.
     public func lend(while isLent: (@Sendable () -> Bool)?) { lock.withLock { self.isLent = isLent } }
 
     /// Call it before anything that acts without posting events, such as opening an app or pressing through accessibility. Never holds the lock
     /// while that acts: an app may take long to answer, and `stop` has to return at once.
     public func check() throws {
-        if let reason = stopReason { throw HandsStopped(reason: reason) }
+        let (reason, isLent) = lock.withLock { (reason, isLent) }
+        if let reason { throw HandsStopped(reason: reason) }
+        if isLent?() == false { throw HandsFailure.interrupted }
     }
 
     /// Something was pressed through accessibility.

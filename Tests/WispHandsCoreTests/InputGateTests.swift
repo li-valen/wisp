@@ -130,6 +130,18 @@ final class InputGateTests: XCTestCase {
         XCTAssertEqual(gate.toScreen.count, 3)
         XCTAssertLessThan(try XCTUnwrap(gate.toScreen.last).duration(to: .now), .seconds(5))
     }
+
+    /// A press through accessibility is no event. In an app that is not in front any more it may answer "ok" and do nothing.
+    func testNothingIsPressedOnceTheFrontIsGivenBack() throws {
+        let gate = InputGate(poster: RecordingPoster())
+        gate.lend { false }
+        XCTAssertThrowsError(try gate.check()) { XCTAssertEqual($0 as? HandsFailure, .interrupted) }
+        gate.lend(while: nil)
+        XCTAssertNoThrow(try gate.check())
+        gate.lend { false }
+        try gate.stop(.escape)
+        XCTAssertThrowsError(try gate.check()) { XCTAssertEqual($0 as? HandsStopped, HandsStopped(reason: .escape), "a stop comes first") }
+    }
 }
 
 private final class Flag: @unchecked Sendable {

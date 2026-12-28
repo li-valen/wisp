@@ -1,0 +1,49 @@
+import CoreGraphics
+import WispHandsCore
+import XCTest
+@testable import WispHands
+
+/// Whole tasks with a step that has to borrow the front, while something is not as it should be. The task works in Mail, and the person is in Pages.
+@MainActor
+final class LoanTroubleTests: XCTestCase {
+    private let area = CGRect(x: 100, y: 300, width: 800, height: 300)
+    private let new = KeyChord(.character("n"), .command)
+
+    private struct Desk {
+        let mac = FakeMac(), done = CallNotes()
+        let mail, note, letter: MacNode
+
+        init(_ area: CGRect, _ new: KeyChord) {
+            mail = mac.addApp("Mail", "com.apple.mail", window: "Inbox", shortcuts: [new: { [done] _ in done.all.append("new") }])
+            note = mac.add("AXTextArea", "Note", at: area, in: mail)
+            letter = mac.add("AXTextArea", "Letter", at: area, in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter"))
+            [note, letter].forEach(mac.putFocus)
+        }
+    }
+
+    /// The person is in Pages with their hands at rest when the step comes.
+    private func run(_ step: String, on desk: Desk, limits: HandsLimits = .standard, _ happens: @escaping FakeMac.Action = { _ in }) async throws -> WholeTaskKit {
+        let mac = desk.mac
+        let kit = WholeTaskKit(mac, limits: limits, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("Hm.") }
+            mac.personGoes(to: "Pages")
+            mac.personRests()
+            happens(mac)
+            write("@do \(step)\n")
+        })
+        _ = try await kit.run("Do it")
+        return kit
+    }
+
+    /// Its menu takes longer to read than their keys may be held. In an app that is not active a menu item says "ok" and does nothing.
+    func testAMenuItemThatComesTooLateIsNotSaidToBeDone() async throws {
+        let desk = Desk(area, new), mac = desk.mac, chosen = CallNotes()
+        mac.addMenu("File", (0..<12).map { ("Item \($0)", nil) } + [("Export", nil)]) { chosen.all.append($0) }
+        let kit = try await run("menu \"File > Export\"", on: desk) { $0.quirks.itemTime = 0.15 }
+        XCTAssertEqual(chosen.all, [])
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 failed (it had to give the keyboard back"), kit.model.messages[1])
+        XCTAssertEqual(mac.loans.filter { $0 == "hold" }.count, 1, "trying again would take as long")
+        let end = try XCTUnwrap(mac.loans.firstIndex(of: "let go"))
+        XCTAssertEqual(Array(mac.loans[end...].prefix(2)), ["let go", "front Pages"])
+    }
+}

@@ -38,12 +38,14 @@ struct LoanMac: Sendable {
 
     /// macOS lets nobody hold them, so nothing was begun.
     struct NothingHeld: Error {}
+    /// The time was over before the work was. Doing it again would take as long.
+    struct TimeIsUp: Error {}
 
     /// Does the work while what the person types is held back, and lets go once `back` has put everything where it was. That happens however the
     /// work went, and also after a stop. Should the time run out while an app hangs, `back` begins at once, and they need not wait for it.
     /// - Parameters:
     ///   - app: Theirs, which gets the keys.
-    ///   - first: Gives the keys back to their window if the time has run out. It has to be short.
+    ///   - first: Gives their app or window the keys back if the time has run out, before those that were held go out. It has to be short.
     func holdingKeys<Value>(
         of app: pid_t, _ gate: InputGate, _ back: Once, first: @escaping @Sendable () -> Void, _ work: (KeyHold) async throws -> Value
     ) async throws -> Value {
@@ -55,10 +57,13 @@ struct LoanMac: Sendable {
         gate.lend { !hold.isOver }
         let result: Result<Value, any Error>
         do { result = .success(try await work(hold)) } catch { result = .failure(error) }
+        let isTooLate = hold.isOver
         // In a task of its own: whoever has stopped or cancelled the step gets everything back all the same.
         await back.isDone()
         hold.finish()
         gate.lend(while: nil)
+        // Somebody else was in front for the last part of it, where a press may have done nothing.
+        if isTooLate { throw TimeIsUp() }
         return try result.get()
     }
 }
