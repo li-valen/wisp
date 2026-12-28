@@ -6,11 +6,12 @@ struct MarkBrush {
     var texture: ScreenTexture?
 
     static let weight: CGFloat = 3.1
-    private static let thinWeight: CGFloat = 2.6
+    static let thinWeight: CGFloat = 2.6
     /// How much wider each layer under a line is, and how strong. Together they look like one soft glow.
-    private static let glow: [(extra: CGFloat, strength: Double)] = [(13, 0.045), (9, 0.06), (5.5, 0.085), (2.6, 0.13)]
+    static let glow: [(extra: CGFloat, strength: Double)] = [(13, 0.045), (9, 0.06), (5.5, 0.085), (2.6, 0.13)]
     private static let markerStrength = 0.3, areaStrength = 0.11
     static let labelRadius: CGFloat = 9
+    static let labelGlow: [(extra: CGFloat, strength: Double)] = [(4.5, 0.05), (3, 0.07), (1.5, 0.1)]
     static let labelTime: TimeInterval = 0.2
     /// The companion still hops from the end of its line to the place beside it. Its label comes when it is there.
     static let labelWait: TimeInterval = 0.14
@@ -135,7 +136,7 @@ struct MarkBrush {
             let frame = tag.frame.insetBy(dx: -extra, dy: -extra), corner = min(Self.labelRadius + extra, frame.height / 2)
             return CGPath(roundedRect: frame, cornerWidth: corner, cornerHeight: corner, transform: nil)
         }
-        let glow = tint == .plum ? [] : [(4.5, 0.05), (3, 0.07), (1.5, 0.1)].map { InkElement.Part.fill(pill($0.0), tint.ink.opacity($0.1)) }
+        let glow = tint == .plum ? [] : Self.labelGlow.map { InkElement.Part.fill(pill($0.0), tint.ink.opacity($0.1)) }
         return InkElement(
             key: .tag(tag.index), frame: tag.frame, settles: true, span: span, source: tag.ember,
             parts: glow + [.fill(pill(0), tint.ink), .text(text, at: origin, scale: 1, tint.words)]

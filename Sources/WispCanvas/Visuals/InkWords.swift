@@ -15,6 +15,8 @@ public struct InkWords: Sendable {
         case figure
         /// Numbers along an axis.
         case tick
+        /// On the label of a mark.
+        case pill
 
         var type: InkType {
             switch self {
@@ -22,6 +24,7 @@ public struct InkWords: Sendable {
             case .strong: return .loudName
             case .heading: return .heading
             case .figure: return .figure
+            case .pill: return .pill
             }
         }
 

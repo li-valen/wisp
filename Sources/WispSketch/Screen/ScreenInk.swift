@@ -2,41 +2,34 @@ import CoreGraphics
 import Foundation
 import WispCanvas
 
-/// The ink of one note: Wisp's coral with a plum edge and a cream rim, as in the other marks, so that it can be seen on everything.
+/// The ink of one note: the light line with its glow and the labels that all marks have, in a color that can be seen there. Whatever is another
+/// picture is on paper.
 struct ScreenInk {
     let plan: ScreenPlan
     let seed: String
+    var tint: (CGRect) -> MarkTint = { _ in .coral }
 
-    private enum Pen {
-        static let line: CGFloat = 3.6
-        static let fine: CGFloat = 1.8
-        static let edge: CGFloat = 2.4
-        static let rim: CGFloat = 5
-        static let corner: CGFloat = 12
-    }
+    private static let corner: CGFloat = 12
 
     private let theme = CanvasTheme.light
 
     func layers(_ image: CGImage?) -> [ScreenSheet.Layer] {
-        shape(image) + plan.tags.enumerated().flatMap { index, tag in self.tag(tag, "\(seed) tag \(index)") }.map(ScreenSheet.Layer.ink)
+        shape(image) + plan.tags.flatMap(tag).map(ScreenSheet.Layer.ink)
     }
 
     private func shape(_ image: CGImage?) -> [ScreenSheet.Layer] {
         let target = plan.target
         switch plan.shape {
         case .spotlight:
-            // The line of the pen, just outside of where the light ends, and a little paper around it for a dark window.
-            let route = Dimming.edge(of: target, wider: 2.6)
-            return [(4.6, theme.paper.opacity(0.75)), (2.2, theme.ink)].map { weight, color in
-                .ink(.pen(.loop(route, StageStroke.Grip(weight: weight, wobble: 0, entry: 0.8, exit: 0.7), seed: seed), color))
-            }
-        case let .bracket(route): return cased([route], Pen.line, isClosed: false)
-        case let .zoom(slip): return cone(slip) + cased([ring(target, 7)], Pen.fine) + print(image, slip)
-        case let .before(slip): return cased([ring(target, 9)], Pen.fine) + print(image, slip) + arrow(from: slip, to: target)
+            // Just outside of where the light ends, and dark is all that is around it.
+            return glowing([Dimming.edge(of: target, wider: 2.6)], MarkLook.thinWeight, .coral, wobble: 0)
+        case let .bracket(route): return glowing([route], MarkLook.weight, isClosed: false)
+        case let .zoom(slip): return cone(slip) + glowing([ring(target, 7)], MarkLook.thinWeight) + print(image, slip)
+        case let .before(slip): return glowing([ring(target, 9)], MarkLook.thinWeight) + print(image, slip) + arrow(from: slip, to: target)
         case let .split(x): return split(image, at: x)
         case let .after(slip, words):
-            let paper = self.slip(slip, corner: Pen.corner) + [.words(words, at: CGPoint(x: slip.minX + 14, y: slip.minY + 11), theme.ink)]
-            return cased([ring(target.insetBy(dx: -4, dy: -3), 8)], Pen.fine) + arrow(from: target, to: slip) + paper.map(ScreenSheet.Layer.ink)
+            let paper = self.slip(slip, corner: Self.corner) + [.words(words, at: CGPoint(x: slip.minX + 14, y: slip.minY + 11), theme.ink)]
+            return glowing([ring(target.insetBy(dx: -4, dy: -3), 8)], MarkLook.thinWeight) + arrow(from: target, to: slip) + paper.map(ScreenSheet.Layer.ink)
         }
     }
 
@@ -47,13 +40,13 @@ struct ScreenInk {
         return spots.map { CGPoint(x: $0.x, y: $0.y) }
     }
 
-    /// All rims first and all cores last, so that lines that meet become one.
-    private func cased(_ routes: [[CGPoint]], _ weight: CGFloat, isClosed: Bool = true) -> [ScreenSheet.Layer] {
-        let (core, edge, rim) = (weight, weight + Pen.edge, weight + Pen.edge + Pen.rim * 0.6)
-        return [(rim, theme.paper.opacity(0.92)), (edge, theme.ink), (core, theme.accent)].flatMap { weight, color in
+    /// All glow first and all lines last, so that lines that meet become one.
+    private func glowing(_ routes: [[CGPoint]], _ weight: CGFloat, _ tint: MarkTint? = nil, isClosed: Bool = true, wobble: CGFloat = 0.7) -> [ScreenSheet.Layer] {
+        let tint = tint ?? self.tint(routes.map { CGPath.ring($0).boundingBoxOfPath }.reduce(.null) { $0.union($1) })
+        return MarkLook.layers(tint).flatMap { extra, strength in
             routes.map { route -> ScreenSheet.Layer in
-                let grip = StageStroke.Grip(weight: weight, wobble: 0.9, entry: 0.8, exit: 0.8, taper: 14)
-                return .ink(.pen(isClosed ? .loop(route, grip, seed: seed) : .line(route, grip, seed: seed), color))
+                let grip = StageStroke.Grip(weight: weight + extra, wobble: wobble, entry: 0.6, exit: 0.5, taper: 14)
+                return .ink(.pen(isClosed ? .loop(route, grip, seed: seed) : .line(route, grip, seed: seed), tint.ink.opacity(strength)))
             }
         }
     }
@@ -71,9 +64,9 @@ struct ScreenInk {
 
     /// A picture on a slip, like a print with a border.
     private func print(_ image: CGImage?, _ frame: CGRect) -> [ScreenSheet.Layer] {
-        let picture = image.map { [ScreenSheet.Layer.picture($0, frame, corner: Pen.corner - 3)] } ?? []
-        let line = InkMark.pen(.loop(ring(frame, Pen.corner - 3), StageStroke.Grip(weight: 1, wobble: 0.5), seed: seed + " print"), theme.ink)
-        return slip(frame.insetBy(dx: -5, dy: -5), corner: Pen.corner).map(ScreenSheet.Layer.ink) + picture + [.ink(line)]
+        let picture = image.map { [ScreenSheet.Layer.picture($0, frame, corner: Self.corner - 3)] } ?? []
+        let line = InkMark.pen(.loop(ring(frame, Self.corner - 3), StageStroke.Grip(weight: 1, wobble: 0.5), seed: seed + " print"), theme.ink)
+        return slip(frame.insetBy(dx: -5, dy: -5), corner: Self.corner).map(ScreenSheet.Layer.ink) + picture + [.ink(line)]
     }
 
     /// The light that widens from the small area to the large one, between the two sides that face each other.
@@ -104,7 +97,7 @@ struct ScreenInk {
         let left = image.flatMap { $0.cropping(to: CGRect(x: 0, y: 0, width: CGFloat($0.width) * part, height: CGFloat($0.height))) }
         let frame = CGRect(x: target.minX, y: target.minY, width: x - target.minX, height: target.height)
         return (left.map { [.picture($0, frame, corner: 0)] } ?? [])
-            + cased([[CGPoint(x: x, y: target.minY), CGPoint(x: x, y: target.maxY)]], Pen.line, isClosed: false)
+            + glowing([[CGPoint(x: x, y: target.minY), CGPoint(x: x, y: target.maxY)]], MarkLook.weight, isClosed: false)
     }
 
     private func arrow(from: CGRect, to: CGRect) -> [ScreenSheet.Layer] {
@@ -113,12 +106,15 @@ struct ScreenInk {
         let head = StageStroke.head(at: tip, from: route[route.count - 6], length: 13).map(\.course).compactMap { course in
             course.last.map { [tip, $0] }
         }
-        return cased([route] + head, 2.8, isClosed: false)
+        return glowing([route] + head, 2.8, isClosed: false)
     }
 
-    private func tag(_ tag: ScreenPlan.Tag, _ seed: String) -> [InkMark] {
-        ScreenInk(plan: plan, seed: seed).slip(tag.frame, corner: 9, weight: 1.6)
-            + [.words(tag.words, at: CGPoint(x: tag.frame.minX + ScreenPlan.pad.width, y: tag.frame.minY + ScreenPlan.pad.height), theme.ink)]
+    private func tag(_ tag: ScreenPlan.Tag) -> [InkMark] {
+        let tint = tint(tag.frame)
+        return MarkLook.labelLayers(tint).map { extra, strength in
+            let frame = tag.frame.insetBy(dx: -extra, dy: -extra), corner = min(MarkLook.labelRadius + extra, frame.height / 2)
+            return .fill(CGPath(roundedRect: frame, cornerWidth: corner, cornerHeight: corner, transform: nil), tint.ink.opacity(strength))
+        } + [.words(tag.words, at: CGPoint(x: tag.frame.minX + ScreenPlan.pad.width, y: tag.frame.minY + ScreenPlan.pad.height), tint.words)]
     }
 
     // MARK: - Lines between frames

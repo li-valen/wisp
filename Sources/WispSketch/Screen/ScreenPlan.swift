@@ -148,7 +148,7 @@ struct ScreenPlan: Sendable {
 
     private static func words(_ text: String) -> (InkWords, CGSize)? {
         guard !text.isEmpty else { return nil }
-        let words = InkWords(text, .strong, width: 230, isCentered: true)
+        let words = InkWords(text, .pill, width: 230, isCentered: true)
         return (words, CGSize(width: words.size.width + pad.width * 2, height: words.size.height + pad.height * 2))
     }
 

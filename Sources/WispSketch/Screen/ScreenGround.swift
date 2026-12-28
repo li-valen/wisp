@@ -1,4 +1,5 @@
 import CoreGraphics
+import WispCanvas
 
 /// One screen that notes are drawn on, in points with the origin at the top left.
 public struct ScreenGround: Sendable {
@@ -9,20 +10,25 @@ public struct ScreenGround: Sendable {
     public let taken: [CGRect]
     /// How much there is to read in a place. A letter has about ten.
     public let busy: @Sendable (CGRect) -> CGFloat
+    /// The color in which a line and a label can be seen there.
+    public let tint: @Sendable (CGRect) -> MarkTint
 
     /// Notes stay this far from the edge of the screen.
     private static let margin: CGFloat = 12
     static let busyCost: CGFloat = 0.25
     private static let takenCost: CGFloat = 4
 
-    public init(size: CGSize, screenshot: CGSize? = nil, taken: [CGRect] = [], busy: @escaping @Sendable (CGRect) -> CGFloat = { _ in 0 }) {
-        (self.size, self.screenshot, self.taken, self.busy) = (size, screenshot ?? size, taken, busy)
+    public init(
+        size: CGSize, screenshot: CGSize? = nil, taken: [CGRect] = [], busy: @escaping @Sendable (CGRect) -> CGFloat = { _ in 0 },
+        tint: @escaping @Sendable (CGRect) -> MarkTint = { _ in .coral }
+    ) {
+        (self.size, self.screenshot, self.taken, self.busy, self.tint) = (size, screenshot ?? size, taken, busy, tint)
     }
 
     var bounds: CGRect { CGRect(origin: .zero, size: size) }
     var room: CGRect { bounds.insetBy(dx: Self.margin, dy: Self.margin) }
 
-    func taking(_ more: [CGRect]) -> ScreenGround { ScreenGround(size: size, screenshot: screenshot, taken: taken + more, busy: busy) }
+    func taking(_ more: [CGRect]) -> ScreenGround { ScreenGround(size: size, screenshot: screenshot, taken: taken + more, busy: busy, tint: tint) }
 
     /// An area of the picture on the screen. Nil when nothing of it is there.
     func points(_ area: CGRect) -> CGRect? {

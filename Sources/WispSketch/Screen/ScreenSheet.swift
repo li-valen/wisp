@@ -33,7 +33,7 @@ public struct ScreenSheet: Sendable {
                 unseen.append(note)
                 continue
             }
-            layers += ScreenInk(plan: plan, seed: "note \(plans.count)").layers(image)
+            layers += ScreenInk(plan: plan, seed: "note \(plans.count)", tint: ground.tint).layers(image)
             plans.append(plan)
         }
         (self.plans, self.layers, self.unseen) = (plans, layers, unseen)

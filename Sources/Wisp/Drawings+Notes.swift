@@ -51,7 +51,8 @@ extension Drawings {
     private nonisolated static func sheet(for note: ScreenNote, clearOf taken: [CGRect], on screen: DrawnScreen, _ picture: CapturedScreen?) async -> ScreenSheet {
         let size = screen.displayFrame.size
         let ground = ScreenGround(
-            size: size, screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), taken: taken, busy: { screen.texture?.reading(in: $0) ?? 0 }
+            size: size, screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), taken: taken, busy: { screen.texture?.reading(in: $0) ?? 0 },
+            tint: { screen.texture?.tint(in: $0) ?? .coral }
         )
         guard let picture, let area = ScreenSheet.enlarged(by: note, on: ground) else { return ScreenSheet([note], on: ground, screen: screen.id) }
         let image = await part(area, of: picture, size)
