@@ -218,7 +218,6 @@ final class AnswerFilm {
         (model.isMotionReduced, model.isPointing, model.pose) = (true, companion.isAtWork, .init(rotation: companion.rotation + sway.turn))
         let hasEnded = arrived == lines.count && drawings.answer.queue.isEmpty && drawings.now() >= drawings.answer.queue.freeAt
         model.phase = task == nil ? time < length ? .speaking : .idle : hasEnded ? .idle : .thinking
-        model.isDrawing = companion.isDrawing
         if let task, !companion.isDrawing, !hasEnded {
             let slip = WrittenVoice.Slip(text: task, isQuestion: true, isTask: true), home = CompanionMotion.home(beside: drawings.pointer(), in: display.frame)
             var ground = WrittenGround()

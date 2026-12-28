@@ -90,10 +90,8 @@ final class CompanionModel: ObservableObject {
     /// Whether the microphone is on yet. Only matters while listening.
     @Published var isMicrophoneReady = false
     @Published var pose = Pose(rotation: 0)
-    /// Whether it sits beside a thing and points at it.
+    /// Whether it sits beside a thing and points at it, draws, or is on its way to that.
     @Published var isPointing = false
-    /// Whether it is a pen, from when it sets out to a mark until it rests beside that.
-    @Published var isDrawing = false
     @Published var spot: Spot?
     @Published var bubble: Bubble?
     /// What is written beside it, see WrittenVoice.swift.
@@ -125,7 +123,6 @@ struct CompanionView: View {
         .animation(.easeOut(duration: 0.18), value: model.phase)
         .animation(.easeOut(duration: 0.18), value: model.isAsking)
         .animation(.easeOut(duration: 0.18), value: model.isPointing)
-        .animation(.easeOut(duration: 0.18), value: model.isDrawing)
         .animation(.easeOut(duration: 0.18), value: model.spot)
         .frame(width: CompanionMetrics.stageSize.width, height: CompanionMetrics.stageSize.height)
         .overlay { bubble }
@@ -148,8 +145,8 @@ struct CompanionView: View {
             ListeningRing(isReady: model.isMicrophoneReady, level: model.level, isMotionReduced: model.isMotionReduced)
                 .transition(.opacity)
         case .thinking:
-            // Claude still writes for somebody else, and the companion draws for the person.
-            if !model.isDrawing, !model.isAsking { ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity) }
+            // As below, and it may be drawing while Claude still writes for somebody else.
+            if !model.isPointing, !model.isAsking { ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity) }
         case .speaking:
             // Beside a control the strokes would run over the letters of its name, and its label says enough.
             if !model.isPointing {

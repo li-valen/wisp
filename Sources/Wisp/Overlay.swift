@@ -132,8 +132,8 @@ final class Overlay {
     /// Brings the companion back to the pointer and clears its label. A message that is still being read comes along. Does nothing more when it is already there.
     func returnHome() {
         homeward?.cancel()
-        let isRead = note?.stays == false && noteTimeout != nil
-        if !isRead { clearBubble() }
+        let isBeingRead = note?.stays == false && noteTimeout != nil
+        if !isBeingRead { clearBubble() }
         motion = motion.headingHome()
         // Wisp still waits for them.
         if isShown, let left = note?.afterReading { setBubble(left) }
@@ -334,7 +334,6 @@ final class Overlay {
         let pose = CompanionModel.Pose(rotation: motion.rotation + sway.turn)
         if model.pose != pose { model.pose = pose }
         if model.isPointing != motion.isAtWork { model.isPointing = motion.isAtWork }
-        if model.isDrawing != motion.isDrawing { model.isDrawing = motion.isDrawing }
         if model.spot != spot { model.spot = spot }
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
             model.bubble = bubble.moved(to: placement)

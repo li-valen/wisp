@@ -72,8 +72,10 @@ final class CompanionAsideTests: HandsTestCase {
         XCTAssertGreaterThan(app.draw(PenJob(pen: pen, rest: rest, lean: 0, limit: 0.5)), 0)
         var hadSlip = false, wasDrawing = false
         try await eventually("it is beside its mark") {
-            if self.stage?.model.isDrawing == true { (wasDrawing, hadSlip) = (true, hadSlip || self.stage?.model.written != nil) }
-            return self.stage.map { hypot($0.place.x - rest.x, $0.place.y - rest.y) < 2 } ?? false
+            guard let stage = self.stage else { return false }
+            if hypot(stage.place.x - rest.x, stage.place.y - rest.y) < 2 { return true }
+            if stage.model.isPointing { (wasDrawing, hadSlip) = (true, hadSlip || stage.model.written != nil) }
+            return false
         }
         XCTAssertFalse(hadSlip, "A slip would swing along with the pen")
         XCTAssertTrue(wasDrawing, "or it would seem to think while it draws")
