@@ -60,6 +60,28 @@ struct BoardCard: View {
     }
 }
 
+extension BoardCard {
+    /// The card of an open board, with all that its buttons do.
+    @MainActor
+    init(_ board: OpenBoard, in drawings: Drawings) {
+        self.init(
+            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
+            player: drawings.motion.player(for: board.id), canPlay: drawings.motion.setting() != .never, film: Self.film(of: board, in: drawings),
+            onReplay: { drawings.playAgain(board.id) }, onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) },
+            onExport: { await drawings.export(board.id, $0) }, progress: board.isAtRest ? 1 : nil
+        )
+    }
+
+    @MainActor
+    private static func film(of board: OpenBoard, in drawings: Drawings) -> BoardFilm? {
+        guard board.laidOut.motion?.hasSteps == true else { return nil }
+        return BoardFilm(films: drawings.films, board: board.id) { isSilent in
+            // Its words may have come since.
+            if let board = drawings.boards.first(where: { $0.id == board.id }) { drawings.onFilm?(board, isSilent) }
+        }
+    }
+}
+
 /// Whatever is on the paper of a board, which lies under it already.
 struct BoardInkView: View {
     let laidOut: LaidOutVisual

@@ -153,7 +153,7 @@ private final class BoardWindow {
 
     init(_ board: OpenBoard, drawings: Drawings, onHover: @escaping (Bool) -> Void) {
         self.drawings = drawings
-        stage = BoardStage(Self.card(for: board, in: drawings))
+        stage = BoardStage(BoardCard(board, in: drawings))
         panel = .clear(frame: board.frame, level: .board, isClickThrough: false)
         panel.title = "Wisp board"
         panel.hasShadow = true
@@ -169,7 +169,7 @@ private final class BoardWindow {
     }
 
     func update(_ board: OpenBoard) {
-        stage.host.rootView = Self.card(for: board, in: drawings)
+        stage.host.rootView = BoardCard(board, in: drawings)
         guard panel.frame != board.frame else { return }
         let isResized = panel.frame.size != board.frame.size
         panel.setFrame(board.frame, display: true)
@@ -189,23 +189,6 @@ private final class BoardWindow {
             do { try await Task.sleep(for: Self.shadowDelay) } catch { return }
             self?.panel.invalidateShadow()
         }
-    }
-
-    private static func film(of board: OpenBoard, in drawings: Drawings) -> BoardFilm? {
-        guard board.laidOut.motion?.hasSteps == true else { return nil }
-        return BoardFilm(films: drawings.films, board: board.id) { isSilent in
-            // Its words may have come since.
-            if let board = drawings.boards.first(where: { $0.id == board.id }) { drawings.onFilm?(board, isSilent) }
-        }
-    }
-
-    private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
-        BoardCard(
-            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
-            player: drawings.motion.player(for: board.id), canPlay: drawings.motion.setting() != .never, film: film(of: board, in: drawings),
-            onReplay: { drawings.playAgain(board.id) }, onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) },
-            onExport: { await drawings.export(board.id, $0) }, progress: board.isAtRest ? 1 : nil
-        )
     }
 }
 

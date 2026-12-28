@@ -50,7 +50,7 @@ extension Drawings {
     ///   - isBack: It came from the shelf.
     func present(_ id: OpenBoard.ID, after old: OpenBoard?, isBack: Bool) {
         guard let board = boards.first(where: { $0.id == id }) else { return }
-        if let scene = board.laidOut.scene { return _ = motion.show(scene, for: id, isBack ? .reopened : .arrived) }
+        if let scene = board.laidOut.scene { return play(scene, on: id, isBack ? .reopened : .arrived) }
         let (plane, known) = (board.board.math.plane, old?.board.math.plane)
         // A highlight on a plane moves nothing.
         guard board.laidOut.replayed != nil, plane.matrix != known?.matrix || plane.vectors != known?.vectors else { return }
@@ -65,8 +65,15 @@ extension Drawings {
     func showStagesAgain() {
         for board in boards {
             guard let scene = board.laidOut.scene, motion.player(for: board.id)?.scene != scene else { continue }
-            motion.show(scene, for: board.id, .none)
+            play(scene, on: board.id, .none)
         }
+    }
+
+    /// The card of a board that has just come was made before there was anything that could play on it, so it is made once more.
+    private func play(_ scene: StageScene, on id: OpenBoard.ID, _ occasion: MotionChoice.Occasion) {
+        let isNew = motion.player(for: id) == nil
+        motion.show(scene, for: id, occasion)
+        if isNew { boards = boards }
     }
 
     private func startPlane(_ board: OpenBoard) {

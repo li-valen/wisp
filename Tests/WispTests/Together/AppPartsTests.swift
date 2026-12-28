@@ -31,7 +31,7 @@ final class AppPartsTests: XCTestCase {
                 "$0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc)", "drawings.$isActing.removeDuplicates()",
                 // Escape ends what moves on a board, a click on its paper too, and its line with the buttons is no place to drag it by.
                 "drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }", "stage.onClick = { drawings.clicked(board.id) }",
-                "stage.player = { drawings.motion.player(for: board.id) }", "film: film(of: board, in: drawings)",
+                "stage.player = { drawings.motion.player(for: board.id) }", "BoardStage(BoardCard(board, in: drawings))", "host.rootView = BoardCard(board, in: drawings)",
                 // Marks that are kept, those whose window is covered, and the frame around a board while the companion is hidden.
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
             ],
@@ -52,7 +52,7 @@ final class AppPartsTests: XCTestCase {
                 "VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, ",
                 "MovementRow(drawings: state.drawings, defaults: state.defaults)",
             ],
-            "BoardCard": ["ScreenNotesView($0.sheet"],
+            "BoardCard": ["ScreenNotesView($0.sheet", "film: Self.film(of: board, in: drawings)"],
             "VoicePrompt": ["StagePrompt.rules", "StagePrompt.examples", "ScreenNote.taught"],
             "AnswerSplitter": ["StageLineName.all", "ScreenNote.names"],
             // Groups and space are only taught to whoever asks about them.
