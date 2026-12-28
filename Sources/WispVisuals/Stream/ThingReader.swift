@@ -10,15 +10,32 @@ enum ThingReader {
         // A formula in quotes, when there is nothing else, was meant as one.
         let isQuoted = rest.isEmpty
         if isQuoted, let text { rest = [text.filter { $0 != " " }] }
-        let shape = try shape(id, rest)
+        let shape = try drawn(id, try shape(id, opened(rest)), look)
         return .put(Thing(id: id, shape: shape, label: isQuoted ? "" : text ?? "", look: look))
     }
+
+    /// Nobody asks for a dashed number, but for the line across the board at that height.
+    private static func drawn(_ id: String, _ shape: ThingShape, _ look: Look) throws -> ThingShape {
+        guard look.isDashed, case let .formula(formula, nil) = shape, formula.constant != nil else { return shape }
+        return try equation(id, "y=" + formula.source, over: nil)
+    }
+
+    /// `polygon(A,B,C)` was meant as `polygon A B C`.
+    private static func opened(_ words: ArraySlice<String>) -> ArraySlice<String> {
+        guard let first = words.first, let start = first.firstIndex(of: "("), first.last == ")", shapes.contains(String(first[..<start])) else { return words }
+        let inside = StageWords.split(String(first[first.index(after: start)...].dropLast()))
+        return ([String(first[..<start])] + inside + words.dropFirst())[...]
+    }
+
+    private static let shapes: Set<String> = ["arrow", "line", "path", "polygon", "blob", "text", "span", "angle", "circle", "matrix", "area", "bars", "stamp"]
+    /// What it is, behind a formula that says so already.
+    private static let kinds: Set<String> = ["dot", "dots", "curve", "number"]
 
     /// The words about how it looks stand at the end, in any order.
     private static func takeLook(_ words: inout ArraySlice<String>) -> Look {
         var (tint, isDashed, isFaint, isBelow): (Tint?, Bool, Bool, Bool) = (nil, false, false, false)
         while let last = words.last {
-            if let next = Tint(rawValue: last) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else if last == "below" { isBelow = true } else { break }
+            if let next = Tint(rawValue: last) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else if last == "below" { isBelow = true } else if !kinds.contains(last) || words.count == 1 { break }
             words = words.dropLast()
         }
         return Look(tint: tint, isDashed: isDashed, isFaint: isFaint, isBelow: isBelow)
@@ -99,6 +116,7 @@ enum ThingReader {
     }
 
     private static func area(_ words: ArraySlice<String>) throws -> ThingShape {
+        let words = StageWords.spanned(words)
         guard let last = words.last, let span = try StageWords.span(last), (2 ... 3).contains(words.count) else {
             throw StageLineError("an area needs one or two curves and where it ends, 0..2")
         }
@@ -108,7 +126,7 @@ enum ThingReader {
 
     private static func bars(_ words: ArraySlice<String>) throws -> ThingShape {
         let rule = words.last.flatMap(BarRule.init)
-        let rest = Array(rule == nil ? words : words.dropLast())
+        let given = rule == nil ? words : words.dropLast(), rest = Array(given.count == 4 ? StageWords.spanned(given.dropLast()) + given.suffix(1) : given)
         guard rest.count == 3, let span = try StageWords.span(rest[1]) else {
             throw StageLineError("bars need a curve, where they end, and how many there are, f 0..2 8")
         }

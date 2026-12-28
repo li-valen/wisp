@@ -127,29 +127,49 @@ enum StageWords {
         return min(from, to) ... max(from, to)
     }
 
+    /// Where something ends is written `0..2`. Two plain numbers at the end mean the same.
+    static func spanned(_ words: ArraySlice<String>) -> ArraySlice<String> {
+        let ends = words.suffix(2)
+        guard words.count > 2, ends.count == 2, ends.allSatisfy({ Double($0) != nil }) else { return words }
+        return words.dropLast(2) + [ends.joined(separator: "..")]
+    }
+
+    /// `(1,2)` is the place `1,2`. A bracket around anything else stays.
+    private static func bare(_ word: String) -> String {
+        guard word.first == "(", word.last == ")" else { return word }
+        let inside = String(word.dropFirst().dropLast())
+        var depth = 0
+        for letter in inside {
+            depth += letter == "(" ? 1 : letter == ")" ? -1 : 0
+            if depth < 0 { return word }
+        }
+        return split(inside).count == 2 ? inside : word
+    }
+
+    /// What stands between the commas outside of all brackets.
+    static func split(_ word: String) -> [String] {
+        var (parts, depth) = ([""], 0)
+        for letter in word {
+            depth += "([{".contains(letter) ? 1 : ")]}".contains(letter) ? -1 : 0
+            if letter == ",", depth == 0 { parts.append("") } else { parts[parts.count - 1].append(letter) }
+        }
+        return parts
+    }
+
     /// The formulas between the commas of a word, at most two.
     static func parts(_ word: String) throws -> [Formula] {
+        let word = bare(word)
         let tokens = try Formula.tokens(in: word)
         let parts = FormulaParser.parts(of: tokens, at: ",")
         guard parts.count <= 2 else { throw StageLineError("a place has two coordinates") }
         guard parts.count == 2 else { return [try Formula(word)] }
-        let sources = halves(of: word)
-        return [try Formula(sources.0, FormulaParser.node(from: parts[0])), try Formula(sources.1, FormulaParser.node(from: parts[1]))]
-    }
-
-    /// The text on either side of the comma that stands outside all brackets.
-    private static func halves(of word: String) -> (String, String) {
-        var depth = 0
-        for index in word.indices {
-            if "([{".contains(word[index]) { depth += 1 }
-            if ")]}".contains(word[index]) { depth -= 1 }
-            if word[index] == ",", depth == 0 { return (String(word[..<index]), String(word[word.index(after: index)...])) }
-        }
-        return (word, "")
+        let sources = split(word)
+        guard sources.count == 2 else { throw StageLineError("a place is written 1,2") }
+        return [try Formula(sources[0], FormulaParser.node(from: parts[0])), try Formula(sources[1], FormulaParser.node(from: parts[1]))]
     }
 
     static func place(_ word: String) throws -> Place {
-        let parts = try parts(word)
+        let word = bare(word), parts = try parts(word)
         return Place(source: word, value: parts.count == 2 ? .pair(parts[0], parts[1]) : .named(parts[0]))
     }
 

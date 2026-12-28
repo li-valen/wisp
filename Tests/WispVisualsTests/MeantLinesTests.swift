@@ -1,0 +1,52 @@
+import CoreGraphics
+import WispCanvas
+import XCTest
+@testable import WispVisuals
+
+/// Lines that a real Claude has written, and what was meant by them. Before, the main thing was missing while the voice talked about it.
+final class MeantLinesTests: XCTestCase {
+    private func command(_ line: String) throws -> StageCommand { try StageLine.command(in: line) }
+
+    func testWhatIsClearlyMeantIsRead() throws {
+        for (written, meant) in [
+            // Copied from the instructions, where it says what a line makes.
+            ("@put a 1/n 1..20 dots \"1/n\"", "@put a 1/n 1..20 \"1/n\""), ("@put f x^2 curve coral", "@put f x^2 coral"), ("@put P 1,2 dot", "@put P 1,2"),
+            ("@put h 2 number \"h\"", "@put h 2 \"h\""),
+            ("@put t1 polygon(A,B,C) sage", "@put t1 polygon A B C sage"), ("@put t1 polygon(A, B, C)", "@put t1 polygon A B C"),
+            ("@put l line((0,3),(7,3))", "@put l line 0,3 7,3"), ("@put l line (0,3) (7,3)", "@put l line 0,3 7,3"), ("@put c circle((0,0),2)", "@put c circle 0,0 2"),
+            ("@put c circle(A,2)", "@put c circle A 2"), ("@put P (1,2)", "@put P 1,2"), ("@put T matrix((2,1),(0,1))", "@put T matrix 2,1 0,1"),
+            ("@put a area f -1 1 \"about 68%\"", "@put a area f -1..1 \"about 68%\""), ("@put a area f g 0 2 faint", "@put a area f g 0..2 faint"),
+            ("@put b bars f 0 2 8 left", "@put b bars f 0..2 8 left"),
+        ] {
+            XCTAssertEqual(try command(written), try command(meant), written)
+        }
+        XCTAssertEqual(try command("@put f (x+1)*(x-1)"), try command("@put f (x+1)*(x-1)"))
+        guard case let .put(thing) = try command("@put f (x+1)*(x-1)"), case let .formula(formula, nil) = thing.shape else { return XCTFail("a product of two brackets") }
+        XCTAssertEqual(formula.source, "(x+1)*(x-1)")
+    }
+
+    /// The ceiling that the voice talks about, and not the words "supremum = 1" under the plot.
+    func testADashedNumberIsALineAcrossTheBoard() throws {
+        let stage = try stage("@board plot \"One minus one over n\" 0..20 0..1.2\n@put a 1-1/n 1..20\n@put L 1 \"supremum\" dashed\nSo.\n")
+        guard case .equation? = stage.things.last?.shape else { return XCTFail("\(stage.things)") }
+        XCTAssertEqual(Reel(stage).problems, [])
+        XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n")), stage)
+        guard case let .put(thing) = try command("@put h 1 \"h\""), case .formula = thing.shape else { return XCTFail("any other is a number") }
+    }
+
+    // MARK: - Names that formulas need
+
+    private static let area = """
+    @board plot "Area" -0.5..3 -0.5..5
+    @put f x^2 "f"
+    @put A area f 0..1.5 sage
+    @put S area f 1.5..1.7 coral
+    @put l line 1.5,0 1.5,f(1.5)
+    @put x text 2,-0.4 "x"
+    Nudge x forward and you add a thin strip.
+    @focus x
+    """
+
+    // MARK: - Movements
+
+}
