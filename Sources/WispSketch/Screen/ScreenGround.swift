@@ -51,7 +51,7 @@ public struct ScreenGround: Sendable {
         places.map(inside).enumerated().filter { !$0.element.intersects(target) }.map { rank, place in
             (place, busy(place) * busyCost + CGFloat(rank) * 8 + taken.reduce(0) { cost, other in
                 let shared = other.intersection(place)
-                return cost + (shared.isNull ? 0 : 40 + (shared.width * shared.height).squareRoot() * Self.takenCost)
+                return cost + (shared.isNull ? 0 : 40 + (shared.width * shared.height).squareRoot() * Self.takenCost) * max(1, busyCost / Self.busyCost)
             })
         }.min { $0.1 < $1.1 }?.0
     }
@@ -70,7 +70,7 @@ public struct ScreenGround: Sendable {
     }
 
     /// Whether something here would hide nothing: no words, nothing that is there already, and not past the edge.
-    func isFree(_ frame: CGRect) -> Bool { bounds.insetBy(dx: -1, dy: -1).contains(frame) && busy(frame) <= Self.dirt && !taken.contains { $0.intersects(frame) } }
+    func isFree(_ frame: CGRect) -> Bool { bounds.insetBy(dx: -4, dy: -4).contains(frame) && busy(frame) <= Self.dirt && !taken.contains { $0.intersects(frame) } }
     /// Less than two letters.
     private static let dirt: CGFloat = 16
 

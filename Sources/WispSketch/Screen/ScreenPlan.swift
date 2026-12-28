@@ -87,7 +87,7 @@ struct ScreenPlan: Sendable {
         let middle = CGPoint(x: area.midX + way.dx * (reach + 8 + depth / 2), y: area.midY + way.dy * (reach + 8 + depth / 2))
         let tip = CGPoint(x: middle.x + way.dx * depth / 2, y: middle.y + way.dy * depth / 2)
         let route = Brace.route(at: middle, length: length, way: way, depth: braceDepth)
-        guard ground.isFree(CGPath.ring(route).boundingBoxOfPath.insetBy(dx: 3, dy: 3)) else { return nil }
+        guard ground.isFree(CGPath.ring(route).boundingBoxOfPath) else { return nil }
         guard !label.isEmpty else { return (route, nil) }
         let tags = stride(from: 0, through: farthestTag, by: 10).lazy.compactMap { away in
             tag(label, at: CGPoint(x: tip.x + way.dx * away, y: tip.y + way.dy * away), toward: way, ground)
