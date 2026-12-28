@@ -12,6 +12,8 @@ public struct InkMark: Sendable {
     let content: Content
     public let color: InkColor
     public let opacity: CGFloat
+    /// Other corners that words may have as well, best first, when a line runs through them where they are.
+    public private(set) var elsewhere: [CGPoint] = []
 
     private init(_ content: Content, _ color: InkColor, opacity: CGFloat = 1) {
         (self.content, self.color, self.opacity) = (content, color, opacity)
@@ -26,8 +28,28 @@ public struct InkMark: Sendable {
     }
 
     /// `corner` is the top left one.
-    public static func words(_ words: InkWords, at corner: CGPoint, _ color: InkColor) -> InkMark {
-        InkMark(.words(words, at: corner), color)
+    public static func words(_ words: InkWords, at corner: CGPoint, _ color: InkColor, or elsewhere: [CGPoint] = []) -> InkMark {
+        var mark = InkMark(.words(words, at: corner), color)
+        mark.elsewhere = elsewhere
+        return mark
+    }
+
+    /// The bare paper around these words, to go under them.
+    public static func halo(_ words: InkWords, at corner: CGPoint, _ radius: CGFloat, _ color: InkColor) -> InkMark {
+        var move = CGAffineTransform(translationX: corner.x, y: corner.y)
+        return InkMark(.fill(words.halo(radius).copy(using: &move) ?? CGMutablePath(), around: []), color)
+    }
+
+    /// The same words at another corner. Nil for ink of every other kind.
+    public func words(at corner: CGPoint) -> InkMark? {
+        guard case let .words(words, _) = content else { return nil }
+        return .words(words, at: corner, color).faded(opacity)
+    }
+
+    /// The halo of words that stand here already.
+    public func halo(_ radius: CGFloat, _ color: InkColor) -> InkMark? {
+        guard case let .words(words, corner) = content else { return nil }
+        return .halo(words, at: corner, radius, color)
     }
 
     public func faded(_ opacity: CGFloat) -> InkMark { InkMark(content, color, opacity: self.opacity * max(0, min(1, opacity))) }

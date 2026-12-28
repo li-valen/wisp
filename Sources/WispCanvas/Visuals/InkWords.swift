@@ -29,12 +29,15 @@ public struct InkWords: Sendable {
     }
 
     public let size: CGSize
+    /// What was written and how, to tell it from other words.
+    let source: String
     let text: InkText
     let scale: CGFloat
 
     /// Breaks lines at `width`.
     public init(_ text: String, _ style: Style = .label, width: CGFloat = .greatestFiniteMagnitude, isCentered: Bool = false) {
         scale = style.scale
+        source = "\(style) \(isCentered) " + text
         self.text = InkText(text, type: style.type, width: width / style.scale, isCentered: isCentered)
         size = CGSize(width: self.text.size.width * style.scale, height: self.text.size.height * style.scale)
     }
