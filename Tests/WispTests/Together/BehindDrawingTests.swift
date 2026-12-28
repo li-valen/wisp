@@ -59,6 +59,22 @@ final class BehindDrawingTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Whatever a task finds out is to be seen as well. A mark cannot be, so Claude hears that before it writes one.
+    func testClaudeIsToldThatOnlyABoardCanBeSeen() async throws {
+        for isDrawing in [true, false] {
+            StubAPI.reset()
+            StubAPI.script([Self.steps, "It says Friday."].map { [$0.replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ")] })
+            let app = try await opened()
+            app.defaults.set(isDrawing, forKey: Switch.drawings.rawValue)
+            try await ask(app, "Look up when Anna comes")
+            XCTAssertEqual(StubAPI.questions.count, 2)
+            XCTAssertFalse(try sent(0).prompt.contains(AppState.noteForBehind), "They look at what is in front")
+            XCTAssertEqual(try sent(1).prompt.hasSuffix(AppState.noteForBehind), isDrawing)
+            app.defaults.set(true, forKey: Switch.drawings.rawValue)
+            await app.shutdown()
+        }
+    }
+
     /// What opens behind changes nothing in front.
     func testAnAppThatOpensBehindTakesNoMarks() async throws {
         let app = try await opened()

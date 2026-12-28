@@ -5,6 +5,8 @@ import WispHandsCore
 extension AppState {
     /// Said for an answer that only did something.
     static let wordsForSteps = "Done."
+    /// Its marks would lie on something else, and a sentence with nothing to see is only half an answer.
+    static let noteForBehind = "Nothing can be marked now, because they have something else in front. What they want to know goes on a board."
 
     /// A check of a proof, LaTeX and hints are answers to look at. Nothing is clicked or typed for them, whatever Claude writes.
     /// - Parameters:
@@ -36,9 +38,10 @@ extension AppState {
 
     /// The whole request for one turn. An early question is made here as well, so that the two can be compared.
     func screenQuestion(for turn: HandsTurn, _ answering: Answering) -> ScreenQuestion {
-        let isFirst = turn.number == 1
+        let isFirst = turn.number == 1, isBehind = !isFirst && (turn.look.list.app?.sight ?? .inFront) != .inFront
+        let message = withMemory(HandsPrompt.message(for: turn), for: turn)
         return ScreenQuestion(
-            prompt: withMemory(HandsPrompt.message(for: turn), for: turn),
+            prompt: isBehind && drawings.answer.isDrawing && door.guest == nil ? message + "\n\n" + Self.noteForBehind : message,
             images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasOnlyRead ? answering.closeUps : []),
             history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
             model: answering.model, isFollowUp: !isFirst, system: answering.system
