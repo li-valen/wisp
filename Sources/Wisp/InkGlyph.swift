@@ -5,6 +5,7 @@ import WispCanvas
 enum InkGlyph: CaseIterable {
     case screen, microphone, voice, keyboard
     case check, bang, cross, updown, down
+    case copy, insert
 
     static let side: CGFloat = 20
 
@@ -30,7 +31,7 @@ enum InkGlyph: CaseIterable {
 
     private var weight: CGFloat {
         switch self {
-        case .screen, .microphone, .voice, .keyboard: return 1.45
+        case .screen, .microphone, .voice, .keyboard, .copy, .insert: return 1.45
         case .check: return 2.3
         case .bang: return 2.8
         case .cross, .updown, .down: return 1.7
@@ -65,6 +66,11 @@ enum InkGlyph: CaseIterable {
         case .cross: return [Self.line((5.6, 5.8), (14.4, 14.4)), Self.line((14.6, 5.4), (5.4, 14.6))]
         case .updown: return [Self.line((6.6, 7.8), (10, 4.4), (13.4, 7.8)), Self.line((6.6, 12.2), (10, 15.6), (13.4, 12.2))]
         case .down: return [Self.line((5, 7.6), (10, 12.8), (15, 7.6))]
+        // A sheet on another one.
+        case .copy: return [Self.box(7, 6.2, 9.6, 11.6, radius: 2), Self.line((4.4, 13.6), (3.4, 12.6), (3.4, 4.2), (4.8, 2.6), (11.4, 2.6), (12.8, 3.6))]
+        // An arrow to the cursor in a text.
+        case .insert:
+            return [Self.line((2, 10), (9, 10)), Self.line((6.2, 7.2), (9.2, 10), (6.2, 12.8)), Self.line((14, 3.6), (14, 16.4)), Self.line((11.8, 3), (16.2, 3)), Self.line((11.8, 17), (16.2, 17))]
         }
     }
 

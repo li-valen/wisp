@@ -9,6 +9,7 @@ struct ConversationSection: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(state.lastReply.isEmpty ? "No answer yet" : "Last answer").panelCaption()
+                if !state.lastReply.isEmpty { LastAnswerButtons(state: state) }
                 Spacer()
                 Button("Forget conversation", action: state.clearHistory)
                     .buttonStyle(.plain)

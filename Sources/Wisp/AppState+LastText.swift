@@ -8,7 +8,7 @@ struct HandedText: Equatable {
     var code: String?
 }
 
-/// "Copy your answer", "type your answer here", "type it here".
+/// "Copy your answer", "type your answer here", "type it here", and the two buttons beside "Last answer" in the panel.
 extension AppState {
     static let withoutAnswer = "There is no answer yet."
 
@@ -17,6 +17,9 @@ extension AppState {
         let text = board.flatMap { $0.isText ? $0 : nil } ?? drawings.newText
         return text.map { ContinuedText.sheets(of: $0, among: drawings.boards) }
     }
+
+    /// Whether the last answer wrote it on a board. Then that is what somebody wants to have, and not the sentence about it.
+    var hasWrittenAnswer: Bool { drawings.newText != nil }
 
     /// Nil if there is none. "Type it here" without a text of Wisp's is about something else, which only Claude can see.
     func handedText(for piece: AnswerUse.Piece, pointingAt board: OpenBoard? = nil) -> HandedText? {
@@ -33,6 +36,14 @@ extension AppState {
         if let sheets = sheets(at: board) { return copyText(of: sheets) }
         guard !lastReply.isEmpty else { return Self.withoutAnswer }
         return clipboard.write(lastReply) ? nil : LaTeXCopy.notWritten.words
+    }
+
+    /// Puts it where the cursor is in the app in front.
+    func insertLastAnswer() {
+        guard let text = handedText(for: .answer) else { return notice = Self.withoutAnswer }
+        cancel()
+        drawings.lookAway()
+        run { [self, askedAt = ContinuousClock.now] in try await pass(on: try await instant.insert(text, askedAt: askedAt), answering: "") }
     }
 
     /// Nil if it means nothing here, and then it is for Claude.

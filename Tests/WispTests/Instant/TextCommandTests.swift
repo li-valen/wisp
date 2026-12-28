@@ -170,6 +170,17 @@ final class TextCommandTests: InstantTestCase {
         XCTAssertEqual(app.handedText(for: .answer)?.whole, "Monday works.")
         await app.shutdown()
     }
+
+    /// The panel has the keyboard, so it has to be gone before anybody looks where the cursor is.
+    func testTheButtonInThePanelPutsItIntoTheAppBehind() async throws {
+        let app = try await app(after: Self.letter)
+        window.cursor = .elsewhere
+        app.onAct = { [window] in window.cursor = .text(isOneLine: false) }
+        app.insertLastAnswer()
+        try await eventually("it was pasted") { self.window.performed == [self.paste] && !app.drawings.isActing }
+        XCTAssertEqual(copied.count, 1)
+        await app.shutdown()
+    }
 }
 
 /// "Mute", "volume 40", "a bit louder", on a device that is made up.
