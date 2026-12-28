@@ -40,6 +40,32 @@ final class MoneyRiskTests: XCTestCase {
         assert(nil, ["Join for $5/month", "Get Premium for $9.99", "Rent $1,200"], kind: .link)
     }
 
+    /// The buttons that say most plainly what they cost must not be the ones that nobody is asked about.
+    func testAPriceChangesNothingAboutWhatANameCosts() {
+        let names = [
+            "Place bid", "Place your bid", "Submit bid", "Confirm bid", "Increase bid", "Bid now", "Start free trial", "Start your 7-day free trial", "Start 30-day trial", "Begin trial", "Upgrade",
+            "Upgrade now", "Upgrade to Pro", "Upgrade to Max", "Upgrade to Team", "Upgrade to Business", "Upgrade plan", "Upgrade account", "Upgrade your subscription", "Buy now", "Pay", "Subscribe",
+        ]
+        for name in names {
+            for price in ["", " $45", " - $45.00", " – Only $19.99", ": US $45.00", " for $1", ", then $9.99/month", " then $20/mo", " at 9,99 €", " (€9.99 per month)", " · $5"] {
+                assert(name == "Subscribe" && price.isEmpty ? nil : .pay, [name + price])
+            }
+        }
+        assert(.pay, ["Start free trial – $9.99/mo after", "Place bid of $45", "Place $45 bid"])
+    }
+
+    func testMoreVerbsWithAPriceBehindThem() {
+        assert(.pay, [
+            "Order $49.00", "Order · $49.00", "Book for $129.99", "Book now - $129.99", "Deposit $500", "Top up $10", "Continue - $49.00", "Continue ($49.00)", "Withdraw $500", "Reload $25",
+            "Sign up for $5/month", "Get Max $100/month", "Get Team $25/month", "Book it for $80",
+        ])
+        assert(nil, [
+            "Order by price $10", "Order history", "Book a table", "Book details $20", "Booking $20", "Continue shopping", "Continue", "Top 10 under $50", "Top rated $49.99", "Deposit slip $20", "Sign in for $5 off",
+            "Get Business cards $19.99", "Order total: $49.00", "Team dinner $45.00", "Maximum bid $45", "Current bid: $45.00", "Highest bid $45", "Your bid $45", "View trial, then $9.99/month",
+        ])
+        assert(nil, ["Order $49.00", "Book for $129.99", "Deposit $500", "Continue - $49.00", "Start free trial, then $9.99/month"], kind: .link)
+    }
+
     // MARK: - Trials, upgrades and bids
 
     func testStartingATrial() {

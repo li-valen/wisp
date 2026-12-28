@@ -27,6 +27,11 @@ enum OrdinarySteps {
         "Next", "Previous", "Filters", "Add to wish list", "Notify me", "Choose a seat", "Reviews", "Ask a question", "Track package", "View order", "Return item", "Estimate shipping",
         "$120", "€85", "$450K", "Get directions", "Get started", "Get the app", "Try it on", "Gift options", "Clear all",
     ]
+    /// What stands beside a price and costs nothing yet.
+    private static let pricedButtons = [
+        "Order total: $49.00", "Current bid: $45.00", "Highest bid $45", "Maximum bid $50", "Top rated $49.99", "Book details $20", "Under $25", "From $129", "Economy $129.00", "View deal $129.99",
+        "Compare plans from $5 per month", "Team dinner $45.00", "Main cabin $159.00", "See trial, then $9.99/month", "Balance $500.00", "Deposit slip $20", "Trials", "2 nights $300.00",
+    ]
     private static let shopLinks = [
         "Pricing", "Plans & pricing", "Start free trial", "Try for free", "Upgrade", "Upgrade to Pro", "Sign up for free", "Sign in", "Log in", "Orders", "Your orders", "Payments",
         "Payment methods", "Billing", "Subscriptions", "Refund policy", "USB-C cable, 2 m $9.99", "$24.99", "Kindle edition $7.99", "Paperback £8.50", "Compare plans from $5 per month",
@@ -46,6 +51,7 @@ enum OrdinarySteps {
         press(shopButtons, [.button, nil], in: page("Desk lamps | Shop")) + press(shopLinks, [.link], in: page("Desk lamps | Shop"))
         + press(shopButtons + shopLinks, [.tab, .row, .cell, .checkbox, .radio], in: page("Desk lamps | Shop"))
         + press(pageButtons, [.button, .link, nil, .tab], in: page("Lesson 3 | School")) + press(["Finish", "Done", "Complete"], [.button], in: page("Quiz | School"))
+        + press(pricedButtons, [.button], in: page("Flights to Rome"))
 
     // MARK: - Apps
 

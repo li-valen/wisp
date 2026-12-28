@@ -143,7 +143,10 @@ final class AskLoopTests: XCTestCase {
     }
 
     func testATrialDoesNotSpendAnythingYet() async throws {
-        for (name, words) in [("Start free trial", "can cost you money"), ("Place bid", "can cost you money"), ("Upgrade for $4.99", "spends money"), ("Buy now", "spends money")] {
+        for (name, words) in [
+            ("Start free trial", "can cost you money"), ("Place bid", "can cost you money"), ("Upgrade for $4.99", "spends money"), ("Buy now", "spends money"),
+            ("Place bid $45", "can cost you money"), ("Start free trial, then $9.99/month", "can cost you money"), ("Order $49.00", "spends money"),
+        ] {
             let page = ActionContext(app: AskKit.app("Safari", "com.apple.Safari", window: "Shop"), kind: .button, name: name)
             try await run("@do click 5 5\n@do done \"Done.\"", in: page)
             XCTAssertEqual(questions.last, "“\(name)” in Safari \(words). Go ahead?")

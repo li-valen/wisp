@@ -40,11 +40,11 @@ struct PriceTag: Equatable {
     private static let signBehind = "(?:\(sign)|\(code)\\b|kr\\b|zł|元|円|원)"
     /// "1,299.00", "1 299,00" and "49".
     private static let number = "(?:\\d{1,3}(?:[.,'’\\s]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?![\\d])"
-    private static let amount = "(?:(?:\\b(?:us|ca|au|nz|hk|sg|r))?\(sign)\\s*\(number)|\\b\(code)\\s*\(number)|(?<![\\d.,])\(number)\\s*\(signBehind))"
+    private static let amount = "(?:(?:\\b(?:us|ca|au|nz|hk|sg|r)\\s?)?\(sign)\\s*\(number)|\\b\(code)\\s*\(number)|(?<![\\d.,])\(number)\\s*\(signBehind))"
     private static let period = """
     (?:/\\s*|\\b(?:per|a|an|each|every|pro|im|par|al|por|ao)\\s+|每)(?:mo|month|yr|year|wk|week|day|monat|jahr|woche|tag|mois|an|semaine|mes|año|ano|semana|月|年)\\b\\.?
     """
-    private static let ending = pattern("^(.*?)(\(amount))\\s*(\(period))?[\\s*.!]*$")
+    private static let ending = pattern("^(.*?)(\(amount))\\s*(\(period))?[\\s*.!)\\]]*$")
     private static let anywhere = pattern(amount)
 
     private static func pattern(_ text: String) -> NSRegularExpression {

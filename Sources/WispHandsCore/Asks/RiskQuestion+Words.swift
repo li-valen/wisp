@@ -27,7 +27,7 @@ extension RiskQuestion {
         note.isAgain = risk == .send && aim.context.extras.hasSent
         let label = RiskText(aim.context.name).withoutHarmless()
         note.isSigning = risk == .submit && RiskJudge.signs(label, in: aim.context)
-        note.mayCost = risk == .pay && PriceTag(endOf: aim.context.name) == nil && RiskJudge.mayCost(label, in: aim.context)
+        note.mayCost = risk == .pay && RiskJudge.onlyMayCost(aim.context.name, in: aim.context)
         // Ten documents can wait to be signed.
         if note.isSigning { window = Self.short(aim.context.app?.window ?? "") }
         if RiskJudge.isTerminal(aim.context) { note.command = Self.cut(RiskJudge.riskyCommands(of: command, in: aim.context, typed: typed)) }
