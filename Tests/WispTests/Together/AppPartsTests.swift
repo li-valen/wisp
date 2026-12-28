@@ -29,6 +29,9 @@ final class AppPartsTests: XCTestCase {
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
                 "$0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc)", "drawings.$isActing.removeDuplicates()",
+                // Escape ends what moves on a board, a click on its paper too, and its line with the buttons is no place to drag it by.
+                "drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }", "stage.onClick = { drawings.clicked(board.id) }",
+                "stage.player = { drawings.motion.player(for: board.id) }", "film: film(of: board, in: drawings)",
                 // Marks that are kept, those whose window is covered, and the frame around a board while the companion is hidden.
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
             ],
