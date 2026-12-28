@@ -4,7 +4,7 @@ import SwiftUI
 struct LastAnswerButtons: View {
     private static let side: CGFloat = 24
     /// The buttons are higher than the question beside them, and the row stays as high as that.
-    private static let overlap: CGFloat = -4
+    private static let overlap: CGFloat = -5
     private static let checkTime: Duration = .milliseconds(1500)
 
     /// What they are called can be said as well.

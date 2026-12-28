@@ -53,7 +53,7 @@ final class LastAnswerShots: InstantTestCase {
             app.lastQuestion = question
             let head = question.isEmpty ? height(Text("Last answer").panelCaption()) : height(AskedQuestion(words: question))
             let without = head + height(AnswerText(answer: app.lastReply)) + height(ForgetButton(shelf: app.shelf, diary: app.diary, onForget: {})) + 2 * 6
-            XCTAssertLessThanOrEqual(height(ConversationSection(state: app)), without + 2, "no higher than without them: \(question)")
+            XCTAssertLessThanOrEqual(height(ConversationSection(state: app)), without, "no higher than without them: \(question)")
         }
         await app.shutdown()
     }
