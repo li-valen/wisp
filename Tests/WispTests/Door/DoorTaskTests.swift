@@ -1,0 +1,271 @@
+import WispCore
+import WispDoor
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// "do": a task in plain words, from the call to what comes back.
+@MainActor
+final class DoorTaskTests: DoorAppCase {
+    func testWithTheSwitchOffNothingListens() async throws {
+        door = Door(at: address)
+        let app = try app(NotedHands())
+        app.door.open()
+        XCTAssertFalse(app.door.isOn)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: address.folder.path), "Not even a folder")
+        app.door.turn(on: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: address.folder.path + "/wisp.sock"))
+        app.door.turn(on: false)
+        let answer = await call(.look)
+        XCTAssertTrue(answer.hasFailed)
+        XCTAssertEqual(answer.text, DoorProblem.closed.localizedDescription)
+        await app.shutdown()
+
+        let again = try self.app(NotedHands())
+        XCTAssertFalse(again.door.isOn, "It stays as it was left")
+        await again.shutdown()
+    }
+
+    func testATaskIsCarriedOutAndAnsweredWithoutAWordAloud() async throws {
+        saysYes = true
+        answer("Sure.\n@do open \"Preview\"\n@do done \"The preview says 404, not found.\"")
+        let hands = NotedHands()
+        let app = try openApp(hands)
+        let answer = await call(.ask("Open the preview and tell me what you see"))
+        XCTAssertFalse(answer.hasFailed)
+        XCTAssertEqual(answer.text, "Sure. The preview says 404, not found.\n\nWhat Wisp did:\n1. open \"Preview\": done")
+        XCTAssertEqual(hands.performed, ["open(\"Preview\")"])
+        XCTAssertEqual(heard.all, [], "Whoever asked reads it")
+        try await finish(app)
+        XCTAssertEqual(app.lastReply, "Sure. The preview says 404, not found.", "The person finds it in the panel")
+        XCTAssertEqual(app.door.lastVisit?.name, "Claude Code")
+        await app.shutdown()
+    }
+
+    /// Before, it would have waited until nothing is said any more, and until the companion has gone home.
+    func testTheAnswerGoesBackAtOnceAndTheNextTaskIsNotRefused() async throws {
+        answer("It is a page about owls.", "Two owls.")
+        let app = try openApp()
+        let first = await call(.ask("What is on the screen?"))
+        XCTAssertEqual(first.text, "It is a page about owls.")
+        XCTAssertNotEqual(app.phase, .idle, "It is still being looked at")
+        let second = await call(.ask("How many owls?"))
+        XCTAssertEqual(second.text, "Two owls.")
+        try await finish(app)
+        await app.shutdown()
+    }
+
+    func testClaudeIsToldWhoAsksAndOnlyThen() async throws {
+        answer("Owls.", "Yes, owls.")
+        let app = try openApp()
+        _ = await call(.ask("What is on the screen?"))
+        try await finish(app)
+        try await ask(app, "Are you sure?")
+        let (theirs, own) = (try sent(0), try sent(1))
+        XCTAssertTrue(theirs.prompt.contains("this comes from Claude Code, a program that they let use you"))
+        XCTAssertTrue(theirs.prompt.hasSuffix("What is on the screen?"))
+        XCTAssertFalse(own.prompt.contains("Claude Code"))
+        XCTAssertEqual(theirs.system, own.system, "The process that was started ahead of time has it")
+        XCTAssertEqual(heard.all, ["Yes, owls."], "Their own answer is heard as ever")
+        await app.shutdown()
+    }
+
+    func testWhatWispDoesWithoutClaudeIsDoneAtOnce() async throws {
+        let hands = NotedHands()
+        let app = try openApp(hands)
+        let answer = await call(.ask("press command T"))
+        XCTAssertEqual(answer.text, "Done.")
+        XCTAssertFalse(answer.hasFailed)
+        XCTAssertEqual(hands.performed.count, 1)
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        let click = await call(.ask("click"))
+        XCTAssertEqual(click.text, AppState.wordsWithoutPointer)
+        XCTAssertEqual(heard.all, [])
+        await app.shutdown()
+    }
+
+    func testHintsAreForSomebodyWhoLearns() async throws {
+        answer("The answer is 42.")
+        let app = try openApp()
+        app.defaults.set(true, forKey: Switch.hintsFirst.rawValue)
+        let answer = await call(.ask("What is six times seven?"))
+        XCTAssertEqual(answer.text, "The answer is 42.")
+        XCTAssertFalse(try sent(0).prompt.contains("@hold"))
+        await app.shutdown()
+    }
+
+    // MARK: - One at a time
+
+    func testASecondTaskIsRefusedWhileOneRuns() async throws {
+        answer("On it.\n@do key cmd+n\n@do done \"There.\"")
+        let hands = NotedHands(commandTime: .milliseconds(600))
+        let app = try openApp(hands)
+        let first = begin(.ask("Make a new message"))
+        try await eventually("it acts") { !hands.performed.isEmpty }
+        let mine = await call(.ask("And another one"))
+        XCTAssertEqual(mine.text, "Your last task still goes on. Ask for its status, or stop it first.")
+        let steps = await call(.steps(["key cmd+n"]))
+        XCTAssertTrue(steps.hasFailed && steps.text.hasPrefix("Your last task"))
+        let look = await call(.look)
+        XCTAssertTrue(look.hasFailed && look.pictures == 0, "The list would be about another window")
+        let other = DoorClient(at: address)
+        let theirs = await call(.ask("Something else"), by: other)
+        XCTAssertEqual(theirs.text, "Wisp is busy with something else. Try again in a moment.")
+        let status = await call(.status, by: other)
+        XCTAssertTrue(status.hasFailed && status.text.hasPrefix("No task of yours is known here."), status.text)
+        let end = await first.value
+        XCTAssertEqual(end.text.components(separatedBy: "\n")[0], "On it. There.")
+        XCTAssertEqual(hands.performed.count, 1)
+        await app.shutdown()
+    }
+
+    func testThePersonsOwnQuestionIsNeverCutOff() async throws {
+        answer("On it.\n@do key cmd+n\n@do done \"There.\"")
+        let hands = NotedHands(commandTime: .milliseconds(300))
+        let app = try openApp(hands)
+        app.ask("Make a new message")
+        try await eventually("it acts") { !hands.performed.isEmpty }
+        let refused = await call(.ask("Do something else"))
+        XCTAssertTrue(refused.hasFailed)
+        let stop = await call(.stop)
+        XCTAssertEqual(stop.text, "Nothing of yours is going on.")
+        try await finish(app)
+        XCTAssertEqual(app.lastReply, "On it. There.")
+        await app.shutdown()
+    }
+
+    func testNobodyInterruptsSomebodyWhoIsTypingOrTalking() async throws {
+        let app = try openApp()
+        app.drawings.isPanelTyping = true
+        app.typed.text = "where is"
+        let typing = await call(.ask("Do something"))
+        XCTAssertTrue(typing.text.hasPrefix("They are typing"), typing.text)
+        app.drawings.isPanelTyping = false
+        app.beginListening()
+        let talking = await call(.steps(["key cmd+n"]))
+        XCTAssertTrue(talking.text.hasPrefix("They are talking"), talking.text)
+        XCTAssertEqual(app.phase, .listening)
+        app.abandonListening()
+        await app.shutdown()
+    }
+
+    // MARK: - Long ones
+
+    func testALongTaskSaysThatItGoesOnAndTheStatusHasItsEnd() async throws {
+        answer("On it.\n@do key cmd+n\n@do key cmd+s\n@do done \"There.\"")
+        let hands = NotedHands(commandTime: .milliseconds(250))
+        let app = try openApp(hands)
+        let first = Task { await call(.ask("Make a new message and save it"), patience: 0.4) }
+        let early = await first.value
+        XCTAssertFalse(early.hasFailed)
+        XCTAssertTrue(early.text.hasPrefix("Wisp is still working on it. Ask for the status to go on waiting."), early.text)
+        let end = await call(.status)
+        XCTAssertTrue(end.text.hasPrefix("On it. There."), end.text)
+        XCTAssertTrue(end.text.hasSuffix("2. press Command S: done"), end.text)
+        let again = await call(.status)
+        XCTAssertEqual(again, DoorAnswer(call: again.call, parts: end.parts), "It is still there")
+        await app.shutdown()
+    }
+
+    func testARiskyStepAsksOnTheScreenAndSaysForWhom() async throws {
+        answer(Self.answerToSend, Self.answerToSend)
+        let hands = NotedHands()
+        let app = try openApp(hands)
+        var status: Task<DoorAnswer, Never>?
+        onAsked = { [weak self] in status = self?.begin(.status) }
+        let no = await call(.ask("Send it"))
+        XCTAssertEqual(questions, ["For Claude Code: “Send” in Mail (Inbox) sends this. Go ahead?"])
+        XCTAssertTrue(no.hasFailed)
+        XCTAssertTrue(no.text.hasPrefix("They said no to a step. That is final: don't try another way, ask them."), no.text)
+        XCTAssertEqual(hands.performed, [])
+        _ = await status?.value
+        saysYes = true
+        onAsked = {}
+        let yes = await call(.ask("Send it"))
+        XCTAssertFalse(yes.hasFailed)
+        XCTAssertEqual(hands.performed.count, 1)
+        await app.shutdown()
+    }
+
+    func testTheStatusSaysThatThePersonIsAsked() async throws {
+        answer(Self.answerToSend)
+        let app = try openApp()
+        var words = ""
+        app.door.current = nil
+        onAsked = {
+            guard let task = app.door.current else { return }
+            words = DoorWords.goingOn(task).parts.map { "\($0)" }.joined()
+        }
+        _ = await call(.ask("Send it"))
+        XCTAssertTrue(words.contains("It waits for their answer to a question on the screen: For Claude Code: “Send”"), words)
+        XCTAssertNil(app.hands.log.openQuestion)
+        await app.shutdown()
+    }
+
+    // MARK: - Stopping
+
+    func testStopLetGoAndLeavingAllEndIt() async throws {
+        for way in ["stop", "let go", "leave"] {
+            answer("On it.\n@do key cmd+n\n@do key cmd+s\n@do done \"There.\"")
+            let hands = NotedHands { command in if "\(command)".contains("\"n\"") { Thread.sleep(forTimeInterval: 0.05) } }
+            hands.slows = { _ in .seconds(20) }
+            let app = try openApp(hands)
+            var guest: DoorClient? = DoorClient(at: address)
+            var end: DoorAnswer?
+            let number = guest?.call(.ask("Make a message"), by: sender, patience: nil) { answer in DispatchQueue.main.async { end = answer } }
+            try await eventually("it acts") { !hands.performed.isEmpty }
+            switch way {
+            case "stop":
+                let stopped = await call(.stop, by: guest)
+                XCTAssertTrue(stopped.hasFailed && stopped.text.hasPrefix("Stopped, as you asked."), stopped.text)
+                XCTAssertTrue(stopped.text.contains("1. press Command N: cut off, part of it may be done"), stopped.text)
+                try await eventually("who waited hears it, too") { end?.text == stopped.text }
+            case "let go": guest?.letGo(try XCTUnwrap(number))
+            default: guest = nil
+            }
+            try await eventually("it has stopped, after \(way)") { !app.isActing && app.phase == .idle }
+            XCTAssertEqual(hands.performed.count, 1)
+            guest = nil
+            await app.shutdown()
+        }
+    }
+
+    func testThePersonStopsItAndWhoeverAskedHearsThat() async throws {
+        answer("On it.\n@do key cmd+n\n@do key cmd+s\n@do done \"There.\"")
+        let hands = NotedHands()
+        hands.slows = { _ in .seconds(20) }
+        let app = try openApp(hands)
+        let running = begin(.ask("Make a message"))
+        try await eventually("it acts") { !hands.performed.isEmpty }
+        hands.watcher.onStop?(.escape)
+        let end = await running.value
+        XCTAssertTrue(end.hasFailed)
+        XCTAssertTrue(end.text.hasPrefix("The person stopped it. Ask them before you begin again."), end.text)
+        XCTAssertTrue(app.notice?.hasPrefix("Stopped.") ?? false)
+        await app.shutdown()
+    }
+
+    func testWhatGoesWrongIsToldInWords() async throws {
+        let app = try openApp()
+        StubAPI.reset()  // no answer is ready, so the connection fails
+        let end = await call(.ask("What is this?"))
+        XCTAssertTrue(end.hasFailed)
+        guard case let .failed(reason) = app.phase else { return XCTFail("\(app.phase)") }
+        XCTAssertEqual(end.text, reason)
+        await app.shutdown()
+    }
+
+    func testClosingTheDoorStopsWhatGoesOnThere() async throws {
+        answer("On it.\n@do key cmd+n\n@do done \"There.\"")
+        let hands = NotedHands()
+        hands.slows = { _ in .seconds(20) }
+        let app = try openApp(hands)
+        let running = begin(.ask("Make a message"))
+        try await eventually("it acts") { !hands.performed.isEmpty }
+        app.door.turn(on: false)
+        XCTAssertFalse(app.isActing)
+        let end = await running.value
+        XCTAssertEqual(end.text, DoorProblem.lost.localizedDescription)
+        await app.shutdown()
+    }
+}

@@ -44,7 +44,7 @@ let package = Package(
         .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes"]),
         .testTarget(name: "WispDoorTests", dependencies: ["WispDoor"]),
         .testTarget(name: "WispTests", dependencies: [
-            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes",
+            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes", "WispDoor",
         ], resources: [.copy("Fixtures")]),
     ]
 )
