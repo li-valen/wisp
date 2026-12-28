@@ -14,7 +14,7 @@ struct AnswerLine: Equatable {
 /// another draw line, and that would be read out. So this starts a new line before every command first. Where the answer was
 /// cut into pieces never changes the result.
 struct AnswerSplitter {
-    static let commands = StageLineName.all.union([
+    static let commands = StageLineName.all.union(ScreenNote.names).union([
         "point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "focus", "clear",
         "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute", "matrix", "vector",
         "text", "code",

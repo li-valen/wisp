@@ -2,6 +2,7 @@ import CoreGraphics
 import WispCanvas
 import XCTest
 @testable import WispSketch
+@testable import WispVisuals
 
 final class ScreenNoteTests: XCTestCase {
     private let ground = ScreenGround(size: MadeUpScreen.size)

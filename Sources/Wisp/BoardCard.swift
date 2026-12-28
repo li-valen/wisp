@@ -1,6 +1,7 @@
 import SwiftUI
 import WispCanvas
 import WispPlayer
+import WispSketch
 import WispVisuals
 
 /// A board as it is on the screen: the sheet of paper, with a row of small buttons above its corner.
@@ -80,11 +81,15 @@ struct MarksLayer: View {
     var progress: Double?
 
     var body: some View {
-        MarksView(
-            marks: screen.marks, size: screen.displayFrame.size,
-            screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), screen: screen.id,
-            texture: screen.texture, progress: progress
-        )
+        ZStack(alignment: .topLeading) {
+            // Under the marks, because a spotlight dims what is around it.
+            if let sheet = screen.noteSheet { ScreenNotesView(sheet, isStill: progress != nil) }
+            MarksView(
+                marks: screen.marks, size: screen.displayFrame.size,
+                screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), screen: screen.id,
+                texture: screen.texture, progress: progress
+            )
+        }
         .ignoresSafeArea()
     }
 }

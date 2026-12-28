@@ -237,6 +237,7 @@ final class Drawings: ObservableObject {
                 case let .draw(command): draw(command.onWholeScreen(parts()))
                 case let .math(command): draw(command)
                 case .stage: drawOnBoard(piece)
+                case let .note(note): self.note(note.onWholeScreen(parts()))
                 case .unread: answer.board = answer.board.applying(piece)
                 }
             }

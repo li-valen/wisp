@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import WispCanvas
+import WispVisuals
 
 /// The notes on one screen, ready to be drawn. Make it off the main thread: pictures are only cut here, never scaled.
 ///
@@ -38,6 +39,11 @@ public struct ScreenSheet: Sendable {
         (self.plans, self.layers, self.unseen) = (plans, layers, unseen)
     }
 
+    /// The area that a zoom needs a sharp picture of, in points of the screen. Nil for every other note.
+    public static func enlarged(by note: ScreenNote, on ground: ScreenGround) -> CGRect? {
+        note.kind == .zoom ? ScreenPlan(note, on: ground)?.pictured : nil
+    }
+
     public var isEmpty: Bool { plans.isEmpty }
 
     /// Where something is that has to be seen.
@@ -70,6 +76,13 @@ public struct ScreenSheet: Sendable {
             context.draw(image, in: CGRect(origin: .zero, size: frame.size))
             context.restoreGState()
         }
+    }
+}
+
+extension ScreenSheet: Equatable {
+    /// The pictures in it are taken for its notes, so the same notes are the same sheet.
+    public static func == (first: ScreenSheet, second: ScreenSheet) -> Bool {
+        first.plans.map(\.note) == second.plans.map(\.note) && first.unseen == second.unseen && first.ground.size == second.ground.size
     }
 }
 

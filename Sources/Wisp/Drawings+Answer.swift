@@ -92,7 +92,7 @@ extension VisualPiece {
         switch self {
         case let .draw(.board(_, title)), let .math(.board(_, title)): return title
         case let .stage(.board(_, title, _, _)): return title
-        case .speech, .draw, .math, .stage, .unread: return nil
+        case .speech, .draw, .math, .stage, .note, .unread: return nil
         }
     }
 }

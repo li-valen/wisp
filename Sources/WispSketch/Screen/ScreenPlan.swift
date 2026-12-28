@@ -1,5 +1,6 @@
 import CoreGraphics
 import WispCanvas
+import WispVisuals
 
 /// Where everything of one note goes. What is there before it decides where, and nothing that comes later moves it.
 struct ScreenPlan: Sendable {

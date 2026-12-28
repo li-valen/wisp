@@ -41,7 +41,7 @@ extension Drawings {
         // The text may have come first on a board that was meant to be a timeline.
         // A thing without a board of its own: vectors beside a plane, and anything else on blank paper.
         case .stage: drawOnBoard(.stage(.board(kind: answer.board.math.kind == .plane ? .grid : .sketch, title: title, view: nil, mark: .still)))
-        case .draw, .speech, .unread: drawOnBoard(.draw(.board(kind: answer.board.ink.kind, title: title)))
+        case .draw, .speech, .note, .unread: drawOnBoard(.draw(.board(kind: answer.board.ink.kind, title: title)))
         }
     }
 
@@ -87,7 +87,7 @@ private extension VisualPiece {
     var isText: Bool? {
         switch self {
         case .math(.text): true
-        case .math(.board), .speech, .stage, .unread: nil
+        case .math(.board), .speech, .stage, .note, .unread: nil
         case .math: false
         case .draw(.node), .draw(.edge), .draw(.group), .draw(.bar), .draw(.dot), .draw(.axis), .draw(.col), .draw(.item): false
         case .draw: nil

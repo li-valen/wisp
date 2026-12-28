@@ -36,7 +36,7 @@ public struct LiveVisual: Equatable, Sendable {
     /// Whether a line belongs on the board that is open. One that does not needs a board of its own beside it, or nobody would ever see it.
     public func takes(_ piece: VisualPiece) -> Bool {
         switch piece {
-        case .speech, .unread, .stage(.board), .math(.board): return true
+        case .speech, .unread, .note, .stage(.board), .math(.board): return true
         case let .draw(command):
             switch command {
             case .board, .clear, .focus, .axis: return true
@@ -54,6 +54,7 @@ public struct LiveVisual: Equatable, Sendable {
             let said = said.after(text)
             // Words after the picture mean that it is complete, so it can have its frame.
             return LiveVisual(sheet, said == self.said ? stage : stage?.framed(), said, unread)
+        case .note: return self
         case let .unread(line, reason): return adding(Unread(line: line, reason: reason))
         case let .stage(command) where takes(piece): return applying(command)
         case let .draw(command) where takes(piece): return applying(command)

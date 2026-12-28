@@ -24,12 +24,25 @@ public struct ScreenNote: Equatable, Sendable {
     /// Counted from 1.
     public let screen: Int
 
-    /// What Claude is told of, behind `@marker` in the same line of the prompt: three words of the 220. The names say what they do. `after` and
-    /// `before` can be read as well, but are for the app to start.
+    /// What Claude is told of, behind `@box` in the line of the prompt that it is in: "as do", and these three. The names say what they do. `after`
+    /// and `before` can be read as well, but are for the app to start.
     public static let taught = ["@spotlight", "@bracket", "@zoom"]
 
     /// For whoever looks for draw lines in the middle of a sentence.
     public static let names = Set(Kind.allCases.map(\.rawValue))
+
+    /// Whether a line is meant to be one, also if it cannot be read.
+    static func isNote(_ line: String) -> Bool {
+        guard let name = line.split(maxSplits: 1, whereSeparator: \.isWhitespace).first, name.first == "@" else { return false }
+        return names.contains(String(name.dropFirst()))
+    }
+
+    static let form = "it takes x y w h, a label in quotes and the screen, s2"
+
+    /// The same note for a screen of which only a part was seen: that much further right and down.
+    public func moved(by way: CGVector, onto screen: Int) -> ScreenNote {
+        ScreenNote(kind, area.offsetBy(dx: way.dx, dy: way.dy), label: label, screen: screen)
+    }
 
     private static let pixels = -100_000.0 ... 100_000
     private static let screens = 1 ... 16

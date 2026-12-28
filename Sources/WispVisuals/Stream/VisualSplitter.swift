@@ -7,7 +7,9 @@ public enum VisualPiece: Equatable, Sendable {
     case draw(DrawCommand)
     case math(MathCommand)
     case stage(StageCommand)
-    /// A line about a stage that could not be read, and why. Never spoken and never logged: it goes back to Claude with the next
+    /// Over the person's screen, and on no board.
+    case note(ScreenNote)
+    /// A line about a stage, or a note for the screen, that could not be read, and why. Never spoken and never logged: it goes back to Claude with the next
     /// question, see `StageText`.
     case unread(line: String, reason: String)
 }
@@ -77,6 +79,7 @@ public struct VisualSplitter: Sendable {
     private mutating func endLine(into pieces: inout [VisualPiece]) {
         defer { line = "" }
         let text = line.last == "\n" ? String(line.dropLast()) : line
+        if ScreenNote.isNote(text) { return pieces.append(ScreenNote(line: text).map(VisualPiece.note) ?? .unread(line: text, reason: ScreenNote.form)) }
         guard StageLine.isStage(text) else { return pass(StageLine.plane(text).map { $0 + "\n" } ?? line, into: &pieces) }
         do {
             pieces.append(.stage(try StageLine.command(in: text)))

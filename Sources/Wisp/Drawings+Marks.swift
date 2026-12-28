@@ -24,7 +24,7 @@ extension Drawings {
         Task { [weak self] in
             let texture = await Task.detached(priority: .userInitiated) { ScreenTexture(data: jpeg, size: size) }.value
             guard let self, self.answer.id == owner, self.answer.isRunning else { return }
-            self.screens = self.screens.map { $0.id == screen.id && $0.marks.isEmpty ? $0.with(texture: texture) : $0 }
+            self.screens = self.screens.map { $0.id == screen.id && !$0.hasMarks ? $0.with(texture: texture) : $0 }
         }
     }
 
@@ -58,8 +58,8 @@ extension Drawings {
 
     /// What was made of the pictures takes some 6 MB for each display. Once the answer is over, only labels that are shown still need it.
     func dropTextures() {
-        guard !answer.isRunning, screens.contains(where: { $0.marks.isEmpty && $0.texture != nil }) else { return }
-        screens = screens.map { $0.marks.isEmpty ? $0.with(texture: nil) : $0 }
+        guard !answer.isRunning, screens.contains(where: { !$0.hasMarks && $0.texture != nil }) else { return }
+        screens = screens.map { $0.hasMarks ? $0 : $0.with(texture: nil) }
     }
 
     /// Whether there are marks that stay until the person did something with them.

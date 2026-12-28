@@ -14,7 +14,7 @@ final class TextAnswerTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .math(command): result.1 += [command]
-            case .draw, .stage, .unread: XCTFail("a draw line in \(answer)")
+            case .draw, .stage, .note, .unread: XCTFail("a draw line in \(answer)")
             }
         }
     }

@@ -45,7 +45,7 @@ final class DrawingWindows {
     // MARK: - Marks
 
     private func show(_ screens: [DrawnScreen]) {
-        let drawn = screens.filter { !$0.marks.isEmpty }
+        let drawn = screens.filter(\.hasMarks)
         for (id, window) in marks where !drawn.contains(where: { $0.id == id && $0.displayFrame == window.frame }) {
             window.panel.close()
             marks[id] = nil

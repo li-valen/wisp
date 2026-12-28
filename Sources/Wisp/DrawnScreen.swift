@@ -1,6 +1,7 @@
 import Foundation
 import WispCanvas
 import WispCore
+import WispSketch
 import WispVisuals
 
 /// The marks on one screen, in the pixels of the picture Claude got of it.
@@ -10,19 +11,33 @@ struct DrawnScreen: Equatable, Identifiable {
     let displayFrame: CGRect
     let picture: PixelSize
     var marks: [DrawCommand] = []
+    /// Spotlights, brackets and enlarged parts, and the sheet with their ink once it is worked out. See Drawings+Notes.swift.
+    var notes: [ScreenNote] = []
+    var noteSheet: ScreenSheet?
     /// Where there is something to read, so that labels stay off it. Nil until the picture was looked at.
     var texture: ScreenTexture?
 
-    func adding(_ mark: DrawCommand) -> DrawnScreen { with(marks: marks + [mark], texture: texture) }
-    func with(texture: ScreenTexture?) -> DrawnScreen { with(marks: marks, texture: texture) }
-    func cleared() -> DrawnScreen { with(marks: [], texture: texture) }
+    var hasMarks: Bool { !marks.isEmpty || !notes.isEmpty }
 
-    private func with(marks: [DrawCommand], texture: ScreenTexture?) -> DrawnScreen {
-        DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, marks: marks, texture: texture)
+    func adding(_ mark: DrawCommand) -> DrawnScreen { changed { $0.marks += [mark] } }
+    func adding(_ note: ScreenNote) -> DrawnScreen { changed { $0.notes += [note] } }
+    func with(noteSheet: ScreenSheet) -> DrawnScreen { changed { $0.noteSheet = noteSheet } }
+    func with(texture: ScreenTexture?) -> DrawnScreen { changed { $0.texture = texture } }
+    func cleared() -> DrawnScreen { changed { ($0.marks, $0.notes, $0.noteSheet) = ([], [], nil) } }
+
+    private func changed(_ change: (inout DrawnScreen) -> Void) -> DrawnScreen {
+        var screen = self
+        change(&screen)
+        return screen
     }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { marks.compactMap(area) }
+    var markedAreas: [CGRect] { (marks + notes.map(\.frame)).compactMap(area) + (noteSheet?.zones.map(onDesktop) ?? []) }
+
+    /// From points of the screen, whose origin is at its top left corner.
+    private func onDesktop(_ zone: CGRect) -> CGRect {
+        CGRect(x: displayFrame.minX + zone.minX, y: displayFrame.maxY - zone.maxY, width: zone.width, height: zone.height)
+    }
 
     static let labelRoom: CGFloat = 36
 
@@ -52,7 +67,7 @@ struct DrawnScreen: Equatable, Identifiable {
 }
 
 extension [DrawnScreen] {
-    var hasMarks: Bool { contains { !$0.marks.isEmpty } }
+    var hasMarks: Bool { contains(where: \.hasMarks) }
 
     /// Without the marks on the screen that has this place.
     func cleared(at place: CGPoint) -> [DrawnScreen] { map { NSMouseInRect(place, $0.displayFrame, false) ? $0.cleared() : $0 } }
