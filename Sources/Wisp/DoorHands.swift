@@ -183,9 +183,6 @@ private final class DoorStage: HandsStage {
     /// Unlike for Claude's steps, nothing watches the screens, so macOS shows no sign.
     func willAct() async {
         guard let state else { return }
-        // They may only have tapped the keys. If they talk, this is over.
-        do { try await state.waitWhileTheyTalk() } catch { return }
-        guard !Task.isCancelled else { return }
         state.isActing = true
         state.showHowToStop()
         state.trail.fade()
