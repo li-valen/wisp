@@ -14,17 +14,23 @@ public struct OpenNames {
 
     public let apps: () -> [AppName]
     public let folders: () -> [Folder]
+    /// The titles of what Wisp has drawn.
+    public let boards: () -> [String]
 
-    public init(apps: @escaping () -> [AppName], folders: @escaping () -> [Folder]) { (self.apps, self.folders) = (apps, folders) }
+    public init(apps: @escaping () -> [AppName], folders: @escaping () -> [Folder], boards: @escaping () -> [String] = { [] }) {
+        (self.apps, self.folders, self.boards) = (apps, folders, boards)
+    }
 }
 
 public struct OpenWish: Equatable, Sendable {
-    /// For `HandCommand.open`. The name of an app ends with ".app", so that it is never taken for a site or a folder.
+    /// For `HandCommand.open`, unless it is a board. The name of an app ends with ".app", so that it is never taken for a site or a folder.
     public let address: String
     /// What it is called, to tell the person about it.
     public let name: String
     /// Nil for pages and folders.
     public var app: AppName?
+    /// One of Wisp's own, which is no matter for the hands.
+    public var isBoard = false
 
     static func app(_ app: AppName) -> OpenWish { OpenWish(address: app.name + ".app", name: app.name, app: app) }
     static func page(_ link: String) -> OpenWish { OpenWish(address: link, name: URLComponents(string: link)?.host ?? "The page") }
@@ -32,7 +38,7 @@ public struct OpenWish: Equatable, Sendable {
 
 /// "Open Notes", "switch to Safari", "open github.com", "open YouTube", "open my Projects folder": whole sentences that open one thing.
 ///
-/// A name that is no app, page or folder is for Claude, and so is anything that says more: "open Notes and write a list".
+/// A name that is no app, page, folder or board is for Claude, and so is anything that says more: "open Notes and write a list".
 public enum OpenWords {
     /// - Parameters:
     ///   - isSpoken: The recognizer ends a sentence with a full stop, which is no part of an address then.
@@ -71,7 +77,7 @@ struct OpenPhrase {
         /// "Go to". "Go to Downloads" can be a button on a page, so this only means pages.
         case page
     }
-    enum Kind { case app, folder, site }
+    enum Kind { case app, folder, site, board }
 
     /// Stands for an address, which would be torn apart as words.
     static let addressWord = "qqaddress"
@@ -127,12 +133,12 @@ struct OpenPhrase {
         return InstantLists.before.goOn(after: words) || verbs.goOn(after: words)
     }
 
-    /// In this order: "Music" is the app, and "the music folder" the folder.
+    /// In this order: "Music" is the app, and "the music folder" the folder. "The music board" is for `ShelfPhrase`.
     var kinds: [Kind] { noun.map { allKinds.contains($0) ? [$0] : [] } ?? allKinds }
 
     var allKinds: [Kind] {
         switch verb {
-        case .any: [.app, .folder, .site]
+        case .any: [.app, .folder, .site, .board]
         case .app: [.app]
         case .page: [.site]
         }

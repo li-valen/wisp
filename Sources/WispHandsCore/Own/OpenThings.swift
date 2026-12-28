@@ -26,6 +26,7 @@ struct OpenThings {
         case .app: names.apps().flatMap(Self.keys)
         case .folder: Self.usualFolders + names.folders().map { Thing(key: Self.letters(SpokenWords($0.name).words[...]), wish: OpenWish(address: $0.path, name: $0.name), needsKind: true) }
         case .site: KnownSites.all.flatMap { site in site.keys.map { Thing(key: $0, wish: OpenWish(address: site.address, name: site.name)) } }
+        case .board: names.boards().map { Thing(key: Self.letters(SpokenWords($0).words[...]), wish: OpenWish(address: "", name: $0, isBoard: true)) }.filter { !$0.key.isEmpty }
         }
     }
 

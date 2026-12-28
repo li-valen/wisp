@@ -18,10 +18,21 @@ extension AppState {
         cancel()
         drawings.lookAway()
         instant.remember(command)
+        if case let .open(wish) = command.wish, wish.isBoard {
+            openBoard(called: wish.name)
+            return .done
+        }
         run { [self] in
             try await pass(on: try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt), answering: sentence.text)
         }
         return .done
+    }
+
+    /// "Open the login flow". Several boards can have that title.
+    private func openBoard(called title: String) {
+        let found = shelf.entries.filter { $0.title == title }
+        if found.count == 1, reopen(found[0]) { return }
+        shelf.onShow?(title)
     }
 
     func pass(on news: InstantHands.News?, answering question: String) async throws {

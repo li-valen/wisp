@@ -64,6 +64,30 @@ final class OpenCommandTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    /// The shelf itself only takes it as "the login flow board". An app that is called the same comes first.
+    func testABoardIsOpenedByItsTitle() async throws {
+        withApps()
+        let app = try app()
+        answer("@board flow \"Login flow\"\n@node a \"Open the app\"\nThere.")
+        app.ask("Draw it")
+        try await finish(app)
+        app.drawings.close(app.drawings.boards[0].id)
+        for words in ["open the login", "open the login flow"] { XCTAssertEqual(app.earlyLeave(for: words), .none, words) }
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "open the login")))
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "launch the login flow")))
+        app.ask("Open the login flow")
+        XCTAssertEqual(app.drawings.boards.map(\.board.title), ["Login flow"])
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual([hands.performed.count, StubAPI.questions.count], [0, 1])
+        app.drawings.close(app.drawings.boards[0].id)
+        mac.apps += [AppName(name: "Login Flow", isRunning: true)]
+        app.ask("Open the login flow")
+        try await eventually("the app was opened") { !self.hands.performed.isEmpty }
+        XCTAssertEqual(hands.performed, [open("Login Flow.app")])
+        XCTAssertEqual(app.drawings.boards.count, 0)
+        await app.shutdown()
+    }
+
     /// What may happen before the keys are up. An app that has to start is left to the hands, who start it behind what somebody may be typing in by then.
     func testWhatMayHappenEarly() async throws {
         withApps()

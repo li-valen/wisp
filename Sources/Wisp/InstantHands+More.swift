@@ -9,8 +9,13 @@ extension InstantHands {
 
     // MARK: - The words
 
-    /// What can be opened by name. Apps are in memory, and folders are looked up when a sentence begins with opening something.
-    var names: OpenNames { OpenNames(apps: { [weak state] in state?.early.mac?.apps() ?? [] }, folders: { [weak state] in state?.early.mac?.folders() ?? [] }) }
+    /// What can be opened by name. Nothing of it is looked up before a sentence begins with opening something.
+    var names: OpenNames {
+        OpenNames(
+            apps: { [weak state] in state?.early.mac?.apps() ?? [] }, folders: { [weak state] in state?.early.mac?.folders() ?? [] },
+            boards: { [weak state] in state?.shelf.entries.map(\.title) ?? [] }
+        )
+    }
     var language: String { state?.headStart.settings.language ?? "en" }
 
     /// Whether it would take what was said so far, or could with more words. Does nothing.
