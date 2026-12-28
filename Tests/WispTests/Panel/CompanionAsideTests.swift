@@ -91,9 +91,53 @@ final class CompanionAsideTests: HandsTestCase {
         hands.isWriting = true
         try await eventually("it goes aside") { self.isAside }
         XCTAssertEqual(stage?.model.bubble?.text, "Go on. I wait until you pause.")
+        app.notice = nil
         app.isActing = false
         try await eventually("it comes back") { !self.isAside }
         await app.shutdown()
+    }
+
+    /// How it went would hang over the next lines as well. It is read in the corner, and only then the companion goes back.
+    func testTheLastWordsOfATaskAreReadInTheCorner() async throws {
+        let app = try opened()
+        app.isActing = true
+        hands.isWriting = true
+        try await eventually("it goes aside") { self.isAside }
+        app.phase = .speaking
+        app.isActing = false
+        for _ in 1 ... 8 {
+            try await Task.sleep(for: .milliseconds(60))
+            XCTAssertTrue(isAside, "It still talks")
+        }
+        app.notice = "I put milk on your list."
+        app.phase = .idle
+        for _ in 1 ... 20 {
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertTrue(isAside, "They are still reading")
+        }
+        try await eventually("it was read", within: 10) { self.stage?.model.bubble == nil }
+        try await eventually("it goes back") { !self.isAside }
+        await app.shutdown()
+    }
+
+    /// Whoever moves the mouse looks at it, and whoever asks the next thing wants the answer to that beside the pointer.
+    func testItComesBackAtOnceForTheMouseAndForANewQuestion() async throws {
+        for hasAsked in [true, false] {
+            hands.isWriting = false
+            let app = try opened()
+            app.isActing = true
+            hands.isWriting = true
+            try await eventually("it goes aside") { self.isAside }
+            app.isActing = false
+            app.notice = "I put milk and eggs and everything else on your list, and it is quite long by now."
+            if hasAsked { app.phase = .thinking } else { hands.isWriting = false }
+            try await eventually("it comes back", within: 1.5) { !self.isAside }
+            hands.isWriting = true
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertFalse(isAside, "And it stays there")
+            app.phase = .idle
+            await app.shutdown()
+        }
     }
 
     /// They write, and hold the keys in between. Whatever Wisp does for them then, their hands are still at the text.

@@ -55,6 +55,7 @@ final class Overlay {
         aside = CompanionAside { [weak state] in state?.isWritingAtPointer ?? false }
         model.isMotionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         aside.onLook = { [weak self] in self?.wake() }
+        aside.isRead = { [model] in model.isRead }
         observe(state)
         observeSystem()
     }
@@ -198,6 +199,7 @@ final class Overlay {
 
     private func phaseChanged(to phase: AppState.Phase) {
         model.phase = phase
+        if !isActing, phase == .listening || phase == .thinking { aside.newQuestion() }
         if phase != .listening { model.level = 0 }
         if case .failed(let message) = phase {
             note = nil
