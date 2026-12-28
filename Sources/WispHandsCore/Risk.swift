@@ -67,6 +67,9 @@ public struct ActionContext: Equatable, Sendable {
     // A yes for the one is a yes for the other only in the same chat, tab or document. While the question is open, the person may go to another
     // one, where the field has the same name. What is not known on both sides says nothing.
 
+    /// Whether that is what had the focus when the step was aimed at. True if nothing is known about it.
+    public func hadFocus(_ element: some Hashable & Sendable) -> Bool { focus.map { $0 == FocusMark(element) } ?? true }
+
     func hasSameFocus(as other: ActionContext) -> Bool { focus.flatMap { focus in other.focus.map { $0 == focus } } ?? true }
     /// Some apps have one field and one title for all their chats, and only the text in it is another one. What has just been typed may
     /// still have been on its way there.

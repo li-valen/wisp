@@ -88,6 +88,9 @@ extension HandCommand {
         }
     }
 
+    /// Whether a Return or Space in it presses whatever has the focus then. That is what it is judged by.
+    public var pressesFocus: Bool { pressesReturn || beginsWithPress }
+
     /// Whether it types more than Return and Tab.
     var typesWords: Bool { typedText.contains { !$0.isNewline && $0 != "\t" } }
 

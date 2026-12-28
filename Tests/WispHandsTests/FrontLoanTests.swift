@@ -195,6 +195,25 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Pages")
     }
 
+    /// It was judged as a Return in the subject, and the cursor is in the message by now.
+    func testAReturnInALoanGoesWhereItWasAimedAtOrNowhere() async throws {
+        let other = mac.openWindow("Re: Rent", in: "Mail"), message = mac.add("AXTextArea", "Message", at: row(300), in: mail)
+        let bench = try await bench()
+        mac.personClicks(other)
+        mac.personRests()
+        for (focus, isThere) in [(subject, true), (message, false)] {
+            mac.lock.withLock { mac.setFocus(to: focus.id) }
+            mac.forgetEvents()
+            let aim = try await bench.reader.aim(.type(text: "\n", into: .element(ElementID(1))), on: [FakeMac.screen])
+            do {
+                _ = try await bench.hands.perform(.type(text: "\n"), aim: aim, mayTakeFront: true, through: bench.gate)
+                XCTAssertTrue(isThere)
+            } catch { XCTAssertEqual(isThere ? nil : error as? HandsFailure, .noFocus, "\(error)") }
+            XCTAssertEqual(mac.postedToScreen, isThere ? [.keyDown(KeyChord(.named(.enter))), .keyUp(KeyChord(.named(.enter)))] : [])
+        }
+        XCTAssertEqual(mac.value(message), "")
+    }
+
     // MARK: - The person's keys
 
     func testAKeyDuringALoanReachesThePersonsAppAndNotTheTasks() async throws {

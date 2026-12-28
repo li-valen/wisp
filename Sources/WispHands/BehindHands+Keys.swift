@@ -13,7 +13,7 @@ extension BehindHands {
         let field = try await control(at: target)
         if let field, field.outline.kind == .popup { return try await choose(text, in: field.node) }
         if let field { try checkTakesText(field) }
-        try await takeKeys(for: field)
+        try await field == nil ? takeKeysForFocus(.type(text: text)) : takeKeys(for: field)
         if let field {
             guard try await takesFocus(field) else { throw NeedsHands() }
         } else if try await probe.focus() == nil {
@@ -83,7 +83,7 @@ extension BehindHands {
     func press(_ chord: KeyChord, _ command: HandCommand) async throws {
         let isSelectAll = chord == KeyChord(.character("a"), .command)
         guard isSelectAll || chord.isPlain || chord.movesInText else { throw NeedsHands() }
-        try await takeKeys(for: nil)
+        try await takeKeysForFocus(command)
         if case let .named(key) = chord.key, chord.modifiers.isEmpty, try await pressesDialogButton(for: key) { return }
         let keys = try await keys()
         if !chord.isPlain {
@@ -115,6 +115,14 @@ extension BehindHands {
     }
 
     // MARK: - Where keys go
+
+    /// For what goes to whatever has the focus. While another window of the app had the keys, that could not be known, so a Return is aimed at and judged
+    /// once more.
+    private func takeKeysForFocus(_ command: HandCommand) async throws {
+        if try await probe.answer(probe.desktop.hasKeys) { return }
+        try await takeKeys(for: nil)
+        if command.pressesFocus { throw NeedsHands() }
+    }
 
     private func keys() async throws -> KeyWay<Desktop> {
         guard let app = try await probe.answer(probe.desktop.eventTarget) else { throw NeedsHands() }
