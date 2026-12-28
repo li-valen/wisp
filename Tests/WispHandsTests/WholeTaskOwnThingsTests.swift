@@ -132,4 +132,41 @@ final class WholeTaskOwnThingsTests: XCTestCase {
 
     // MARK: - A yes
 
+    private func sends(changing changesButton: Bool) async throws -> (asked: Int, sent: Int) {
+        let mac = mac, asked = CallNotes(), sent = CallNotes(), frame = CGRect(x: 0, y: 80, width: 1200, height: 800)
+        let mail = mac.addApp("Chrome", "com.google.Chrome", window: "Gmail", isChromium: true), page = mac.add("AXWebArea", at: frame, in: mail)
+        let button = mac.add("AXButton", "Send", at: CGRect(x: 100, y: 600, width: 100, height: 24), in: page) { $0.act = { _ in sent.all.append("sent") } }
+        let essay = text("Essay", in: mac.add("AXWebArea", at: frame, in: mac.openWindow("Essay - Google Docs", in: "Chrome")))
+        mac.bringUp(mail.id)
+        let kit = WholeTaskKit(mac, limits: HandsLimits(patience: .milliseconds(900)), model: ScriptedModel { turn, message, write in
+            if turn == 1 { mac.personClicks(essay) }
+            if turn == 2 {
+                // From now on they pause.
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { mac.personRests() }
+                if changesButton {
+                    mac.change(button) { $0.title = "Send all" }
+                    return write("@do scroll down 1\n")
+                }
+            }
+            write(turn < 4 ? "@do click \(message.id(of: "button \"Send")) sends\n@do done \"Sent.\"\n" : "I could not send it.")
+        })
+        kit.stage.onConfirm = { _ in asked.all.append("asked"); return true }
+        let writer = Task {
+            for _ in 0..<11 { mac.personTypes("x"); try await Task.sleep(for: .milliseconds(100)) }
+        }
+        _ = try await kit.run("Send it")
+        try await writer.value
+        return (asked.all.count, sent.all.count)
+    }
+
+    /// They have said yes and written on. The step could not be done in time, and Claude tries once more.
+    func testAYesHoldsUntilTheStepIsDone() async throws {
+        let end = try await sends(changing: false)
+        XCTAssertEqual([end.asked, end.sent], [1, 1])
+    }
+
+    func testAYesIsForThatButtonAlone() async throws {
+        let end = try await sends(changing: true)
+        XCTAssertEqual(end.asked, 2)
+    }
 }

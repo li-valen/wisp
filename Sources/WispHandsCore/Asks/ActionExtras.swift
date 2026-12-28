@@ -79,7 +79,7 @@ struct GivenYes: Equatable {
     }
 }
 
-private extension HandCommand {
+extension HandCommand {
     /// Whether everything is as it was afterwards.
     var onlyLooks: Bool {
         switch self {

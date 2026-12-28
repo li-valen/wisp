@@ -49,6 +49,8 @@ final class StepRunner {
     var shown: FrontApp?, isTabTheirs = false
     /// Whether a step since the last look can have changed that.
     var mayHaveChangedTab = false
+    /// A yes to a step that could not be done then, because it needed their hands. Nothing of it has arrived anywhere.
+    private var unusedYes: UnusedYes?
     /// Whether they have copied something that a step of Wisp's has replaced.
     private var hasCopied = false
     /// Which app has come up by itself in the middle of what they were typing, and is behind again.
@@ -155,9 +157,12 @@ final class StepRunner {
             // One yes is for the whole step.
             isAllowed = isAllowed || concern != nil
             let asked = concern == nil ? step.command : part.command
-            let question = concern != nil || isDoubted ? RiskQuestion(concern, command: asked, aim: first, typed: memory.typed(before: first.context)) : nil
+            let hasSaidYes = concern.map { unusedYes?.holds(for: part.command, $0, in: first.context) ?? false } ?? false
+            let isAsked = concern != nil && !hasSaidYes || isDoubted
+            let question = isAsked ? RiskQuestion(concern, command: asked, aim: first, typed: memory.typed(before: first.context)) : nil
             isDoubted = false
-            let last = try await ready(part, first, question, isFirst: all == step)
+            let last = try await ready(part, first, question, concern, isFirst: all == step)
+            unusedYes = concern.map { UnusedYes(command: part.command, concern: $0, context: last.context) } ?? unusedYes
             let done = try await act(part, last, concern: concern, isFirst: all == step)
             if let concern { memory.allowed(concern, in: done.context) }
             left = rest
@@ -288,6 +293,7 @@ final class StepRunner {
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()
         isOftenDisturbed = false
+        if !command.onlyLooks { unusedYes = nil }
         if meaning.mayBringSomethingUp { mayHaveChangedTab = true }
         if meaning.copies(on: aim.context) { hasCopied = true }
         parts.stage.waits(for: nil)
@@ -298,7 +304,8 @@ final class StepRunner {
 
     /// Shows and asks. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
     /// aims again right before acting. Looking is quick and safe to repeat. Acting is never repeated.
-    private func ready(_ step: HandStep, _ first: Aim, _ question: RiskQuestion?, isFirst: Bool) async throws -> Aim {
+    /// - Parameter concern: What makes it risky, also if they have said yes to that already.
+    private func ready(_ step: HandStep, _ first: Aim, _ question: RiskQuestion?, _ concern: Concern?, isFirst: Bool) async throws -> Aim {
         if isFirst {
             // The title in the menu bar says nothing about where the app is.
             if case .menu = step.command {} else { lastPlace = first.end ?? first.point }
@@ -310,7 +317,7 @@ final class StepRunner {
         guard question != nil || step.command.hasTarget else { return first }
 
         let last = try await aim(step, isFirst: isFirst)
-        guard isStillRight(step, first.context, last.context, question?.concern) else { throw HandsFailure.gone }
+        guard isStillRight(step, first.context, last.context, concern) else { throw HandsFailure.gone }
         lastPlace = last.end ?? last.point ?? lastPlace
         // What was marked before the question may go now, and the ember is there already.
         if question != nil { await show(last, for: step.command) }
