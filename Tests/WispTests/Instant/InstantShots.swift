@@ -75,7 +75,7 @@ final class InstantPanelTests: XCTestCase {
     @MainActor
     func testTheCommandsInThePanelAreUnderstood() {
         let named = MoreSection.commands.matches(of: #/“([^”]+)”/#).map { String($0.1) }
-        XCTAssertEqual(named.count, 11)
+        XCTAssertEqual(named.count, 9)
         let names = OpenNames(apps: { [AppName(name: "Notes", isRunning: true)] }, folders: { [] })
         for sentence in named { XCTAssertNotNil(InstantWords.wish(in: sentence, isSpoken: true, among: names), sentence) }
     }

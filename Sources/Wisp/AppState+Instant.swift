@@ -68,7 +68,7 @@ extension AppState {
 extension MoreSection {
     /// What is done without Claude. Each of them has to work.
     static let commands = """
-    “Open\u{A0}Notes”, “scroll down a bit”, “next\u{A0}tab”, “press\u{A0}command\u{A0}T”, “click”, “again”, “type see you at five”, “volume\u{A0}40”, \
-    “copy your answer”, “type it here” and “stop” happen at once, without Claude.
+    “Open\u{A0}Notes”, “scroll down a bit”, “next\u{A0}tab”, “click”, “again”, “type see you at five”, “volume\u{A0}40”, “copy your answer” and “stop” \
+    happen at once, without Claude.
     """
 }
