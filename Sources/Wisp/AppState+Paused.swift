@@ -114,6 +114,7 @@ extension AppState {
         overlay?.returnHome()
         hasMovedPage = true
         let news = try await instant.carryOut(command.wish, at: sentence.pointer)
+        try Task.checkCancellation()  // the next command may be here, and then the answer waits for that one
         goOn()
         if let news { showNews(news.words) }
         return true
