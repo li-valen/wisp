@@ -3,7 +3,7 @@
 CLAUDE_CONFIG_DIR, and files there named mode-* change how it starts. Signed-out and interrupted events are recordings
 of the real command, and the overload and the lost connections follow what it did against a mock API; streamed text follows
 the published types."""
-import base64, json, os, queue, signal, struct, sys, threading, time
+import base64, json, os, queue, signal, struct, sys, threading, time, traceback
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOME = os.environ["CLAUDE_CONFIG_DIR"]
@@ -173,4 +173,7 @@ def main():
         else: SCENARIOS[content[-1]["text"]]()
         asked += 1
 
-main()
+try: main()
+except Exception:  # Wisp hung up, say. Python aborts, with a crash report, if it winds down while read_input still listens.
+    try: traceback.print_exc()
+    finally: os._exit(1)
