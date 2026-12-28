@@ -33,6 +33,20 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
+    /// Also when somebody after it has a place for the name of every stamp.
+    func testItsNameStandsBesideItAndNotOnIt() throws {
+        struct Middle: StagePainter {
+            func marks(_: Figure, _: Brush) -> [InkMark]? { nil }
+            func labelPlaces(_: Figure, _: Brush) -> [Spot]? { [.origin] }
+        }
+        for word in ["d4/s", "(1,2,3)", "z12/4"] {
+            let answer = "@board sketch \"A\" -4..4 -2.8..2.6\n@put s stamp \(word) 0,0 4.8 \"gH\""
+            let scene = StageScene(try reel(answer), painters: [WrittenPainter(), Middle()])
+            let name = try XCTUnwrap(scene.still.first { $0.id == "@name s" }?.marks.first).bounds
+            XCTAssertFalse(box(try scene.ink("s").filter { !$0.isWords }).insetBy(dx: 8, dy: 8).intersects(name), word)
+        }
+    }
+
     /// The step only says how it comes about. What is there at the end is the picture without a step.
     func testThePlayEndsOnTheStillPicture() throws {
         for word in words {

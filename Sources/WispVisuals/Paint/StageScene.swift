@@ -155,7 +155,9 @@ public struct StageScene: Sendable {
     }
 
     private static func places(_ figure: Figure, _ painters: [any StagePainter], _ brush: Brush) -> [CGPoint] {
-        brush.room.points(painters.lazy.compactMap { $0.labelPlaces(figure, brush) }.first ?? [])
+        // The first painter that says anything about a name decides about it.
+        let decides = painters.first { $0.labelPlaces(figure, brush) != nil || $0.labelSpots(figure, brush) != nil }
+        return brush.room.points(decides?.labelPlaces(figure, brush) ?? [])
     }
 
     // MARK: - Its name
