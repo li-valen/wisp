@@ -25,6 +25,8 @@ struct MarkShape {
 
     static let pinRadius: CGFloat = 12.5
     static let pinReach: CGFloat = 23
+    /// Half the width of a spark with its rim.
+    private static let sparkRoom: CGFloat = 5
 
     /// `ground` is what is already on the screen, for marks that can choose where to sit.
     init?(_ command: DrawCommand, index: Int, scale: CGSize, ground: MarkGround) {
@@ -42,7 +44,7 @@ struct MarkShape {
             let width = width * scale.width
             self = Self.underline(ground.underline(point(at), width: width), width, index, label)
         case let .step(number, at, label, _): self = Self.pin(number, point(at), index, label, ground)
-        case let .point(at, label, _): self = Self.sparks(point(at), index, label)
+        case let .point(at, label, _): self = Self.sparks(point(at), index, label, in: ground.bounds)
         case let .pen(places, _, _) where places.count < 2: return nil
         case let .pen(places, label, _): self = Self.pen(places.map(point), index, label)
         case let .marker(over, label, _): self = Self.marker(ground.bands(over: rect(over)), index, label)
@@ -141,11 +143,19 @@ struct MarkShape {
         CGRect(center: center, size: CGSize(width: pinRadius * 2 + 6, height: pinRadius * 2 + 6))
     }
 
-    /// Three short strokes around a point, for a spot that the companion flies to.
-    private static func sparks(_ at: CGPoint, _ index: Int, _ label: String) -> MarkShape {
-        let routes = [-2.36, -1.57, -0.78].map { angle in
-            [15, 25].map { CGPoint(x: at.x + cos(angle) * $0, y: at.y + sin(angle) * $0) }
+    /// Three short strokes around a point, for a spot that the companion flies to. They stand above it, and at an edge of the screen they turn
+    /// to the side where all three can be seen.
+    private static func sparks(_ at: CGPoint, _ index: Int, _ label: String, in screen: CGRect) -> MarkShape {
+        func strokes(turned turn: CGFloat) -> [[CGPoint]] {
+            [-2.36, -1.57, -0.78].map { angle in
+                [15, 25].map { CGPoint(x: at.x + cos(angle + turn) * $0, y: at.y + sin(angle + turn) * $0) }
+            }
         }
+        let inside = screen.insetBy(dx: sparkRoom, dy: sparkRoom)
+        func lost(_ strokes: [[CGPoint]]) -> CGFloat { strokes.joined().reduce(0) { $0 + inside.distance(to: $1) } }
+        // In a corner one of them has to be a little cut off.
+        let routes = [1, -1, 2, -2, 3, -3, 4].map { strokes(turned: $0 * .pi / 4) }
+            .reduce(strokes(turned: 0)) { lost($1) < lost($0) - 0.5 ? $1 : $0 }
         let zone = CGRect(center: at, size: CGSize(width: 56, height: 56))
         return MarkShape(.sparks, index, label, routes: routes, anchor: zone, zones: [zone])
     }

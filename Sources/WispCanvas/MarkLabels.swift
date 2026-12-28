@@ -50,6 +50,8 @@ struct MarkLabels {
     private static let lastRank = 24
     /// A label this near needs no line to its mark.
     private static let shortestLeader: CGFloat = 9
+    /// A line this short would look like one more spark.
+    private static let sparksLeader: CGFloat = 20
     private static let leaderCost: CGFloat = 40
     /// A line shorter than this looks like a slip of the pen.
     private static let stub: CGFloat = 14
@@ -228,7 +230,7 @@ struct MarkLabels {
     /// points one way, so above or below one a label seems to belong to the next thing on the screen.
     private func needsLeader(_ frame: CGRect, to shape: MarkShape) -> Bool {
         let anchor = shape.anchor
-        guard frame.distance(to: anchor) <= Self.shortestLeader else { return true }
+        guard frame.distance(to: anchor) <= (shape.kind == .sparks ? Self.sparksLeader : Self.shortestLeader) else { return true }
         let isBeside = frame.minX >= anchor.maxX || frame.maxX <= anchor.minX
         if isBeside { return frame.midY < anchor.minY || frame.midY > anchor.maxY }
         if case .pin = shape.kind { return true }

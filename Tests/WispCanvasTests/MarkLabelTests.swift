@@ -120,6 +120,21 @@ final class MarkLabelTests: XCTestCase {
         XCTAssertFalse(tags([.box(around: around)], nil).shapes[0].isFine)
     }
 
+    /// All three can be seen, also at the edge of the screen, and nothing else looks like one of them.
+    func testTheSparksTurnToWhereThereIsRoom() {
+        let all = bounds, middle = CGPoint(x: screen.width / 2, y: screen.height / 2)
+        for x in [1, 4, middle.x, all.maxX - 4, all.maxX - 1] {
+            for y in [1, 4, middle.y, all.maxY - 4, all.maxY - 1] {
+                let sheet = tags([.point(at: CGPoint(x: x, y: y), label: "Here")], nil)
+                let isCorner = x != middle.x && y != middle.y, room = isCorner ? all : all.insetBy(dx: 4, dy: 4)
+                XCTAssertTrue(sheet.shapes[0].routes.joined().allSatisfy(room.contains), "\(x) \(y)")
+                XCTAssertNil(sheet.tags[0].leader, "\(x) \(y)")
+            }
+        }
+        let usual = tags([.point(at: middle)], nil).shapes[0]
+        XCTAssertTrue(usual.routes.joined().allSatisfy { $0.y < middle.y }, "They stand above it wherever they can")
+    }
+
     func testASlipHasACreamRimUnderItsLine() throws {
         let sheet = MarkSheet(marks: [.point(at: CGPoint(x: 400, y: 300), label: "Here")], size: screen, screenshot: screen, screen: 1)
         let tag = try XCTUnwrap(sheet.elements(.light).first { $0.key == .tag(0) })
