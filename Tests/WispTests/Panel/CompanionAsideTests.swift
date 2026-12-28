@@ -1,0 +1,84 @@
+import AppKit
+import os
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// What hangs beside the ember while Wisp works, for somebody who writes on the line where the pointer is.
+@MainActor
+final class CompanionAsideTests: HandsTestCase {
+    private final class NotedStage: CompanionStage {
+        let frame: CGRect, model: CompanionModel
+        private(set) var place = CGPoint.zero
+        init(_ frame: CGRect, _ model: CompanionModel) { (self.frame, self.model) = (frame, model) }
+        func show() {}
+        func close() {}
+        func place(at center: CGPoint, opacity: Double) { place = center }
+    }
+
+    private final class Writer: NotedHands, @unchecked Sendable {
+        private let typing = OSAllocatedUnfairLock(initialState: false)
+        var isWriting: Bool { get { typing.withLock { $0 } } set { typing.withLock { $0 = newValue } } }
+        @MainActor override var tools: HandsTools {
+            let since: @Sendable () -> Duration = { [self] in isWriting ? .milliseconds(100) : .seconds(100) }
+            return HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: Person(
+                quiet: since, mouseQuiet: { .seconds(20) }, sinceInput: since, sinceTyping: since, sinceScroll: { .seconds(1_000) }, sinceSwitch: { .seconds(1_000) }, clipboard: { 0 }
+            ))
+        }
+    }
+
+    private let hands = Writer()
+    private var stage: NotedStage?
+
+    private func opened() throws -> AppState {
+        let app = try app(hands)
+        app.defaults.set(true, forKey: AppState.stopHintKey)
+        let screen = NSScreen.screens.first?.frame ?? CGRect(x: 0, y: 0, width: 1512, height: 945)
+        let overlay = Overlay(state: app, screens: { [screen] }) { frame, model in
+            let stage = NotedStage(frame, model)
+            self.stage = stage
+            return stage
+        }
+        app.overlay = overlay
+        overlay.show()
+        return app
+    }
+
+    private var isAside: Bool { stage.map { hypot($0.place.x - CompanionMotion.aside(in: $0.frame).x, $0.place.y - CompanionMotion.aside(in: $0.frame).y) < 2 } ?? false }
+
+    func testTheSlipOfAGuestIsNotOverTheLinesThatTheyWrite() async throws {
+        let app = try opened()
+        app.speaker.paper.show(task: SlipText.steps([HandStep(.wait(seconds: 1))], in: "Safari", for: "Claude Code"))
+        try await eventually("the slip is there") { self.stage?.model.written != nil }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertFalse(isAside, "Nobody types")
+        hands.isWriting = true
+        try await eventually("it goes aside") { self.isAside }
+        hands.isWriting = false
+        try await eventually("it is back beside the pointer once that is used") { !self.isAside }
+        await app.shutdown()
+    }
+
+    func testWhatATaskSaysIsThereToo() async throws {
+        let app = try opened()
+        app.isActing = true
+        app.notice = "Go on. I wait until you pause."
+        hands.isWriting = true
+        try await eventually("it goes aside") { self.isAside }
+        XCTAssertEqual(stage?.model.bubble?.text, "Go on. I wait until you pause.")
+        app.isActing = false
+        try await eventually("it comes back") { !self.isAside }
+        await app.shutdown()
+    }
+
+    /// An answer is read where the pointer is, also by somebody who has typed the question.
+    func testAnAnswerStaysBesideThePointer() async throws {
+        let app = try opened()
+        hands.isWriting = true
+        app.notice = "Copied."
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(isAside)
+        await app.shutdown()
+    }
+
+}

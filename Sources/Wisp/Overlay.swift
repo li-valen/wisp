@@ -31,6 +31,8 @@ final class Overlay {
     /// read: nobody misses one, and "press Esc twice" would be gone at once.
     private var isActing = false
     private var isReading: Bool { isActing && hasNotice && (noteTimeout != nil || note?.stays == true) }
+    /// While Wisp works, or somebody else has it work.
+    private let aside: CompanionAside
     /// In points. A flight this short is not worth waiting for.
     private static let nearby = 6.0
     /// The way there, and long enough to see where it is.
@@ -47,7 +49,9 @@ final class Overlay {
     init(state: AppState, screens: @escaping () -> [CGRect] = { NSScreen.screens.map(\.frame) }, makeStage: MakeStage? = nil) {
         (self.screens, self.makeStage) = (screens, makeStage ?? { OverlayStage(frame: $0, model: $1) })
         motion = .resting(at: NSEvent.mouseLocation)
+        aside = CompanionAside { [weak state] in state?.isWritingAtPointer ?? false }
         model.isMotionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        aside.onLook = { [weak self] in self?.wake() }
         observe(state)
         observeSystem()
     }
@@ -132,7 +136,10 @@ final class Overlay {
             }
             .store(in: &subscriptions)
         state.$isActing
-            .sink { [weak self] isActing in self?.isActing = isActing }
+            .sink { [weak self] isActing in
+                self?.isActing = isActing
+                self?.aside.isActing = isActing
+            }
             .store(in: &subscriptions)
         state.dictation.$level
             .sink { [weak self] level in self?.levelChanged(to: level) }
@@ -217,6 +224,7 @@ final class Overlay {
     /// could hear it, and so is what somebody else has done here. The person's own words are not.
     private func write(_ slip: WrittenVoice.Slip?) {
         let slip = isShown || slip?.isQuestion == false || slip?.isTask == true ? slip : nil, wasWritten = model.written != nil
+        aside.hasTask = slip?.isTask == true
         if slip != nil { putUp() }
         var look: WrittenSlip.Look?
         if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
@@ -295,7 +303,7 @@ final class Overlay {
 
     private func home() -> CGPoint? {
         let pointer = NSEvent.mouseLocation
-        return screenFrame(near: pointer).map { ground.home(beside: pointer, in: $0, clearOf: circled) }
+        return screenFrame(near: pointer).map { aside.isOn ? CompanionMotion.aside(in: $0) : ground.home(beside: pointer, in: $0, clearOf: circled) }
     }
 
     // MARK: - Screens
