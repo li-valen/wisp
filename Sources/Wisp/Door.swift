@@ -82,6 +82,7 @@ final class Door: ObservableObject {
         leave()
         (visitors, current, news) = ([:], nil, nil)
         (problem, lastVisit) = (nil, nil)
+        state?.connector.endGuest()
     }
 
     /// The person forgets the conversation, and nobody else shall remember it for them.
@@ -89,6 +90,7 @@ final class Door: ObservableObject {
         leave()
         visitors.values.forEach { $0.forget() }
         news = nil
+        state?.connector.endGuest()
     }
 
     // MARK: - Whoever comes in
@@ -101,7 +103,9 @@ final class Door: ObservableObject {
             visitors[guest.id] = visitor
             take(call, from: visitor) { guest.answer(DoorAnswer(call: call.id, parts: $0.parts, hasFailed: $0.hasFailed)) }
         case let .left(guest):
-            visitors.removeValue(forKey: guest.id).map(stop)
+            guard let visitor = visitors.removeValue(forKey: guest.id) else { return }
+            stop(visitor)
+            state?.connector.endGuest(visitor.id)
         }
     }
 

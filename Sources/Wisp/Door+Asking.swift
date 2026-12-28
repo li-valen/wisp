@@ -11,7 +11,9 @@ extension Door {
         let task = DoorTask(words, for: visitor)
         begin(task, for: visitor) { state.ask(words) }
         // Wisp answers some things by itself, and those are over at once.
-        if state.phase == .thinking { state.speaker.paper.show(heard: words, from: visitor.sender.name) }
+        guard state.phase == .thinking else { return .success(task) }
+        state.speaker.paper.show(heard: words, from: visitor.sender.name)
+        state.connector.warmGuest(visitor.id, model: state.model, system: state.system)
         return .success(task)
     }
 

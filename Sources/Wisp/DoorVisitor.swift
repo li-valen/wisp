@@ -6,6 +6,7 @@ import WispHandsCore
 /// One connection, and what counts for it. It has a talk with Wisp of its own, and hears nothing of the person's.
 @MainActor
 final class DoorVisitor {
+    let id = UUID()
     let sender: DoorSender
     let host: DoorHost
     /// What it saw last, without the pictures.
