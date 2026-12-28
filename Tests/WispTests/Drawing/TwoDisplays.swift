@@ -25,10 +25,11 @@ enum TwoDisplays {
         }
     }
 
-    static func shots() -> [Shot] {
+    /// - Parameter windows: The numbers of those that a picture can be taken of alone.
+    static func shots(windows: Set<Int> = []) -> [Shot] {
         [(laptop, laptopPicture), (monitor, monitorPicture)].map { display, size in
             let picture = SyntheticScreen.blank(size)
-            return Shot(displayFrame: display.frame, hidesWisp: true) { picture }
+            return Shot(displayFrame: display.frame, hidesWisp: true, take: { picture }, takeWindow: { windows.contains($0) ? picture : nil })
         }
     }
 }

@@ -22,6 +22,8 @@ class HandsTestCase: PlanTestCase {
     var onAsked: () -> Void = {}
     var pointer = CGPoint(x: 700, y: 500)
     var isBrowserInFront = false
+    /// The numbers of the windows that a picture can be taken of alone.
+    var picturedWindows: Set<Int> = []
     /// Nil for one that leads nowhere.
     var door: Door?
     var shortcutKeys = Keyboard.mac
@@ -54,7 +56,7 @@ class HandsTestCase: PlanTestCase {
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(script)),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: Camera(
-                find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero }
+                find: { [weak self] in TwoDisplays.shots(windows: self?.picturedWindows ?? []) }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero }
             ),
             cues: cues ?? SoundCues(), drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
             clipboard: clipboard ?? Clipboard(write: { _ in true }), door: door ?? Door(), keyboard: shortcutKeys, hands: tools ?? { hands.tools }, pages: pages,

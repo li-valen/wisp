@@ -88,6 +88,10 @@ public final class OwnSteps {
         // Where the pointer is may be another place by then.
         if !isTask, let first = steps.first, try await runner.letsThemFinish(before: first.command) { steps = await make(app) }
         for (index, step) in steps.enumerated() {
+            if isTask, !step.command.standsAlone {
+                if runner.needsLook { throw StepRunner.HasToLook(isTheirDoing: false) }
+                if try await runner.makeRoom() { throw StepRunner.HasToLook() }
+            }
             try await runner.run(step)
             // It is done, also if they stop it now.
             defer { onStep(runner.view) }

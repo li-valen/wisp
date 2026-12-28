@@ -1,0 +1,64 @@
+import WispCore
+import WispDoor
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// Steps of Claude Code in a window behind the one that the person has in front: they see who wants what, nothing of theirs is taken or handed out, and their
+/// marks stay.
+@MainActor
+final class DoorBehindTests: DoorAppCase {
+    private let hands = TwoApps()
+
+    private func opened(sight: DoorSight = DoorSight()) throws -> AppState {
+        picturedWindows = [77]
+        let app = try openApp(hands, sight: sight, cues: NotedCues())
+        app.drawings.frontApp = { [hands] in hands.pid }
+        app.defaults.set(true, forKey: AppState.stopHintKey)
+        return app
+    }
+
+    private func slip(_ app: AppState) -> String? { app.speaker.paper.slip?.text.lines.joined(separator: " ") }
+
+    private func labels(_ answer: DoorAnswer) -> String { answer.text.components(separatedBy: "\n").filter { $0.hasPrefix("Screen ") }.joined(separator: "\n") }
+
+    /// The numbers may mean something else by now, and nobody writes into the middle of their sentence.
+    func testStepsAreNotDoneInAWindowThatThePersonHasUsedSince() async throws {
+        let app = try opened()
+        _ = await call(.look)
+        hands.personTypes()
+        let end = await call(.steps(["type e1 \"Milk\"", "key cmd+s"]))
+        XCTAssertTrue(end.hasFailed)
+        XCTAssertTrue(end.text.hasPrefix("Step 1 of 2 failed: the person has used that window since: look what is there now."), end.text)
+        XCTAssertEqual(hands.performed, [])
+        XCTAssertGreaterThan(end.pictures, 0, "It comes with a new look")
+        let next = await call(.steps(["type e1 \"Milk\""]))
+        XCTAssertFalse(next.hasFailed, next.text)
+        await app.shutdown()
+    }
+
+    /// A board of the person's could lie right where the click goes.
+    func testWindowsOfWispLetThroughWhatGoesToTheAppBehind() async throws {
+        hands.slows = { _ in .milliseconds(300) }
+        let app = try opened()
+        let running = begin(.steps(["key cmd+n"]))
+        try await eventually("it acts") { app.drawings.isLending }
+        _ = await running.value
+        XCTAssertFalse(app.drawings.isLending)
+        await app.shutdown()
+    }
+
+    /// They cannot see the window that they are asked about.
+    func testTheQuestionCanShowTheWindow() async throws {
+        saysYes = true
+        let app = try opened()
+        _ = await call(.look)
+        hands.personGoes(to: TwoApps.list)
+        let end = await call(.steps(["click e1"]))
+        XCTAssertFalse(end.hasFailed, end.text)
+        XCTAssertEqual(questions, ["For Claude Code: “Send” in Mail (Inbox) sends this. Go ahead?"])
+        XCTAssertEqual(hands.performed.first, "come forward")
+        XCTAssertEqual(hands.places, [100])
+        await app.shutdown()
+    }
+}

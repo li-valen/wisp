@@ -117,6 +117,7 @@ enum DoorWords {
         case .success(.stopped(.declined)): "was not done, because the person said no. \(isFinal)"
         case .success(.stopped(.unanswered)): "was not done, because nobody answered the question on the screen. Ask them."
         case .success(.stopped): "was stopped by the person. Ask them before you go on."
+        case .success(.gaveUp): "was not done, because the person was using that window themselves. Ask them before you begin again."
         case .success: nil
         }
     }

@@ -117,7 +117,11 @@ final class DoorHands {
                 on: seen?.screens ?? [], seen: seen, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() },
                 onStep: { (count, place) = (count + 1, $0) }
             ) { _ in steps }
-            if case let .stopped(reason) = outcome { log.end(.stopped(reason)) } else { log.end(.finished) }
+            switch outcome {
+            case let .stopped(reason): log.end(.stopped(reason))
+            case let .gaveUp(limit): log.end(.gaveUp(limit))
+            case .answered, .done: log.end(.finished)
+            }
             return End(outcome: .success(outcome), count: count, place: place)
         } catch let failure as HandsFailure {
             log.failed(failure)
