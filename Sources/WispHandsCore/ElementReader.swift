@@ -72,9 +72,15 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     public func preview(isNew: Bool) async throws -> ElementList {
         // Every call below can wait for the app, and the next step would wait behind them.
         try Task.checkCancellation()
-        // A new question is about what is in front, also while a task that was stopped for it still ends.
-        if isNew { desktop.work(in: nil, window: nil) } else { await wake() }
-        let before = isNew ? ElementMemory<Node>() : memory
+        guard isNew else {
+            await wake()
+            return try await look(isNew: false, after: memory)
+        }
+        // A new question is about what is in front, also while a task still works somewhere else or has yet to end.
+        return try await Workplace.$isLeftOut.withValue(true) { try await look(isNew: true, after: ElementMemory()) }
+    }
+
+    private func look(isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
         var app: FrontApp?
         do {
             app = try desktop.frontApp()

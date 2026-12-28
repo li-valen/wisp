@@ -87,6 +87,32 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         let peek = try await reader.preview(isNew: true)
         XCTAssertEqual(peek.app?.name, "Pages")
         XCTAssertEqual(peek.elements.map(\.name), ["Letter"])
+        let place = await reader.workplace()
+        XCTAssertEqual(place?.name, "Mail", "a task that still runs keeps its window")
+    }
+
+    /// The person begins to ask something while a task goes on.
+    func testAQuestionThatMayNeverBeAskedLeavesTheTaskWhereItIs() async throws {
+        let desk = desk(), mac = desk.mac, opened = CallNotes()
+        desk.opens { _ in opened.all.append("opened") }
+        let loop = LoopBox()
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            guard turn < 3 else { return write("It is open.") }
+            mac.personGoes(to: "Pages")
+            await loop.peek()
+            write("@do click \(message.id(of: "button \"Open\""))\n")
+        })
+        loop.loop = kit.loop
+        _ = try await kit.run("Open it")
+        XCTAssertEqual(kit.model.messages.map(Self.app), Array(repeating: "Mail, window \"Inbox\"", count: 3))
+        XCTAssertEqual(opened.all.count, 2)
+    }
+
+    @MainActor
+    private final class LoopBox {
+        var loop: HandsLoop?
+        /// Reads what is in front, for a question.
+        func peek() async { await loop?.peek().isRead(within: .seconds(5)) }
     }
 
     /// Somebody who types elsewhere would otherwise keep every step waiting for its full time.

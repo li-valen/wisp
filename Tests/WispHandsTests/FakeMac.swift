@@ -64,7 +64,11 @@ final class FakeMac: @unchecked Sendable {
     /// When something last changed, in each app by its name, and "" for what the whole screen shows.
     var changes: [String: ContinuousClock.Instant] = [:]
     /// The app and window that the task works in.
-    var place: (app: App, window: Int?)?
+    var place: (app: App, window: Int?)? {
+        get { Workplace.isLeftOut ? nil : workplaceNow }
+        set { workplaceNow = newValue }
+    }
+    private var workplaceNow: (app: App, window: Int?)?
     /// The app that the settler listens to.
     var heard: String?
     /// Windows on another desktop, and minimized ones.

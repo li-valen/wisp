@@ -38,6 +38,11 @@ extension AccessNode {
     public func shortcutLetter() throws -> String? { nil }
 }
 
+/// Whether whoever asks wants to know what is in front, although a task may work somewhere else at that moment. For a new question.
+public enum Workplace {
+    @TaskLocal public static var isLeftOut = false
+}
+
 /// Where the tree is entered. Whatever says "front" here means the app and window of `work(in:window:)`, from that call on.
 public protocol AccessDesktop: Sendable {
     associatedtype Node: AccessNode
@@ -58,7 +63,7 @@ public protocol AccessDesktop: Sendable {
     // The workplace of a task. Without these it is whatever is in front.
 
     /// From now on it is this app, and of its windows the one of `window`, else the one with the number, else the one that it names as focused
-    /// now. Nil ends it.
+    /// now. Nil ends it. It does not count while `Workplace.isLeftOut`.
     func work(in app: FrontApp?, window: Node?)
     func sight() throws -> Sight
     /// Whether it belongs to the window of the task, or to a sheet on it.

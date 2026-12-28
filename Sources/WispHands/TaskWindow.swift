@@ -27,8 +27,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     private var lentAt: ContinuousClock.Instant?
     private var changes: (any NSObjectProtocol)?
 
-    /// Nil without a task.
-    var place: Place? { lock.withLock { current } }
+    /// Nil without a task, and for a question that is about what is in front.
+    var place: Place? { Workplace.isLeftOut ? nil : lock.withLock { current } }
     var left: ContinuousClock.Instant? { lock.withLock { leftAt } }
 
     func set(_ place: Place?) {
