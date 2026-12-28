@@ -104,6 +104,8 @@ final class AppState: ObservableObject {
     var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
     var setupTask: Task<Void, Never>?
+    /// Asks Claude how something moves, see AppState+Motion.swift.
+    var stepsTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
@@ -135,6 +137,7 @@ final class AppState: ObservableObject {
         connectShelf()
         connectDiary()
         connectHandover()
+        connectMotion()
         connectVoice(senses.hearing)
     }
 
@@ -351,6 +354,7 @@ final class AppState: ObservableObject {
     private func stopReply(keepsLastingMarks: Bool = false) {
         replyTask?.cancel()  // which lets go of every key and button before it returns
         replyTask = nil
+        stepsTask?.cancel()
         headStart.stopAnswer()
         isActing = false
         if notice != nil { notice = nil }
