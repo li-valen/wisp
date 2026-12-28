@@ -28,8 +28,11 @@ extension Drawings {
     /// Whether marks come with the voice.
     var isTold: Bool { voice != nil }
 
-    /// How far it is with this answer, see `PenQueue.next(voice:at:)`.
-    var heard: Int? { isVoiceDone ? nil : voice.map { $0() - answer.voiceStart } }
+    /// How far it is with this answer, see `PenQueue.next(voice:at:)`. Nobody says a word of one for a guest, so nothing of that waits.
+    var heard: Int? { isVoiceDone || aside != nil ? nil : voice.map { $0() - answer.voiceStart } }
+
+    /// Whether marks stay beside those that come after them: while somebody thinks about them, or if no words tell which one is meant.
+    private var marksStayTogether: Bool { answer.marksStay || aside != nil }
 
     /// Whether a mark or a place comes in a moment, with the words that are being said now.
     var isAboutToShow: Bool { answer.queue.hasDue(voice: heard) }
@@ -120,7 +123,7 @@ extension Drawings {
         following?.cancel()
         following = nil
         answer.queue.clears()
-        let now = now(), left = screens.map { $0.stopped(at: now, within: PenQueue.Pace.stopping, keepsLabels: answer.marksStay) }
+        let now = now(), left = screens.map { $0.stopped(at: now, within: PenQueue.Pace.stopping, keepsLabels: marksStayTogether) }
         guard left != screens else { return }
         screens = left
         onHurry?(PenQueue.Pace.stopping)
@@ -214,7 +217,7 @@ extension Drawings {
     /// What was marked before goes, unless both belong to the same words or build one picture. Only one label stands there at a time.
     private func makeRoom(for sentence: Int, drawing: (layer: UUID, index: Int, span: InkSpan)? = nil) {
         screens = screens.map { screen in
-            let left = answer.marksStay ? screen : screen.makingRoom(for: sentence)
+            let left = marksStayTogether ? screen : screen.makingRoom(for: sentence)
             guard let drawing, drawing.layer == screen.layer else { return left }
             return left.cued(drawing.index, MarkCue(sentence: sentence, pen: drawing.span))
         }

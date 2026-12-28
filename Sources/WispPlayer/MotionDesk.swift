@@ -81,8 +81,11 @@ public final class MotionDesk: ObservableObject {
 
     // MARK: - The answer and the voice
 
-    public func answerBegins() {
-        (voice, isAnswering, isHeld) = (.start, true, false)
+    /// - Parameter isToldAlong: Whether somebody says it. Otherwise nothing waits for a word, and what is there already is not begun anew.
+    public func answerBegins(isToldAlong: Bool = true) {
+        (isAnswering, isHeld) = (true, false)
+        guard isToldAlong else { return }
+        voice = .start
         players.values.forEach { $0.answerBegins() }
     }
 

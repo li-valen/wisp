@@ -180,7 +180,7 @@ final class Drawings: ObservableObject {
         if !keepsMarks { marksTakeEscape = marksStay }
         keeper.begins(with: pictures)
         answer.voiceStart = given?() ?? 0
-        motion.answerBegins()
+        motion.answerBegins(isToldAlong: aside == nil)
         readPictures()
         return about.note
     }

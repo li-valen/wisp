@@ -27,6 +27,7 @@ extension Drawings {
     /// What was marked or drawn for the guest stays as long as ever.
     func guestGoes() {
         guard let aside else { return }
+        forgetTheRest()  // they may ask for something else while the companion still draws
         let hasDrawn = answer.drawnID != nil, hasTheirMarks = hasLastingMarks && !areMarksOfGuest
         guestBoards = Set(boards.map(\.id)).subtracting(aside.boards)
         drawnForGuests.formUnion(guestBoards)
@@ -64,6 +65,7 @@ extension Drawings {
         aside?.keepsMarks = false
         (areMarksOfGuest, answer.marksStay, marksTakeEscape) = (true, false, false)
         screens = Self.screens(for: answer.pictures)
+        readPictures()
     }
 
     static func screens(for pictures: [CapturedScreen]) -> [DrawnScreen] {
