@@ -87,7 +87,13 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { shown.compactMap(area) + left.compactMap { notes[$0]?.sheet }.flatMap(\.zones).map(fromCorner) }
+    var markedAreas: [CGRect] { shown.compactMap(area) + noteAreas }
+    /// The same without that room, but with what a line goes past its place.
+    var lineAreas: [CGRect] {
+        let room = Self.labelRoom - Self.lineReach
+        return shown.compactMap(area).map { $0.insetBy(dx: room, dy: room) } + noteAreas
+    }
+    private var noteAreas: [CGRect] { left.compactMap { notes[$0]?.sheet }.flatMap(\.zones).map(fromCorner) }
 
     /// From points of the screen, whose origin is at its top left corner.
     private func fromCorner(_ zone: CGRect) -> CGRect {
@@ -95,6 +101,7 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 
     static let labelRoom: CGFloat = 36
+    private static let lineReach: CGFloat = 10
 
     /// How much there is to read in a part of the desktop. Zero until the picture was looked at.
     func words(in area: CGRect) -> CGFloat {

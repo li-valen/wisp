@@ -23,8 +23,11 @@ enum CompanionMetrics {
     static let bubbleOverlap = 16.0
     /// How far sideways the companion needs room for its bubble.
     static let bubbleReach = bubbleGap + bubbleMaxWidth
-    /// The companion sits in the middle, with room for a bubble on every side. Even numbers keep the text sharp.
-    static let stageSize = CGSize(width: 560, height: 340)
+    /// How far sideways it needs room for its largest slip.
+    static let slipReach = 280.0
+    /// The companion sits in the middle, with room for a bubble on every side, and for a slip beyond the label of a mark. Even numbers keep the
+    /// text sharp.
+    static let stageSize = CGSize(width: 760, height: 340)
 }
 
 /// Where the bubble goes so that it stays on the companion's screen.

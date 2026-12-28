@@ -144,12 +144,11 @@ public struct Stage: Equatable, Sendable {
         }
     }
 
-    /// The marker that is used least, so that the first few things differ.
+    /// The marker that is used least, so that the first few things differ. After that it is shared with something faint or dashed, if there is any.
     private func freeTint(for thing: Thing) -> Tint {
         guard thing.shape.takesTint else { return .ink }
-        let used = things.map(\.tint)
-        func count(_ tint: Tint) -> Int { used.filter { $0 == tint }.count }
-        return Tint.turns.min { count($0) < count($1) } ?? .coral
+        func use(_ tint: Tint) -> Int { things.filter { $0.tint == tint }.reduce(0) { $0 + ($1.look.isFaint || $1.look.isDashed ? 1 : 2) } }
+        return Tint.turns.min { use($0) < use($1) } ?? .coral
     }
 
     private mutating func remove(_ id: String) {

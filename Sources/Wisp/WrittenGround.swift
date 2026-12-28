@@ -14,6 +14,8 @@ struct WrittenGround: Equatable {
     var controls: [CGRect] = []
     /// Something is drawn with these words in a moment. They come up beside that, and nowhere else before.
     var isBeforeMark = false
+    /// Around each mark, where its label may be.
+    var rooms: [CGRect] = []
     /// Where there is something to read on the screens, as far as their pictures were looked at.
     var pages: [Page] = []
 
@@ -36,7 +38,7 @@ struct WrittenGround: Equatable {
 
     /// Where the ember stands beside the pointer. Off a board or the panel it goes to a side where the largest slip has room as well.
     func home(beside pointer: CGPoint, in screen: CGRect, clearOf circled: [CGRect]) -> CGPoint {
-        let slip = CGSize(width: CompanionMetrics.stageSize.width / 2, height: CompanionMetrics.bubbleHalfHeight * 2)
+        let slip = CGSize(width: CompanionMetrics.slipReach, height: CompanionMetrics.bubbleHalfHeight * 2)
         return CompanionMotion.home(beside: pointer, in: screen, clearOf: circled + cleared + controls, leavingRoomFor: cleared.isEmpty ? .zero : slip)
     }
 }
@@ -52,10 +54,10 @@ extension Drawings {
                 let papers = boards.map(\.frame) + [self?.panelFrame()].compactMap { $0 } + others.0.values
                 // The person's own words only stand there for a moment, and the ember is to stay where they ask.
                 // The label of the last mark can be further away from it.
-                let marks = marked.map(\.seenOnly).flatMap(\.markedAreas) + [self?.answer.rest].compactMap { $0 }
+                let seen = marked.map(\.seenOnly), marks = seen.flatMap(\.lineAreas) + [self?.answer.rest].compactMap { $0 }
                 return (slip, WrittenGround(
                     marks: marks + controls, papers: papers, cleared: slip.isQuestion ? [] : papers, controls: controls,
-                    isBeforeMark: !slip.isQuestion && self?.isBeforeMark == true,
+                    isBeforeMark: !slip.isQuestion && self?.isBeforeMark == true, rooms: seen.flatMap(\.markedAreas),
                     pages: marked.compactMap { screen in screen.texture.map { WrittenGround.Page(frame: screen.displayFrame, texture: $0) } }
                 ))
             }
