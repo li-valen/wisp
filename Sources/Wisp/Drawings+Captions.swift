@@ -1,10 +1,10 @@
 /// What a caption has to know about an answer: whether there is something of it to see, and whether something is about to come.
 extension Drawings {
-    /// A mark that can be seen, the thing that the ember points at, or a board that this answer drew on and that is still
+    /// A mark that can be seen, the thing that the ember points at, the frame around a board, or a board that this answer drew on and that is still
     /// open. What Wisp says by itself has no drawings, whatever is left of the answer before, and neither has another hint that is only words:
     /// `drawnID` is still from the last one.
     var isShowing: Bool {
-        if hasMarksOfItsOwn { return true }
+        if outline != nil || hasMarksOfItsOwn { return true }
         guard let before = answer.before else { return false }
         return answer.isPointing || boards.contains { board in
             (answer.hasDrawn && board.id == answer.drawnID) || !before.contains { $0.id == board.id }
