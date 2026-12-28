@@ -121,7 +121,7 @@ final class Door: ObservableObject {
             guard let task = visitor.task, !task.isOver else { return answer(DoorReport("Nothing of yours is going on.")) }
             stop(visitor)
             follow(.success(task), call, Self.stopTime, visitor, answer)
-        case let .letGo(number): if visitor.task?.isLetGo(by: number) == true { stop(visitor) }
+        case let .letGo(number): if visitor.task?.letGo(of: number) == true { stop(visitor) }
         }
     }
 
@@ -132,11 +132,11 @@ final class Door: ObservableObject {
         switch task {
         case let .failure(refusal): answer(refusal)
         case let .success(task):
-            task.isAwaited(by: call.id)
+            task.join(call.id)
             Task {
                 await task.wait(atMost: patience)
                 answer(await report(of: task, for: visitor))
-                task.hasAnswered(call.id)
+                task.answered(call.id)
             }
         }
     }
@@ -145,7 +145,7 @@ final class Door: ObservableObject {
         guard var report = task.report else { return DoorWords.goingOn(task) }
         report.parts += task.look
         guard task.isLookDue, state?.isActing == false else { return report }
-        task.lookIsTaken()
+        task.takesLook()
         report.parts += await newLook(for: visitor, in: task.place).parts
         return report
     }

@@ -67,23 +67,23 @@ final class DoorTask {
     }
 
     func dropLook() { look = [] }
-    func lookIsTaken() { isLookDue = false }
+    func takesLook() { isLookDue = false }
 
     // MARK: - Whoever waits
 
     /// The first call is the one that has begun it.
-    func isAwaited(by call: Int) {
+    func join(_ call: Int) {
         began = began ?? call
         calls.insert(call)
     }
 
-    func hasAnswered(_ call: Int) {
+    func answered(_ call: Int) {
         calls.remove(call)
         if calls.isEmpty { dropLook() }
     }
 
-    /// Whether nobody wants it any more now that this call was let go: the one that has begun it, or the last one that waited for it.
-    func isLetGo(by call: Int) -> Bool { calls.remove(call) != nil && (call == began || calls.isEmpty) }
+    /// - Returns: Whether nobody wants it any more: this was the call that has begun it, or the last one that waited for it.
+    func letGo(of call: Int) -> Bool { calls.remove(call) != nil && (call == began || calls.isEmpty) }
 
     /// Returns at its end, or after that time.
     func wait(atMost limit: Duration?) async {
