@@ -251,7 +251,7 @@ final class AppState: ObservableObject {
     /// While the person still talks. The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is
     /// stopped for good, Claude Code takes no other question.
     private func hear(_ soFar: String, isReleased: Bool) {
-        if press != nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
+        if press != nil, !isReleased, TutorWords.isSomethingElse(soFar) { ownTutor.cut() }
         headStart.heard(soFar, afterRelease: isReleased)
     }
 

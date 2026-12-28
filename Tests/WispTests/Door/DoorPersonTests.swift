@@ -49,6 +49,29 @@ final class DoorPersonTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// The rest of the person's hints still arrives, and is refused in the middle of somebody else's task.
+    func testARefusalOfTheRestIsAboutThePersonsAnswer() async throws {
+        let hands = NotedHands()
+        hands.slows = { _ in .seconds(2) }
+        let app = try opened(hands)
+        app.defaults.set(true, forKey: Switch.hintsFirst.rawValue)
+        (StubAPI.answer, StubAPI.pace, StubAPI.stop) = (["What does T do?\n@hold\n"] + Array(repeating: "half ", count: 20), 0.1, "refusal")
+        try await ask(app, "How do I do exercise 7?")
+        XCTAssertEqual(app.conversation.exchanges.count, 1)
+        (StubAPI.pace, StubAPI.stop) = (0, "end_turn")
+        answer("On it.\n@do key cmd+n\n@do done \"There.\"")
+        let running = begin(.ask("Make a message"))
+        try await eventually("it acts") { !hands.performed.isEmpty }
+        XCTAssertTrue(app.ownTutor.ladder?.isArriving ?? false, "It goes on arriving")
+        try await eventually("it was refused") { app.ownTutor.ladder == nil }
+        XCTAssertNotNil(app.door.guest)
+        let end = await running.value
+        XCTAssertFalse(end.hasFailed, end.text)
+        try await over(app)
+        XCTAssertEqual(app.conversation, Conversation(), "It must not be sent again")
+        await app.shutdown()
+    }
+
     /// The button in the panel means the person's own hints, also in the middle of somebody else's task.
     func testTheButtonForAnotherHintWorksWhileSomebodyElseIsAnswered() async throws {
         answer("What does T do to a sum?\n@hold\nLinearity splits the sum.\n", "On it.\n@do key cmd+n\n@do done \"There.\"")

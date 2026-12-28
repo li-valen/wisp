@@ -68,9 +68,10 @@ extension AppState {
     /// person wants more. An answer that was refused must not be sent again with the next question.
     private func heldBackFailed(_ error: Error) {
         guard connector.failure(from: error) as? ClaudeError == .refused else { return }
-        conversation = conversation.withdrawing(tutor.question)
-        diary.withdraw(tutor.question)
-        tutor.withdraw()
+        // Somebody else may be answered by now, and nothing was held back for them.
+        ownConversation = ownConversation.withdrawing(ownTutor.question)
+        diary.withdraw(ownTutor.question)
+        ownTutor.withdraw()
     }
 
     // MARK: - Telling what was held back
