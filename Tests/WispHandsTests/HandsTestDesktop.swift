@@ -66,6 +66,9 @@ final class HandsTestDesktop: AccessDesktop, @unchecked Sendable {
     var bar: HandsTestNode?
     var window: HandsTestNode?
     var isTypingProtected = false
+    /// Whose window is on top everywhere. This one is a process that shows the questions of macOS.
+    var owner: Int32?
+    static let asking: Int32 = 99
     /// How often the app is too busy to say where the focus is.
     var busyAnswers = 0
 
@@ -74,6 +77,8 @@ final class HandsTestDesktop: AccessDesktop, @unchecked Sendable {
     func openMenus() -> [HandsTestNode] { [] }
     func menuBar() -> HandsTestNode? { bar }
     func node(at point: CGPoint) -> HandsTestNode? { topAt(point) ?? top }
+    func windowOwners() -> WindowOwners? { owner.map { owner in WindowOwners { _ in owner } } }
+    func bundleID(of process: Int32) -> String? { process == Self.asking ? "com.apple.UserNotificationCenter" : nil }
 
     func focusedNode() throws -> HandsTestNode? {
         guard busyAnswers == 0 else {

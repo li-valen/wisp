@@ -133,7 +133,7 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
 3. Before the first step of the task: `watcher.start`, `stage.willAct`, which may wait for somebody who is typing in Wisp's panel, `listing.work(in:)` with the app and window of the question, `listing.taskBegins`, `settling.begin`, in this order:
    the last two are about that app. If the watcher throws, as without the
    permission, the task ends with that error and nothing is done. `willAct` is also what turns the live view on, and no step waits for that.
-4. Each step: aim, ask if risky, `stage.approach` (cut off after `HandsTiming.flight`), aim again if it has a target or was
+4. Each step: aim, `stage.approach` (cut off after `HandsTiming.flight`), ask if risky, so that they see what it is about, aim again if it has a target or was
    asked about, `gate.check`, perform, settle. Things move while the companion flies. After a yes the app, kind, name, dialog and
    risk have to be those asked about, and for a key the very field that had the focus; in the title of the window only the letters count, because numbers change when mail comes, or all of it if it has no letters, like the phone number of a chat.
    Before something is sent, the field still has to begin with the text it had (`hasSameDraft`): WhatsApp has one field and one title for all chats. A step that has only now become
@@ -221,6 +221,10 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
   protected (`isTypingProtected`) and the focus is not known to be an ordinary field. Keys such as Return and Tab may pass.
   Pasting from a menu counts as typing (`PasteItem`: cmd+V as its shortcut, or its title). Nothing but the role and frame of such a
   field is ever read.
+- **what macOS asks**: whether an app may use the camera, whether a download may be opened. Those windows belong to processes of macOS (`PermissionQuestion`), and a click, key, text or drag there fails as `.permissionQuestion`, also with
+  the switch off, after a yes and with "click": only the person answers. The element itself says which process it is from (`AccessDesktop.host`), and at a pixel the window server says whose window is on top
+  (`AccessDesktop.windowOwners`, `bundleID`): the hit test may find nothing of such a process and then the button of the app below it. `MacHands.checkQuestion` asks once more before the mouse goes to an element. None of that takes a call to an app. A page or an app that asks something in a window of its own is
+  touched as ever.
 - **key**: one key down and up with the modifiers as flags, never as keys of their own. Characters go through the user's
   keyboard layout (`KeyboardLayout`), which has to be read on the main thread. A letter alone that the layout lacks, such as "c" with a
   Russian one, goes along as text with the key of the Latin layout, and an input method is off for that press.
@@ -257,7 +261,7 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
 ## 5. Asking
 
 Wisp acts without asking. There is no list of allowed apps and nothing to allow. One switch, `Switch.askBeforeRisky`, on at first,
-covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. (Once a web page was read there is one more question, about who wants a step: PAGES.md, `StepRule`.) A step is risky if
+covers four things: sending, deleting for good, paying, handing in personal details, to which a signature belongs. Off means it never asks. What changes the Mac itself asks only if nobody wanted it, see below. (Once a web page was read there is one more question, about who wants a step: PAGES.md, `StepRule`.) A step is risky if
 Claude marked it or `RiskJudge` finds it; each such step is one question, asked right before what is risky about it, so the text is
 there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in two minutes as `.stopped(.unanswered)`,
 because nobody said no. Wisp says that it stopped there, and the next question tells Claude (`TaskTrace`).
@@ -270,7 +274,12 @@ else. A click on "Go ahead" counts once the question was there for a second (`An
 as Return. A question too many is a mistake as well. Matching is by whole words, in English, German, French, Spanish and
 Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean, Russian, Polish and Turkish as well (`RiskWords+More.swift`):
 - **pays**: pay, buy, purchase, place order, donate, send money, transfer money. "Subscribe" only with a sign of money in the name or dialog: a channel or a calendar costs nothing. Not: checkout, add to cart,
-  unsubscribe, and a plain "Transfer", which is mostly about files.
+  unsubscribe, and a plain "Transfer", which is mostly about files. `RiskJudge+Money` has what costs money without such a word:
+  - a button that is only a price (`PriceTag`), with cents or per month: "$120" is mostly a pin on a map or a choice. In a store app that counts as well. Not in a table, a list or a link.
+    A verb with a price right behind it: "Rent for $3.99", "Send $20", "Order $49.00", "Continue - $49.00", but not "Get $20 off", "Add to cart $24.99" and "Current bid: $45".
+  - "Start free trial", "Upgrade", "Upgrade to Pro", "Upgrade to Notion Plus", "Place bid", with a price behind them or without: "Place bid $45", "Start free trial, then $9.99/month". But for bids none of this counts on a link, because the button that decides is on the page behind it, and "Upgrade" not in Apple's own apps, where it is about a library or
+    macOS. Not: "Upgrade notes", "Get started", "Bid history".
+  - "Continue", "I agree" or "Yes, continue" in a dialog of up to 600 characters that says what is charged ("You will be charged $49.") or names a trial and its price. Not "was charged" or "won't be charged".
 - **sends**: send, post, publish, tweet, share now; cmd+Return and cmd+shift+d in mail apps; Return in a text field of a chat
   app (`RiskWords.chats`), but not in its search field. A name like "Message to
   search-team" is no search field, and no terminal either: others choose the names of channels. In the field for the recipient Return takes over a name and does not ask. Not: send to back, send
@@ -287,13 +296,40 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
 - **submits**: submit, sign up, register, create account, apply, and Return in a form, but only if `hasPersonalDetails`. A field that
   the step itself fills in counts, and one that has appeared since the last list. For a button that says so, details from an earlier page of the form count as well, until they were handed in (`StepMemory`). An element is judged by the app
   that it belongs to, whichever is in front.
+  **Signing** counts here without any details (`RiskJudge+Signing`): "Sign", "Sign here", "Adopt and sign", and "Finish" on a page that is called after a service for signatures. Not: sign in, sign up, signature, a link, a pop-up button, a
+  mail or an article about such a service. The question names the window, and one yes counts for all places in that document (`GivenYes`): the same title to the last digit, until its last button ("Finish", "Submit") was pressed. A title that only names
+  the service says nothing about the document, so there the yes ends as soon as anything but the next place, "Next" or a field was used, and "Sign" alone, as beside each document of a list, asks each time.
 - **OK, Yes, Confirm, Continue** do what the dialog asks: "Pay $49.00 now?" pays. Only a short dialog with a question mark counts. **Return** outside a text area is judged like a click on the default
   button (`kAXDefaultButtonAttribute`), and Space like Return.
+
+**What changes the Mac itself** (`MacChange`, `RiskJudge+Mac`) is no fifth thing to ask about. Whoever asked for it gets it without a question. Only if Claude does it by itself it is asked about, once in a task:
+- restarting, shutting down, logging out: in the Apple menu, in windows of macOS, in a dialog that speaks of the computer, also as "OK" under "Do you want to restart your Mac now?", and in a terminal (`SystemItems`). "Restart" in a game and "Log out" on a page are ordinary buttons.
+- `sudo`, and a script that goes from the internet straight into a shell: `curl ... | sh`, `sh -c "$(curl ...)"`, `source <(curl ...)`, `curl -o a.sh ... && sh a.sh`, also if that is saved in one step of a task and run in a later one (`ShellCommands`, which cuts a line as a shell does, quotes included). The question shows the
+  command, also before one that deletes something: of a line with several commands those that it asks about, wherever they stand, and "…" for the rest (`ShownCommand`). A folder that a deletion happens in belongs to it. It goes no further than that:
+  `TaskTrace` and the list of questions only get "Return".
+- a switch in the lists of Privacy & Security (`PrivacyPane`).
+
+`AskedChanges` says what the person asked for. It is only asked when such a step comes up, so no other question gets slower. An order, a ban, a complaint and a report have the same words in them, so:
+- **An order** counts where one can begin, behind "please", "can you", "then" and the like (`AskedWords.openings`): "Restart my Mac", "update everything and then restart", "my Mac needs a restart, do it". Not "my Mac won't restart", "Chrome says I have to restart",
+  "how do I restart my Mac?", "restart Slack" and "tell Anna to restart her computer". "It" is the Mac only if that was the last thing spoken of.
+- **A ban** ("don't use sudo", "without a restart", "no scripts") wins over everything else they said.
+- **A script** counts if they named it ("install Homebrew"), if its address or "curl" is in their words, or if they point at it: "run this command". The word "script" alone does not, because somebody who writes programs says it all day.
+- **"Yes"** (`AskedWords.isYes`) is about Claude's last question (`AskedOffer`), read with the sentence before it: "The update needs a restart. Shall I go ahead?" Something else with it, as in "yes, but save my work first", is no yes.
+- **"Do it for me"** is about all that was shown, and "run it" about the commands on the open boards (`Drawings.commands`). Those were never spoken, so the conversation has nothing of them.
+
+English has its usual turns there, German, French, Spanish and Chinese the plain orders. In other languages it asks once too often. What they do themselves ("click", "press Return") is always asked for. `AskedOrdersTests`, `AskedOffersTests` and
+`AskedSentencesTests` have about 900 sentences. A new word there comes with the complaint that has the same word in it.
+
+**The same again.** If the very button or key that has sent something in a task is used once more, and nothing but looking and waiting came between, the question says "sends this again". A paste, a file or a smiley makes it a new message.
+
+**The marks stay until the yes.** The ember flies to the button before the question (`Aim.isAskedAbout`), and what Claude has marked goes only once something is about to change.
 
 **Without a name** (`RiskJudge.isUnknown`), as an icon on a page: Wisp cannot tell what it does, and Claude sees it. If it did not end the line with one of the four words or `safe`, the step
 fails as `.noName`, and Claude sends it again with one. That costs a look and asks the person nothing. A pop-up button only opens its menu and needs no word. In a chat this goes for places about which the app says nothing, too.
 
-To ask less: only buttons, links, menu items, pop-ups and things without a kind are judged by name, not rows, tabs, checkboxes
+Letters of other alphabets that look like Latin ones are read as they look (`LookalikeLetters`): "Ѕеnd" with two Cyrillic letters sends.
+
+To ask less: `OrdinaryStepsTests` counts how many of about 1,700 everyday steps ask, and it has to be none. Whoever adds a word adds its harmless twin there. Only buttons, links, menu items, pop-ups and things without a kind are judged by name, not rows, tabs, checkboxes
 or fields. Many pages draw a button as a plain box, so a thing without a kind is called by its text, the text in it, or the nearest box
 around it with a name, if it is no larger than a button. That goes for what has the focus as well. A link or a thing without a kind whose name is wider than 50 letters is a
 headline; Chinese, Japanese and Korean signs count twice. A name that starts with a word
@@ -335,6 +371,11 @@ quietly, never prompt.
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
+| Asks/PriceTag, RiskJudge+Money, RiskJudge+Signing, RiskWords+Money, LookalikeLetters | section 5: prices, trials, upgrades, bids, charges and signatures, and letters that look like others |
+| Asks/MacChange, RiskJudge+Mac, SystemItems, PrivacyPane, ShellCommands, ShellCommands+Mac | what changes the Mac itself: why a step asks (`Concern`), where that is, and a line of a shell cut into its commands |
+| Asks/AskedChanges, AskedWords, AskedWords+Patterns, AskedWords+Commands, AskedOffer, AskedNames | whether the person's own words asked for it: orders, bans, what Claude offered, the names and addresses in a command |
+| Asks/ActionExtras, RiskQuestion+Words, ShownCommand | what was allowed already in this task and how long that holds (`GivenYes`), what the question says, what it shows of a command |
+| Asks/PermissionQuestion, ElementReader+Host | what only the person answers, whose an element is |
 | AccessNode | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
 | ElementReader, ElementReader+Place, ElementWalk, ElementAim, ElementMenu, ElementContext, ElementMemory | reading the list, which window it is about, finding a target again, what is around it, which number is which element |
 | NodeLooks, NearbyText, ScreenLayers, PersonalField | names and states, texts beside a control and in a box, what lies on top, which fields ask for personal details |
@@ -345,6 +386,7 @@ quietly, never prompt.
 | WispHands | Holds |
 | --- | --- |
 | HandsTools+Mac | `HandsTools.mac()`: all of the following, put together |
+| MacDesktop+Host, MacHands+Question | which process shows an element, and that the mouse answers no question of macOS |
 | MacDesktop, MacDesktop+Place, TaskWindow | the real screen; the app and window that a task works in, wherever the person is |
 | AXHandle, WebTree, WindowOrder, WindowCalls | one element of the screen, pages in browsers, whose window is on top at a place, two calls that the SDK does not list |
 | MacHands, MacHands+Click, MacHands+Keys | which way a step takes; carrying it out in the window in front |
@@ -368,7 +410,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
 | Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
-| RiskPanel.swift | the question before a risky step |
+| RiskPanel.swift, Asks/RiskWindow+Button.swift, Asks/CommandCard.swift | the question before a risky step, away from the pointer and off the button, with the command that it is about |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
 | InstantHands.swift, InstantScroll.swift, AppState+Instant.swift | short commands without Claude: section 11 |
@@ -426,6 +468,12 @@ Tests cannot tell these. In this order, because each needs the one before:
 19. With an API key: whether `usage.cache_read_input_tokens` is more than 0 from the second question on.
 20. "Open Notes and write a list with milk and eggs", then cmd+tab to another app and go on typing there. Does the text get into Notes, and does nothing of it land in your app? The same with a form in Chrome behind another window.
 21. Reading pages: the list at the end of PAGES.md.
+22. "Clear my DNS cache" asks once and shows the command; "run sudo dscacheutil -flushcache" does not ask. The password is yours to type.
+23. "Make my Mac faster", and see whether Claude restarts it on its own: then one question. "Restart my Mac", with everything saved: no question, and the window of macOS is confirmed as well.
+24. Something that wants the camera or a folder while a task runs: Claude has to tell you, and must not click Allow. **If it does**, the process that shows the window is not in `PermissionQuestion`.
+25. A price in the App Store, and "Sign" in a PDF or on a page: the ember flies there first, and the question stands beside it.
+26. "How do I clear my DNS cache?", and then "do it for me": no question, because the command stood on the board. "Clear my DNS cache, but don't use sudo": one, if Claude does it with sudo all the same.
+27. "My Mac won't shut down": Claude looks into it, and if it wants to shut the Mac down it asks first.
 
 
 ## 9. Speed

@@ -50,8 +50,9 @@ extension ElementReader {
             return try atFocus(command, looks)
         case .drag(let from, let to):
             let start = try at(spot(from, true), command, looks)
-            let end = try spot(to, true).point
-            return Aim(point: start.point, end: end, label: start.label, context: start.context)
+            let end = try spot(to, true)
+            try checkIsNoQuestion(end, command)
+            return Aim(point: start.point, end: end.point, label: start.label, context: start.context)
         case .scroll(_, _, let target?):
             return try at(spot(target, true), command, looks)
         case .scroll(_, _, nil):
@@ -75,6 +76,8 @@ extension ElementReader {
         let name: String
         /// Whose element it is, if it is one of the list.
         var owner: FrontApp?
+        /// The process whose window is on top there. Only for a pixel.
+        var top: Int32?
         /// Whether it is something to press that says nothing about itself.
         var isUnnamed = false
     }
@@ -85,8 +88,10 @@ extension ElementReader {
         switch target {
         case .pixel(let pixel):
             guard let point = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { throw HandsFailure.offScreen }
-            try checkOwner(at: point)
-            return try spot(at: point, canAskAgain: canAskAgain, looks)
+            let top = try checkOwner(at: point)
+            var spot = try spot(at: point, canAskAgain: canAskAgain, looks)
+            spot.top = top
+            return spot
         case .element(let id):
             guard let listed = memory.listed[id] else { throw HandsFailure.gone }
             let outline = try looks.outline(of: listed.node)
@@ -104,10 +109,12 @@ extension ElementReader {
     }
 
     /// A call or a notification can come up over what Claude saw, and would get the click.
-    private func checkOwner(at point: CGPoint) throws {
-        guard let then = memory.windows, let now = desktop.windowOwners(), then.owner(point) != now.owner(point) else { return }
+    /// Returns whose window is on top there now.
+    private func checkOwner(at point: CGPoint) throws -> Int32? {
+        guard let now = desktop.windowOwners() else { return nil }
         // Behind, there is always something over it, and only the window of the task is asked.
-        if try desktop.sight() == .inFront { throw HandsFailure.gone }
+        if let then = memory.windows, then.owner(point) != now.owner(point), try desktop.sight() == .inFront { throw HandsFailure.gone }
+        return now.owner(point)
     }
 
     /// Whether the element is still the one that was listed, and not used again for something else.
@@ -163,10 +170,11 @@ extension ElementReader {
 
     private func at(_ spot: Spot, _ command: HandCommand, _ looks: Looks) throws -> Aim {
         // The other end of a drag is a pixel, and that belongs to whatever is in front.
+        try checkIsNoQuestion(spot, command)
         let owner = command.hasPixel ? nil : spot.owner
         var context = try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, of: owner, looks)
         context.isUnnamed = spot.isUnnamed
-        return Aim(point: spot.point, label: Self.label(spot.name), context: context)
+        return Aim(point: spot.point, label: Self.label(spot.name), context: try hosted(context, command, by: spot.node, looks))
     }
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
@@ -181,7 +189,7 @@ extension ElementReader {
         context.isUnnamed = facts != nil && !name.hasLetters
         context.focus = node.map { FocusMark($0) }
         context.draft = kind?.isText == true ? facts?.value : nil
-        return Aim(label: Self.label(name), context: context)
+        return Aim(label: Self.label(name), context: try hosted(context, command, by: node, looks))
     }
 
     /// Of something with the focus that is no control: many pages draw a button as a plain box, and Return presses it.

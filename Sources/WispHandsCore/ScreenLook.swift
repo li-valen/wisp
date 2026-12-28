@@ -98,6 +98,8 @@ public struct Aim: Equatable, Sendable {
     /// What is there in a few words, for the companion's label.
     public let label: String
     public let context: ActionContext
+    /// Whether the person is asked about it next. Until they say yes nothing changes on the screen.
+    public internal(set) var isAskedAbout = false
 
     public init(point: CGPoint? = nil, end: CGPoint? = nil, label: String = "", context: ActionContext = ActionContext()) {
         self.point = point

@@ -65,7 +65,8 @@ public struct TaskTrace: Equatable, Sendable {
     /// The person was asked before a risky step.
     public func answering(_ question: RiskQuestion, isYes: Bool) -> TaskTrace {
         changed {
-            $0.allowed = isYes ? question.risk : nil
+            // After "Upgrade" or "Start free trial" nobody has paid yet.
+            $0.allowed = isYes && !question.note.mayCost ? question.risk : nil
             if !isYes { $0.steps += [Step(words: "\"\(question.name)\"", state: .refused)] }
         }
     }

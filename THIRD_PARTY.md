@@ -125,6 +125,17 @@ The head start follows its approach, written anew in Swift:
 | `HeadStartCore/ClearlyNamedApp.swift` | `instant.py` (plain rules for "open <app>", what may stand before and after the name) |
 | `HeadStartCore/HeadStartMachine.swift` | `audio/early.py` (start in the pause at the end of a request, drop it when the speaker goes on, count both) |
 
+So does what asks before a step, in Swift and with fewer words:
+
+| Here | From `src/freefall` |
+| --- | --- |
+| `WispHandsCore/Asks/RiskWords+Money.swift`, `RiskJudge+Money.swift`, `RiskJudge+Signing.swift`, `PriceTag.swift` | `safety/gate.py` (names that spend money or sign, a button that is only a price, a dialog that says what is charged) |
+| `WispHandsCore/Asks/SystemItems.swift` | `safety/system_items.py` (titles of the Apple menu in several languages, which count only where macOS shows them) |
+| `WispHandsCore/Asks/PermissionQuestion.swift`, `PrivacyPane.swift` | `safety/permission_prompts.py` (which processes show the questions of macOS, the lists of the privacy settings) |
+| `WispHandsCore/Asks/ShellCommands+Mac.swift` | `safety/gate.py` (the ways of a script from the internet into a shell) |
+| `WispHandsCore/Asks/LookalikeLetters.swift` | `decide/local.py` (letters that look like Latin ones) |
+| `Tests/WispHandsCoreTests/Asks/OrdinarySteps.swift` | `tests/gate_replay_cases.py` (names of everyday that must not ask) |
+
 The short commands without Claude do, too:
 
 | Here | From `src/freefall` |

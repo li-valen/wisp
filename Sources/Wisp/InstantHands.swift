@@ -186,6 +186,7 @@ private extension HandsFailure {
         case .offScreen, .noPicture: "That's off the screen."
         case .notAnswering: "That app isn't answering."
         case .forMacOSOnly: "That one is yours to press."
+        case .permissionQuestion: "That one is yours to answer."
         case .system where isScrolling: "There's no window to scroll."
         default: "That didn't work."
         }

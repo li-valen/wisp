@@ -5,7 +5,7 @@ struct RiskText {
     /// Longer texts are cut before they are looked at.
     private static let longest = 10_000
 
-    private let words: [String]
+    let words: [String]
     /// The words with a blank before and after each, so that whole words in a row can be found.
     private let line: String
     private let isChinese: Bool
@@ -15,7 +15,7 @@ struct RiskText {
         let folded = String(String.UnicodeScalarView(visible)).folding(
             options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil
         )
-        self.init(words: folded.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        self.init(words: folded.split { !$0.isLetter && !$0.isNumber }.map { LookalikeLetters.read(String($0)) })
     }
 
     private init(words: [String]) {

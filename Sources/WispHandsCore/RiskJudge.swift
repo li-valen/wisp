@@ -49,6 +49,7 @@ public enum RiskJudge {
         if name.hasAny(RiskWords.confirm), cannotBeUndone(context.dialog) { found.insert(.delete) }
         if raw.hasPhrase(of: RiskWords.givesUp), RiskText(context.dialog).hasPhrase(of: RiskWords.getsLost) { found.insert(.delete) }
         if name.isAny(of: RiskWords.goAhead) { found.formUnion(risks(ofQuestion: context.dialog)) }
+        if goesOn(name), isCharged(context.dialog) { found.insert(.pay) }
         return found
     }
 
@@ -68,12 +69,13 @@ public enum RiskJudge {
         if name.isAny(of: RiskWords.publishing) { return publishes(in: context) ? [.send] : [] }
         guard let first = name.firstWord, !RiskWords.titles.contains(first) else { return [] }
         let pays = name.hasAny(RiskWords.pay)
-            || (name.hasAny(RiskWords.subscribe) && (hasMoney(text) || hasMoney(context.dialog)))
+            || (name.hasAny(RiskWords.subscribe) && (hasMoney(text) || hasMoney(context.dialog))) || spends(text, name, in: context)
         let deletes = name.hasAny(RiskWords.eraseForGood)
             || (name.hasAny(RiskWords.delete) && name.hasAny(RiskWords.forGood))
         let sends = name.hasAny(RiskWords.send) || name.hasOrder(RiskWords.sendingOrders)
             || (publishes(in: context) && name.begins(with: RiskWords.publishing))
         let submits = (context.hasPersonalDetails || context.hadPersonalDetails) && name.hasAny(RiskWords.submit)
+            || !context.extras.hasSigned && signs(name, in: context)
         let checks: [(Risk, Bool)] = [(.pay, pays), (.delete, deletes), (.send, sends), (.submit, submits)]
         return Set(checks.filter(\.1).map(\.0))
     }
@@ -204,7 +206,7 @@ public enum RiskJudge {
         guard pressable.contains(context.kind) else { return Needs() }
         let (raw, name) = (RiskText(context.name), RiskText(context.name).withoutHarmless())
         let asks = name.hasAny(RiskWords.confirm) || name.isAny(of: RiskWords.goAhead) || name.hasAny(RiskWords.subscribe)
-            || raw.hasPhrase(of: RiskWords.givesUp)
+            || raw.hasPhrase(of: RiskWords.givesUp) || goesOn(name) || SystemItems.needsDialog(context)
         return Needs(dialog: asks, details: name.hasAny(RiskWords.submit))
     }
 

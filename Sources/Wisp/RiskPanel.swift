@@ -31,12 +31,12 @@ final class RiskPanel {
     }
 
     private func show(_ question: RiskQuestion) {
-        let window = RiskWindow(RiskQuestionView(text: question.text) { [weak self] in self?.clicked(isYes: $0) })
+        let window = RiskWindow(RiskQuestionView(question) { [weak self] in self?.clicked(isYes: $0) })
         self.window = window
         let pointer = NSEvent.mouseLocation
         let place = Self.place(of: question, pointer: pointer, mainHeight: TaskCamera.mainHeight)
         let screen = NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? NSScreen.main
-        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer)) }
+        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer, and: question.place == nil ? nil : place)) }
         window.orderFrontRegardless()
         self.place.opened(window)
     }
@@ -113,6 +113,7 @@ struct RiskQuestionView: View {
     private static let margin: CGFloat = 18
 
     let text: String
+    var command = "", more = 0
     let onAnswer: (Bool) -> Void
 
     var body: some View {
@@ -122,6 +123,7 @@ struct RiskQuestionView: View {
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                 Text(verbatim: text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
+            if !command.isEmpty { CommandCard(command: command, more: more) }
             HStack(spacing: 8) {
                 Spacer()
                 Button("No") { onAnswer(false) }.buttonStyle(PillStyle(seed: "No"))

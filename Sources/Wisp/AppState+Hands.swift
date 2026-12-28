@@ -178,7 +178,7 @@ extension AppState {
     /// Flies the companion to the place of a step. A step waits for it only if it really has to fly.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
-        if command.changesScreen { drawings.screenChanges(command.changedWindow(numbered: aim.context.app?.windowNumber)) }
+        if command.changesScreen, !aim.isAskedAbout { drawings.screenChanges(command.changedWindow(numbered: aim.context.app?.windowNumber)) }
         guard let place = aim.point, let overlay else { return }
         let target = QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight)
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))

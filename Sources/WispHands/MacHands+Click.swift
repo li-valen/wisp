@@ -26,6 +26,7 @@ extension MacHands {
         } else {
             try await checkInSight(node, at: step.aim.point)
         }
+        try checkQuestion(at: step.aim.point)
         try await run(.click(target, kind), step)
     }
 
@@ -39,6 +40,7 @@ extension MacHands {
     /// Both ends have to be free: what lies on top of the second one would get what is dropped. Looks once more before letting
     /// go, and then only for another app's window. The picture of the thing that is dragged lies there as well.
     func drag(_ from: HandTarget, _ to: HandTarget, _ step: Step) async throws {
+        try checkQuestion(at: step.aim.point, step.aim.end)
         if case let .element(id) = from { try await checkInSight(try await node(id), at: step.aim.point) }
         guard case let .element(id) = to, let end = step.aim.end else { return try await run(.drag(from: from, to: to), step) }
         let target = try await node(id)
