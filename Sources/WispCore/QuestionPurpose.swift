@@ -56,9 +56,9 @@ private struct Sentence {
     var wantsDeed: Bool {
         parts.contains { part in
             switch part.link {
-            case .start: Self.order.matches(part.words) || Self.verbWithObject.matches(part.words)
-            case .next: Self.verbWithObject.matches(part.words)
-            case .joined: !Self.asking.matches(parts[0].words) && Self.verbWithObject.matches(part.words)
+            case .start: Self.order.matches(part.words) || Self.verbWithObject.matches(part.words) || Self.moves.matches(part.words) || Self.belongs.matches(part.words)
+            case .next: Self.verbWithObject.matches(part.words) || Self.moves.matches(part.words)
+            case .joined: !Self.asking.matches(parts[0].words) && (Self.verbWithObject.matches(part.words) || Self.moves.matches(part.words))
             }
         }
     }
@@ -84,7 +84,7 @@ private struct Sentence {
     /// At the beginning of a sentence they are hardly anything else.
     private static let orders = """
     open|close|click|tap|press|type|write|send|reply|respond|paste|put|save|add|insert|remove|delete|make|create|buy|pay|purchase|download|upload|\
-    install|fill|submit|go|enter|select|choose|pick|rename|remind|schedule|scroll|launch|switch|enable|disable|subscribe|unsubscribe|search|look for|\
+    install|fill|submit|go|enter|select|choose|pick|rename|remind|schedule|scroll|launch|switch|enable|disable|subscribe|unsubscribe|search|google|look for|look up|\
     take me|bring me|bring up|do it|do this for|do that for|yes|yeah|yep
     """
     /// "Order status?" and "text on the button" want nothing done.
@@ -96,6 +96,16 @@ private struct Sentence {
     private static let verbWithObject = WordPattern(
         "^(?:do it|(?:\(orders)|\(nounsToo)) (?:(?:up|down|on|off|in) )?(?:it|this|that|them|these|those|him|her|me|us|the|an?|my|all|both|one|two|three|[0-9]+))\\b"
     )
+    /// "Get the numbers from this page into the table", "look the author up", "compare it with the one on Amazon": the thing is named before it is said what
+    /// becomes of it.
+    private static let moves = WordPattern("""
+    ^(?:get|bring|pull|take|transfer|move|copy) .*\\b(?:into|onto|over to)\\b|^look .*\\bup (?:on|in|at|with)\\b|^compare .*\\b(?:with|to|against) .*\\b(?:on|at|from) [a-z]
+    """)
+    /// "The deadlines should go into my calendar", "my essay needs three quotes from this page".
+    private static let belongs = WordPattern("""
+    ^(?!(?:what|which|where|when|why|who|how)\\b).*\\b(?:should|must|has to|have to|needs? to|ought to) (?:go|get|land|be put) (?:in|into|on|onto|to)\\b|\
+    ^(?:my|our|the) [a-z]+(?: [a-z]+)? needs? .*\\bfrom (?:this|that|the|it)\\b
+    """)
     /// "Why don't you just send it", "how about ordering two".
     private static let suggestion = WordPattern(
         "\\b(?:you|we|lets)(?: (?:just|please|also|now|maybe|simply|mind))* (?:\(orders)|\(nounsToo))\\b|^(?:how|what) about [a-z]+ing\\b"

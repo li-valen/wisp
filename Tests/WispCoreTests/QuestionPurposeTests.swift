@@ -40,9 +40,19 @@ final class QuestionPurposeTests: XCTestCase {
         assert(.unclear, ["Find the contact form", "Find me a table for two at seven", "Find the refund policy on this page"])
     }
 
+    /// The thing is named before it is said what becomes of it.
+    func testWhatIsMovedOrComparedIsAWish() {
+        assert(.deed, [
+            "Could you get the numbers from this page into the table", "Get the quotes on this page into my essay", "Read this page and google the author",
+            "Look up the author of this article on Wikipedia", "Put this into Notes and look the author up on Wikipedia", "Compare the price on this page with the one on Amazon",
+            "The deadlines on this page should go into my calendar", "These dates have to go in my calendar", "My essay needs three quotes from this page",
+        ])
+        assert(.answer, ["Compare the two plans on this page", "Compare this plan with the other one", "Which of these numbers belongs in the table?"])
+    }
+
     func testWhatNobodyCanTell() {
         assert(.unclear, [
-            "Refund policy?", "I don't understand this article", "Fasse diese Seite zusammen", "Résume cette page", "Order status?", "", "Hm",
+            "Refund policy?", "What should go into my essay?", "I don't understand this article", "Fasse diese Seite zusammen", "Résume cette page", "Order status?", "", "Hm",
             "Why don't you just send it", "How about you order it", "How about ordering it", "Summarize this article in an email to Anna",
             "How do I copy and paste it?", "What are the shipping times and order status?", "What happens if you click it", "Show me the next page",
         ])
