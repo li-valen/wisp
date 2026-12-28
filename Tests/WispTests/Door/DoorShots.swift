@@ -25,8 +25,8 @@ final class DoorShots: DoorAppCase {
         try XCTUnwrap(image.representation(using: .png, properties: [:])).write(to: file)
     }
 
-    private func row(_ door: Door, asks: Bool = true) -> some View {
-        DoorRow(door: door, clipboard: Clipboard { _ in true }, asksBeforeRisky: asks)
+    private func row(_ door: Door, asks: Bool = true, copied: Bool? = nil) -> some View {
+        DoorRow(door: door, clipboard: Clipboard { _ in true }, asksBeforeRisky: asks, copied: copied)
             .frame(width: PanelView.width - 36).padding(18).font(Theme.bodyFont).foregroundStyle(Theme.ink.ink.color)
             .background(Theme.ink.paper.color)
     }
@@ -43,6 +43,8 @@ final class DoorShots: DoorAppCase {
             row(off)
             row(off, asks: false)
             row(on)
+            row(on, copied: true)
+            row(on, copied: false)
             row(used)
             row(broken)
             row(taken)

@@ -6,10 +6,16 @@ struct DoorRow: View {
     @ObservedObject var door: Door
     let clipboard: Clipboard
     let asksBeforeRisky: Bool
-    @State private var copied = false
+    /// Whether the clipboard took it. Nil before the first click.
+    @State private var copied: Bool?
 
     /// Two lines of text, or the button. What is below the switch always has it, so nothing moves when either comes or goes.
     private static let lineHeight: CGFloat = 30
+
+    init(door: Door, clipboard: Clipboard, asksBeforeRisky: Bool, copied: Bool? = nil) {
+        (self.door, self.clipboard, self.asksBeforeRisky) = (door, clipboard, asksBeforeRisky)
+        _copied = State(initialValue: copied)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -22,8 +28,8 @@ struct DoorRow: View {
                 Text(note).panelCaption()
                 Spacer(minLength: 0)
                 if hasButton {
-                    Button(copied ? "Copied" : "Copy", action: copy).buttonStyle(PillStyle(seed: "Copy command"))
-                        .help(Self.command()).accessibilityLabel(copied ? "Copied" : "Copy the command for Terminal")
+                    Button(copied == true ? "Copied" : "Copy", action: copy).buttonStyle(PillStyle(seed: "Copy command"))
+                        .help(Self.command()).accessibilityLabel(copied == true ? "Copied" : "Copy the command for Terminal")
                 }
             }
             .frame(minHeight: Self.lineHeight, alignment: hasButton ? .center : .top)
@@ -35,8 +41,9 @@ struct DoorRow: View {
     private var note: String {
         guard door.isOn else { return "It then sees your screens, clicks and types." + (asksBeforeRisky ? " Risky steps still ask you." : "") }
         if let problem = door.problem { return problem }
+        if copied == false { return "The clipboard didn't take it. Try\u{A0}once\u{A0}more." }
         if let visit = door.lastVisit { return "\(visit.name) used it at \(visit.at.formatted(date: .omitted, time: .shortened))." }
-        return copied ? "Paste it in Terminal once, then start Claude Code again." : "Copy the command and run it once in Terminal."
+        return copied == true ? "Paste it in Terminal once, then start Claude Code again." : "Copy the command and run it once in Terminal."
     }
 
     private func copy() { copied = clipboard.write(Self.command()) }
