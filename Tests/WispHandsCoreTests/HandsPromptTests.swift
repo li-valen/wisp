@@ -55,6 +55,8 @@ final class HandsPromptTests: XCTestCase {
             XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).contains(risk.rawValue))
         }
         XCTAssertFalse(HandsPrompt.instructions(asksBeforeRisky: false, mark: .plain).contains("submits"))
+        // An event in the calendar comes back with Command+Z. Claude's own mark always counts, so Wisp asked whether to delete it for good.
+        XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).contains("End a step that sends, deletes beyond undo, pays"))
     }
 
     /// Whoever turns the question off wants none from Claude either.
@@ -274,6 +276,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [13538964377861196897, 16618812663025486555])
+        XCTAssertEqual(sums, [10621664450257004658, 16618812663025486555])
     }
 }

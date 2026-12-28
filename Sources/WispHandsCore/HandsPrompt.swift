@@ -173,7 +173,7 @@ public enum HandsPrompt {
     """
 
     private static let marking = """
-    - End a step that sends, deletes for good, pays or hands in personal details with sends, deletes, pays or submits, as in \
+    - End a step that sends, deletes beyond undo, pays or hands in personal details with sends, deletes, pays or submits, as in \
     @do click e5 sends. If it does none of these and you click something without a name, end it with safe. Don't ask in \
     words. Wisp asks.
     """
