@@ -79,7 +79,7 @@ extension RiskWords {
     /// The whole name, without "and".
     static let signing = texts([
         "sign", "adopt sign", "adopt initial", "accept sign", "agree sign", "confirm sign", "approve sign", "finish sign", "finish signing", "complete signing", "click to sign",
-        "tap to sign", "e sign", "esign", "sign electronically", "apply signature",
+        "tap to sign", "e sign", "esign", "sign electronically", "apply signature", "submit signature",
         "unterschreiben", "jetzt unterschreiben", "dokument unterschreiben", "unterzeichnen", "signieren", "jetzt signieren", "signer", "signer le document",
         "signer maintenant", "signer electroniquement", "firmar", "firmar ahora", "firmar documento", "firmar el documento", "firma ora", "firmare", "assinar documento",
         "assinar contrato", "ondertekenen", "onderteken", "署名する", "서명하기", "подписать", "подписать документ", "podpisz", "imzala", "签署", "簽署", "立即签署", "立即簽署",
@@ -88,7 +88,7 @@ extension RiskWords {
     /// What is signed. "Sign in", "Sign Language" and "Sign to Run Locally" are something else.
     static let signed: Set<String> = [
         "here", "now", "document", "documents", "contract", "contracts", "agreement", "form", "forms", "lease", "pdf", "petition", "letter", "waiver", "offer", "electronically", "it",
-        "date", "return", "continue", "finish", "accept", "confirm", "all",
+        "date", "return", "continue", "finish", "accept", "confirm", "all", "submit",
     ]
     static let beforeSigned: Set<String> = ["the", "this", "your", "my", "our", "and", "a", "an"]
 

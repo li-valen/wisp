@@ -10,7 +10,7 @@ final class SigningRiskTests: XCTestCase {
     func testButtonsThatSign() {
         assert(.submit, [
             "Sign", "Sign Here", "Sign Now", "Sign document", "Sign the lease", "Sign this agreement", "Adopt and Sign", "Accept & Sign", "Agree and sign", "Finish Signing", "E-Sign",
-            "eSign", "Click to sign", "Sign & date", "Sign and continue", "Unterschreiben", "Jetzt unterschreiben", "Signer le document", "Firmar documento", "签署", "確認簽署", "Подписать",
+            "eSign", "Click to sign", "Sign & date", "Sign and continue", "Sign & Submit", "Submit signature", "Unterschreiben", "Jetzt unterschreiben", "Signer le document", "Firmar documento", "签署", "確認簽署", "Подписать",
             "Onderteken", "署名する",
         ])
         assert(.submit, ["Sign"], kind: .item)
