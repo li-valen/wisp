@@ -39,12 +39,16 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
     func watch(_ app: pid_t, for limit: Duration, theirs: pid_t, toldWithin time: Duration = .zero, after: @escaping @Sendable () -> Void = {}) {
         let begin = ContinuousClock.now
         begins(app) { [self] in
-            var (theirs, seen) = (theirs, begin)
+            // When something else was in front last, and until when whatever they pressed has brought that up.
+            var (theirs, seen, used) = (theirs, begin, begin - HandsTiming.before)
             while begin.duration(to: .now) < limit {
                 let now = fronts.front()
-                if now != app { (theirs, seen) = (now ?? theirs, .now) } else {
+                if now != app {
+                    if let now, now != theirs { (theirs, used) = (now, .now + HandsTiming.desktop) }
+                    seen = .now
+                } else {
                     // Whoever has gone there themselves stays there.
-                    guard await hasComeByItself(since: seen - HandsTiming.before, toldWithin: time), !Task.isCancelled else { return }
+                    guard await hasComeByItself(since: max(seen - HandsTiming.before, used), toldWithin: time), !Task.isCancelled else { return }
                     await fronts.give(to: theirs)
                     after()
                 }

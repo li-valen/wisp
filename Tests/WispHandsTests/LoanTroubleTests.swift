@@ -123,6 +123,23 @@ final class LoanTroubleTests: XCTestCase {
         XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["x", ""])
     }
 
+    /// They have changed apps right before it comes. What they pressed for that has brought up the other one.
+    func testAnAppThatComesTooLateDoesNotTakeThemAwayFromWhereTheyHaveJustGone() async throws {
+        for isSwipe in [false, true] {
+            let desk = Desk(area, new), mac = desk.mac
+            mac.addApp("Slack", "com.tinyspeck.slackmacgap", window: "general")
+            let using = Task.detached {
+                while !mac.lock.withLock({ mac.loans.contains("let go") }) { try await Task.sleep(for: .milliseconds(2)) }
+                try await Task.sleep(for: .milliseconds(500))
+                if isSwipe { mac.personSwipes(to: "Slack") } else { mac.personGoes(to: "Slack") }
+            }
+            _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 1.35 }
+            try await using.value
+            try await Task.sleep(for: .milliseconds(900))
+            XCTAssertEqual(mac.frontName, "Slack", "swipe \(isSwipe)")
+        }
+    }
+
     /// Whoever goes there stays there.
     func testAnAppThatTheyHaveGoneToAfterALoanIsNotSentBack() async throws {
         let desk = Desk(area, new), mac = desk.mac
