@@ -108,9 +108,11 @@ extension AppState {
             // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
             if !hasActed, let words = copyAnswer(to: question) { note(words) }
             copyAsPromised(answer)
-            if hasActed || result != nil { notice = [result ?? Self.lastSentence(of: answer), hasActed ? whereItIs : nil].compactMap { $0 }.joined(separator: " ") }
-            if hasActed, let whereItIs { sayIfHidden(whereItIs) }
         }
+        let end = door.guest == nil && (hasActed || result != nil) ? result ?? Self.lastSentence(of: answer) : nil, place = hasActed ? whereItIs : nil
+        let isEarly = end.map { !isHidden && speaker.isBefore($0) } ?? false
+        if let end, !isEarly { show(theEnd: end, place) }
+        if end != nil, let place { sayIfHidden(place) }
 
         warmNextHeadStart()
         (draft, answering) = (nil, nil)
@@ -119,6 +121,10 @@ extension AppState {
         if let target, !drawings.hasPointed, !hasActed, !hasMovedPage {
             drawings.lookAway()  // every other place did that when its line came, and a board may have come since
             point(at: target, on: screens)
+        }
+        if let end, isEarly {
+            while speaker.isBefore(end) { try await pause(for: Self.poll) }
+            show(theEnd: end, place)
         }
         try await waitForSpeechToEnd()
         try await tellTheRest()
@@ -129,6 +135,10 @@ extension AppState {
         try await pause(for: Timing.pointLinger)
         leaveThePoint()
     }
+
+    /// Beside the companion and in the panel. It comes with the voice: what Wisp says before it may be about a board, and then no caption is there that would
+    /// say something else.
+    private func show(theEnd words: String, _ place: String?) { notice = [words, place].compactMap { $0 }.joined(separator: " ") }
 
     /// How it went, or what Claude asks back.
     private static func lastSentence(of answer: String) -> String {

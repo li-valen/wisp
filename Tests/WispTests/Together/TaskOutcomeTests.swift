@@ -68,6 +68,23 @@ final class TaskOutcomeTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    // MARK: - At the end
+
+    /// What a task finds out goes on a board, and captions make way for that. The last sentence stood there while the voice was still at the first.
+    func testTheLastSentenceIsShownWhenItIsSaid() async throws {
+        voice = patient(0.5)
+        let app = try await wisp(), last = "Tomorrow it opens again at ten."
+        var saidThen: [String] = []
+        let watching = app.$notice.sink { [heard] in if $0?.hasPrefix(last) == true { saidThen += [heard.all.last ?? ""] } }
+        script("One moment.\n@do key cmd+n\n", "The library closes at nine tonight.\n@board flow \"Library\"\n@node a \"Open\" start\n@node b \"Closed\"\n@edge a b\nIt is on the board.\n" + last)
+        app.ask("Look up when the library closes")
+        try await finish(app)
+        XCTAssertEqual(saidThen, [last])
+        XCTAssertEqual(app.notice, last)
+        watching.cancel()
+        await app.shutdown()
+    }
+
     // MARK: - All of it was said
 
     /// Claude marks two places, says what is there and has nothing to add. That is no line that makes no sense: another look would take the marks away.
