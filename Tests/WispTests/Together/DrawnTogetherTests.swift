@@ -187,6 +187,23 @@ final class DrawnTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Hidden, what is only shown otherwise is said, here in the middle of the answer. The mark still waits for its own words.
+    func testWhatWispSaysInTheMiddleDoesNotBringTheNextMarkForward() async throws {
+        voice = patient(0.6)
+        let app = try await wisp(hands)
+        app.isHidden = true
+        let rest = [Self.text, "And here is the button. ", "Click it to send that.\n", Self.export, "This one sends it later."]
+        (StubAPI.answer, StubAPI.pace) = (["Here is a draft for you. "] + rest, 0.4)
+        app.ask("Write to Anna")
+        try await eventually("the text is there") { app.drawings.boards.count == 1 && app.draft != nil }
+        app.ask("Copy that")
+        try await eventually("the mark") { self.marks(app) == ["Export"] }
+        XCTAssertTrue(heard.all.contains(AppState.wordsForLater), "\(heard.all)")
+        XCTAssertEqual(heard.all.last, "This one sends it later.")
+        try await finish(app)
+        await app.shutdown()
+    }
+
     // MARK: - Kept, cleared, and two displays
 
     /// Only what was seen is kept, and what came before it on another display has made room.

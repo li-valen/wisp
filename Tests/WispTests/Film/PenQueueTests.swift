@@ -170,4 +170,19 @@ final class PenQueueTests: XCTestCase {
         queue.clears()
         XCTAssertFalse(queue.hasDue(voice: nil))
     }
+
+    /// "I'll copy it when it is all there." has 25 letters, and the voice was given the first sentence by then.
+    func testWordsInBetweenMoveWhatComesAfterThem() throws {
+        var queue = queue()
+        queue.hears(aside: 25, after: 6)
+        XCTAssertEqual(queue.waiting.map(\.place), [31, 40, 40])
+        XCTAssertEqual(queue.letters, 44)
+        XCTAssertEqual(queue.next(voice: 30, at: start), .none)
+        XCTAssertNotNil(begun(queue.next(voice: 31, at: start)))
+        XCTAssertEqual(queue.words(at: 31), "Three four.")
+        queue.hears(aside: 10, after: 44)
+        XCTAssertEqual(queue.waiting.map(\.place), [31, 40, 40], "What came before stays")
+        queue.adds(mark(3))
+        XCTAssertEqual(queue.waiting.last?.place, 54, "and what comes later is later")
+    }
 }

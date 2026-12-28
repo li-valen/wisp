@@ -39,7 +39,9 @@ extension AppState {
 
     /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed.
     func sayIfHidden(_ message: String) {
-        if isHidden { speaker.enqueue(message) }
+        guard isHidden else { return }
+        drawings.hears(aside: message)  // an answer may go on after it
+        speaker.enqueue(message)
     }
 
     /// Beside the companion, and aloud when that is not there.

@@ -118,6 +118,15 @@ struct PenQueue {
     /// It comes at once, with what was begun last, before everything else.
     mutating func addsNow(_ kind: Job.Kind) { waiting = [Job(place: sentence, kind: kind)] + waiting }
 
+    /// So many letters are said in between that are not Claude's. What comes after them comes as much later.
+    /// - Parameter place: How much of the answer the voice was given until then.
+    mutating func hears(aside count: Int, after place: Int) {
+        func moved(_ old: Int) -> Int { old < place ? old : old + count }
+        (letters, stretch) = (moved(letters), moved(stretch))
+        waiting = waiting.map { Job(place: moved($0.place), kind: $0.kind) }
+        stretches = Dictionary(uniqueKeysWithValues: stretches.map { (moved($0.key), $0.value) })
+    }
+
     /// Nothing waits any more.
     mutating func clears() { (waiting, latest) = ([], nil) }
 

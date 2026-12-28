@@ -38,6 +38,11 @@ extension Drawings {
         if case let .speech(words) = piece { answer.queue.says(words) }
     }
 
+    /// Wisp says something of its own in the middle of an answer. Call it before the voice gets that, or the marks after it would come too early.
+    func hears(aside words: String) {
+        if let given { answer.queue.hears(aside: words.letterCount, after: given() - answer.voiceStart) }
+    }
+
     /// It is drawn when it is its turn, which can be now.
     func queue(_ kind: PenQueue.Job.Kind) {
         answer.queue.adds(kind)
