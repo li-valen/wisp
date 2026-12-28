@@ -4,7 +4,7 @@ import WispCore
 /// Reads whether a sentence asks for something that changes the Mac itself: "restart my Mac", "update everything and then shut it down", "run it with
 /// sudo". When in doubt it says no, and Wisp asks one question.
 struct AskedWords {
-    /// Each cut where another wish can begin. Questions such as "how do I restart my Mac?" ask for nothing.
+    /// Each sentence, cut where another wish can begin. Questions such as "how do I restart my Mac?" ask for nothing.
     private let parts: [String]
     private let all: String
 

@@ -8,17 +8,21 @@ extension AskedWords {
 
     static let question = WordPattern("""
     ^(?:how|where|why|whats?|which|who|whose|should|shall|does|did|is|are|was|were|has|wie|wo|warum|soll|comment|pourquoi|como|por que)\\b|\
-    ^when (?:should|do|does|did|is|are|will|can)\\b|^(?:do|can|could|will|would|may|might) (?!you\\b|we\\b|a\\b|it\\b|that\\b)|(?:吗|嗎|怎么.*|怎麼.*)$
+    ^when (?:should|do|does|did|is|are|will|can)\\b|^do (?:i|you|we|they|my|these|those)\\b|^(?:can|could|will|would|may|might) (?!you\\b|we\\b)|(?:吗|嗎|怎么.*|怎麼.*)$
     """)
     static let offering = WordPattern("""
     ^(?:(?:ok|okay|sure|all right|alright|so|then)\\W+)*(?:(?:shall|should|can|may|could) (?:i|we) |(?:do|would|should) (?:you|we) (?:want|like) (?:me |us )?to |\
     (?:want|like) me to |soll ich |darf ich |veux tu que je |dois je |quieres que |要不要|要我|我可以)(?:now |go ahead and )?
     """)
+    /// "Thanks" alone is no yes.
     static let yes = WordPattern("""
-    ^(?:(?:yes|yeah|yep|yup|ok|okay|sure|fine|please|go ahead|go on|go for it|do it|do that|do so|please do|continue|proceed|absolutely|definitely|of course|right|now|thanks|\
+    ^(?!(?:(?:right|now|thanks|thank you)(?: |$))+$)(?:(?:yes|yeah|yep|yup|ok|okay|sure|fine|please|go ahead|go on|go for it|do it|do that|do so|please do|continue|proceed|absolutely|definitely|of course|right|now|thanks|\
     thank you|ja|klar|mach das|mach es|bitte|gerne|oui|vas y|daccord|si|claro|hazlo|adelante|dale|vale|好|好的|是|是的|可以|行|对|對|嗯|继续|繼續)(?: |$))+$
     """)
-    static let negation = WordPattern("\\b(?:dont|do not|not|never|without|no need|instead of|rather than|nicht|ohne|ne|sans|no|sin)\\b|不要|别|別|不用")
+    /// In "it is not working, restart it" the "not" is about something else.
+    static let negation = WordPattern("""
+    \\b(?:dont|do not|never|without|no need|instead of|rather than|not to|nicht|ohne|ne|sans|sin)\\b|\\bnot (?:re|shut|turn|log|sign|power|switch)|\\bno (?:re|apag|cierr)|不要|别|別|不用
+    """)
     /// Words for somebody else: "tell Anna to restart her computer".
     static let dictation = WordPattern("^(?:please )?(?:write|type|tell|text|email|mail|reply|say|send|message|post|draft|translate|explain|summari[sz]e|ask|remind)\\b")
 

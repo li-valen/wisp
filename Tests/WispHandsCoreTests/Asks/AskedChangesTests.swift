@@ -12,13 +12,13 @@ final class AskedChangesTests: XCTestCase {
         assert(.restart, true, [
             "Restart my Mac", "restart", "Restart now.", "Please restart the computer", "Can you restart my MacBook Pro?", "Could you reboot the machine for me?",
             "Update everything and then restart", "Close all my apps, then restart the Mac.", "Install the update and reboot to finish it", "My Mac is slow, can you restart it?",
-            "Don’t save anything, just restart the Mac", "Is it done? Then restart the computer.", "When you're done, restart my Mac", "Turn my Mac off and on again",
+            "Don’t save anything, just restart the Mac", "Is it done? Then restart the computer.", "When you're done, restart my Mac", "Do the update and restart", "The printer is not working restart my Mac", "Is it up to date? If not, update it and restart", "Turn my Mac off and on again",
             "Starte den Mac neu", "Bitte den Rechner neu starten", "Redémarre mon ordinateur", "Reinicia el ordenador", "重启电脑", "帮我重新启动",
         ])
         assert(.restart, false, [
             "", "Restart Slack", "Restart the video", "Slack is frozen, restart it", "How do I restart my Mac?", "Should I restart my Mac?", "Do I need to restart the computer?",
             "Don't restart my Mac", "Install the update without restarting", "Tell Anna to restart her computer", "Write “restart the Mac” in Notes", "Why does my Mac restart at night?",
-            "Install the update", "Fix my printer", "Shut down my Mac", "Remind me to restart my Mac tomorrow", "Restart the server and check the log",
+            "Install the update", "Fix my printer", "Shut down my Mac", "Remind me to restart my Mac tomorrow", "Restart the server and check the log", "Do I restart it now?", "I'd rather not restart", "Restart my Mac's Wi-Fi",
         ])
     }
 
@@ -58,7 +58,7 @@ final class AskedChangesTests: XCTestCase {
         let offer = Exchange(user: "Why is my Mac so slow?", assistant: "It has been running for 40 days. Shall I restart your Mac now?")
         let yes = ["Yes", "Yes, please.", "OK, do it", "Sure, go ahead!", "Go on", "Ja, bitte", "好的"]
         assert(.restart, true, yes + ["Yes, restart it"], after: offer)
-        assert(.restart, false, ["No", "No, don't restart it", "Yes, but save my work first and close Pages", "What would that do?"], after: offer)
+        assert(.restart, false, ["No", "Thanks", "Right, thank you", "No, don't restart it", "Yes, but save my work first and close Pages", "What would that do?"], after: offer)
         assert(.shutDown, false, yes, after: offer)
         assert(.restart, false, yes)
         assert(.restart, false, yes, after: Exchange(user: "How warm is it?", assistant: "20 degrees. Do you want to know more?"))
