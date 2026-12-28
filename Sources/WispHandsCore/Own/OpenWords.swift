@@ -75,7 +75,7 @@ public enum OpenWords {
 struct OpenPhrase {
     enum Verb {
         case any
-        /// "Launch", "switch to".
+        /// "Launch", "switch to". Not "start": "start music" wants to hear some.
         case app
         /// "Go to". "Go to Downloads" can be a button on a page, so this only means pages.
         case page
@@ -89,7 +89,7 @@ struct OpenPhrase {
     private static let beginning = 60
 
     private static let verbs = Phrases<Verb>([
-        ("open up?", .any), ("öffne|ouvre|ouvrir|abre|abrir", .any), ("launch|start up?", .app), ("bring up", .app), ("switch over? to", .app), ("go to", .page), ("take me to", .page),
+        ("open up?", .any), ("öffne|ouvre|ouvrir|abre|abrir", .any), ("launch", .app), ("start up", .app), ("bring up", .app), ("switch over? to", .app), ("go to", .page), ("take me to", .page),
     ])
     static let firstWords = Set(verbs.firstWords.flatMap(InstantWords.plain))
     /// "打开微信" has no blanks. `SpokenWords` splits it.

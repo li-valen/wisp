@@ -24,7 +24,7 @@ final class OpenWordsTests: XCTestCase {
     func testAnAppIsFoundByWhatPeopleCallIt() {
         for (sentence, app) in [
             ("Open Notes", "Notes"), ("Open Notes.", "Notes"), ("please open the Notes app", "Notes"), ("Can you open Notes for me?", "Notes"), ("Hey Wisp, open Notes now", "Notes"),
-            ("Switch to Safari", "Safari"), ("switch over to Notes", "Notes"), ("launch Safari", "Safari"), ("start QuickTime", "QuickTime Player"), ("Open up Chrome, please.", "Google Chrome"),
+            ("Switch to Safari", "Safari"), ("switch over to Notes", "Notes"), ("launch Safari", "Safari"), ("start up QuickTime", "QuickTime Player"), ("Open up Chrome, please.", "Google Chrome"),
             ("open VS Code", "Visual Studio Code"), ("open vscode", "Visual Studio Code"), ("open text edit", "TextEdit"), ("open Voice Memos", "Voice Memos"),
             ("open Zoom", "zoom.us"), ("open zoom.us", "zoom.us"), ("open Pages", "Pages Creator Studio"), ("open Word", "Microsoft Word"), ("öffne Notes", "Notes"),
             ("open system settings", "System Settings"), ("open Music", "Music"), ("open Home", "Home"), ("bring up Notes", "Notes"), ("打开微信", "微信"),
@@ -89,7 +89,7 @@ final class OpenWordsTests: XCTestCase {
         for sentence in [
             "Open the settings", "open settings", "Open the settings and turn on dark mode", "Open notes and write a list", "open it", "open this", "open a new note", "open the file", "open", "open the",
             "Open the login flow", "open mail from Anna", "How do I open Notes", "open image", "open time", "switch to dark mode", "switch to the next window", "open Notes in full screen",
-            "go to the settings", "go to Notes", "go to the top", "start the timer", "open the second link", "open notes then Safari", "open two Notes", "don't open Notes", "open Notes tomorrow",
+            "go to the settings", "go to Notes", "go to the top", "start the timer", "start music", "open the second link", "open notes then Safari", "open two Notes", "don't open Notes", "open Notes tomorrow",
             "Open the first email and reply", "bring up the menu", "What is Notes", "Notes", "",
         ] {
             XCTAssertNil(address(sentence), sentence)
