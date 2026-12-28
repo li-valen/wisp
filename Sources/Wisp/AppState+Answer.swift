@@ -108,6 +108,7 @@ extension AppState {
             if !hasActed, let words = copyAnswer(to: question) { note(words) }
             copyAsPromised(answer)
             if hasActed || result != nil { notice = [result ?? Self.lastSentence(of: answer), hasActed ? whereItIs : nil].compactMap { $0 }.joined(separator: " ") }
+            if hasActed, let whereItIs { sayIfHidden(whereItIs) }
         }
 
         warmNextHeadStart()

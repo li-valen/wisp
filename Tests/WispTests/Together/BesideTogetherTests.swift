@@ -118,4 +118,23 @@ final class BesideTogetherTests: HandsTestCase {
 
     // MARK: - What they hear and see
 
+    func testWhereAnAppIsCanBeHeardWhileTheCompanionIsHidden() async throws {
+        for isHidden in [false, true] {
+            answer("Sure.\n@do open \"Notes\"\n@do done \"It is open.\"")
+            hands.slows = { [hands] _ in
+                hands.personTypes()
+                return .zero
+            }
+            let app = try opened()
+            app.isHidden = isHidden
+            let before = heard.all.count
+            app.ask("Open Notes for my list, please, and tell me when it is there")
+            hands.personTypes()
+            try await finish(app)
+            XCTAssertEqual(app.notice, "It is open. Notes is behind your window.")
+            XCTAssertEqual(heard.all.dropFirst(before).contains("Notes is behind your window."), isHidden)
+            await app.shutdown()
+            StubAPI.reset()
+        }
+    }
 }
