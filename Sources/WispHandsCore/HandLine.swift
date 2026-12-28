@@ -53,7 +53,7 @@ public enum HandLine {
         case "wait": return fields.isEmpty ? .wait() : fields.take(seconds).map { .wait(seconds: $0) }
         case "menu": return fields.text().flatMap(menu)
         case "focus": return fields.name().map(HandCommand.focus)
-        case "done": return fields.text().flatMap(done)
+        case "done": return fields.isEmpty ? .done("") : fields.text().map { .done(oneLine($0)) }
         default: return nil
         }
     }
@@ -90,11 +90,6 @@ public enum HandLine {
         guard titles.count <= LineLimits.menuDepth,
               titles.allSatisfy({ (1...LineLimits.nameCharacters).contains($0.count) }) else { return nil }
         return .menu(titles)
-    }
-
-    private static func done(_ text: String) -> HandCommand? {
-        let sentence = oneLine(text)
-        return sentence.isEmpty ? nil : .done(sentence)
     }
 
     private static func seconds(_ word: String) -> Double? {

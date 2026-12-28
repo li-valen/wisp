@@ -195,6 +195,6 @@ extension AppState {
 }
 
 private extension HandsOutcome {
-    /// The sentence that Claude ended a task with.
-    var result: String? { if case let .done(sentence) = self { sentence } else { nil } }
+    /// The sentence that Claude ended a task with, if it had one left.
+    var result: String? { if case let .done(sentence) = self, !sentence.isEmpty { sentence } else { nil } }
 }

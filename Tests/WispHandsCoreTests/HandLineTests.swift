@@ -31,7 +31,7 @@ final class HandLineTests: XCTestCase {
             ("menu \"File > Save\"", .menu(["File", "Save"])),
             ("menu \"File>Export As >  PDF…\"", .menu(["File", "Export As", "PDF…"])),
             ("focus \"Notes\"", .focus(app: "Notes")),
-            ("done \"All set.\"", .done("All set.")),
+            ("done \"All set.\"", .done("All set.")), ("done \"\"", .done("")), ("done", .done("")),
         ]
         for (line, command) in lines {
             XCTAssertEqual(HandLine.step(in: "@do \(line)"), HandStep(command), line)
@@ -118,7 +118,7 @@ final class HandLineTests: XCTestCase {
             "scroll", "scroll 5", "scroll down 0", "scroll down e12", "scroll sideways 3", "scroll e12",
             "drag e12", "drag 1 2 3", "drag e1 e2 e3", "wait -1", "wait 2 3", "wait soon",
             "menu", "menu \"\"", "menu \">\"", "menu \"File >\"", "menu \"File > > Save\"", "menu \"a>b>c>d>e>f>g\"",
-            "focus \"\"", "focus Notes", "done", "done \"\"", "done All set", "fly e12", "do click e1", "move 1 2",
+            "focus \"\"", "focus Notes", "done All set", "fly e12", "do click e1", "move 1 2",
         ]
         for line in lines {
             XCTAssertNil(HandLine.step(in: "@do \(line)"), line)

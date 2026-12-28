@@ -30,7 +30,7 @@ draw line. The prompt and `HandsLoop` have to use the same mark; both take `Step
     @do wait 2             seconds, up to 10. More counts as 10. Alone: until the screen is quiet
     @do menu "File > Save"
     @do focus "Notes"      an app that is already running
-    @do done "result"      one sentence; it is spoken, so it is not said twice
+    @do done "result"      one sentence; it is spoken, so it is not said twice. Alone or with "": all of it was said before
     @do read page          the text of the web page in front. page "words": the parts about them
     @do read html T        code and layout of one element. html "name", or html alone for the outline
 

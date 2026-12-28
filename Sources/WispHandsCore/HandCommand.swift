@@ -14,7 +14,7 @@ public enum HandCommand: Equatable, Sendable {
     /// The titles from the menu bar down, such as ["File", "Save"]. Never empty.
     case menu([String])
     case focus(app: String)
-    /// The task is finished. The text is one sentence to say.
+    /// The task is finished. The text is one sentence to say, or empty if all of it was said before.
     case done(String)
 }
 
