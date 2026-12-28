@@ -194,12 +194,63 @@ final class HandsPromptTests: XCTestCase {
 
     /// Claude has to get all of it, or it does not know what to do instead.
     func testTheNotesAboutAWindowBehindFit() {
-        for failure in [HandsFailure.onlyInFront, .windowClosed, .opensMenu, .forMacOSOnly] {
+        for failure in [
+            HandsFailure.onlyInFront, .windowClosed, .opensMenu, .forMacOSOnly, .interrupted, .theirCursor, .theirClipboard, .theirWindow,
+        ] {
             let turn = HandsTurn(
                 number: 2, request: "", look: ScreenLook(pictures: [], screens: [], list: ElementList(app: nil, elements: [])),
                 results: [StepResult(number: 1, status: .failed(failure))]
             )
             XCTAssertEqual(HandsPrompt.message(for: turn), "Steps: 1 failed (\(failure.note)).")
         }
+    }
+
+    // MARK: - Where the person is
+
+    private func look(_ sight: Sight, isBlind: Bool = false, isCursorTheirs: Bool = false, isEmpty: Bool = false) -> ScreenLook {
+        let app = FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries", sight: sight)
+        let button = ScreenElement(id: ElementID(1), kind: .button, name: "Share", frame: CGRect(x: 10, y: 10, width: 60, height: 20))
+        var look = ScreenLook(pictures: [], screens: [], list: ElementList(app: app, elements: isEmpty ? [] : [button]))
+        (look.isBlind, look.isCursorTheirs) = (isBlind, isCursorTheirs)
+        return look
+    }
+
+    private func message(_ look: ScreenLook, turn: Int = 2) -> String {
+        HandsPrompt.message(for: HandsTurn(number: turn, request: "Write a list", look: look, results: [StepResult(number: 1, status: .ok)]))
+    }
+
+    func testSomebodyWhoOnlyWatchesIsNotMentioned() {
+        XCTAssertNil(HandsPrompt.whereabouts(look(.inFront)))
+        XCTAssertTrue(message(look(.inFront)).hasPrefix("Steps: all done.\n\nThe controls in the front window, in case"), message(look(.inFront)))
+    }
+
+    func testClaudeHearsWhereItsWindowIsBeforeTheListAndOutsideOfIt() throws {
+        let behind = message(look(.behind))
+        XCTAssertTrue(behind.hasPrefix("Steps: all done.\n\nThey are working in another window now, and yours is behind it. "), behind)
+        let (place, list) = (try XCTUnwrap(behind.range(of: "They are working")), try XCTUnwrap(behind.range(of: "<controls")))
+        XCTAssertLessThan(place.lowerBound, list.lowerBound)
+        XCTAssertTrue(behind.contains("The controls in the window you work in, in case you act on them."), behind)
+        XCTAssertFalse(behind.contains("no picture"))
+        for (look, words) in [
+            (look(.behind, isBlind: true), "There is no picture of it this time"), (look(.elsewhere), "They are on another desktop now."),
+            (look(.elsewhere, isEmpty: true), "Don't open it again."), (look(.hidden, isBlind: true), "Your window is minimized or hidden"),
+            (look(.closed, isBlind: true, isEmpty: true), "Your window was closed, perhaps by them."),
+            (look(.inFront, isCursorTheirs: true), "They typed or clicked in your window"),
+        ] { XCTAssertTrue(message(look).contains(words), "\(words): \(message(look))") }
+    }
+
+    func testTheFirstTurnAndTheHistoryKnowNothingOfIt() {
+        let look = look(.behind, isCursorTheirs: true), turn = HandsTurn(number: 2, request: "", look: look, results: [StepResult(number: 1, status: .ok)])
+        XCTAssertFalse(message(look, turn: 1).contains("They are"))
+        XCTAssertFalse(message(look, turn: 1).contains("They typed"))
+        XCTAssertEqual(HandsPrompt.record(of: turn, reply: "").message, "Steps: all done.")
+    }
+
+    /// They go out with every question, and were read by nobody who has changed them by accident.
+    func testTheInstructionsAreTheSameToTheLetter() {
+        let sums = [true, false].map { isAsking in
+            HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
+        }
+        XCTAssertEqual(sums, [15344276434565337453, 7038517657467465943])
     }
 }
