@@ -52,10 +52,10 @@ final class DrawingWindows {
     // MARK: - Marks
 
     private func show(_ screens: [DrawnScreen], kept: [KeptMarks]? = nil, hidden: Set<UUID>? = nil) {
-        let kept = kept ?? drawings.keeper.kept
-        marks.show(screens, kept: kept, hidden: hidden ?? drawings.keeper.hidden)
+        let (kept, hidden) = (kept ?? drawings.keeper.kept, hidden ?? drawings.keeper.hidden)
+        marks.show(screens, kept: kept, hidden: hidden)
         watch.set(isOn: screens.hasMarks || !kept.isEmpty)
-        takeEscape(on: screens, keeping: kept)
+        takeEscape(on: screens.filter { !hidden.contains($0.layer) }, keeping: kept)
         scrolling.set(isOn: drawings.hasLastingMarks(on: screens) || !kept.isEmpty)
     }
 
@@ -97,11 +97,12 @@ final class DrawingWindows {
     }
 
     /// Pass what is about to be stored. The rest is taken from `drawings`.
+    /// - Parameter screens: Those whose marks can be seen.
     private func takeEscape(
         for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, keeping kept: [KeptMarks]? = nil, forMarks: Bool? = nil,
         isPanelTyping: Bool? = nil, isActing: Bool? = nil
     ) {
-        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens)
+        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens.filter(drawings.keeper.canSee))
             || (kept ?? drawings.keeper.kept).contains(where: \.isInSight)
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
