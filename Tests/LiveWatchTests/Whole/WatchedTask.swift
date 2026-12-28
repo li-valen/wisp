@@ -24,6 +24,8 @@ class WatchedTaskCase: XCTestCase {
 
     let clock = VirtualClock()
     let stage = MadeUpStage()
+    /// How much later it is each time the reader looks at its clock, as with an app that answers slowly.
+    var readerDelay = Duration.zero
     private let work = WorkCount()
     private var changes: (any ChangeWatching)?
     /// Of the task that runs now, or ran last.
@@ -85,9 +87,9 @@ class WatchedTaskCase: XCTestCase {
     }
 
     private func parts(_ mac: MadeUpMac, _ feed: LiveScreen) -> LiveParts {
-        let clock = clock
+        let (clock, delay, looks) = (clock, readerDelay, LookCount())
         let tools = HandsTools(
-            listing: ElementReader(desktop: mac, now: { clock.now }), hands: MadeUpHands(),
+            listing: ElementReader(desktop: mac, now: { clock.now + delay * looks.next() }), hands: MadeUpHands(),
             settling: MadeUpEvents(mac: mac, clock: clock), watcher: MadeUpWatcher(), poster: mac
         )
         return LiveParts(feed: feed, tools: tools, clock: clock) { Self.pointer }
@@ -279,6 +281,17 @@ actor MadeUpEvents: ScreenSettling {
         let (rule, step) = (QuietRule(moment), step)
         while case let .wait(time) = rule.answer(step: step, lastEvent: mac.lastEvent, now: clock.now) {
             try await clock.sleep(until: clock.now + time)
+        }
+    }
+}
+
+private final class LookCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func next() -> Int {
+        lock.withLock {
+            count += 1
+            return count
         }
     }
 }
