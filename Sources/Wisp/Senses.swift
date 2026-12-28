@@ -1,4 +1,5 @@
 import LiveWatch
+import WispDoor
 import WispHands
 import WispHandsCore
 
@@ -23,6 +24,8 @@ struct Senses {
     /// Off, and in memory only.
     var diary = Diary()
     var clipboard = Clipboard.general
+    /// How Claude Code comes in. Leads nowhere, so that no test ever opens the user's own.
+    var door = Door()
     /// Whether the sound is on. Always, so that no test depends on the Mac that it runs on.
     var hearing = Hearing { false }
     var keyboard = Keyboard.mac
@@ -46,7 +49,7 @@ struct Senses {
     private static var liveWithoutEarParts: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            diary: Diary(folder: Diary.standardFolder),
+            diary: Diary(folder: Diary.standardFolder), door: Door(at: .standard),
             hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(

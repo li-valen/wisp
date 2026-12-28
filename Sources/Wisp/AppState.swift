@@ -49,6 +49,8 @@ final class AppState: ObservableObject {
     let shelf: BoardShelf
     let diary: Diary
     let clipboard: Clipboard
+    /// Lets Claude Code use Wisp.
+    let door: Door
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
     let early: EarlyWork
@@ -112,7 +114,7 @@ final class AppState: ObservableObject {
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         diary = senses.diary
         (proofs, tutor) = (senses.proofs, senses.tutor)
-        (shelf, clipboard) = (senses.shelf, senses.clipboard)
+        (shelf, clipboard, door) = (senses.shelf, senses.clipboard, senses.door)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
         instant = InstantHands(isBrowserInFront: senses.isBrowserInFront)
         self.connector = connector
@@ -130,6 +132,7 @@ final class AppState: ObservableObject {
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
         hands.connect(to: self)
         instant.connect(to: self)
+        door.connect(to: self)
         early.state = self
         connectEars()
         connectShelf()
@@ -157,6 +160,7 @@ final class AppState: ObservableObject {
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
+        door.open()
         Task {  // once the menu bar icon is there
             getReady()
             await early.getReady()
@@ -167,6 +171,7 @@ final class AppState: ObservableObject {
     func shutdown() async {
         isShutDown = true
         gate.close()
+        door.close()
         cancel()
         tutor.close()
         speaker.shutdown()
