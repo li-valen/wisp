@@ -259,4 +259,17 @@ final class DoorPersonTests: DoorAppCase {
         }
         await app.shutdown()
     }
+
+    /// Nothing is said, so Escape is for the app in front.
+    func testEscapeStaysWithTheAppInFrontWhileSomebodyElseIsAnswered() async throws {
+        answer("It is a page about owls. There are two of them. Both sleep.")
+        let app = try opened()
+        var talked = false
+        let watching = app.$phase.sink { if $0 == .speaking { talked = true } }
+        _ = await call(.ask("What is on the screen?"))
+        try await over(app)
+        XCTAssertFalse(talked)
+        watching.cancel()
+        await app.shutdown()
+    }
 }

@@ -127,9 +127,10 @@ extension AppState {
 
     /// Speaks this after everything that waits already.
     func say(_ sentence: String) {
+        if door.hears(sentence) { return }
         let isFirst = phase != .speaking
         if isFirst { phase = .speaking }
-        if !door.hears(sentence) { speaker.enqueue(sentence) }
+        speaker.enqueue(sentence)
         if isFirst { mark(.firstSpeech) }
     }
 
