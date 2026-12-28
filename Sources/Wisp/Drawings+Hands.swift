@@ -29,7 +29,7 @@ extension Drawings {
     func screenChanges(_ window: ChangedWindow = .front) {
         lookAway()
         removeMarks()
-        keeper.forget()
+        keeper.screenChanged()
         switch window {
         case .front: keeper.stepped(in: nil)
         case let .numbered(number): keeper.stepped(in: number)

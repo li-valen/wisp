@@ -34,7 +34,7 @@ final class MarkKeeper: ObservableObject {
     /// Said again so soon, "keep that" means the same marks.
     private static let echo: Duration = .seconds(10)
 
-    @Published private(set) var kept: [KeptMarks] = []
+    @Published private(set) var kept: [KeptMarks] = [] { didSet { theirs = nil } }
     /// The layers of the last answer whose windows cannot be seen now.
     @Published private(set) var hidden: Set<UUID> = []
     /// What marks can sit on right now. Nothing for an answer that got no list of controls.
@@ -48,6 +48,8 @@ final class MarkKeeper: ObservableObject {
     /// The mark for the last place that the companion pointed at. It is drawn only if the person wants to keep that.
     private(set) var pointed: DrawnScreen?
     private var last: MarkRecord?
+    /// The same of the person's own last answer, while somebody else is answered.
+    private var theirs: MarkRecord?
     /// Nothing was marked yet since the question.
     private var isNew = true
     private var keptAt: ContinuousClock.Instant?
@@ -113,6 +115,17 @@ final class MarkKeeper: ObservableObject {
 
     /// What was marked is out of date, or nobody is to know it any more.
     func forget() { (last, pointed) = (nil, nil) }
+    func screenChanged() {
+        forget()
+        theirs = nil
+    }
+
+    // MARK: - A guest
+
+    /// Claude hears with the person's next question what it has marked for them, and nothing of what it marks for a guest. If something changes in the kept
+    /// ones meanwhile, it hears of none.
+    func guestComes() { (theirs, last) = (last, nil) }
+    func guestGoes() { (last, theirs) = (theirs, nil) }
 
     // MARK: - Kept
 

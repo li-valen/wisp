@@ -21,6 +21,7 @@ extension Drawings {
         aside = Aside(
             answer: lastAnswer, that: that, shownPlane: shownPlane, boards: Set(boards.map(\.id)).subtracting(guestBoards), handover: handover
         )
+        keeper.guestComes()
     }
 
     /// What was marked or drawn for the guest stays as long as ever.
@@ -31,6 +32,7 @@ extension Drawings {
         let cutOff = that.cutOff  // the guest's boards can be copied as well
         (answer, earlier, that, self.aside) = (aside.answer, nil, aside.that, nil)
         that.cutOff.formUnion(cutOff)
+        keeper.guestGoes()
         // They went with the first step, or the guest's took their place.
         if !hasTheirMarks { answer.marksStay = false }
         if !hasDrawn { shownPlane = aside.shownPlane.flatMap { id in boards.contains { $0.id == id } ? id : nil } }
@@ -64,8 +66,10 @@ extension Drawings {
         pictures.enumerated().map { DrawnScreen(id: $0 + 1, displayFrame: $1.displayFrame, picture: $1.image.size) }
     }
 
-    /// The person has asked for what is marked or offered there, a moment ago. Marks that stay for minutes count as long as Escape is taken for them.
+    /// The person has asked for what is marked, pointed at or offered there, a moment ago. "Keep that there" would still be about it. Marks that stay for
+    /// minutes count as long as Escape is taken for them.
     var isLookedAt: Bool {
-        ownHandover.slip != nil || screens.hasMarks && !areMarksOfGuest && (!answer.marksStay || marksTakeEscape)
+        let isShown = screens.hasMarks || keeper.pointed != nil
+        return ownHandover.slip != nil || isShown && !areMarksOfGuest && (!answer.marksStay || marksTakeEscape)
     }
 }
