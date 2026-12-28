@@ -97,6 +97,18 @@ final class AskLoopTests: XCTestCase {
 
     // MARK: - The question
 
+    /// They see what it is about before they are asked.
+    func testTheEmberFliesToTheButtonFirst() async throws {
+        let stage = ScriptedStage()
+        var order: [String] = []
+        stage.onApproach = { _ in order += ["fly"] }
+        stage.onConfirm = { _ in order += ["ask"]; return true }
+        let listing = FakeListing(log: kit.log, context: ActionContext(app: mail, kind: .button, name: "Send"))
+        _ = try await kit.loop(ScriptedBrain(["@do click 5 5\n@do done \"Sent.\""]), listing: listing, stage: stage).run()
+        XCTAssertEqual(order, ["fly", "ask"])
+        XCTAssertEqual(kit.performed.count, 1)
+    }
+
     func testSendingTheSameAgainSaysSo() async throws {
         let send = ActionContext(app: mail, kind: .button, name: "Send")
         try await run("@do click 5 5\n@do click 5 5\n@do done \"Sent.\"", in: send)

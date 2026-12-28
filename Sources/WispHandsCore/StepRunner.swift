@@ -122,9 +122,8 @@ final class StepRunner {
             let concern = isAllowed ? nil : concern(of: part, in: first.context)
             // One yes is for the whole step.
             isAllowed = isAllowed || concern != nil
-            let typed = memory.typed(before: first.context)
-            let question = concern != nil || isDoubted
-                ? RiskQuestion(concern, command: concern == nil ? step.command : part.command, aim: first, typed: typed) : nil
+            let asked = concern == nil ? step.command : part.command
+            let question = concern != nil || isDoubted ? RiskQuestion(concern, command: asked, aim: first, typed: memory.typed(before: first.context)) : nil
             isDoubted = false
             let last = try await ready(part, first, question, isFirst: all == step)
             await noteBegun(before: part.command)
@@ -225,15 +224,15 @@ final class StepRunner {
         await moveOn(to: effect, of: command)
     }
 
-    /// Asks and shows. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
+    /// Shows and asks. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
     /// aims again right before acting. Looking is quick and safe to repeat. Acting is never repeated.
     private func ready(_ step: HandStep, _ first: Aim, _ question: RiskQuestion?, isFirst: Bool) async throws -> Aim {
-        if let question { try await ask(question) }
         if isFirst {
             // The title in the menu bar says nothing about where the app is.
             if case .menu = step.command {} else { lastPlace = first.end ?? first.point }
             await show(first, for: step.command)
         }
+        if let question { try await ask(question) }
         guard question != nil || step.command.hasTarget else { return first }
 
         let last = try await aim(step.command)
