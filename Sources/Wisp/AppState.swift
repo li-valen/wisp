@@ -217,7 +217,9 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
-        let (askedAt, askedIn, hadTask, hadAnswer) = (ContinuousClock.now, drawings.frontApp(), isActing, isAnswering)
+        // A guest's words say nothing of what the person has just done with their hands.
+        let askedAt = door.guest == nil ? ContinuousClock.now : .now - HandsTiming.rest
+        let (askedIn, hadTask, hadAnswer) = (drawings.frontApp(), isActing, isAnswering)
         if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt, askedIn: askedIn)) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)

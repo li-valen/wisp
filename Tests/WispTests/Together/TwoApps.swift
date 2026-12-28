@@ -13,7 +13,7 @@ final class TwoApps: NotedHands, @unchecked Sendable {
 
     private struct Scene {
         var front = TwoApps.inbox, work: App?, touched: ContinuousClock.Instant?, places: [Int32?] = [], needsHands = 0, stays = 0,
-            returning: Duration = .zero
+            returning: Duration = .zero, fronts: [Bool] = [], rested: [Duration] = [], reading: Duration = .zero
     }
     private let scene = OSAllocatedUnfairLock(initialState: Scene())
 
@@ -22,6 +22,13 @@ final class TwoApps: NotedHands, @unchecked Sendable {
     var places: [Int32?] { scene.withLock { $0.places } }
     /// How often Wisp has said that an app may stay in front.
     var stays: Int { scene.withLock { $0.stays } }
+
+    /// For each thing that was opened, whether it may come to the front.
+    var fronts: [Bool] { scene.withLock { $0.fronts } }
+    /// How long they had touched nothing when each step was done.
+    var rested: [Duration] { scene.withLock { $0.rested } }
+    /// How long reading the list takes from now on.
+    func readsSlowly(_ time: Duration) { scene.withLock { $0.reading = time } }
 
     /// With cmd+tab.
     func personGoes(to app: App) { scene.withLock { ($0.front, $0.touched) = (app, .now) } }
@@ -57,7 +64,9 @@ final class TwoApps: NotedHands, @unchecked Sendable {
     }
     override func sight() async -> Sight { workedIn.sight }
     override func read() async throws -> ElementList {
-        ElementList(app: workedIn, elements: [ScreenElement(id: ElementID(1), kind: .button, name: "Send", frame: CGRect(x: 120, y: 120, width: 60, height: 20))])
+        let place = workedIn
+        try await Task.sleep(for: scene.withLock { $0.reading })
+        return ElementList(app: seen(place), elements: [ScreenElement(id: ElementID(1), kind: .button, name: "Send", frame: CGRect(x: 120, y: 120, width: 60, height: 20))])
     }
     override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
         let isButton = if case .click = command { true } else { false }
@@ -66,6 +75,14 @@ final class TwoApps: NotedHands, @unchecked Sendable {
             context: ActionContext(app: workedIn, kind: isButton ? .button : .area, name: isButton ? "Send" : "Text")
         )
     }
+    override func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        scene.withLock { scene in
+            if case .open = command { scene.fronts.append(mayTakeFront) }
+            scene.rested.append(scene.touched?.duration(to: .now) ?? .seconds(1_000))
+        }
+        return try await perform(command, aim: aim, through: gate)
+    }
+
     override func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
         let isWaiting = scene.withLock { scene in
             guard scene.needsHands > 0 else { return false }

@@ -85,6 +85,11 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
         return .done
     }
 
+    /// A method of the class, so that a test can see what the person lends.
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        try await perform(command, aim: aim, through: gate)
+    }
+
     func others(reachedBy command: HandCommand, at aim: Aim) -> [WispHandsCore.FrontApp]? { beside(aim) }
     func settle(_ moment: SettleMoment) {}
     func end() {}
