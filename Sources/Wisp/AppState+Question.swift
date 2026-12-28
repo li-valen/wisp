@@ -16,7 +16,7 @@ struct Sentence {
     var isBoardCircled = false
     /// Where the pointer was when the keys were let go. Nil when it was typed.
     var pointer: CGPoint?
-    /// Holding the keys, or Return, has stopped what Wisp was doing, or what it was saying or writing.
+    /// It has ended what Wisp was doing, or holding the keys has stopped what it was saying or writing.
     var hasStoppedTask = false, hasStoppedAnswer = false
     /// Or a short command that was not done yet. Nothing else says that one was going on.
     var hasStoppedCommand = false
@@ -178,7 +178,7 @@ extension AppState {
         if let words { sayIfHidden(words) }
     }
 
-    /// Whoever only wanted to scroll has to hear that the task is over, which every hold of the keys ends. So that stands in front.
+    /// Whoever only wanted to scroll has to hear that a task of Claude Code's is over, which every word of theirs ends. So that stands in front.
     private func news(with words: String?) -> String? {
         let all = [stopNews, words].compactMap { $0 }
         return all.isEmpty ? nil : all.joined(separator: " ")
