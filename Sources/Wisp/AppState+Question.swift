@@ -58,6 +58,8 @@ extension AppState {
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
+        // Whoever comes in through the door changes no switch, no hint and no clipboard of the person's.
+        if door.guest != nil { return shelfAnswer(to: sentence) ?? instantAnswer(to: sentence) }
         for feature in knownSentences {
             if let own = feature.answer(sentence) { return own }
         }

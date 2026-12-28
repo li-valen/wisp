@@ -44,7 +44,7 @@ extension AppState {
 
     /// "Write your answers", "talk to me again". Returns nil for a question to Claude.
     func voiceAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard !door.isAsking, let wish = VoiceWords.wish(in: sentence.text) else { return nil }
+        guard let wish = VoiceWords.wish(in: sentence.text) else { return nil }
         let changesNothing = Switch.speakAnswers.isOn(in: defaults) == (wish == .speak)
         if changesNothing || sentence.isAboutScreen, VoiceWords.mayMeanSomethingElse(sentence.text) { return nil }
         defaults.set(wish == .speak, forKey: Switch.speakAnswers.rawValue)

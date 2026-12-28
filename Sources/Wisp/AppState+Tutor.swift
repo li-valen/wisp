@@ -23,7 +23,7 @@ extension AppState {
 
     /// Tells more of the last answer, or switches the mode. Returns nil for a question to Claude.
     func tutorAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard !door.isAsking, let wish = TutorWords.wish(in: sentence.text) else { return nil }
+        guard let wish = TutorWords.wish(in: sentence.text) else { return nil }
         let goesOn = TutorWords.goesOn(sentence.text)
         // Something that was circled on a screen is not the last hint. Claude sees it, and is told how much was heard.
         let isForLadder = !sentence.isAboutScreen && tutor.answers(goesOn: goesOn) && (goesOn || !drawings.hasLostBoard)

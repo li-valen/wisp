@@ -94,7 +94,7 @@ extension AppState {
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if words.isEmpty { say(answer) }
         // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
-        if !hasActed, let words = copyAnswer(to: question) { note(words) }
+        if !hasActed, door.guest == nil, let words = copyAnswer(to: question) { note(words) }
         if hasActed || result != nil, door.guest == nil { notice = result ?? Self.lastSentence(of: answer) }
 
         warmNextHeadStart()

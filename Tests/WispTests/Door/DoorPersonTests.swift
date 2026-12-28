@@ -211,6 +211,22 @@ final class DoorPersonTests: DoorAppCase {
 
     // MARK: - What Wisp does by itself
 
+    func testNobodyElseWritesOnTheirClipboard() async throws {
+        answer("@board text \"To Anna\"\n@text \"Friday works.\"\nIt says yes to Friday.", "I can't copy for you.")
+        let copied = Heard()
+        door = Door(at: address)
+        let app = try app(NotedHands(), clipboard: Clipboard { _ in copied.add("copied"); return true })
+        app.door.turn(on: true)
+        try await ask(app, "Write a reply to Anna")
+        let end = await call(.ask("copy the reply"))
+        XCTAssertEqual(end.text, "I can't copy for you.")
+        XCTAssertEqual(copied.all, [])
+        try await over(app)
+        try await ask(app, "copy the reply")
+        XCTAssertEqual(copied.all, ["copied"], "Theirs, and by themselves")
+        await app.shutdown()
+    }
+
     /// "Again" is about what the person has done last.
     func testAgainIsStillAboutTheirOwnCommand() async throws {
         answer("Owls.")
