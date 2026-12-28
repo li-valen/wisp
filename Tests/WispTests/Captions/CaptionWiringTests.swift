@@ -103,13 +103,4 @@ final class CaptionWiringTests: WrittenTestCase {
         XCTAssertTrue(paper.isReading)
         paper.stop()
     }
-
-    // MARK: The window
-
-    /// `Overlay` needs real windows, so this reads the file. What stands on a slip must not hang in the bubble as well.
-    func testTheBubbleAsksTheCaptions() throws {
-        let package = (0 ..< 4).reduce(URL(filePath: #filePath)) { file, _ in file.deletingLastPathComponent() }
-        let file = try String(contentsOf: package.appending(path: "Sources/Wisp/Overlay.swift"), encoding: .utf8)
-        XCTAssertTrue(file.contains("noticeChanged(to: words.flatMap { speaker.shows($0) ? nil : $0 })"))
-    }
 }

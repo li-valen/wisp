@@ -31,7 +31,9 @@ final class AppPartsTests: XCTestCase {
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
             ],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks",
+                        // What stands on a slip must not hang in the bubble as well.
+                        "noticeChanged(to: words.flatMap { speaker.shows($0) ? nil : $0 })"],
             "WispApp": ["statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)"],
             "AppState+HeadStart": ["speaker.paper.show(heard: sentence.text)"],
             // The panel goes for a hold and for a task, and nothing is put under it.
