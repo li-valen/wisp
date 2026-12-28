@@ -20,6 +20,10 @@ public struct AskedChanges: Equatable, Sendable {
         if isTheirOwnDoing { return true }
         let earlier = last.map { [AskedWords($0.user), AskedWords(offer: $0.assistant)] } ?? []
         if AskedWords(words).ask(for: change, about: thing, after: earlier) { return true }
+        // "Do it for me" is about all that was shown, unless Claude has asked something: then it is about that.
+        if let shown = last?.assistant, !shown.contains("?"), HandoverWords.scope(of: words, after: .howTo) != nil, AskedWords(shown: shown).ask(for: change, about: thing) {
+            return true
+        }
         return AskedWords.isOnlyYes(words) && earlier.contains { $0.ask(for: change, about: thing) }
     }
 }

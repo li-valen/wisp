@@ -66,6 +66,17 @@ final class AskedChangesTests: XCTestCase {
         assert(.restart, true, ["Go on", "Continue"], after: Exchange(user: "Close my apps and restart my Mac", assistant: "Pages asks about a document. Shall I go on?"))
     }
 
+    /// "Do it for me" hands over what Wisp has just shown.
+    func testWhatWasShownIsAskedForOnceItIsHandedOver() {
+        let restart = Exchange(user: "How do I restart my Mac?", assistant: "Open the Apple menu in the corner and choose Restart.")
+        assert(.restart, true, ["Do it for me", "Can you do that for me?", "Do it"], after: restart)
+        assert(.restart, false, ["Thanks", "And how do I open Notes?", "Do it later"], after: restart)
+        assert(.shutDown, false, ["Do it for me"], after: restart)
+        let cache = Exchange(user: "How do I clear my DNS cache?", assistant: "Type sudo dscacheutil -flushcache into Terminal and press Return.")
+        assert(.administrator, true, ["Do it for me"], after: cache)
+        assert(.administrator, false, ["Do it for me"], after: restart)
+    }
+
     func testWhatTheyDoThemselvesIsAskedFor() {
         for change in MacChange.allCases {
             XCTAssertTrue(AskedChanges.everything.includes(change, for: ""))

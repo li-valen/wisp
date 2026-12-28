@@ -17,6 +17,9 @@ struct AskedWords {
         self.init([Self.offering.replacing(in: last, with: "")])
     }
 
+    /// What Claude has explained: "Open the Apple menu and choose Restart."
+    init(shown answer: String) { self.init(Self.sentences(in: Self.plain(answer))) }
+
     private init(_ sentences: [String]) {
         parts = sentences.flatMap { Self.joining.replacing(in: $0, with: "\n").split(separator: "\n").map(Self.trimmed) }.filter { !$0.isEmpty }
         all = sentences.joined(separator: " ")
