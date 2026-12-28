@@ -235,6 +235,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
   to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
   panel, and "talk to me again" turns the voice back on.
+- **Faster, slower, again:** "speak slower" and "talk a bit faster" move the slider for the speed under More by two steps, and "say that again" says the last answer once more.
 - **Captions:** while Wisp talks and has nothing to show you, its words stand beside the ember, sentence by sentence. As soon as it marks something, points at it or
   draws a board, they make way. Say "captions off" or turn off "Captions" under More if you only want to listen.
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.

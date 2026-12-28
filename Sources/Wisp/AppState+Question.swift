@@ -69,6 +69,8 @@ extension AppState {
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
+            // "Speak slower", "say that again".
+            KnownSentences(answer: { [self] in paceAnswer(to: $0, isVague: false) }, mayTake: PaceWords.mayBecomeWish),
             // "Captions off", "turn on the captions".
             KnownSentences(answer: captionsAnswer, mayTake: CaptionWords.mayBecomeWish),
             // "Remember that I use Arc", "forget that", "what do you know about me".
@@ -79,6 +81,8 @@ extension AppState {
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasMotion && PlayAgain.mayBeAsked(in: $0) },
             // "Animate it", "pause", "slower", "save the video".
             KnownSentences(answer: motionAnswer) { [drawings] in (drawings.hasMotion || drawings.isFilming) && MotionRequest.mayBecome($0) },
+            // "Slower" and "slow down", when nothing has moved.
+            KnownSentences(answer: { [self] in paceAnswer(to: $0, isVague: true) }, mayTake: PaceWords.mayBecomeWish),
             // "Hide yourself", "come back".
             KnownSentences(answer: presenceAnswer) { [self] in PresenceWords.mayBecomeWish($0, isHidden: isHidden) },
             // "Undo that", after an answer has changed a board. The short commands know these words, too.
