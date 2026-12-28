@@ -185,9 +185,18 @@ extension Recipe {
         .contour(try FormulaCompiler.number(.binary(.minus, .name(FormulaWords.up), formula.node), over: [FormulaWords.across, FormulaWords.up], in: scope))
     }
 
+    /// `u,sin(u) 0..t` runs over u when nothing on the board has that name. Claude takes another letter where t is a number already.
+    private static func runner(in names: Set<String>, _ span: StageSpan?, _ scope: FormulaScope) -> String? {
+        let unknown = names.subtracting(FormulaWords.variables).subtracting([FormulaWords.epsilon]).filter { scope.meanings[$0] == nil }
+        return span != nil && unknown.count == 1 && variables(in: names, scope).isEmpty ? unknown.first : nil
+    }
+
     private static func written(_ formula: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {
         if let span, let counter = counter(in: formula.names, span, scope) {
             return .terms(try FormulaCompiler.number(formula.node, over: [counter], in: scope, budget: .number), nil, try SpanProgram(span, in: scope))
+        }
+        if let span, let runner = runner(in: formula.names, span, scope) {
+            return .curve(try FormulaCompiler.number(formula.node, over: [runner], in: scope), try SpanProgram(span, in: scope))
         }
         let node = readingCurves(formula.node, in: scope)
         let variables = variables(in: node.freeNames, scope)
@@ -219,6 +228,10 @@ extension Recipe {
         if let span, let counter = counter(in: across.names.union(up.names), span, scope) {
             let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: [counter], in: scope, budget: .number) }
             return .terms(programs[0], programs[1], try SpanProgram(span, in: scope))
+        }
+        if let span, let runner = runner(in: across.names.union(up.names), span, scope) {
+            let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: [runner], in: scope) }
+            return .trail(programs[0], programs[1], try SpanProgram(span, in: scope))
         }
         let scope = freeing(FormulaWords.along, for: [across, up], in: scope), variables = variables(in: across.names.union(up.names), scope)
         if variables.isEmpty { return .dot(try PlaceProgram(Place(source: "", value: .pair(across, up)), in: scope)) }

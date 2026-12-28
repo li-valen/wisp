@@ -43,6 +43,15 @@ final class MeantLinesTests: XCTestCase {
         XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n")).things, stage.things)
     }
 
+    /// The sine was missing in the picture that shows where it comes from: t was the angle already.
+    func testAnotherLetterRunsAlongAPath() throws {
+        let reel = try reel("@board plot \"Height becomes a wave\" -3..7 -2..2 play\n@put t 2pi \"angle\"\n@put w u,sin(u) 0..t \"sine\" sage\n@put q u^2 0..2\nGo.\n@move run t 0\nSo.\n")
+        guard case let .trail(whole)? = reel.still.figure("w")?.form, case let .graph(graph)? = reel.still.figure("q")?.form else { return XCTFail("no path") }
+        assertEqual(whole.spot(at: .pi / 2), Spot(.pi / 2, 1))
+        XCTAssertEqual(graph.height(at: 2), 4)
+        XCTAssertNotEqual(Reel(try stage("@board plot \"A\" -3..3 -3..3\n@put w u,sin(v) 0..2\nSo.\n")).problems, [], "two of them are a mistake")
+    }
+
     // MARK: - Names that formulas need
 
     private static let area = """
