@@ -34,6 +34,12 @@ public struct WrittenPainter: StagePainter {
 
     public init() {}
 
+    /// A picture of space has axes of its own, and a second set of them would stand still behind the one that turns.
+    public func hidesTrace(_ figure: Figure, during motion: Motion) -> Bool {
+        guard case .turn = motion, case let .stamp(word, _, _, _) = figure.form else { return false }
+        return SpaceWord(word) != nil
+    }
+
     public func marks(_ figure: Figure, _ brush: Brush) -> [InkMark]? {
         switch figure.form {
         // Only a matrix presses a shape flat. One that was written thin stays as it is.

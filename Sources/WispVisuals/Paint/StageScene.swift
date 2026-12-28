@@ -101,8 +101,12 @@ public struct StageScene: Sendable {
     /// The finished picture of all that moves, faintly, so it is always clear where things are going.
     public var traces: [InkMark] {
         // A second grid would only be in the way.
-        let going = reel.still.figures.filter { reel.movers.contains($0.id) && !$0.isGrid }
+        let going = reel.still.figures.filter { reel.movers.contains($0.id) && !$0.isGrid && !hidesTrace($0) }
         return going.flatMap { finished[$0.id] ?? [] }.map { $0.faded(Self.trace) }
+    }
+
+    private func hidesTrace(_ figure: Figure) -> Bool {
+        reel.beats.contains { beat in beat.targets.contains(figure.id) && painters.contains { $0.hidesTrace(figure, during: beat.step.motion) } }
     }
 
     public func traceStrength(at time: Double) -> Double { max(0, min(1, (length - time) / Self.leaving)) }
