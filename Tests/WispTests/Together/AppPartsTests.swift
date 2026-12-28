@@ -13,7 +13,9 @@ final class AppPartsTests: XCTestCase {
     func testTheAppHasEveryPartOfTheMac() throws {
         let live = try XCTUnwrap(source("Senses").components(separatedBy: "static var live: Senses").last)
         for part in [
-            "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
+            "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings",
+            // Without it no word on a screen is ever read, and marks stay where Claude guessed.
+            "let drawings = Drawings(reader: { ScreenReader.words(on: $0) })", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
             "Diary(folder: Diary.standardFolder)", "memory: .live", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
             "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "confirmRisk: RiskPanel(over: drawings).ask",
         ] {
@@ -38,7 +40,9 @@ final class AppPartsTests: XCTestCase {
             "StatusItem": ["state.onHold = { [weak self] in self?.hidePanel() }", "state.onAct = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {"],
             // A slip flies along with the ember, and nobody reads on the way.
             "AppState+Hands": ["speaker.paper.flies(for: flight)"],
-            "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly("],
+            "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly(", "drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }"],
+            // The tip of the ember and the ink run on clocks of their own, and both begin now.
+            "OverlayStage": ["previousFrame = CACurrentMediaTime()"],
             "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, "],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
             "DiaryWindow": ["place.opened(panel)", "place.closed()"],
