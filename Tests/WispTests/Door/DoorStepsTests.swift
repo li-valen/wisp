@@ -230,15 +230,17 @@ final class DoorStepsTests: DoorAppCase {
         await app.shutdown()
     }
 
-    /// The next question of the person is about their own last task, and not about steps that they never asked for.
+    /// What became of the person's own last task is still told, and the steps that they never asked for are told apart from it.
     func testTheStepsLeaveTheMemoryOfThePersonsTaskAlone() async throws {
         answer(Self.answerToSend, "What do you mean?")
         let app = try openApp()
         try await ask(app, "Send it")  // no, says the person
         _ = await call(.steps(["key cmd+n"]))
         try await ask(app, "Go on")
-        XCTAssertTrue(try sent(1).prompt.contains("they said no to a step"))
-        XCTAssertFalse(try sent(1).prompt.contains("press Command+N"))
+        let parts = try sent(1).prompt.components(separatedBy: "A note from Wisp")
+        XCTAssertEqual(parts.count, 3)
+        XCTAssertTrue(parts[1].contains("they said no to a step") && !parts[1].contains("press Command+N"), parts[1])
+        XCTAssertTrue(parts[2].contains("since then Claude Code") && parts[2].contains("press Command+N: done"), parts[2])
         await app.shutdown()
     }
 

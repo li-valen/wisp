@@ -147,6 +147,7 @@ extension AppState {
         (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
         writeDown(tutor.isTakenBack ? nil : exchange.assistant)
         shelf.answerEnded()
+        door.newsWasTold()
     }
 
     /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense. A hint that was being

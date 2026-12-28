@@ -37,6 +37,8 @@ final class Door: ObservableObject {
     private(set) var current: DoorTask?
     /// Something was handed to Wisp a moment ago, and its work has no name yet.
     private(set) var isBeginning = false
+    /// What was done here since the person's last question.
+    private var news: (words: String, at: ContinuousClock.Instant)?
     private var lock: AnyCancellable?
 
     /// - Parameter address: Nil for nowhere, so that no test ever opens the user's door.
@@ -45,7 +47,11 @@ final class Door: ObservableObject {
     func connect(to state: AppState) {
         self.state = state
         isOn = state.defaults.bool(forKey: Self.switchKey)
-        lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.visitors.values.forEach { $0.forgetWhatWasSeen() } } }
+        lock = state.$shortcut.sink { [weak self] in
+            guard $0 == .locked, let self else { return }
+            visitors.values.forEach { $0.forgetWhatWasSeen() }
+            news = nil
+        }
         open()
     }
 
@@ -74,7 +80,7 @@ final class Door: ObservableObject {
         listener = nil
         visitors.values.forEach(stop)
         leave()
-        (visitors, current) = ([:], nil)
+        (visitors, current, news) = ([:], nil, nil)
         (problem, lastVisit) = (nil, nil)
     }
 
@@ -82,6 +88,7 @@ final class Door: ObservableObject {
     func forget() {
         leave()
         visitors.values.forEach { $0.forget() }
+        news = nil
     }
 
     // MARK: - Whoever comes in
@@ -204,7 +211,18 @@ final class Door: ObservableObject {
     /// From here on Wisp is the person's again, with everything as it was. Call it whenever something of an answer is over: with nobody there, and
     /// while somebody only comes in, it does nothing.
     func leave() {
-        guard guest != nil, !isBeginning else { return }
-        guest = nil
+        guard let guest, !isBeginning else { return }
+        if let current, current.trace?.hasDone == true { news = (DoorWords.news(of: current, for: guest.sender.name), .now) }
+        self.guest = nil
     }
+
+    /// What Claude is told with the person's next question, if somebody else has just used the Mac: "go on with that" can mean it. Looking it up
+    /// changes nothing.
+    var whatWasDone: String? {
+        guard let news, news.at.duration(to: .now) < DoorWords.newsTime else { return nil }
+        return news.words
+    }
+
+    /// The person has an answer to a question that it went with.
+    func newsWasTold() { news = nil }
 }

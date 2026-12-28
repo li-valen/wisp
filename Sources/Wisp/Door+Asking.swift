@@ -26,8 +26,8 @@ extension Door {
 
     // MARK: - What the app asks while it answers
 
-    /// The line of `AppState.prompt` for a question that came through the door. Nil for the person's own.
-    var note: String? { isAsking ? current.map { DoorWords.note(from: $0.sender.name) } : nil }
+    /// The line of `AppState.prompt` for a question that came through the door, and for the person's own what was done there since the last one.
+    var note: String? { isAsking ? current.map { DoorWords.note(from: $0.sender.name) } : whatWasDone }
 
     /// Takes a sentence that would be said, if nobody is there to hear it.
     func hears(_ sentence: String) -> Bool {

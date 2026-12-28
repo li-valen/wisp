@@ -98,4 +98,24 @@ final class DoorTalkTests: DoorAppCase {
         XCTAssertTrue(try sent(6).prompt.contains("they said no to a step"), "They hear what became of theirs")
         await app.shutdown()
     }
+
+    /// "Go on with that", says somebody who has watched it.
+    func testThePersonsNextQuestionSaysOnceWhatWasDoneForSomebodyElse() async throws {
+        answer("Owls.", "Sure.\n@do key cmd+n\n@do done \"There.\"", "What do you mean?", "Fine.")
+        let app = try openApp(cues: NotedCues())
+        _ = await call(.ask("What is on the screen?"))
+        try await over(app)
+        let quiet = app.prompt(for: "Go on with that", board: nil)
+        XCTAssertFalse(quiet.contains("Claude Code"), "Nothing was done")
+        _ = await call(.ask("Make a new message"))
+        try await over(app)
+        try await ask(app, "Go on with that")
+        let prompt = try sent(2).prompt
+        XCTAssertTrue(prompt.contains("Claude Code, a program that they let use you, had this done on their Mac"), prompt)
+        XCTAssertTrue(prompt.contains("Make a new message") && prompt.contains("press Command+N"), prompt)
+        XCTAssertTrue(prompt.hasSuffix("Go on with that"))
+        try await ask(app, "What is this?")
+        XCTAssertFalse(try sent(3).prompt.contains("Claude Code"))
+        await app.shutdown()
+    }
 }

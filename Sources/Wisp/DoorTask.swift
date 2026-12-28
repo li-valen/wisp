@@ -15,7 +15,8 @@ struct DoorReport: Error, Equatable {
 /// One thing that Wisp does for somebody at the door. Several calls can wait for its end.
 @MainActor
 final class DoorTask {
-    let words: String
+    /// In plain words. Nil for steps.
+    let words: String?
     let sender: DoorSender
     let host: DoorHost
     /// Where it is noted what was carried out.
@@ -42,7 +43,7 @@ final class DoorTask {
     var isOver: Bool { report != nil }
     var isAwaited: Bool { !calls.isEmpty }
 
-    init(_ words: String, for visitor: DoorVisitor) {
+    init(_ words: String?, for visitor: DoorVisitor) {
         (self.words, sender, host) = (words, visitor.sender, visitor.host)
         (log, before) = (visitor.log, visitor.log.trace)
     }
