@@ -103,7 +103,7 @@ public final class StopWatcher: StopWatching {
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         switch type {
         case .keyDown: person?.hears(.key, maySwitch: event.flags.contains(.maskCommand) || Self.returnKeys.contains(code))
-        case .flagsChanged: person?.hears(.key, maySwitch: Self.commandKeys.contains(code))
+        case .flagsChanged: person?.hears(.modifier, maySwitch: Self.commandKeys.contains(code))
         case .leftMouseDown, .rightMouseDown, .otherMouseDown: person?.hears(.click, maySwitch: true)
         case .scrollWheel: if Self.isScroll(event) { person?.hears(.scroll) }
         default: break

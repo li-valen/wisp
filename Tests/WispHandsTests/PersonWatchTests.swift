@@ -105,4 +105,13 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.quiet(), .zero)
         XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
     }
+
+    /// Mostly of the talk shortcut, whose second key comes up a moment after the question was asked.
+    func testAModifierAloneIsNoInputButNoRestEither() {
+        let watch = counters.watch
+        counters.count(.modifier)
+        counters.pass(40)
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(40))
+    }
 }
