@@ -69,4 +69,14 @@ final class MacChangeTests: XCTestCase {
         XCTAssertEqual(changes(AskKit.key("return"), known), [.administrator], "from the history")
         XCTAssertEqual(changes(.type(text: "Use sudo to install it.\nsudo is a command.\n"), ActionContext(app: notes, kind: .area)), [], "a text")
     }
+
+    func testThePrivacySettings() {
+        func turn(_ window: String, _ kind: ElementKind = .switch, _ id: String = AskKit.settings) -> [MacChange] {
+            changes(.click(AskKit.target), ActionContext(app: AskKit.app("System Settings", id, window: window), kind: kind, name: "zoom.us"))
+        }
+        for window in ["Microphone", "Camera", "Accessibility", "Full Disk Access", "Files & Folders", "Screen & System Audio Recording", "Kamera"] { XCTAssertEqual(turn(window), [.access], window) }
+        for window in ["Bluetooth", "Wi-Fi", "Focus", "Notifications", "Sound", "VoiceOver", "General", "Displays", "", "Privacy & Security"] { XCTAssertEqual(turn(window), [], window) }
+        XCTAssertEqual(turn("Microphone", .button), [])
+        XCTAssertEqual(turn("Camera", .switch, "com.example.app"), [])
+    }
 }

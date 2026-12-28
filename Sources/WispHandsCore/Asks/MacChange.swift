@@ -6,6 +6,8 @@ public enum MacChange: CaseIterable, Sendable {
     case administrator
     /// A script that nobody has looked at, straight from the internet into a shell.
     case script
+    /// What an app may see and use, in the privacy settings.
+    case access
 
     /// What it does, in a question.
     var words: String {
@@ -15,6 +17,7 @@ public enum MacChange: CaseIterable, Sendable {
         case .logOut: "logs you out of your Mac"
         case .administrator: "runs with administrator rights"
         case .script: "runs a script straight from the internet"
+        case .access: "changes what an app may do on your Mac"
         }
     }
 
@@ -26,6 +29,7 @@ public enum MacChange: CaseIterable, Sendable {
         case .logOut: "log you out"
         case .administrator: "run that command"
         case .script: "run that script"
+        case .access: "change that"
         }
     }
 

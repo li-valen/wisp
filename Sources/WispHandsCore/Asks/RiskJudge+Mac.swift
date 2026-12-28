@@ -18,6 +18,7 @@ extension RiskJudge {
     private static let appleMenu = RiskWords.texts(["apple"])
 
     private static func pressed(_ context: ActionContext) -> [MacChange] {
+        if PrivacyPane.isTurned(in: context) { return [.access] }
         return [SystemItems.change(pressing: context)].compactMap { $0 }
     }
 
