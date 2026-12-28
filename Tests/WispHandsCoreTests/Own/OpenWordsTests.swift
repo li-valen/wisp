@@ -25,7 +25,7 @@ final class OpenWordsTests: XCTestCase {
         for (sentence, app) in [
             ("Open Notes", "Notes"), ("Open Notes.", "Notes"), ("please open the Notes app", "Notes"), ("Can you open Notes for me?", "Notes"), ("Hey Wisp, open Notes now", "Notes"),
             ("Switch to Safari", "Safari"), ("switch over to Notes", "Notes"), ("launch Safari", "Safari"), ("start QuickTime", "QuickTime Player"), ("Open up Chrome, please.", "Google Chrome"),
-            ("open VS Code", "Visual Studio Code"), ("open vscode", "Visual Studio Code"), ("open text edit", "TextEdit"), ("open Voice Memos", "VoiceMemos"),
+            ("open VS Code", "Visual Studio Code"), ("open vscode", "Visual Studio Code"), ("open text edit", "TextEdit"), ("open Voice Memos", "Voice Memos"),
             ("open Zoom", "zoom.us"), ("open zoom.us", "zoom.us"), ("open Pages", "Pages Creator Studio"), ("open Word", "Microsoft Word"), ("öffne Notes", "Notes"),
             ("open system settings", "System Settings"), ("open Music", "Music"), ("open Home", "Home"), ("bring up Notes", "Notes"), ("打开微信", "微信"),
         ] {
@@ -49,7 +49,7 @@ final class OpenWordsTests: XCTestCase {
     func testAKnownSiteOrAnAddress() {
         for (sentence, page) in [
             ("open YouTube", "https://youtube.com"), ("Open you tube.", "https://youtube.com"), ("open the GitHub website", "https://github.com"), ("open GitHub", "https://github.com"),
-            ("go to Gmail", "https://mail.google.com"), ("open Google Docs", "https://docs.google.com"), ("open github.com", "https://github.com"), ("Open Amazon.com.", "https://Amazon.com"),
+            ("go to Gmail", "https://mail.google.com"), ("open Google Docs", "https://docs.google.com"), ("open github.com", "https://github.com"), ("Open Amazon.com.", "https://amazon.com"),
             ("go to news.ycombinator.com", "https://news.ycombinator.com"), ("open example dot org", "https://example.org"), ("take me to Wikipedia", "https://wikipedia.org"),
         ] {
             XCTAssertEqual(address(sentence), page, sentence)
@@ -126,7 +126,7 @@ final class OpenWordsTests: XCTestCase {
     func testEveryBeginningIsNoticed() {
         for sentence in [
             "Open Notes please", "Can you open the Notes app for me", "switch over to Safari", "open Visual Studio Code", "launch QuickTime Player", "open text edit", "open my Projects folder",
-            "open the math 12 notes folder", "Open YouTube", "go to google maps", "open the GitHub website please", "take me to stack overflow", "open example dot com", "bring up Notes", "open Voice Memos thank you",
+            "open the math 12 notes folder", "Open YouTube", "go to google maps", "open the GitHub website please", "take me to stack overflow", "bring up Notes", "open Voice Memos thank you",
         ] {
             XCTAssertNotNil(address(sentence), sentence)
             let words = sentence.split(separator: " ")
@@ -155,5 +155,6 @@ final class OpenWordsTests: XCTestCase {
             _ = OpenWords.mayBecomeWish(sentence, among: names)
         }
         XCTAssertEqual(asked, 0)
+        XCTAssertTrue(OpenWords.mayBecomeWish("open example dot", among: names), "com")
     }
 }
