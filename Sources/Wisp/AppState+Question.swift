@@ -98,6 +98,7 @@ extension AppState {
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
+            isDrawing ? StagePrompt.hint(for: question) : nil,  // how groups and space are drawn, for a question about them
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
