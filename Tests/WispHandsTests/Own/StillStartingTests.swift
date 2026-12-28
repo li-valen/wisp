@@ -6,11 +6,13 @@ import XCTest
 final class StillStartingTests: XCTestCase {
     private let finder = AppFinder(directories: [], running: { [AppFinder.App(url: URL(fileURLWithPath: "/Applications/Notes.app"), shownName: "Notes")] })
 
-    private func open(_ desk: AppOpeningTests.Desk, through gate: InputGate, starting: StillStarting = StillStarting()) async throws -> HandsEffect {
+    private func open(
+        _ desk: AppOpeningTests.Desk, through gate: InputGate, starting: StillStarting = StillStarting(), isTask: Bool = false
+    ) async throws -> HandsEffect {
         var launcher = desk.launcher(finder)
         launcher.starting = starting
         launcher.sleep = { _ in try await Task.sleep(for: .milliseconds(1)) }
-        return try await launcher.open(.app("Notes"), mayComeForward: true, through: gate)
+        return try await ShortDoing.$isOn.withValue(!isTask) { try await launcher.open(.app("Notes"), mayComeForward: true, through: gate) }
     }
 
     /// An app that comes at look 200, and what happens at look 60.
@@ -41,6 +43,14 @@ final class StillStartingTests: XCTestCase {
         await assertStopped(.app) { try await open(desk, through: gate) }
         let comes = try await isInFront(desk)
         XCTAssertTrue(comes)
+    }
+
+    /// Holding the keys ends it with everything that it wanted.
+    func testAfterATaskItStaysBehind() async throws {
+        let gate = InputGate(poster: HandsTestPoster()), desk = desk { _ in try? gate.stop(.app) }
+        await assertStopped(.app) { try await open(desk, through: gate, isTask: true) }
+        let comes = try await isInFront(desk)
+        XCTAssertFalse(comes)
     }
 
     func testAfterEscItStaysBehind() async throws {

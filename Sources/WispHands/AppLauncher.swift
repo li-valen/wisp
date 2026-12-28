@@ -109,7 +109,8 @@ struct AppLauncher: AppOpening {
         // The answer may never come, for example while macOS asks whether a new app may be opened.
         while arrival.looks < Self.looks {
             do { try gate.check() } catch {
-                goesOn(arrival, answer, isWanted: gate.stopReason == .app, isAwaited: isAwaited)
+                // A task that they have ended opens nothing for them any more.
+                goesOn(arrival, answer, isWanted: gate.stopReason == .app && ShortDoing.isOn, isAwaited: isAwaited)
                 throw error
             }
             if let effect = try await look(for: &arrival, answer, isAwaited: isAwaited) { return effect }
