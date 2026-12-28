@@ -81,6 +81,8 @@ final class MacStage: HandsStage {
     private(set) var wentBack: [Int32?] = []
 
     func wentBack(_ app: Int32) { wentBack.append(app) }
+    private(set) var replacedClipboards = 0
+    func hasReplacedClipboard() { replacedClipboards += 1 }
     func isOutOfSight(_ app: String, _ sight: Sight) {
         behind.append(app)
         self.sight = sight

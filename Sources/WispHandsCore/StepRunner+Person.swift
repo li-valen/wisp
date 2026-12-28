@@ -171,6 +171,8 @@ extension StepRunner {
         if theirs.isCursorTheirs, command.goesToCursor(on: context) { throw HandsFailure.theirCursor }
         noteClipboard()
         if theirs.clipboard.isTheirs, command.usesClipboard(on: context) { throw HandsFailure.theirClipboard }
+        // Whoever goes on working may be about to paste what they have copied before they asked. Nobody can look at it or keep it for them: for that macOS asks.
+        if !settings.mayCopy, haveTouchedAnything, command.copies(on: context) { throw HandsFailure.theirClipboard }
     }
 
     /// Before a step, right after it and once the screen has settled: the less time lies in between, the surer it is who has copied something.

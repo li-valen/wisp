@@ -146,7 +146,8 @@ final class Hands {
             let last = state.conversation.exchanges.last
             loop.settings.asked = AskedChanges(in: page.words, after: last, onBoards: state.drawings.commands)
             loop.settings.showing = SeeingWords.asksToSee(page.words, after: last) ? .atOnce : .atTheEnd
-        } else { loop.settings.showing = .never }
+            loop.settings.mayCopy = CopyingWords.askForIt(page.words, after: last)
+        } else { (loop.settings.showing, loop.settings.mayCopy) = (.never, CopyingWords.askForIt(page.words)) }
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         await link.state?.door.hands.isOver()  // both use the same watcher, and borrow the same front
         let answer = watch?.begin(remembersTurns: remembersTurns)
@@ -240,6 +241,7 @@ final class HandsLink: HandsBrain, HandsStage {
     func waits(for wait: HandsWait?) { state?.waits(for: wait) }
     func isOutOfSight(_ app: String, _ sight: Sight) { state?.isOutOfSight(app, sight) }
     func wentBack(_ app: Int32) { state?.wentBack(app) }
+    func hasReplacedClipboard() { state?.hasReplacedClipboard() }
 }
 
 // MARK: - Pictures

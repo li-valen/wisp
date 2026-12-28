@@ -93,6 +93,43 @@ final class WholeTaskOwnThingsTests: XCTestCase {
 
     // MARK: - What they have copied
 
+    private func copies(mayCopy: Bool, goesOn: Bool) async throws -> WholeTaskKit {
+        _ = text("Note", in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
+        _ = text("Essay", in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Essay"))
+        mac.copies = 5
+        let mac = mac, kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            if goesOn, turn == 1 {
+                mac.personGoes(to: "Pages")
+                mac.personTypes("As he says, ")
+                mac.personRests()
+            }
+            write(turn == 1 ? "@do key cmd+c\n@do done \"Copied.\"\n" : "Hm.")
+        })
+        kit.loop.settings.mayCopy = mayCopy
+        _ = try await kit.run("Move that to the other list")
+        return kit
+    }
+
+    /// A quote for the essay is on it, and they are about to paste that.
+    func testTheirClipboardIsNotReplacedWhileTheyWrite() async throws {
+        let kit = try await copies(mayCopy: false, goesOn: true)
+        XCTAssertEqual(mac.copies, 5)
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 failed (the clipboard is theirs"), kit.model.messages[1])
+        XCTAssertEqual(kit.stage.replacedClipboards, 0)
+    }
+
+    func testWhoeverAsksForACopyGetsOne() async throws {
+        let kit = try await copies(mayCopy: true, goesOn: true)
+        XCTAssertEqual(mac.copies, 6)
+        XCTAssertEqual(kit.stage.replacedClipboards, 0, "They know")
+    }
+
+    func testSomebodyWhoWatchesIsToldThatItIsGone() async throws {
+        let kit = try await copies(mayCopy: false, goesOn: false)
+        XCTAssertEqual(mac.copies, 6)
+        XCTAssertEqual(kit.stage.replacedClipboards, 1)
+    }
+
     // MARK: - A yes
 
 }

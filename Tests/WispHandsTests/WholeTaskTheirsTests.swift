@@ -32,7 +32,7 @@ final class WholeTaskTheirsTests: XCTestCase {
         _ = try await kit.run("Copy it into the note")
         XCTAssertEqual(mac.copies, 2)
         XCTAssertEqual(pasted.all, [])
-        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1-2 done, 3 failed (they copied something"), kit.model.messages[1])
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1-2 done, 3 failed (the clipboard is theirs"), kit.model.messages[1])
     }
 
     /// They type on once their keyboard is theirs again. That does not make what Wisp has copied theirs.
@@ -76,7 +76,7 @@ final class WholeTaskTheirsTests: XCTestCase {
                 write("@do menu \"Modifica > \(item)\"\n")
             })
             _ = try await kit.run("Fallo")
-            let result = item == "Duplica" ? "Steps: all done." : "Steps: 1 failed (they copied something"
+            let result = item == "Duplica" ? "Steps: all done." : "Steps: 1 failed (the clipboard is theirs"
             XCTAssertTrue(kit.model.messages[1].hasPrefix(result), "\(item): \(kit.model.messages[1])")
         }
         XCTAssertEqual(chosen.all, ["Duplica"])

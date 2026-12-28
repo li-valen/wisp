@@ -205,6 +205,8 @@ public protocol HandsStage: AnyObject {
     func isOutOfSight(_ app: String, _ sight: Sight)
     /// An app has come up by itself, such as a call, while they were typing, and lies behind their window again.
     func wentBack(_ app: Int32)
+    /// The task is over, and what they had on the clipboard is gone, although they have not asked for that.
+    func hasReplacedClipboard()
 }
 
 extension HandsStage {
@@ -214,6 +216,7 @@ extension HandsStage {
     public func waits(for wait: HandsWait?) {}
     public func isOutOfSight(_ app: String, _ sight: Sight) {}
     public func wentBack(_ app: Int32) {}
+    public func hasReplacedClipboard() {}
     public func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool { await confirm(question) }
     public func lends(_ isLending: Bool, for aim: Aim) async {}
 }

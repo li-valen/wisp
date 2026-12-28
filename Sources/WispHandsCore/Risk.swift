@@ -21,6 +21,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var asked = AskedChanges.nothing
     /// Whether an app or page that a step opens may come over what they are looking at.
     public var showing = Showing.atOnce
+    /// Whether a step may put something on the clipboard while the person goes on working: their words ask for it, or the steps are their own.
+    public var mayCopy = true
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky

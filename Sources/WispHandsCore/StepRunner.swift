@@ -49,6 +49,8 @@ final class StepRunner {
     var shown: FrontApp?, isTabTheirs = false
     /// Whether a step since the last look can have changed that.
     var mayHaveChangedTab = false
+    /// Whether they have copied something that a step of Wisp's has replaced.
+    private var hasCopied = false
     /// Which app has come up by itself in the middle of what they were typing, and is behind again.
     let sentBack = SentBack()
     /// Where the step that is being carried out has typed the first part of its text.
@@ -194,6 +196,7 @@ final class StepRunner {
         isActing = false
         await parts.settling.end()
         await parts.hands.taskEnds()
+        if hasCopied, !settings.mayCopy, !theirs.clipboard.isTheirs { parts.stage.hasReplacedClipboard() }
         await parts.listing.work(in: nil)
     }
 
@@ -286,6 +289,7 @@ final class StepRunner {
         noteClipboard()
         isOftenDisturbed = false
         if meaning.mayBringSomethingUp { mayHaveChangedTab = true }
+        if meaning.copies(on: aim.context) { hasCopied = true }
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
         // They may also have gone on while it was opening.

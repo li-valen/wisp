@@ -178,6 +178,9 @@ extension AppState {
     /// They hear that it is open, and would see nothing of it.
     func isOutOfSight(_ app: String, _ sight: Sight) { if isActing { whereItIs = sight.words(for: app) } }
 
+    func hasReplacedClipboard() { if isActing { whereItIs = [whereItIs, Self.wordsForClipboard].compactMap { $0 }.joined(separator: " ") } }
+    static let wordsForClipboard = "What you had copied is gone from the clipboard."
+
     /// It may be a call, so they are told at once.
     func wentBack(_ app: Int32) { showNews(Sight.behind.words(for: FrontApp.name(of: app) ?? "Another app")) }
 

@@ -221,8 +221,8 @@ final class WholeTaskPersonTests: XCTestCase {
         })
         mac.copies = 5
         _ = try await kit.run("Copy it twice")
-        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed (they copied something"), kit.model.messages[1])
-        XCTAssertTrue(kit.model.messages[2].hasPrefix("Steps: 1 failed (they copied something"), kit.model.messages[2])
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed (the clipboard is theirs"), kit.model.messages[1])
+        XCTAssertTrue(kit.model.messages[2].hasPrefix("Steps: 1 failed (the clipboard is theirs"), kit.model.messages[2])
         XCTAssertEqual(mac.postedToScreen.count, 2, "its own copy, at the beginning")
         XCTAssertEqual(mac.copies, 7)
     }
