@@ -27,10 +27,16 @@ indirect enum FormulaNode: Equatable, Sendable {
             return arguments.reduce(FormulaWords.isBuiltIn(name) ? [] : [name]) { $0.union($1.freeNames) }
         case let .derivative(name, _, argument): return argument.freeNames.union([name])
         case let .negated(node), let .factorial(node): return node.freeNames
+        case let .binary(.power, base, exponent) where Self.isEuler(base, to: exponent): return exponent.freeNames
         case let .binary(_, left, right), let .pair(left, right): return left.freeNames.union(right.freeNames)
         case let .sum(index, from, to, body):
             return body.freeNames.subtracting([index]).union(from.freeNames).union(to.freeNames)
         }
+    }
+
+    /// `e^x` is a power of Euler's number, whatever else is called e. Everywhere else e is the thing on the board, if there is one: `1+e`, `ln(1+e)`.
+    static func isEuler(_ base: FormulaNode, to exponent: FormulaNode) -> Bool {
+        base == .name(FormulaWords.epsilon) && !exponent.freeNames.isDisjoint(with: FormulaWords.variables)
     }
 
     var size: Int {

@@ -14,6 +14,8 @@ public enum FormulaError: Error, Equatable, Sendable, LocalizedError {
     case notANumber(String)
     case notAPlace(String)
     case noDerivative(String)
+    /// `e` could be Euler's number here, or the thing on the board that is called that.
+    case unclearEpsilon
 
     public var errorDescription: String? {
         switch self {
@@ -27,6 +29,7 @@ public enum FormulaError: Error, Equatable, Sendable, LocalizedError {
         case let .notANumber(name): return "\(name) is a place, and a number is needed"
         case let .notAPlace(name): return "\(name) is a number, and a place is needed"
         case let .noDerivative(name): return "\(name) has no derivative here"
+        case .unclearEpsilon: return "e is Euler's number in one line and a thing on the board in another. Call the thing eps, or write exp(2) for the power"
         }
     }
 }

@@ -17,14 +17,15 @@ struct ReelBuilder {
     private(set) var scope = FormulaScope()
 
     private let stage: Stage
-    private let hasEpsilon: Bool
+    /// What cannot be read because nobody knows which `e` it means.
+    private let unclear: Set<String>
     private var state: [String: Progress] = [:]
 
     private enum Progress { case started, done }
 
     init(_ stage: Stage) {
         self.stage = stage
-        hasEpsilon = Self.hasEpsilon(stage)
+        unclear = Self.unclear(stage)
         stage.things.forEach { make($0) }
     }
 
@@ -33,6 +34,7 @@ struct ReelBuilder {
         guard state[thing.id] == nil else { return }
         state[thing.id] = .started
         defer { state[thing.id] = .done }
+        guard !unclear.contains(thing.id) else { return fail(thing.id, FormulaError.unclearEpsilon) }
         let needs = needs(of: thing)
         for id in needs.sorted() {
             if state[id] == .started { return fail(thing.id, FormulaError.circular(id)) }
@@ -41,7 +43,7 @@ struct ReelBuilder {
         do {
             let recipe = try Recipe(thing, in: scope)
             let actor = Actor(thing: thing, recipe: recipe, slot: slotCount, needs: needs, isCounter: StageNumber.isCounter(thing, stage.steps))
-            if thing.id != FormulaWords.epsilon || hasEpsilon { scope.meanings[thing.id] = recipe.meaning(of: thing, slot: slotCount, in: scope) }
+            scope.meanings[thing.id] = recipe.meaning(of: thing, slot: slotCount, in: scope)
             slotCount += recipe.slotCount
             actors.append(actor)
         } catch {
@@ -53,10 +55,13 @@ struct ReelBuilder {
         problems.append(StageProblem(id: id, reason: error.localizedDescription))
     }
 
-    /// Whether `e` was put on the board before a formula used it as Euler's number. What stands in a picture never changes its meaning.
-    private static func hasEpsilon(_ stage: Stage) -> Bool {
-        let first = stage.things.first { $0.id == FormulaWords.epsilon || $0.shape.names.contains(FormulaWords.epsilon) }
-        return first.map { $0.id == FormulaWords.epsilon && !$0.shape.names.contains(FormulaWords.epsilon) } ?? false
+    /// Something called `e` is that thing in every formula, but for powers such as `e^x`. When a line before it has used `e` as Euler's number, that line
+    /// stays as it is. Then the thing is left out, and so is whatever comes after it and says `e`, or the paper would show ε = 0.5 next to 2.72.
+    private static func unclear(_ stage: Stage) -> Set<String> {
+        guard let place = stage.things.firstIndex(where: { $0.id == FormulaWords.epsilon && $0.shape.isValue }) else { return [] }
+        func says(_ thing: Thing) -> Bool { thing.shape.names.contains(FormulaWords.epsilon) }
+        guard stage.things[...place].contains(where: says) else { return [] }
+        return Set(stage.things[place...].filter { $0.id == FormulaWords.epsilon || says($0) }.map(\.id))
     }
 
     private func needs(of thing: Thing) -> Set<String> {
@@ -64,7 +69,20 @@ struct ReelBuilder {
             guard case let .morph(id, from) = step.motion, id == thing.id else { return nil }
             return from
         }
-        let builtIn: Set<String> = hasEpsilon ? [] : [FormulaWords.epsilon]
+        // A line that has used Euler's number needs nothing that is called like it.
+        let builtIn: Set<String> = unclear.isEmpty ? [] : [FormulaWords.epsilon]
         return thing.shape.names.subtracting(builtIn).union(sources).intersection(stage.things.map(\.id))
+    }
+}
+
+private extension ThingShape {
+    /// Whether other formulas can read a number, a place or a matrix from it. Curves and equations have only their name in common with those.
+    var isValue: Bool {
+        switch self {
+        case let .formula(formula, span): return span == nil && formula.names.isDisjoint(with: FormulaWords.variables)
+        case let .pair(across, up, span): return span == nil && across.names.union(up.names).isDisjoint(with: FormulaWords.variables)
+        case .equation, .area, .bars: return false
+        case .arrow, .line, .path, .polygon, .blob, .circle, .angle, .text, .matrix, .span, .stamp: return true
+        }
     }
 }

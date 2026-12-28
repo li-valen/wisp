@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the names in a formula stand for on one board.
 struct FormulaScope {
     enum Meaning {
@@ -125,9 +127,7 @@ struct FormulaCompiler {
             try add(.factorial)
         case let .binary(operation, left, right):
             guard try sort(of: node, names) == .number else { throw FormulaError.notANumber("part of it") }
-            try emit(left, names)
-            try emit(right, names)
-            try add(Self.step(for: operation))
+            try emit(left, operation, right, names)
         case let .sum(index, from, to, body): try emitSum(index, from, to, body, names)
         case .pair: throw FormulaError.notANumber("part of it")
         case let .call(name, arguments): try emitCall(name, arguments, names)
@@ -136,6 +136,19 @@ struct FormulaCompiler {
             let slope = try (0 ..< order).reduce(body) { node, _ in try node.derivative(by: variable) }
             try emitBody(slope, of: name, at: argument, over: variable, names)
         }
+    }
+
+    private mutating func emit(_ left: FormulaNode, _ operation: FormulaNode.Operation, _ right: FormulaNode, _ names: Names) throws {
+        if operation == .power, left == .name(FormulaWords.epsilon), names.locals[FormulaWords.epsilon] == nil, case .number? = scope.meanings[FormulaWords.epsilon] {
+            let others = right.freeNames
+            // `e^2` is the square of the thing called e. With other things in the exponent nobody knows which of the two is meant.
+            guard others.isEmpty || others.contains(where: { FormulaWords.variables.contains($0) && names.locals[$0] != nil }) else { throw FormulaError.unclearEpsilon }
+            if !others.isEmpty { try add(.push(M_E)) } else { try emit(left, names) }
+        } else {
+            try emit(left, names)
+        }
+        try emit(right, names)
+        try add(Self.step(for: operation))
     }
 
     private static func step(for operation: FormulaNode.Operation) -> Program.Operation {

@@ -19,14 +19,39 @@ final class SettledPointsTests: XCTestCase {
         assertEqual(reel.frame(at: 0).figure("P")?.form.place, Spot(1, 3))
     }
 
-    /// What stands on the board keeps its meaning, whatever comes later.
-    func testEulersNumberStaysWhereItWasUsedFirst() throws {
-        XCTAssertEqual(try number("b", in: "@board plot \"A\" 0..3 0..4\n@put a e^2\n@put e 0.5\n@put b e^2"), M_E * M_E, accuracy: 1e-9)
-        XCTAssertEqual(try number("a", in: "@board plot \"A\" 0..3 0..4\n@put e e^2\n@put a ln(e)"), 1, accuracy: 1e-9)
-        for shape in ["x^2/4+y^2=1", "x^2"] {
-            XCTAssertEqual(try number("a", in: "@board plot \"A\" 0..3 0..4\n@put e \(shape)\n@put a e^0+ln(e)"), 2, accuracy: 1e-9, shape)
+    /// The power of Euler's number stays what it is, in whichever order the two arrive. Everywhere else e is the thing.
+    func testEulersNumberAndAnEpsilonOnOneBoard() throws {
+        let boards = [
+            "@put f e^x\n@put e 0.5 \"$\\\\varepsilon$\"\n@put d ln(1+e)\n@put E area 1+e 1-e -2..2", "@put e 0.5\n@put f e^x\n@put d ln(1+e)\n@put E area 1+e 1-e -2..2",
+        ]
+        for lines in boards {
+            let reel = try reel("@board plot \"A\" -2..2 -1..5\n" + lines + "\n@put g e^(-x)\n@put s f'(1)\n@move run e 2")
+            guard case let .graph(up)? = reel.still.figure("f")?.form, case let .graph(down)? = reel.still.figure("g")?.form,
+                  case let .area(top, bottom?)? = reel.still.figure("E")?.form, case let .number(d)? = reel.still.figure("d")?.form, case let .number(slope)? = reel.still.figure("s")?.form
+            else { return XCTFail(lines) }
+            XCTAssertEqual(up.height(at: 1), M_E, accuracy: 1e-12)
+            XCTAssertEqual(down.height(at: 1), 1 / M_E, accuracy: 1e-12)
+            XCTAssertEqual([top.height(at: 0), bottom.height(at: 0)], [1.5, 0.5])
+            XCTAssertEqual(d, log(1.5), accuracy: 1e-12)
+            XCTAssertEqual(slope, M_E, accuracy: 1e-12)
+            XCTAssertEqual(reel.movers, ["e", "d", "E"], "a power of Euler's number does not follow the epsilon")
         }
+        XCTAssertEqual(try number("b", in: "@board plot \"A\" 0..3 0..4\n@put e 0.5\n@put b e^2"), 0.25)
         XCTAssertEqual(try Formula("2e").constant, 2 * M_E)
+    }
+
+    /// Where nobody can say which e is meant, the paper shows neither, and Claude hears of it.
+    func testAnUnclearEpsilonIsLeftOut() throws {
+        let board = "@board plot \"A\" 0..3 0..4\n"
+        for (lines, lost, left) in [
+            ("@put a ln(e)\n@put e 0.5\n@put b 1+e\n@put c 2", ["e", "b"], ["a", "c"]), ("@put e e^2\n@put a 1+e", ["e", "a"], []), ("@put h 2\n@put e 0.5\n@put a e^h", ["a"], ["h", "e"]),
+        ] {
+            let reel = Reel(try stage(board + lines))
+            XCTAssertEqual(Set(reel.problems.map(\.id)), Set(lost), lines)
+            XCTAssertEqual(reel.still.figures.map(\.id), left, lines)
+        }
+        // A curve that is called e has nothing to do with numbers.
+        for shape in ["x^2/4+y^2=1", "x^2"] { XCTAssertEqual(try number("a", in: board + "@put e \(shape)\n@put a e^0+ln(e)"), 2, accuracy: 1e-9, shape) }
     }
 
     // MARK: - Numbers and words
