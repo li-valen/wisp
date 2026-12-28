@@ -5,31 +5,22 @@ import WispCanvas
 /// a check of a proof stay longer, while the person thinks about them.
 extension Drawings {
     /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
-    func mark(_ command: DrawCommand, onScreen number: Int) {
+    /// - Parameter isControl: It is right on a button or a row, see `fitted(to:on:)`.
+    func mark(_ command: DrawCommand, onScreen number: Int, isControl: Bool = false) {
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
               !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
-        screens = screens.map { $0.id == number ? $0.adding(command, isFixed: isFixed).avoiding(taken) : $0 }
+        let cue = isTold ? MarkCue(sentence: answer.queue.letters) : nil
+        screens = screens.map { $0.id == number ? $0.adding(command, isFixed: isFixed, isControl: isControl, cue: cue).avoiding(taken) : $0 }
         keeper.drew(on: screens, isTold: !answer.marksStay)
         answer.hasDrawn = true
         handover.show(command, at: area)
         lookAway()
         makeWay()
+        if isTold { return queue(.mark(screen.layer, screen.marks.count)) }
         onMark?(CGPoint(x: area.midX, y: area.midY))
-    }
-
-    /// Finds out where there is something to read. That takes some 20 ms, so it happens off the main thread and before Claude
-    /// answers. Marks that are there already keep the shape they have.
-    func readPicture(of screen: DrawnScreen) {
-        guard screen.texture == nil, answer.pictures.indices.contains(screen.id - 1) else { return }
-        let (jpeg, size, owner) = (answer.pictures[screen.id - 1].image.jpeg, screen.displayFrame.size, answer.id)
-        Task { [weak self] in
-            let texture = await Task.detached(priority: .userInitiated) { ScreenTexture(data: jpeg, size: size) }.value
-            guard let self, self.answer.id == owner, self.answer.isRunning else { return }
-            self.screens = self.screens.map { $0.id == screen.id && $0.marks.isEmpty ? $0.with(texture: texture) : $0 }
-        }
     }
 
     // MARK: - How long they stay
@@ -37,6 +28,7 @@ extension Drawings {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
+        tellTheRest()
         offerToDoIt()
         guard screens.hasMarks || keeper.pointed != nil else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
@@ -57,13 +49,7 @@ extension Drawings {
         keeper.stopPointing()
         guard screens.hasMarks else { return }
         screens = screens.map { $0.cleared() }
-        dropTextures()
-    }
-
-    /// What was made of the pictures takes some 6 MB for each display. Once the answer is over, only labels that are shown still need it.
-    func dropTextures() {
-        guard !answer.isRunning, screens.contains(where: { $0.marks.isEmpty && $0.texture != nil }) else { return }
-        screens = screens.map { $0.marks.isEmpty ? $0.with(texture: nil) : $0 }
+        letGoOfPictures()
     }
 
     /// Whether there are marks that stay until the person did something with them.

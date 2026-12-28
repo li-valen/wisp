@@ -64,7 +64,7 @@ final class MarkKeeper: ObservableObject {
     /// Whether scrolling takes none of that away.
     var staysWhenScrolled: Bool { newest.allSatisfy(\.screen.isFixed) }
 
-    func canSee(_ screen: DrawnScreen) -> Bool { screen.hasMarks && !hidden.contains(screen.layer) }
+    func canSee(_ screen: DrawnScreen) -> Bool { !screen.seen.isEmpty && !hidden.contains(screen.layer) }
 
     // MARK: - Drawn
 
@@ -110,6 +110,9 @@ final class MarkKeeper: ObservableObject {
         if pointed != nil { pointed = nil }
         gone()
     }
+
+    /// The companion flies on to a mark, so what it pointed at before is not shown any more.
+    func leavesPoint() { if pointed != nil { pointed = nil } }
 
     /// What was marked is out of date, or nobody is to know it any more.
     func forget() { (last, pointed) = (nil, nil) }

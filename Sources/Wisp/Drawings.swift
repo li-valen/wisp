@@ -33,6 +33,19 @@ final class Drawings: ObservableObject {
     var onPoint: ((PointTarget) -> Void)?
     /// Called with the middle of every mark, on the desktop.
     var onMark: ((CGPoint) -> Void)?
+    /// Lets the companion draw a mark. Returns how long it flies there, in seconds.
+    var onDraw: ((PenJob) -> TimeInterval)?
+    /// What it draws now has to be done in so many seconds.
+    var onHurry: ((TimeInterval) -> Void)?
+    /// What the companion stands beside cannot be seen any more, because another window covers it or it has moved.
+    var onCovered: (() -> Void)?
+    /// How far the voice is, see `PenQueue`. Without one, nothing waits.
+    var voice: (() -> Int)?
+    /// All that it was given so far, in the same letters. Something may be left to say from before an answer.
+    var given: (() -> Int)?
+    var isVoiceDone = false
+    var following: Task<Void, Never>?
+    var now: () -> Date = { .now }
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
     /// The parts of screens that Claude can name in the reply that is arriving, by number. None as long as it only gets whole screens.
@@ -57,6 +70,8 @@ final class Drawings: ObservableObject {
     var room: CGSize { placement(for: nil, at: pointer()).rooms.first?.size ?? BoardSizing.laptop }
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
+    /// Whether the companion went to a mark.
+    var hasMarked: Bool { answer.rest != nil }
     /// The board that this answer started last, unless the user closed it. One with the title of an open board has its id.
     var newBoard: OpenBoard? { answer.newBoards > 0 || !(answer.before ?? []).contains { $0.id == answer.boardID } ? openBoard : nil }
     var hasSeveralNewBoards: Bool { answer.newBoards > 1 }
@@ -72,7 +87,7 @@ final class Drawings: ObservableObject {
     let pointer: () -> CGPoint
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
-    private var earlier: Answer?
+    var earlier: Answer?
     /// The words that are known now only took a single mark away.
     var hasErasedOne = false
     /// Removes the marks after a while.
@@ -101,6 +116,8 @@ final class Drawings: ObservableObject {
         isGrowing: Bool = false, isReading: Bool = false
     ) -> String? {
         hiding?.cancel()
+        following?.cancel()
+        (following, isVoiceDone) = (nil, false)
         earlier = earlier ?? answer
         lookAway()
         let about = subject(of: question, isDrawing: isDrawing, circled: circled)
@@ -115,7 +132,8 @@ final class Drawings: ObservableObject {
         )
         marksTakeEscape = marksStay
         keeper.begins(with: pictures)
-        if isDrawing { screens.forEach(readPicture) }
+        answer.voiceStart = given?() ?? 0
+        readPictures()
         return about.note
     }
 
@@ -137,10 +155,11 @@ final class Drawings: ObservableObject {
     /// The words that were held back at the end of the answer. The board then takes its final size.
     func finish() -> String {
         let rest = spoken(answer.splitter.lastLines())
+        wordsEnded()
         settleBoard()
         answer.pictures = []
         answer.isRunning = false
-        dropTextures()
+        letGoOfPictures()
         keep()
         return rest
     }
@@ -150,11 +169,12 @@ final class Drawings: ObservableObject {
     ///   known, and as long as ever if this was no question.
     func stop(keepsMarks: Bool = false) {
         hiding?.cancel()
+        forgetTheRest()
         settleBoard()
         answer.isRunning = false
         let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) ? answer : nil
         if staying == nil { removeMarks() } else { handover.takeAway() }
-        dropTextures()
+        letGoOfPictures()
         keep()
         answer = (earlier ?? answer).stopped
         earlier = nil
@@ -163,55 +183,14 @@ final class Drawings: ObservableObject {
         voiceEnded()
     }
 
-    /// Goes on with the answer that was stopped, on the board that it drew on. What is there keeps its place wherever that is
-    /// possible. A board of this answer that was closed opens again with all that it held, because somebody asked to see more of it.
-    /// Nothing is marked or pointed at any more: the screen may have changed since the pictures.
-    func resume(isDrawing: Bool) {
-        hiding?.cancel()
-        lookAway()
-        (screens, onPoint, onMark) = ([], nil, nil)
-        let last = answer
-        let id = last.boardID ?? last.closedID
-        let open = boards.first { $0.id == id }
-        // The question was about a board that is gone now, and the answer never drew on it.
-        let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
-        let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveBoard() : last.board)
-        answer = Answer(
-            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, before: boards,
-            isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
-            lostLines: open == nil ? last.lostLines : 0
-        )
-    }
-
-    /// The answer was taken back, and with it everything it drew, cleared or moved.
-    func withdraw() {
-        let isUnanswered = earlier != nil
-        if let before = answer.before { boards = before }
-        // The shelf only has to hear of a pin that one of these got meanwhile.
-        let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
-        (answer.hasUnsettledBoard, answer.changed) = (false, restored)
-        stop()
-        keeper.forget()
-        if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
-    }
-
-    /// Closes everything but pinned boards, which the person keeps whatever becomes of the conversation.
-    func forget() {
-        (answer.hasUnsettledBoard, answer.changed) = (false, [])
-        stop()
-        lookAway()
-        handover.forget()
-        keeper.forget()
-        (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
-    }
-
     func spoken(_ lines: [AnswerLine]) -> String {
         var words = ""
         for line in lines {
             for piece in line.pieces {
+                tells(piece)
                 switch piece {
                 case let .speech(text): words += text
-                case let .draw(command): draw(command.onWholeScreen(parts()).fitted(to: keeper.fit(), on: screens))
+                case let .draw(command): draw(command.onWholeScreen(parts()))
                 case .math: drawOnBoard(piece)
                 }
             }
@@ -222,17 +201,19 @@ final class Drawings: ObservableObject {
 
     // MARK: - Drawing
 
-    private func draw(_ command: DrawCommand) {
+    private func draw(_ sent: DrawCommand) {
+        let command = sent.fitted(to: keeper.fit(), on: screens)
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
             lookAway()
             if let shown = screens.first(where: { $0.id == screen }), let area = shown.area(of: command) {
-                keeper.pointed(at: command, on: shown, isTold: !answer.marksStay)
+                if !isTold { keeper.pointed(at: command, on: shown, isTold: !answer.marksStay) }
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 handover.show(command, at: area)
                 makeWay()
             }
-            onPoint?(PointTarget(x: at.x, y: at.y, label: label, screen: screen))
+            let target = PointTarget(x: at.x, y: at.y, label: label, screen: screen)
+            if isTold { queue(.point(target)) } else { onPoint?(target) }
             return
         }
         guard answer.isDrawing else { return }
@@ -276,7 +257,8 @@ final class Drawings: ObservableObject {
     }
 
     private func wipe() {
-        removeMarks()
+        // What belongs to words that are still to be said is not taken away before anybody has seen it.
+        if isTold, !answer.queue.isEmpty { queue(.wipe) } else { removeMarks() }
         boards = boards.filter(\.isPinned)
         (answer.board, answer.boardID, answer.hasUnsettledBoard) = (LiveBoard(), nil, false)
     }

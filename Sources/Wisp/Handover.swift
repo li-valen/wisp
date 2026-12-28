@@ -134,12 +134,12 @@ final class Handover: ObservableObject {
 
     /// Call it when the voice is done. Offers the slip, clear of everything drawn on these screens, of these frames and of the pointer.
     /// - Parameter hasBoard: Whether the answer drew on a board, too. Then it explains something, and only the words hand it over.
-    func voiceEnded(on displays: [Display], with screens: [DrawnScreen], clearOf others: [CGRect], pointer: CGPoint, hasBoard: Bool = false) {
+    func voiceEnded(on displays: [Display], with screens: [DrawnScreen], clearOf others: [CGRect], pointer: CGPoint, hasBoard: Bool = false, companion: CGRect? = nil) {
         // After one step the next one can follow. All of it is only handed over once.
         if question.scope == .all, !question.hasShown { shown = nil }
         guard offer == .coming, canAct(), !hasBoard, !place().hasLeft(question.place) else { return takeAway() }
         let inks = screens.compactMap(MarkInk.init)
-        let spot = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others, pointer: pointer) { area in
+        let spot = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others, pointer: pointer, companion: companion) { area in
             inks.reduce(0) { $0 + $1.covered(in: area) }
         }
         guard let spot else { return takeAway() }
@@ -220,6 +220,6 @@ extension Drawings {
     /// The voice is done, so the slip may come.
     func offerToDoIt() {
         let others = boards.map(\.frame) + [panelFrame()].compactMap { $0 }
-        handover.voiceEnded(on: displays(), with: allMarked, clearOf: others, pointer: pointer(), hasBoard: answer.drawnID != nil)
+        handover.voiceEnded(on: displays(), with: allMarked, clearOf: others, pointer: pointer(), hasBoard: answer.drawnID != nil, companion: answer.rest)
     }
 }

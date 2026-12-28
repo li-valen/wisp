@@ -85,6 +85,18 @@ final class Speaker: NSObject, ObservableObject {
         }
     }
 
+    /// How far it is, in letters and digits of all that it was given: the last one but one of the sentence that is being said, or else all
+    /// that was said.
+    var place: Int {
+        let unheard = natural?.unheard ?? []
+        let isSaying = unheard.isEmpty ? queue.count > held.count : natural?.isPlaying == true
+        let left = (unheard + queue.map(\.speechString)).dropFirst(isSaying ? 1 : 0)
+        return max(0, answer.letterCount - left.reduce(0) { $0 + $1.letterCount } - (isSaying ? 1 : 0))
+    }
+
+    /// All that it was given since the last `stop()`, in the same letters.
+    var given: Int { answer.letterCount }
+
     /// Falls silent at once but keeps its place, for a key press that may turn out not to be a question.
     func pause() {
         guard !isPaused else { return }

@@ -171,6 +171,10 @@ final class NaturalVoice: ObservableObject {
     /// Whether there is anything left to be heard.
     var isSpeaking: Bool { !waiting.isEmpty || !playing.isEmpty }
 
+    /// All that was not heard to its end, and whether the first of it can be heard now.
+    var unheard: [String] { (playing + waiting).map(\.text) }
+    var isPlaying: Bool { !playing.isEmpty }
+
     private var isResting: Bool { restsUntil.map { now() < $0 } ?? false }
 
     /// English only, and no words in letters that it would leave out without a word.

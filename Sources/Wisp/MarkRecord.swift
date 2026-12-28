@@ -47,7 +47,7 @@ struct MarkRecord {
             guard let index = pictures.firstIndex(where: { $0.displayFrame == screen.displayFrame }) else { return [] }
             let size = pictures[index].image.size
             let (across, down) = (CGFloat(size.width) / CGFloat(screen.picture.width), CGFloat(size.height) / CGFloat(screen.picture.height))
-            return screen.shown.compactMap { $0.line(across: across, down: down, screen: index + 1) }
+            return screen.told.compactMap { $0.line(across: across, down: down, screen: index + 1) }
         }
     }
 }
@@ -55,4 +55,7 @@ struct MarkRecord {
 extension DrawnScreen {
     /// Whether any of its marks is in one of these areas of the desktop.
     func stands(on ground: [CGRect]) -> Bool { middles.contains { middle in ground.contains { $0.contains(middle) } } }
+
+    /// Those that the person has seen, also if they have made room for others since.
+    var told: [DrawCommand] { left.subtracting(waiting).sorted().map { marks[$0] } }
 }

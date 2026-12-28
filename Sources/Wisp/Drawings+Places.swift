@@ -39,7 +39,7 @@ extension Drawings {
         let others = boards.filter { $0.id != id }.map(\.frame)
         return BoardPlacement(
             displays: home + all.filter { !home.contains($0) },
-            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame(), handover.slip].compactMap { $0 }
+            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame(), handover.slip, answer.rest].compactMap { $0 }
         )
     }
 
