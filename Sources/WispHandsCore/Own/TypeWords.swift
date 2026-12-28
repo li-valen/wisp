@@ -11,7 +11,7 @@ public enum TypeWords {
         guard var text = body(of: sentence) else { return nil }
         if let quoted = quoted(in: text) { return isTypeable(quoted) ? quoted : nil }
         if isSpoken { text = withoutStop(text, isAsked: sentence) }
-        guard isTypeable(text), !text.contains(where: quotes.contains) else { return nil }
+        guard isTypeable(text), !text.contains(where: quotes.contains), !hasSingleQuotes(text) else { return nil }
         return TextOrTask(text).isText(among: names) ? text : nil
     }
 
@@ -35,8 +35,8 @@ public enum TypeWords {
     private static let beginning = 60, mostWordsBefore = 8
     /// With the one that closes it.
     private static let pairs: [Character: Set<Character>] = ["\"": ["\""], "“": ["”", "\""], "„": ["“", "”"], "«": ["»"], "‘": ["’"], "'": ["'"]]
-    /// An apostrophe is no quotation mark.
-    private static let quotes = Set("\"“”„«»")
+    /// An apostrophe is no quotation mark. Backticks are for code, which nobody dictates.
+    private static let quotes = Set("\"“”„«»`")
 
     /// Everything after the verb, as it was written. Nil without one, and without anything after it.
     private static func body(of sentence: String) -> String? {
@@ -49,13 +49,20 @@ public enum TypeWords {
         return text.isEmpty ? nil : text
     }
 
+    /// Whether single ones stand around a word, as a compiler writes them: "Type 'string' is not assignable". Not "James' place" and "don't".
+    private static func hasSingleQuotes(_ text: String) -> Bool {
+        text.range(of: #"(?<![\p{L}\p{N}])['‘]\S(.*\S)?['’](?![\p{L}\p{N}])"#, options: .regularExpression) != nil
+    }
+
     /// What stands between the first sign and the last one, if that is all there is.
     private static func quoted(in text: String) -> String? {
         let whole = text.hasSuffix(".") ? String(text.dropLast()) : text
         guard whole.count > 2, let first = whole.first, let last = whole.last, let closing = pairs[first], closing.contains(last) else { return nil }
-        let inner = whole.dropFirst().dropLast()
-        // "a" and "b"
-        return inner.contains { $0 == last && last != "'" } ? nil : String(inner)
+        let inner = String(whole.dropFirst().dropLast())
+        // "a" and "b" are two texts. A single one inside may be an apostrophe, if letters stand on both sides of it.
+        let isSingle = "'’".contains(last)
+        let hasMore = isSingle ? inner.range(of: #"['‘’](?![\p{L}\p{N}])|(?<![\p{L}\p{N}])['‘’]"#, options: .regularExpression) != nil : inner.contains(last)
+        return hasMore ? nil : inner
     }
 
     /// The last full stop, but not the one of "p.m." and not three of them. In "Can you type yes?" the question mark belongs to the question.

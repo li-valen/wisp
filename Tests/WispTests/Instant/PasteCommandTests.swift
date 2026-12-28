@@ -28,6 +28,21 @@ final class PasteCommandTests: InstantTestCase {
 
     private func own(_ words: String, _ app: AppState, about screen: Bool = false) -> OwnAnswer? { app.ownAnswer(to: Sentence(text: words, isAboutScreen: screen, pointer: pointer)) }
 
+    // MARK: - An error of a compiler
+
+    /// It would land in the code where the cursor is.
+    func testAPastedErrorGoesToClaude() async throws {
+        let app = try await app()
+        let errors = ["Type 'string' is not assignable to type 'number'.", "Type 'ContentView' does not conform to protocol 'View'", "type 1 error", "type 2 diabetes"]
+        for error in errors {
+            XCTAssertNil(own(error, app), error)
+            try await ask(app, error)
+        }
+        XCTAssertEqual(window.performed, [])
+        XCTAssertEqual(StubAPI.questions.count, errors.count)
+        await app.shutdown()
+    }
+
     // MARK: - What was copied since
 
     /// They have copied something else since, and "it" is that.

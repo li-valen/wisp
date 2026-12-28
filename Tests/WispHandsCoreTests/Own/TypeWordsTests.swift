@@ -86,8 +86,30 @@ final class TypeWordsTests: XCTestCase {
 
     /// Programmers and doctors begin questions with that word, too.
     func testAQuestionAboutATypeIsForClaude() {
-        for sentence in ["Type of element", "type error in line five", "Type mismatch, what does it mean?", "type inference", "type annotations for this", "What type is this", "Typed text", "types of cells"] {
+        for sentence in [
+            "Type of element", "type error in line five", "Type mismatch, what does it mean?", "type inference", "type annotations for this",
+            "What type is this", "Typed text", "types of cells",
+            "type 1 error", "type 2 diabetes", "type two errors", "Type I error", "Type I and type II errors", "Type one versus type two error.", "type 1 and 2 errors", "type 1 vs type 2 errors", "type unknown vs any", "type scale for headings",
+            "Type instantiation is excessively deep and possibly infinite.", "Type expected.", "Type annotations needed",
+        ] {
             XCTAssertNil(text(sentence), sentence)
+        }
+        for words in ["1", "2 of them", "one more minute", "two please don't wait", "I made an error"] { XCTAssertEqual(text("type " + words), words) }
+    }
+
+    /// Compilers write the name of a type between single quotes. Two pairs of them are no text in quotes.
+    func testAnErrorOfACompilerIsForClaude() {
+        for sentence in [
+            "Type 'string' is not assignable to type 'number'.", "Type 'ContentView' does not conform to protocol 'View'", "Type 'Any' has no subscript members", "Type 'undefined' cannot be used as an index type.ts(2538)",
+            "Type 'Promise<string>' is missing the following properties from type 'string': charAt, concat", "Type ‘Foo’ has no member ‘bar’", "Type 'Foo' has no member 'bar'", "Type `Foo` has no field `bar`",
+            "type 'a' and 'b'", "type 'hello' in the search bar", "type hello 'Anna'",
+        ] {
+            XCTAssertNil(text(sentence, isSpoken: false), sentence)
+        }
+        for (sentence, words) in [
+            ("type 'don't worry'", "don't worry"), ("type ‘don’t worry’", "don’t worry"), ("type I'm at James' place", "I'm at James' place"), ("type goin' home", "goin' home"), ("type it's Anna's", "it's Anna's"),
+        ] {
+            XCTAssertEqual(text(sentence, isSpoken: false), words, sentence)
         }
     }
 
@@ -100,7 +122,10 @@ final class TypeWordsTests: XCTestCase {
     // MARK: - Half a sentence
 
     func testEveryBeginningIsNoticed() {
-        for sentence in ["Type see you at five", "Can you type I'll be there in ten minutes", "type that works for me", "type on my way", "Hey Wisp type thanks for the update"] {
+        for sentence in [
+            "Type see you at five", "Can you type I'll be there in ten minutes", "type that works for me", "type on my way", "Hey Wisp type thanks for the update",
+            "type nice message by the way", "type shorter version works for me", "type 2 of them so don't wait",
+        ] {
             let words = sentence.split(separator: " ")
             for count in 0 ... words.count {
                 let soFar = words.prefix(count).joined(separator: " ")
@@ -110,7 +135,10 @@ final class TypeWordsTests: XCTestCase {
     }
 
     func testOtherQuestionsAreNotHeldUp() {
-        for sentence in ["Type a reply to Anna", "type the date", "What type is this", "type hello and send it", "Type error in line five", "Why is this", "type something nice"] {
+        for sentence in [
+            "Type a reply to Anna", "type the date", "What type is this", "type hello and send it", "Type error in line five", "Why is this", "type something nice",
+            "type 2 diabetes symptoms", "type LaTeX for the quadratic formula", "type I and type II errors",
+        ] {
             XCTAssertFalse(TypeWords.mayBecomeText(sentence, among: OpenWordsTests.names), sentence)
         }
     }

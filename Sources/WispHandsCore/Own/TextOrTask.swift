@@ -20,7 +20,7 @@ struct TextOrTask {
     private func isPlain(_ names: OpenNames) -> Bool {
         guard let first = words.first else { return true }  // "type 👍"
         if isSaying { return !goesOn && !saysWhere(names) }
-        return !Self.aboutTypes.contains(first) && !beginsDescription(first) && !describesText && !namesSomebodysThing && !goesOn && !saysWhere(names) && !saysHow
+        return !isAboutTypes(first) && !beginsDescription(first) && !describesText && !namesSomebodysThing && !goesOn && !saysWhere(names) && !saysHow
     }
 
     // MARK: - A description
@@ -154,9 +154,18 @@ struct TextOrTask {
 
     // MARK: - A question
 
-    /// "Type error in line five", "type of element".
+    /// "Type error in line five", "type 2 diabetes", "type I and type II errors", "type unknown vs any".
+    private func isAboutTypes(_ first: String) -> Bool {
+        if Self.aboutTypes.contains(first) || words.contains("type") || words.count > 1 && Self.versus.contains(words[1]) { return true }
+        guard Self.numbers.contains(first) else { return false }
+        return words.first { !Self.numbers.contains($0) && !Self.versus.contains($0) && !["and", "or"].contains($0) }.map(Self.numbered.contains) ?? false
+    }
+
+    private static let versus: Set<String> = ["vs", "versus"], numbers: Set<String> = ["1", "2", "3", "4", "i", "ii", "iii", "iv", "one", "two", "three"]
+    private static let numbered: Set<String> = ["error", "errors", "diabetes", "diabetic", "diabetics"]
     private static let aboutTypes: Set<String> = [
         "of", "error", "errors", "mismatch", "checker", "checking", "check", "inference", "annotation", "annotations", "hint", "hints", "alias", "aliases", "parameter", "parameters", "system", "systems", "safety",
         "conversion", "casting", "class", "classes", "theory", "declaration", "declarations", "definition", "definitions", "erasure", "guard", "guards", "variable", "variables", "constructor", "signature", "family", "scale", "ahead",
+        "instantiation", "argument", "arguments", "assertion", "predicate", "expected",
     ]
 }
