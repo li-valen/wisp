@@ -54,7 +54,7 @@ extension StagePlayer {
     private func letGo() {
         pointer.dwelling?.cancel()
         (pointer.dwelling, pointer.mayHold) = (nil, true)
-        guard show.isHeld else { return }
+        guard show.isHeld, !desk.isHeld else { return }
         show = show.letGo(at: wall, along: desk.voice)
         goOn()
     }

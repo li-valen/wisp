@@ -107,6 +107,21 @@ public final class StagePlayer: ObservableObject {
         refresh()
     }
 
+    /// The answer waits, see `MotionDesk.hold()`.
+    func holdAlong() {
+        guard show.isRunning else { return }
+        show = show.held(at: wall)
+        goOn()
+    }
+
+    func goOnAlong() {
+        if show.isHeld {
+            show = show.letGo(at: wall, along: desk.voice)
+            goOn()
+        }
+        voiceMoved()
+    }
+
     func answerBegins() { (turn, isAsking, isSorry, hasOldLight, interrupted) = (.open, false, false, true, nil) }
 
     /// Nothing begins by itself any more until the next answer, and what plays is over.
@@ -125,7 +140,7 @@ public final class StagePlayer: ObservableObject {
     }
 
     private func beginIfDue() {
-        guard case let .due(step) = turn, reel.beats.indices.contains(step), reel.beats[step].step.cue <= desk.voice, let seenAt else { return }
+        guard !desk.isHeld, case let .due(step) = turn, reel.beats.indices.contains(step), reel.beats[step].step.cue <= desk.voice, let seenAt else { return }
         let left = seenAt + MotionDesk.firstLook - wall
         guard left <= 0 else {
             look?.cancel()

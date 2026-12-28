@@ -71,8 +71,10 @@ extension Drawings {
 
     // MARK: - Somebody talks in the middle of it
 
-    /// The answer waits, and may go on. What can be seen stays. What the companion was only flying to comes again, and nothing else until then.
+    /// The answer waits, and may go on. What can be seen stays, and what moves on a board stands still. What the companion was only flying to comes again,
+    /// and nothing else until then.
     func pause() {
+        motion.hold()
         guard isTold else { return }
         isPaused = true
         following?.cancel()
@@ -92,6 +94,7 @@ extension Drawings {
 
     /// Nobody asked for anything else, so the rest comes with its words.
     func goesOn() {
+        motion.letGo()
         guard isPaused else { return }
         isPaused = false
         goOn()

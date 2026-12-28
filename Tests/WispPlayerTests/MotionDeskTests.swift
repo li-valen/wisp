@@ -107,6 +107,66 @@ final class MotionDeskTests: PlayerTestCase {
         XCTAssertFalse(clock.isWaited)
     }
 
+    // MARK: - Somebody talks in the middle of the answer
+
+    /// The keys are down, and nobody knows yet whether the answer goes on.
+    func testAnAnswerThatWaitsHoldsItsBoard() async throws {
+        let screen = FakeScreen(), player = try open(Self.spoken, screen: screen)
+        await pass(1)
+        desk.voiceReached(player.scene.reel.beats[0].step.cue)
+        await pass(0.4)
+        XCTAssertTrue(player.show.isRunning)
+        desk.hold()
+        let place = player.show.time(at: clock.now)
+        XCTAssertGreaterThan(place, 0)
+        await pass(1)
+        let prints = screen.prints.count
+        await pass(5)
+        XCTAssertEqual(player.show.time(at: clock.now), place, "it waits for as long as the keys are down")
+        XCTAssertEqual(screen.prints.count, prints)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertTrue(player.isOpen)
+        // The pointer came and went, which has nothing to do with it.
+        player.pointerMoved(to: CGPoint(x: 100, y: 100))
+        await pass(3)
+        player.pointerMoved(to: nil)
+        await pass(1)
+        XCTAssertEqual(player.show.time(at: clock.now), place)
+        desk.letGo()
+        XCTAssertTrue(player.show.isRunning)
+        await pass(0.2)
+        XCTAssertEqual(player.show.time(at: clock.now), place + 0.2, accuracy: 0.05, "and goes on from there")
+    }
+
+    func testNothingBeginsWhileTheAnswerWaits() async throws {
+        let screen = FakeScreen(), player = try open(Self.spoken, screen: screen)
+        await pass(MotionDesk.firstLook - 0.1)
+        desk.hold()
+        desk.voiceReached(player.scene.reel.beats[0].step.cue)
+        await pass(3)
+        XCTAssertFalse(player.isOpen)
+        desk.letGo()
+        XCTAssertTrue(player.isOpen)
+    }
+
+    /// Whoever says "pause" has ended the answer with it, and means the place at which the board stood still.
+    func testPauseAfterAHoldIsAboutThePlaceWhereItWasHeld() async throws {
+        let screen = FakeScreen(), player = try open(Self.offered, screen: screen)
+        player.play()
+        await pass(0.5)
+        desk.hold()
+        let place = player.show.time(at: clock.now)
+        await pass(2)
+        XCTAssertTrue(desk.quiet())
+        XCTAssertFalse(player.isOpen)
+        XCTAssertTrue(desk.mayFreeze)
+        desk.freeze()
+        await pass(1)
+        XCTAssertEqual(try XCTUnwrap(player.pausedAt), place, accuracy: 0.001)
+        desk.letGo()
+        XCTAssertNotNil(player.pausedAt, "a pause is no hold")
+    }
+
     func testTheVoiceNeverGoesBack() {
         desk.answerBegins()
         XCTAssertEqual(desk.voice, .start)

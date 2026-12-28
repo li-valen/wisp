@@ -9,7 +9,8 @@ import WispVisuals
 ///     desk.show(scene, for: board.id, .arrived)        // for every line of the stream
 ///     desk.voiceReached(place)                         // after each sentence
 ///     desk.answerEnded(); desk.voiceEnded()            // all of it is here, and all of it was heard
-///     desk.quiet()                                     // Escape, a new question, the keys go down
+///     desk.hold(); desk.letGo()                        // somebody talks in the middle of the answer, which may go on
+///     desk.quiet()                                     // Escape, a new question
 @MainActor
 public final class MotionDesk: ObservableObject {
     /// The finished picture is seen for at least so long before anything moves by itself.
@@ -40,6 +41,8 @@ public final class MotionDesk: ObservableObject {
     public private(set) var voice = VoicePlace.end
     /// Whether more lines may come.
     public private(set) var isAnswering = false
+    /// Whether the answer waits, and everything on the boards with it.
+    private(set) var isHeld = false
 
     let clock: any PlayerClock
     let press = FramePress()
@@ -79,7 +82,7 @@ public final class MotionDesk: ObservableObject {
     // MARK: - The answer and the voice
 
     public func answerBegins() {
-        (voice, isAnswering) = (.start, true)
+        (voice, isAnswering, isHeld) = (.start, true, false)
         players.values.forEach { $0.answerBegins() }
     }
 
@@ -93,16 +96,31 @@ public final class MotionDesk: ObservableObject {
     public func voiceReached(_ place: VoicePlace) {
         guard place > voice else { return }
         voice = place
-        players.values.forEach { $0.voiceMoved() }
+        if !isHeld { players.values.forEach { $0.voiceMoved() } }
     }
 
     public func voiceEnded() { voiceReached(.end) }
+
+    /// The answer waits, because somebody has begun to talk and it may go on. What moves stops where it is, and nothing begins. Wisp's plane is over in
+    /// a moment, so that one runs through.
+    public func hold() {
+        guard !isHeld else { return }
+        isHeld = true
+        players.values.forEach { $0.holdAlong() }
+    }
+
+    /// Nobody asked for anything else.
+    public func letGo() {
+        guard isHeld else { return }
+        isHeld = false
+        players.values.forEach { $0.goOnAlong() }
+    }
 
     /// Ends what moves, and nothing begins by itself until the next answer. Returns whether anything did move.
     @discardableResult
     public func quiet() -> Bool {
         let wasOpen = isOpen
-        (voice, isAnswering) = (.end, false)
+        (voice, isAnswering, isHeld) = (.end, false, false)
         players.values.forEach { $0.quiet() }
         if plane != nil { planeEndedAt = clock.now }
         endPlane()
