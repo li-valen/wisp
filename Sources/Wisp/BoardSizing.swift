@@ -21,9 +21,12 @@ enum BoardSizing {
             return (.stage(scene), scene.size)
         }
         let laidOut = LaidOutVisual.sheet(SheetLayout.layout(board.sheet, preferring: room.usual, upTo: room.most))
-        let start = old ?? (isWhole && board.page == nil && !room.isGrowing ? BoardRoom.least : room.paper(for: board))
+        let start = old ?? (isWhole && !room.isGrowing ? room.least(for: board) : room.paper(for: board))
         let whole = isDone ? laidOut.finished() : laidOut.growing()
         let sheet = room.isGrowing ? whole.leavingRoom(on: start.width) : whole
-        return (sheet, CGSize(width: max(start.width, sheet.size.width), height: max(start.height, isWhole && old == nil && board.page == nil ? sheet.size.height : room.height(sheet.size.height, for: board))))
+        // A short text that is all here has its own height. Every other one has steps to grow by.
+        let hasOwnHeight = isWhole && old == nil && (board.page == nil || !room.isGrowing && sheet.size.height <= room.paper(for: board).height)
+        let height = hasOwnHeight || sheet.size.height <= start.height ? sheet.size.height : room.height(sheet.size.height, for: board)
+        return (sheet, CGSize(width: max(start.width, sheet.size.width), height: max(start.height, height)))
     }
 }

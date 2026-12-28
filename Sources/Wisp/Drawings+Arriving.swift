@@ -97,6 +97,7 @@ extension Drawings {
 
     /// Another reply may follow, but not on what is here now.
     func replyEnds() {
+        textEnds()
         boardsEnd()
         answer.isReplyOver = true
         tellBoards()
@@ -214,7 +215,10 @@ extension Drawings {
     }
 
     /// Opens what still waits, because somebody needs it now.
-    func bringsAll() { while let next = answer.coming.first { opens(next) } }
+    func bringsAll() {
+        textEnds()
+        while let next = answer.coming.first { opens(next) }
+    }
 }
 
 private extension LiveVisual {

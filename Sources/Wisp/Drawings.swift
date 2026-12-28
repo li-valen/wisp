@@ -256,6 +256,7 @@ final class Drawings: ObservableObject {
                 tells(piece)
                 switch piece {
                 case let .speech(text):
+                    if piece.isWords == true { textEnds() }
                     words += text
                     said(text)
                 case let .draw(command): draw(command.onWholeScreen(parts()))
@@ -340,10 +341,11 @@ final class Drawings: ObservableObject {
         if aside?.keepsMarks != true { if isTold, !answer.queue.isEmpty { queue(.wipe) } else { removeMarks() } }
         boards = boards.filter { $0.isPinned || isAside($0) }
         boardsAreTold()
-        (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveVisual(), nil, false, Linked())
+        (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.textSince, answer.linked) = (LiveVisual(), nil, false, nil, Linked())
     }
 
     func settleBoard() {
+        textEnds()
         guard answer.hasUnsettledBoard, answer.board.hasContent, let id = answer.boardID else { return }
         show(picture(on: id), isDone: true)
     }
@@ -365,7 +367,7 @@ extension Drawings {
         let placement = placement()
         guard let display = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
         let room = open?.room ?? BoardRoom(on: display.size, isGrowing: answer.isGrowing)
-        let isWhole = isDone || !answer.isRunning
+        let isWhole = (isDone || !answer.isRunning) && answer.linked.continues == nil  // the next sheet of a text has the room that the first one had
         let (sheet, paper) = BoardSizing.sheet(of: board, in: room.fitted(to: display.size), from: open?.paper, isDone: isDone || isTold, isWhole: isWhole)
         let size = BoardCard.size(for: paper)
         if let open {

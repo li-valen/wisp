@@ -48,6 +48,9 @@ struct BoardRoom: Equatable {
         return CGSize(width: width, height: min(Self.openingHeight(of: board), usual.height))
     }
 
+    /// What a board that is all here begins with. A text keeps its width, or its lines would break anew with the first change.
+    func least(for board: LiveVisual) -> CGSize { board.page == nil ? Self.least : CGSize(width: paper(for: board).width, height: Self.least.height) }
+
     /// The sheet for this much. One with text grows in a few large steps, or its edge would move with every line.
     func height(_ height: CGFloat, for board: LiveVisual) -> CGFloat {
         guard let page = board.page else { return height }
@@ -57,7 +60,7 @@ struct BoardRoom: Equatable {
     /// What a new board should have room for where it opens. A text may get as long as the screen, and its top should stay where it is.
     /// - Parameter whole: The size of a board that is all here. It may still be changed later, but nobody knows how.
     func reserve(for board: LiveVisual, whole: CGSize? = nil) -> CGSize {
-        if let whole, board.page == nil, !isGrowing { return whole }
+        if let whole, !isGrowing { return whole }
         if let stage = board.stage { return StageRoom.paper(for: stage.kind) }
         return board.page == nil ? usual : CGSize(width: paper(for: board).width, height: most.height)
     }

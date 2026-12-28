@@ -88,6 +88,8 @@ extension Drawings {
         var shownSince: [OpenBoard.ID: Date] = [:]
         /// A line for a board came after the last words, and where those began that came after the line before.
         var isAfterLine = false, lastWords = 0
+        /// Since when a text waits for the rest of it, see Drawings+Text.swift.
+        var textSince: Date?
         /// All lines of this reply are here.
         var isReplyOver = false
         /// What it drew or changed, as it is now, also if that has left the screen.
@@ -145,7 +147,7 @@ extension Drawings {
         showStagesAgain()
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
-        (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
+        (answer.hasUnsettledBoard, answer.textSince, answer.changed, answer.isRunning) = (false, nil, restored, false)
         stop()
         keeper.forget()
         that.rewritten = nil
@@ -154,7 +156,7 @@ extension Drawings {
 
     /// Closes everything but pinned boards, which the person keeps whatever becomes of the conversation.
     func forget() {
-        (answer.hasUnsettledBoard, answer.changed) = (false, [])
+        (answer.hasUnsettledBoard, answer.textSince, answer.changed) = (false, nil, [])
         stop()
         lookAway()
         handover.forget()
