@@ -86,11 +86,14 @@ extension InstantWish {
     /// Whether it may have changed something that Command+Z takes back. Scrolling, going to another tab and zooming do not.
     public var isUndoneByKey: Bool {
         switch self {
-        case let .key(chord, _): !Self.zooms.contains(chord) && ![Self.nextTab, Self.previousTab].contains(chord)
+        case let .key(chord, _): !isZoom && ![Self.nextTab, Self.previousTab].contains(chord)
         case .click: true
         case .scroll, .browserKey, .again, .stop: false
         }
     }
+
+    /// Whether all of a page moves on it, although it stays the same page.
+    public var isZoom: Bool { if case let .key(chord, _) = self { Self.zooms.contains(chord) } else { false } }
 
     static let goBack = KeyChord(.character("["), .command), goForward = KeyChord(.character("]"), .command)
     static let zoomIn = KeyChord(.character("="), .command), zoomOut = KeyChord(.character("-"), .command)

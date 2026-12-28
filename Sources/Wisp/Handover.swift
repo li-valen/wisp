@@ -220,7 +220,7 @@ final class Handover: ObservableObject {
 extension Drawings {
     /// The voice is done, so the slip may come.
     func offerToDoIt() {
-        let others = boards.map(\.frame) + [panelFrame()].compactMap { $0 }
+        let others = boards.map(\.frame) + windowFrames
         handover.voiceEnded(on: displays(), with: allMarked, clearOf: others, pointer: pointer(), hasBoard: answer.drawnID != nil)
     }
 }

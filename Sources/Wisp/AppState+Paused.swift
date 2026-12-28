@@ -106,7 +106,8 @@ extension AppState {
         instant.remember(command)
         if command.again.isUndoneByKey { ownDeed = .inFront }
         // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
-        drawings.screenChanges()
+        drawings.screenChanges(.none)
+        takeMarksAlong(with: command.wish, at: sentence.pointer)
         overlay?.returnHome()
         hasMovedPage = true
         let news = try await instant.carryOut(command.wish, at: sentence.pointer)

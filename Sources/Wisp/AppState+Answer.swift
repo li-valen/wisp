@@ -105,7 +105,7 @@ extension AppState {
         warmNextHeadStart()
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
-        if let target, !drawings.hasPointed, !hasActed { point(at: target, on: screens) }
+        if let target, !drawings.hasPointed, !hasActed, !hasMovedPage { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
         hands.answerWasHeard()
         phase = .idle

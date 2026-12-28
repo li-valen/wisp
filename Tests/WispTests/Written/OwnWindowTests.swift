@@ -53,6 +53,22 @@ final class OwnWindowTests: XCTestCase {
         watching.cancel()
     }
 
+    /// "Do it for me" comes when the voice is done, and somebody may have opened the shelf by then.
+    func testTheSlipOfAHandoverKeepsOffThem() throws {
+        func slip(besides windows: [OwnWindow: CGRect]) throws -> CGRect {
+            let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 100, y: 500) })
+            (drawings.handover.canAct, drawings.handover.place, drawings.ownWindows) = ({ true }, { WorkPlace() }, windows)
+            _ = drawings.begin(question: "How do I export this?", on: TwoDisplays.pictures(), isDrawing: true)
+            drawings.handover.begin("How do I export this?")
+            _ = drawings.words(in: "@circle 800 450 90 30 \"Export\"\nSo.\n") + drawings.finish()
+            drawings.handover.answered("So.")
+            drawings.voiceEnded()
+            return try XCTUnwrap(drawings.handover.slip)
+        }
+        let usual = try slip(besides: [:])
+        XCTAssertFalse(try slip(besides: [.shelf: usual]).intersects(usual))
+    }
+
     func testANewBoardKeepsOffThem() throws {
         func board(besides windows: [OwnWindow: CGRect]) throws -> CGRect {
             let drawings = Drawings(displays: { [TwoDisplays.laptop] }, pointer: { CGPoint(x: 100, y: 500) })

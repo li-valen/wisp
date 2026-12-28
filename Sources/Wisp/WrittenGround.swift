@@ -3,7 +3,7 @@ import CoreGraphics
 
 /// What else of Wisp's is on the screens while a slip stands beside the ember. Everything is in AppKit global coordinates.
 struct WrittenGround: Equatable {
-    /// What was circled, and what the answer marks. With the sound off, the person has to look at that and at the slip.
+    /// What was circled, what the answer marks and what is kept. With the sound off, the person has to look at that and at the slip.
     var marks: [CGRect] = []
     /// Boards, the panel, and the other windows of Wisp's. They are large, and the corner of one may have to do.
     var papers: [CGRect] = []
@@ -22,12 +22,13 @@ struct WrittenGround: Equatable {
 extension Drawings {
     /// Each slip with what is there when it comes, and once more when that changes. Nothing is looked up while there is no slip.
     func ground(under slips: some Publisher<WrittenVoice.Slip?, Never>) -> some Publisher<(slip: WrittenVoice.Slip?, ground: WrittenGround), Never> {
-        slips.combineLatest($screens, $boards, $ownWindows)
-            .map { [weak self] slip, screens, boards, windows in
+        let marked = $screens.combineLatest(keeper.$kept) { screens, kept in screens + kept.filter(\.isInSight).map(\.screen) }
+        return slips.combineLatest(marked, $boards, $ownWindows)
+            .map { [weak self] slip, marked, boards, windows in
                 guard let slip else { return (nil, WrittenGround()) }
                 let papers = boards.map(\.frame) + [self?.panelFrame()].compactMap { $0 } + windows.values
                 // The person's own words only stand there for a moment, and the ember is to stay where they ask.
-                return (slip, WrittenGround(marks: screens.flatMap(\.markedAreas), papers: papers, cleared: slip.isQuestion ? [] : papers))
+                return (slip, WrittenGround(marks: marked.flatMap(\.markedAreas), papers: papers, cleared: slip.isQuestion ? [] : papers))
             }
             .removeDuplicates { $0 == $1 }
     }

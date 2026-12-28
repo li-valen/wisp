@@ -34,10 +34,11 @@ extension AppState {
         return .done
     }
 
-    /// Marks that are kept go with what is under them. A scroll is where the pointer is, and a click in the window in front.
+    /// Marks that are kept go with what is under them. A scroll is where the pointer is, and a click or a zoom in the window in front.
     func takeMarksAlong(with wish: InstantWish, at pointer: CGPoint?) {
         switch wish {
         case .click: drawings.screenChanges()
+        case .key where wish.isZoom: drawings.screenChanges()
         case .scroll:
             drawings.screenChanges(pointer == nil ? .front : .none)
             pointer.map(drawings.scrolled)
@@ -59,11 +60,4 @@ extension AppState {
         case .scroll, .browserKey, .again: return false
         }
     }
-}
-
-extension MoreSection {
-    /// What is done without Claude. Each of them has to work.
-    static let commands = """
-    “Scroll down a bit”, “next\u{A0}tab”, “zoom\u{A0}in”, “press\u{A0}command\u{A0}T”, “click”, “again” and “stop” happen at once, without Claude.
-    """
 }

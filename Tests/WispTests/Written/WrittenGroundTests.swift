@@ -46,6 +46,21 @@ final class WrittenGroundTests: XCTestCase {
         XCTAssertLessThan(mark.intersection(slip).area / mark.area, 0.06)
     }
 
+    /// "Keep that there", and the next answer is written beside it.
+    func testItKeepsOffAMarkThatIsKept() throws {
+        let pointer = CGPoint(x: 700, y: 500)
+        let (_, drawings) = try ground(drawing: "@box 730 500 330 44 \"This one\"\n", pointer: pointer)
+        let area = drawings.screens.flatMap(\.markedAreas)
+        XCTAssertTrue(drawings.keepMarks())
+        XCTAssertEqual(drawings.screens.flatMap(\.markedAreas), [])
+        var last = WrittenGround()
+        let watching = drawings.ground(under: Just(try slip())).sink { last = $0.ground }
+        XCTAssertEqual(last.marks, area)
+        drawings.wipeMarks()
+        XCTAssertEqual(last.marks, [], "They took it away")
+        watching.cancel()
+    }
+
     func testItKeepsOffABoardBesideThePointer() throws {
         let (_, drawings) = try ground(drawing: "@board flow \"Login\"\n@node a \"Sign in\" start\n@node b \"Check the password\"\n@edge a b\n", pointer: .zero)
         let board = try XCTUnwrap(drawings.boards.first).frame
