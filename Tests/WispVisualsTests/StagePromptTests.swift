@@ -43,9 +43,9 @@ final class StagePromptTests: XCTestCase {
     /// Every shape in the list is what it says it is.
     func testEveryShapeIsReadAsItIsCalled() throws {
         let lines = StagePrompt.rules.split(separator: "\n")
-        let kinds = try XCTUnwrap(lines.first { $0.contains(" curve,") })
+        let kinds = try XCTUnwrap(lines.first { $0.contains(" (curve),") })
         let forms = try kinds.components(separatedBy: ", ").map { entry -> String in
-            let (what, name) = (entry.split(separator: " ").dropLast().joined(separator: " "), entry.split(separator: " ").last ?? "")
+            let (what, name) = (entry.split(separator: " ").dropLast().joined(separator: " "), (entry.split(separator: " ").last ?? "").filter(\.isLetter))
             let reel = try reel("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f x\n@put q \(what)")
             let part = StageScene(reel, painters: []).parts.first { $0.id == "q" }
             let form = try XCTUnwrap(reel.still.figure("q")?.form, what)
@@ -59,7 +59,7 @@ final class StagePromptTests: XCTestCase {
 
     func testTeachesEveryWord() throws {
         let rules = StagePrompt.rules, request = StagePrompt.request(for: Stage(kind: .plot))
-        let taught = ["arrow", "line", "path", "polygon", "blob", "circle", "angle", "area", "bars", "text", "matrix", "span", "stamp", "gone", "dashed", "faint", "play", "offer", "sum("]
+        let taught = ["arrow", "line", "path", "polygon", "blob", "circle", "angle", "area", "bars", "text", "matrix", "span", "stamp", "gone", "dashed", "faint", "play", "sum("]
             + StageKind.allCases.map(\.rawValue) + Tint.allCases.filter { $0 != .ink }.map(\.rawValue)
         for word in taught { XCTAssertTrue(rules.contains(word), word) }
         for word in ["slow", "fast", "with", "caption"] { XCTAssertTrue(request.contains(word), word) }

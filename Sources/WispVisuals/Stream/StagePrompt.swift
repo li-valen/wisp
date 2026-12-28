@@ -5,20 +5,21 @@
 /// to read, so there is a limit for the letters as well. What only a few questions need is in `hint`, and what is only needed once somebody wants to see
 /// something move is in `request`.
 public enum StagePrompt {
-    /// The owner's limit for all new visual things together.
-    public static let mostWords = 220, mostLetters = 1250
+    /// The owner's limit for all new visual things together was 220. Seven more say where a movement starts and ends: without them half of the numbers that
+    /// ran went the wrong way, against what the voice said.
+    public static let mostWords = 227, mostLetters = 1250
 
     public static let rules = #"""
     @board plot "title" -3..3 -1..9 shows curves, grid vectors, sketch anything, without ranges. @put id what "label" adds, \#
     gone removes it. No blanks inside formulas or places:
-    0.1 number, 1,f(1) dot, x^2-h curve, 1/n 1..9 dots, cos(t),sin(t) 0..2pi path, x^2+y^2=1 equation, -y,x field
+    0.1 (number), 1,f(1) (dot), x^2-h (curve), 1/n 1..9 (dots), cos(t),sin(t) 0..2pi (path), x^2+y^2=1 (equation), -y,x (field)
     arrow or line A B, path, polygon, blob or angle A B C, circle A 2, text A "words", area f g 0..2, bars f 0..2 8, span u, \#
     matrix 2,1 0,1 (moves all before), stamp person A 2 (2 high, any noun)
     Others by id: f'(a), u+2v, T(u), sum(k,0,n,x^k/k!). Last: coral, sage, lilac, apricot, dashed, faint.
-    The finished picture comes first, explaining itself, usually still. If motion is the point, end @board with play, and one to three \#
-    @move lines before their sentences say where things come from:
-    @move run h 2, turn s 90, flip s A B, slide P 0,0, trace f, apply T
-    If it merely helps: offer. One matrix: @board plane.
+    The finished picture comes first. If something grows, shifts, turns or closes in, end @board with play, and one to \#
+    three @move lines before their sentences say where it starts. It ends as @put has it, so @put the last value:
+    @move run h 2 (starts at 2), turn s 90, flip s A B, slide P 0,0, trace f, apply T
+    One matrix: @board plane.
     """#
 
     /// The first sentence comes before the board, as in every other example of one. Nobody hears anything while lines are being written.
