@@ -188,12 +188,18 @@ final class PausedTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
-    /// The first one is still at it when the second one is typed. The answer that waits for both must not get lost.
-    func testTwoCommandsRightAfterEachOtherLeaveTheAnswerAlone() async throws {
+    /// The first one is still at it, or just done, when the second one is typed. The answer waits for both, and neither waits for the answer.
+    func testTwoCommandsRightAfterEachOtherAreBothDone() async throws {
         let app = try await wisp(hands)
         try await talking(app)
-        hands.slows = { if case .key = $0 { .milliseconds(400) } else { .zero } }
-        try await press("Press command B", "Next tab", in: app)
+        for turns in 0 ..< 14 {
+            let before = hands.performed.count, end = ContinuousClock.now + .seconds(5)
+            app.ask("Press command B")
+            while hands.performed.count == before, .now < end { await Task.yield() }
+            for _ in 0 ..< turns { await Task.yield() }
+            app.ask("Next tab")
+            try await eventually("both were done, \(turns) turns apart") { self.hands.performed.count == before + 2 }
+        }
         try await goesOn(app)
         XCTAssertEqual(StubAPI.questions.count, 1)
         app.cancel()
