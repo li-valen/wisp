@@ -122,6 +122,20 @@ final class PausedTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Claude sometimes still ends with a place in brackets. That is measured in the picture as well.
+    func testAnOldTagPointsAtNothingOnceThePageHasMoved() async throws {
+        let app = try await wisp(hands)
+        for hasMoved in [false, true] {
+            (StubAPI.answer, StubAPI.pace) = (["First this. ", "Then that. ", "And then ", "it is here. ", "[POINT:800,450:Save:screen1]"], 0.4)
+            app.ask("Where is it?")
+            try await eventually("it talks") { app.phase == .speaking }
+            if hasMoved { try await press("Scroll down", in: app) }
+            try await finish(app)
+            XCTAssertEqual(companion.calls, ["fly to Save"], "moved: \(hasMoved)")
+        }
+        await app.shutdown()
+    }
+
     // MARK: - The memory and the shelf
 
     func testRememberInTheMiddleIsKeptAndEndsTheAnswer() async throws {
@@ -212,6 +226,20 @@ final class PausedTogetherTests: TogetherTestCase {
         XCTAssertEqual(searches.count, 1)
         XCTAssertEqual(app.drawings.boards.count, 1, "The text stays open beside it")
         XCTAssertEqual(app.diary.book.entries.map(\.ending), [.interrupted])
+        await app.shutdown()
+    }
+
+    /// The list has the keyboard, so the key would land in its search field.
+    func testTheListGoesBeforeAKeyIsPressedBesideAnAnswer() async throws {
+        let app = try await wisp(hands)
+        let door = DiaryDoor(state: app, onOpen: { _ in }, onClose: {}, onAsk: {})
+        try await talking(app)
+        door.open()
+        XCTAssertNotNil(door.model)
+        try await press("Press command B", in: app)
+        XCTAssertNil(door.model)
+        try await goesOn(app)
+        app.cancel()
         await app.shutdown()
     }
 

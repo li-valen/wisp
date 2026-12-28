@@ -103,6 +103,21 @@ final class HiddenNewsTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// What the companion would have flown to is a mark then, and it goes with what is under it like any other.
+    func testAPlaceThatIsMarkedInsteadGoesWithAScroll() async throws {
+        let app = try await away()
+        (StubAPI.answer, StubAPI.pace) = (["@point 800 450 \"Save\"\nHere. "] + Array(repeating: "And so on. ", count: 8) + ["@point 200 300 \"Later\"\nAnd there."], 0.2)
+        app.ask("Where is it?")
+        try await eventually("it marks") { self.marks(app) == ["Save"] }
+        app.ask("Scroll down")
+        try await eventually("it scrolled") { self.hands.performed.count == 1 }
+        XCTAssertEqual(marks(app), [])
+        try await finish(app)
+        XCTAssertEqual(heard.all.last, "And there.")
+        XCTAssertEqual(marks(app), [], "Nor is anything of the rest marked, because it is measured in the old picture")
+        await app.shutdown()
+    }
+
     func testThatThingsHaveMovedIsSaid() async throws {
         let app = try await away(hearing: "Scroll down")
         (StubAPI.answer, StubAPI.pace) = (["Sure, ", "I will ", "send it ", "now, ", "one ", "moment.\n", "\(StepMark.ofThisLaunch.text) click e1\n"], 0.4)
