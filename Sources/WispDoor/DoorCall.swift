@@ -32,6 +32,12 @@ public struct DoorSender: Codable, Equatable, Sendable {
         self.name = short.isEmpty ? "Another program" : short
         self.host = host
     }
+
+    /// The same on this side: whoever speaks to the file without this code can have written anything.
+    public init(from decoder: any Decoder) throws {
+        let all = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(name: try all.decode(String.self, forKey: .name), host: try all.decodeIfPresent(String.self, forKey: .host))
+    }
 }
 
 public struct DoorCall: Codable, Equatable, Sendable {
