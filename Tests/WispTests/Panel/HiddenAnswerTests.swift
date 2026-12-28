@@ -54,7 +54,9 @@ final class HiddenAnswerTests: HandsTestCase {
         try await ask(app, Self.export)
         let slip = try XCTUnwrap(app.drawings.handover.slip), mark = try XCTUnwrap(marks(app).first).place
         XCTAssertFalse(slip.intersects(CGRect(center: mark, size: CGSize(width: 90, height: 30))), "It covers what it is about")
-        XCTAssertTrue(slip.insetBy(dx: -80, dy: -80).intersects(mark), "\(slip) is far from \(mark)")
+        let way = CGSize(width: abs(slip.midX - mark.midX), height: abs(slip.midY - mark.midY))
+        XCTAssertLessThan(min(way.width, way.height), 1, "\(slip) is askew to \(mark), as under the label of the companion")
+        XCTAssertLessThan(max(way.width, way.height), 150)
         await app.shutdown()
     }
 
