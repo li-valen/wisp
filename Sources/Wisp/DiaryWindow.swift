@@ -8,12 +8,14 @@ final class DiaryWindow {
     private static let screenMargin: CGFloat = 24
 
     private let willShow: () -> Void
+    private let place: WindowPlace
     private var door: DiaryDoor?
     private var panel: DiaryPanel?
     private var outsideClicks: Any?
 
     init(state: AppState, willShow: @escaping () -> Void, onAsk: @escaping () -> Void) {
         self.willShow = willShow
+        place = WindowPlace(.questions, in: state.drawings)
         door = DiaryDoor(state: state, onOpen: { [weak self] in self?.show($0) }, onClose: { [weak self] in self?.remove() }, onAsk: onAsk)
     }
 
@@ -24,6 +26,7 @@ final class DiaryWindow {
         let panel = DiaryPanel(model)
         self.panel = panel
         panel.setFrame(Self.frame(), display: true)
+        place.opened(panel)
         panel.makeKeyAndOrderFront(nil)
         panel.startSearching()
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
@@ -34,6 +37,7 @@ final class DiaryWindow {
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         (self.panel, outsideClicks) = (nil, nil)
         panel.orderOut(nil)
+        place.closed()
         // One of its own buttons may be what closes it, so it stays alive until that click is over.
         DispatchQueue.main.async { panel.close() }
     }

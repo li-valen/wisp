@@ -44,6 +44,8 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
     @Published var isActing = false
+    /// Where the other windows of Wisp's are, see Drawings+Windows.swift.
+    @Published var ownWindows: [OwnWindow: CGRect] = [:]
     /// Whether Wisp talks, or writes because nobody can hear it. Escape then silences it.
     @Published var isTalking = false
     /// Silences it, and returns false if there was nothing more to silence.
@@ -72,9 +74,8 @@ final class Drawings: ObservableObject {
     /// The board that this answer started last, unless the user closed it. One with the title of an open board has its id.
     var newBoard: OpenBoard? { answer.newBoards > 0 || !(answer.before ?? []).contains { $0.id == answer.boardID } ? openBoard : nil }
     var hasSeveralNewBoards: Bool { answer.newBoards > 1 }
-    var boardAtPointer: OpenBoard? { boards.last { $0.frame.contains(pointer()) } }
     /// The board that the last answer drew is not open any more.
-    var hasLostBoard: Bool { (earlier ?? answer).drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
+    var hasLostBoard: Bool { lastAnswer.drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 
     /// What was shown can be handed over. Its slip comes and goes with the marks.
     let handover = Handover()
@@ -82,7 +83,9 @@ final class Drawings: ObservableObject {
     let pointer: () -> CGPoint
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
-    private var earlier: Answer?
+    private(set) var earlier: Answer?
+    /// See Drawings+That.swift.
+    var that = WhatIsMeant()
     /// Removes the marks after a while.
     var hiding: Task<Void, Never>?
 
@@ -136,7 +139,7 @@ final class Drawings: ObservableObject {
     /// Something of the new answer is here, so the one before is over. With drawing off, boards that it is not about go now. A question
     /// that comes to nothing closes no board.
     func arrive() {
-        earlier = nil
+        (earlier, that) = (nil, that.afterNextAnswer)
         guard !answer.unrelated.isEmpty else { return }
         boards = boards.filter { $0.isPinned || !answer.unrelated.contains($0.id) }
         answer.unrelated = []
@@ -147,6 +150,7 @@ final class Drawings: ObservableObject {
         let rest = spoken(answer.splitter.lastLines())
         endStage()
         settleBoard()
+        noteEnd(isWhole: true)
         keepWords()
         motion.answerEnded()
         answer.pictures = []
@@ -163,6 +167,7 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         motion.quiet()
         settleBoard()
+        noteEnd(isWhole: false)
         answer.isRunning = false
         let staying = keepsLastingMarks && hasLastingMarks ? answer : nil
         if staying == nil { removeMarks() }
@@ -202,8 +207,9 @@ final class Drawings: ObservableObject {
         if let before = answer.before { boards = before }
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
-        (answer.hasUnsettledBoard, answer.changed) = (false, restored)
+        (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
         stop()
+        that.rewritten = nil
         if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
@@ -213,13 +219,16 @@ final class Drawings: ObservableObject {
         stop()
         lookAway()
         handover.forget()
-        (screens, boards, answer) = ([], boards.filter(\.isPinned).map { $0.saying("") }, Answer())
+        // A text is one thing, whichever of its sheets was pinned.
+        let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
+        (screens, boards, answer, that) = ([], pinned.map { $0.saying("") }, Answer(), WhatIsMeant())
     }
 
     func spoken(_ lines: [AnswerLine]) -> String {
         var words = ""
         for line in lines {
             for piece in line.pieces {
+                answer.hasGoneOn = piece.isWords ?? answer.hasGoneOn
                 switch piece {
                 case let .speech(text):
                     words += text
@@ -344,48 +353,15 @@ extension Drawings {
     }
 
     /// Tells the shelf about boards that changed. What an answer draws waits for its end, because a refused one takes it back.
-    private func keep(_ board: OpenBoard? = nil) {
+    func keep(_ board: OpenBoard? = nil) {
         if let board { answer.changed = answer.changed.filter { $0.id != board.id } + [board] }
         guard !answer.isRunning, !answer.changed.isEmpty else { return }
+        noteRewritten()
         onKeep?(answer.changed)
         answer.changed = []
     }
 
     func replace(_ board: OpenBoard) {
         boards = boards.map { $0.id == board.id ? board : $0 }
-    }
-
-    // MARK: What the user does with them
-
-    func move(_ id: OpenBoard.ID, to origin: CGPoint) {
-        guard let height = boards.first(where: { $0.id == id })?.frame.height else { return }
-        change(id) { board in
-            // Its top left corner is where the user put it, whichever size it has.
-            let corner = CGPoint(x: origin.x, y: origin.y + (height - board.frame.height))
-            return board.at(CGRect(origin: corner, size: board.frame.size), byHand: true)
-        }
-    }
-
-    func togglePin(_ id: OpenBoard.ID) {
-        guard let board = boards.first(where: { $0.id == id }) else { return }
-        let pinned = board.pinned(!board.isPinned)
-        change(id) { $0.pinned(pinned.isPinned) }
-        if answer.changed.contains(where: { $0.id == id }) { keep(pinned) } else { onKeep?([pinned]) }
-    }
-
-    func close(_ id: OpenBoard.ID) {
-        if id == answer.boardID {
-            answer.closed = id == answer.drawnID ? .own : .subject
-            if answer.closed == .own { (answer.closedID, answer.lostLines) = (id, lostLines) } else { answer.board = LiveVisual() }
-            (answer.boardID, answer.hasUnsettledBoard) = (nil, false)
-        }
-        boards = boards.filter { $0.id != id }
-        answer.before = answer.before?.filter { $0.id != id }
-    }
-
-    /// What the user does to a board also holds for the board that comes back when the answer is taken back.
-    private func change(_ id: OpenBoard.ID, _ change: (OpenBoard) -> OpenBoard) {
-        boards = boards.map { $0.id == id ? change($0) : $0 }
-        answer.before = answer.before?.map { $0.id == id ? change($0) : $0 }
     }
 }

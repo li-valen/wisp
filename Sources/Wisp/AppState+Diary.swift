@@ -16,6 +16,7 @@ extension AppState {
         (lastQuestion, lastReply, hasMemory) = (talk.last?.user ?? "", talk.last?.assistant ?? "", true)
         hands.log.recall(book.note?.text)
         shelf.recall(book.boards, after: talk.count)
+        recallBoards(of: book.talk)
         return true
     }
 

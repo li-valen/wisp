@@ -8,6 +8,9 @@ final class TaskLog {
     /// What the person was asked last.
     private(set) var lastQuestion: RiskQuestion?
 
+    /// The step that began last, and the window that it was for.
+    private(set) var lastStep: (command: HandCommand, app: WispHandsCore.FrontApp?)?
+
     /// What went out with the last question, until that was answered.
     private var told: String?
 
@@ -16,14 +19,16 @@ final class TaskLog {
 
     /// A question goes to Claude. What came before is told with it. If nothing comes of that, as when they say it again at once, the next
     /// question tells it again.
-    func begin() { (told, trace) = (note, TaskTrace()) }
+    func begin() { (told, trace, lastStep) = (note, TaskTrace(), nil) }
     /// From before Wisp was started again.
     func recall(_ note: String?) { told = note }
-    func forget() { (told, trace) = (nil, TaskTrace()) }
+    func forget() { (told, trace, lastStep) = (nil, TaskTrace(), nil) }
 
     func note(_ news: HandsNews) {
         switch news {
-        case let .began(command, aim): trace = trace.beginning(command, at: aim)
+        case let .began(command, aim):
+            trace = trace.beginning(command, at: aim)
+            lastStep = (command, aim.context.app)
         case let .ended(hasWorked): trace = trace.ending(hasWorked: hasWorked)
         case .postponed: trace = trace.postponing()
         }

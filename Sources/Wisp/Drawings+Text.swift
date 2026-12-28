@@ -17,6 +17,7 @@ extension Drawings {
     }
 
     func draw(_ command: MathCommand) {
+        openClosedText(for: command)
         guard case let .text(lines, number) = command, answer.isDrawing, answer.closed != .subject, findPlace(for: .math(command)) else {
             return drawOnBoard(.math(command))
         }

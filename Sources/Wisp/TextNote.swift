@@ -1,4 +1,5 @@
 import WispCanvas
+import WispVisuals
 
 /// What a question brings along while a text is open. It goes to Claude as one text, however many sheets it is on.
 enum TextNote {
@@ -9,6 +10,8 @@ enum TextNote {
     private static let shortest = 800
     private static let linesOfBeginning = 2, longestLine = 160
 
+    static func isShort(_ text: LiveVisual) -> Bool { (text.page?.lines ?? []).reduce(0) { $0 + $1.content.text.utf8.count } <= shortest }
+
     /// - Parameters:
     ///   - staying: All boards that are open, this one included.
     ///   - isAbout: Whether anything says that the question is about this one.
@@ -17,7 +20,7 @@ enum TextNote {
         let sheets = ContinuedText.sheets(of: board, among: staying)
         let others = staying.filter { other in !sheets.contains { $0.id == other.id } && !isLaterSheet(other, among: staying) }.map(\.board.title)
         let whole = ContinuedText.whole(sheets)
-        guard !isAbout, let page = whole.page, page.lines.reduce(0, { $0 + $1.content.text.utf8.count }) > shortest else {
+        guard !isAbout, let page = whole.page, !isShort(whole) else {
             return BoardText.note(for: whole, besides: others, leftAt: step)
         }
         let beginning = whole.writing(TextPage(lines: Array(page.lines.prefix(linesOfBeginning))))

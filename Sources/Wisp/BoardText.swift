@@ -11,18 +11,21 @@ enum BoardText {
     /// Only goes along with a text, which has no names for its lines but their numbers.
     static let changingText = "A line sent again with its number is replaced, and removed if it is \"\"."
 
+    static let open = "The board that is open now, as draw lines:"
+    /// For a text from before Wisp was started again.
+    static let closed = "The board of your last answer, as draw lines. It is closed, and opens again when you change it:"
+
     /// What goes in front of a question while a board is open. `others` are the titles of the boards beside it.
     /// - Parameter step: Where the person left the movement on a stage.
-    static func note(for board: LiveVisual, besides others: [String] = [], leftAt step: Int? = nil) -> String {
+    static func note(for board: LiveVisual, besides others: [String] = [], opening: String = open, leftAt step: Int? = nil) -> String {
         if let stage = board.stage {
             return StageText.note(for: stage, unread: board.unread, problems: board.problems, stoppedAt: step) + "\n" + buttons + besides(others)
         }
-        return note(as: lines(of: board), ways: board.page == nil ? buttons : changingText + " " + buttons, besides: others)
+        return note(as: lines(of: board), ways: board.page == nil ? buttons : changingText + " " + buttons, besides: others, opening: opening)
     }
 
-    static func note(as lines: [String], ways: String, besides others: [String]) -> String {
-        let note = "The board that is open now, as draw lines:\n" + lines.joined(separator: "\n") + "\n" + ways
-        return note + besides(others)
+    static func note(as lines: [String], ways: String, besides others: [String], opening: String = open) -> String {
+        opening + "\n" + lines.joined(separator: "\n") + "\n" + ways + besides(others)
     }
 
     private static func besides(_ others: [String]) -> String {

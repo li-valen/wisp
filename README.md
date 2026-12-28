@@ -135,6 +135,8 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   not asked, so nothing is sent and it costs nothing. In a browser that goes for "back", "go forward", "reload", "new tab" and "find" as well, and for "forward" alone right after "back".
   "Click", "double click" and "right click" are for what the pointer is on, and so is scrolling. For a few seconds "again" does the same once more, "a little more" half of it, and "scroll back
   up" goes as far up as it went down. "Stop", "never mind", "stop talking" and "that's enough" end whatever Wisp is doing.
+  You can scroll, zoom, go to another tab or press a key like that while Wisp explains or writes something: the answer waits as long as you hold the keys, and then goes on. A task ends as soon as you hold them, and Wisp shows that.
+  "Undo that" presses Command+Z only if the last thing was done in the app in front. If Wisp has just changed a board, that is put back as it was.
   It has to be all you say: "scroll to the comments" is for Claude. A click on something like Send still asks, and typed commands go to the window in front.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
@@ -153,7 +155,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   asking. You hear a short sound, and the question comes up on the screen where it happens. Before something is sent it names the window, which mostly says to whom. Click Go ahead or No. The question never takes your keyboard, so a Return that you type cannot
   answer it. It never comes up under the pointer, and for the first second a click is no yes, because it may have been meant for something else. Drag it aside if it is in the way. A no ends the whole task, and so does no answer within
   two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
-- **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
+- **Interrupt:** hold the shortcut again. Wisp stops talking and listens. Only after a short command such as "scroll down" the answer goes on.
 - **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
@@ -175,9 +177,9 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 - **In writing:** ask for steps, a list, a reply, a translation or a command, for example "write me a reply to this", and it stands on a sheet
   of paper while Wisp says one sentence. Say "make it shorter" or "change Friday to Monday" to change it. "Copy that" puts the text on your
   clipboard, and so does the copy button above it. "Copy the command" leaves out the words around it, and takes the last
-  one if there are several. "Type it here" lets Wisp write it where your cursor is. A long text goes on on a second sheet to the right, and "copy that"
+  one if there are several. Go around some lines while you say "copy this", and you get only those. If the text is still being written, it is copied once all of it is there. "Type it here" lets Wisp write it where your cursor is. A long text goes on on a second sheet to the right, and "copy that"
   and the button take both. If you asked something else since, point at the sheet or say "copy that board". "Bring back the reply" opens the
-  last text that you closed.
+  last text that you closed, and "copy that" then means that one.
 - **Boards in your notes:** say "copy that board", or use the buttons above it, which copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
   Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
 - **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all
@@ -196,7 +198,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
   to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
-  panel, and "talk to me again" turns the voice back on. With the voice on, nothing is written beside the ember but your own question.
+  panel, and "talk to me again" turns the voice back on. With the voice on, answers are not written beside the ember, only your own question and short notes such as "Copied."
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
@@ -208,7 +210,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   the answers, what it did and how it ended. Click Questions there to see and search them. Click one, and it stands in the question field again, so that you can
   change it before you ask. If you were writing something there, it is put aside: Undo brings it back at once, and otherwise it is there again when you have asked. The arrow shows all of
   the answer and each step, and the buttons beside it copy or delete one. Wisp also still knows the conversation after you quit and open it again, if your last question is less than a day
-  old. Forget conversation deletes its questions, says so beforehand and has an Undo. Turning the switch off deletes all of them, after asking.
+  old. The text that it wrote last is closed then, and "make it shorter" or "copy that" opens it again. Forget conversation deletes its questions, says so beforehand and has an Undo. Turning the switch off deletes all of them, after asking.
 
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.

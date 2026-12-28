@@ -110,7 +110,7 @@ class ShelfTestCase: PlanTestCase {
     var boardsFolder: URL { folder.appending(path: "boards", directoryHint: .isDirectory) }
     var picturesFolder: URL { folder.appending(path: "pictures", directoryHint: .isDirectory) }
     /// Made when it is needed: there is an instance for every test in every process, and macOS drops pasteboards when there are too many.
-    private(set) lazy var clipboard = NSPasteboard.withUniqueName()
+    private(set) lazy var clipboard = NSPasteboard.ofItsOwn()
 
     override func setUp() async throws { StubAPI.reset() }
 

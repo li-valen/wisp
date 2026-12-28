@@ -77,7 +77,10 @@ extension AppState {
     func reopen(_ entry: ShelfEntry) -> Bool {
         let board = entry.board
         guard board.hasContent else { return false }
-        defer { drawings.look(at: entry.id) }
+        defer {
+            drawings.look(at: entry.id)
+            drawings.that.broughtBack = entry.id
+        }
         if drawings.open(board, id: entry.id, isPinned: entry.isPinned, lostLines: entry.lostLines, continues: entry.continues) {
             openRest(of: entry)
             Announcer.announce("Opened the board \(entry.title)")
@@ -142,7 +145,9 @@ extension AppState {
             } else {
                 try await Task.detached(priority: .userInitiated) { _ = try BoardExport.save(sheet, as: way, in: folder) }.value
             }
-            shelf.hold(open.id)
+            // All of a text stays, also when only one of its sheets was saved.
+            let sheets = ContinuedText.sheets(of: entry, among: shelf.entries).map(\.id)
+            Set(sheets + [open.id]).forEach(shelf.hold)
             return nil
         } catch {
             return error.localizedDescription

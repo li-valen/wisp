@@ -47,18 +47,11 @@ final class OwnerRulesTests: XCTestCase {
 
     // MARK: Light only
 
-    private func pixels(_ view: some View, _ scheme: ColorScheme) throws -> Data {
-        let image = try XCTUnwrap(ImageRenderer(content: view.environment(\.colorScheme, scheme)).cgImage)
-        return try XCTUnwrap(image.dataProvider?.data as Data?)
-    }
-
-    /// On a busy Mac the renderer rounds a color up one time and down the next.
-    private static let rounding = 1
-
     /// How far the two looks are apart where they differ most, of 255.
     private func darkModeGap(_ view: some View) throws -> Int {
-        let (light, dark) = try (pixels(view, .light), pixels(view, .dark))
+        let (light, dark) = try (view.pixels(in: .light), view.pixels(in: .dark))
         XCTAssertEqual(light.count, dark.count)
+        XCTAssertTrue(light.contains { $0 > 0 }, "nothing was drawn")
         return zip(light, dark).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
     }
 
@@ -66,15 +59,15 @@ final class OwnerRulesTests: XCTestCase {
         for (stream, sheet) in Self.boards.map({ ($0, LaidOutVisual.sheet(layout($0).finished())) }) + Self.stages.map({ ($0, stage($0)) }) {
             XCTAssertNotEqual(sheet.size, .zero)
             let card = BoardCard(laidOut: sheet, paper: sheet.size, isPinned: true, progress: 1)
-            XCTAssertLessThanOrEqual(try darkModeGap(card), Self.rounding, stream)
+            XCTAssertEqual(try darkModeGap(card), 0, stream)
         }
         let marks = MarksView(marks: Self.marks, size: CGSize(width: 800, height: 500), progress: 1)
-        XCTAssertLessThanOrEqual(try darkModeGap(marks), Self.rounding)
+        XCTAssertEqual(try darkModeGap(marks), 0)
         for phase in [AppState.Phase.idle, .listening, .failed("No")] {
             let model = CompanionModel()
             (model.phase, model.isMicrophoneReady, model.level) = (phase, true, 0.5)
             model.bubble = .init(text: "Save", placement: BubblePlacement(beside: .zero, in: CGRect(x: -900, y: -900, width: 1800, height: 1800)))
-            XCTAssertLessThanOrEqual(try darkModeGap(CompanionView(model: model)), Self.rounding)
+            XCTAssertEqual(try darkModeGap(CompanionView(model: model)), 0)
         }
         XCTAssertGreaterThan(try darkModeGap(Rectangle().fill(.background).frame(width: 20, height: 20)), 100, "a color that follows the Mac is noticed")
     }

@@ -50,8 +50,8 @@ enum InstantLists {
     // MARK: - Keys
 
     static let tabs = Phrases<KeyChord>([
-        ("go|switch? to? the? next tab", KeyChord(.named(.tab), .control)),
-        ("go|switch? to? the? previous|prev tab", KeyChord(.named(.tab), [.control, .shift])),
+        ("go|switch? to? the? next tab", InstantWish.nextTab),
+        ("go|switch? to? the? previous|prev tab", InstantWish.previousTab),
     ])
     static let zooms = Phrases<KeyChord>([("zoom in", InstantWish.zoomIn), ("zoom out", InstantWish.zoomOut)])
     static let zoomAmounts = Phrases<Int>([
@@ -68,7 +68,7 @@ enum InstantLists {
             + browser("]", ["go forward again?", "go forward a|one page", "ir? adelante", "avanzar"])
             + browser("r", ["reload|refresh again?", "reload|refresh the|this page", "recarga|recargar|actualiza|actualizar", "recarga|recargar|actualiza|actualizar la|esta pagina"])
             + browser("t", ["open? a? new tab", "abre|abra? una? nueva pestana"])
-            + ["undo that|it|this? again?", "deshacer|deshace eso?"].map { ($0, .key(KeyChord(.character("z"), .command))) }
+            + ["undo that|it|this? again?", "deshacer|deshace eso?"].map { ($0, .key(InstantWish.undo)) }
             + [("forward again?", .again(.forward))]
     )
 
@@ -103,7 +103,7 @@ enum InstantLists {
     static let stop = Phrases((english + french + others).map { ($0, true) })
 
     private static let english = [
-        "stop it|now|that?", "stop talking|speaking|reading|scrolling", "be? quiet", "shut up", "enough", "thats enough", "cancel that|it|this?", "abort",
+        "stop it|now|that?", "stop talking|speaking|reading|scrolling|writing|typing", "be? quiet", "shut up", "enough", "thats enough", "cancel that|it|this?", "abort",
         "halt", "never mind", "nevermind", "freeze",
     ]
     private static let french = ["arrete toi|ca?", "arretez", "stoppe", "annule", "annuler"]

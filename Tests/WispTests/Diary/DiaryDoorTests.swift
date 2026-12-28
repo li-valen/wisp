@@ -65,6 +65,33 @@ final class DiaryDoorTests: DiaryTestCase {
         await app.shutdown()
     }
 
+    /// It has the keyboard, so a short command would type into its search field. Two taps of the keys open the panel while Wisp talks, and leave it open.
+    func testItIsGoneBeforeAShortCommandPressesKeys() async throws {
+        let hands = NotedHands()
+        let app = try await appWithQuestions(hands)
+        let door = door(app)
+        answerSlowly()
+        app.ask("How does it work?")
+        try await eventually("it talks") { self.heard.all.contains("First this.") }
+        door.open()
+        for _ in 0 ..< 2 {
+            app.beginListening()
+            try await Task.sleep(for: .milliseconds(60))
+            app.finishListening()
+            try await Task.sleep(for: .milliseconds(60))
+        }
+        XCTAssertNotNil(door.model)
+        var isOpen: [Bool] = []
+        let watch = app.drawings.$isActing.sink { _ in DispatchQueue.main.async { MainActor.assumeIsolated { isOpen += [door.model != nil] } } }
+        app.ask("press command A")
+        try await eventually("it was pressed") { hands.performed.count == 1 }
+        XCTAssertNil(door.model)
+        XCTAssertEqual(isOpen.last, false)
+        watch.cancel()
+        app.cancel()
+        await app.shutdown()
+    }
+
     func testItStaysClosedDuringATask() async throws {
         let app = try await appWithQuestions()
         let door = door(app)

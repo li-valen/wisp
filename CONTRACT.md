@@ -38,9 +38,13 @@ A feature brings files of its own and joins at these places. Later ones go into 
   `HalfSentenceTests` gets the new sentences. `answer` is
   asked for typed and spoken questions alike, after everything else was stopped and before Claude, in the order of that list. Whole
   sentences only, at once, and nil for everything else: the time from letting go of the keys to the first spoken word must not grow.
-  `Sentence` also has the board that was circled or is under the pointer, whether something on a screen was circled instead, where the pointer was, and
-  whether holding the keys has stopped a task. Every
+  `Sentence` also has the board that was circled or is under the pointer, what was circled on it, whether something on a screen was circled instead, where the pointer was, and
+  whether holding the keys or Return has stopped a task or an answer. That a task is over is shown in front of whatever the feature shows (`AppState.show`). Every
   feature that knows "this", "that" or "again" looks at both: the board that is pointed at comes before the newest, and none is swapped for another.
+  A feature that does something in the app in front says so with `isInFront`. After all others "undo that" is not Command+Z any more (`ownDeed`).
+- **What "that" is.** `Drawings.that` knows what was brought back since the last answer, what the last answer changed, and which text was cut off. "Copy that" goes by `shownText`: what was brought back last comes before what was written last.
+- **An answer waits.** Holding the keys pauses an answer (`paused`, AppState+Paused.swift) until its words are clearly no scroll, zoom, tab, key or copy of what is being written. Only then it is over, and before anything goes out early.
+  A new step of an answer that can be seen or heard calls `waitWhilePaused()` first. What is done beside it must not touch `replyTask`, and never speaks.
 - **Who wins when two could take a sentence.** The features in `knownSentences` come first, in the order of that list. "Show me", "the rest", "another
   hint" and "I'm stuck" belong to the tutor while a hint waits, and otherwise to Claude. LaTeX comes before copying, because it has more words, and the voice before short commands: "stop speaking your answers" is a switch,
   "stop speaking" only stops. Short commands (`instantAnswer`) come last: "again" belongs to a plane if that was shown last. What they turn down goes to Claude. `WhoseSentenceTests` has "copy that", "again", "stop",
@@ -53,7 +57,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - What Wisp says by itself goes through `AppState.note` or `tell`, which also show it (`notice`), because the sound may be off.
 - Everything that is said goes through `Speaker`, which writes it when nobody could hear it. Nobody else asks whether the sound is on. What waits for the voice (`isSpeaking`, `waitForSpeechToEnd`) then
   waits for the reading, so marks count from the last sentence that was read. With the voice on there is no second text on the screen: it would lie over what is being shown.
-- What Wisp newly puts on a screen, and a written slip should not cover, goes into `Drawings.ground(under:)`.
+- What Wisp newly puts on a screen, and a written slip should not cover, goes into `Drawings.ground(under:)`. A window tells `WindowPlace` when it opens and closes, and then no board is put there either.
 - A new way for an answer to begin without a word calls `speaker.answerBegins()`, or the person's own words stay beside the ember.
 - Something Claude has to know about a question: a line in the list of `AppState.prompt(for:board:marked:check:on:)`, in the same file.
   Text that comes from the screen, a field or a file goes through `ForeignText.wrapped`, which names it as material: it is never an
@@ -107,7 +111,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - No prompt but `HandsPrompt` may name `@do`, and no new draw command may be "do" with something after it.
 - A new way to end an answer for good calls `tutor.begin`, `tutor.cut` or `tutor.close`: stopping the voice does not stop the hints that
   still arrive.
-- When the keys go down nothing is taken away yet, neither a message nor marks: that is `takeOver()`, once the hold is long enough for a question.
+- When the keys go down nothing is taken away yet, neither a message nor marks: that is `takeOver()`, once the hold is long enough for a question. An answer only waits then, see above.
 - Nothing that outlives an answer may hold its pictures. `CapturedScreen.withoutPicture` is enough to find a place.
 - Every picture that Claude gets of a whole screen has to pass `LiveParts.brain`, which it does if it is in the look of a turn. A place that Claude
   names is looked up in the picture that Claude has, whoever took it.
@@ -519,7 +523,9 @@ AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { la
   // "Copy that as LaTeX" copies a board without Claude: the one under the pointer for "this" and "that", or else the newest of the
   // kind that was named. "This" on a board without math copies nothing, and never the board beside it. A circled board counts like one under the pointer, and with a circle on a screen "this" is a question. "The LaTeX for this" sends a note along, and copies the board that the answer started once it is complete.
   // Drawings.newMath tells which that is. An answer that lost a line is not copied. Wisp never reads the clipboard.
-AppState+BoardCopy.swift, AppState+ClosedText.swift   extension AppState { boardCopyAnswer(to:), copyText(of: [TextSheet]) -> String?, closedText(called:), openRest(of:) }; extension Drawings { newText }
+AppState+BoardCopy.swift, AppState+ClosedText.swift   extension AppState { boardCopyAnswer(to:), copyText(of: [TextSheet]) -> String?, closedText(called:), openRest(of:) }
+Drawings+That.swift, Drawings+Undo.swift, AppState+Undo.swift, AppState+Recalled.swift   struct WhatIsMeant { broughtBack, rewritten, cutOff, closed }; extension Drawings { shownText, newText, boardAtPointer, isWritingText, noteEnd(isWhole:), noteRewritten(), putBack() -> [OpenBoard.ID]? }; extension AppState { undoAnswer(to:), isUndoElsewhere(_:), recalledText, recalledNote(for:), expectChange(isTold:) }
+  // After a restart the last text is closed. Claude gets it with the first question all the same, and it opens with the first line that changes it, or for "copy that".
   // "Copy that board" does what the copy button does: the text of a board of text, all of it when it is on several, and a picture of any other. "Copy that", "copy the reply" and "copy my email" can be on the
   // screen as well, so they need a text that the last answer wrote, or the pointer on a board, and then only that one counts. "Copy the command" takes only the code, the last one if there are several, and says so. LaTeX is asked first.
   // "Bring back the reply" looks for the word first and then takes the last text that was closed since Wisp started. A text comes back with all its sheets.
@@ -564,7 +570,7 @@ DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final
   // while Wisp acts. Boards let clicks through then.
 TaskLog.swift   final class TaskLog { trace: TaskTrace, note, lastQuestion; begin(), note(_: HandsNews), asked(_:), answered(_:isYes:), failed(_:), end(_:), forget(); recall(_:) (what was still to be told before a restart), words(forStopBy:), words(forNoAnswerTo:), words(forGivingUp:) }  // Hands.log: what was done for the last answer. Never what was typed
 Switch.swift, SoundCues.swift   enum Cue { listen, heard, ask }, made by scripts/make-sounds.py; enum Switch: String { case sounds, speakAnswers, drawings, boards, hintsFirst, askBeforeRisky, watchTasks, headStart; var isOnAtFirst; func isOn(in:) }  // UserDefaults keys, in the order of the panel. hintsFirst is off by default. askBeforeRisky covers four things: sending, paying, deleting for good, handing in personal details. Everything else is done without asking. watchTasks is the live view during a task, and counts at once, also in the middle of one. headStart counts from the next hold on, and the line shows how often early questions were right when the pointer rests on it
-AppState+Question.swift   struct Sentence { text, board, isAboutScreen, pointer, hasStoppedTask }; enum OwnAnswer { done, says(String) }; struct KnownSentences { answer, mayTake }; extension AppState { ownAnswer(to: Sentence) -> OwnAnswer?, mayAnswerItself(_ soFar:) -> Bool, prompt(for:board:marked:check:on:) -> String, tell(_:answering:) }  // what happens to every question before Claude gets it
+AppState+Question.swift   struct Sentence { text, board, parts, isAboutScreen, pointer, hasStoppedTask, hasStoppedAnswer }; enum OwnAnswer { done, says(String) }; struct KnownSentences { answer, mayTake, isInFront }; extension AppState { ownAnswer(to: Sentence) -> OwnAnswer?, mayAnswerItself(_ soFar:) -> Bool, prompt(for:board:marked:check:on:) -> String, tell(_:answering:), show(_:) }  // what happens to every question before Claude gets it
 AppState+HeadStart.swift   extension AppState { isHeadStartOn, beginHeadStart(found:), readyHeadStart(), dropHeadStart(), earlyLeave(for:), wouldAsk(_:on:asOf:) -> ScreenQuestion, lookAtRelease(marked:pointingAt:found:), opening(for:about:) -> Opening, respond(to: Opening), arrivingReply(to:early:) }
   // `wouldAsk` is the question that `respond` would ask, to the last word, without any effect. An early answer is compared twice: when the words are
   // there, against the look of the release, and once more by `EarlyReply.take(for:)` against the question that is about to go out.
@@ -590,7 +596,9 @@ TaskWatch.swift, PartMarks.swift   final class TaskWatch { init(feed:, tools:, c
   // The live view, only while a task is carried out: WATCH.md. It begins with the first step and never holds one up. The switch is asked again whenever a
   // setting changes. If the person ends the recording in the menu bar, the task stops. Any other trouble is logged, and TaskCamera goes on.
   // PartMarks is without effect as long as TaskWatch.sendsParts is false: Claude gets whole screens.
-RiskPanel.swift       final class RiskPanel { ask(_: RiskQuestion) async -> Bool }  // only in Senses.live. It never has the keyboard: yes and no are clicks, and a yes counts after one second. Escape twice stops the task. It opens on the screen of the step (RiskQuestion.place), beside the pointer and never under it, and can be dragged aside
+Drawings+Windows.swift   enum OwnWindow { question, shelf, questions }; final class WindowPlace { opened(_: NSWindow), closed() }; extension Drawings { windowFrames }  // where the other windows are, also after they were dragged
+RiskPanel.swift       final class RiskPanel { init(over: Drawings), ask(_: RiskQuestion) async -> Bool }  // only in Senses.live. It never has the keyboard: yes and no are clicks, and a yes counts after one second. Escape twice stops the task. It opens on the screen of the step (RiskQuestion.place), beside the pointer and never under it, and can be dragged aside
+AppState+Paused.swift   struct PausedAnswer; extension AppState { isAnswering, takeOver(), abandonListening(), waitWhilePaused(), goOn(), dropPaused(), heardWhilePaused(_:), doBesideAnswer(_:) async throws -> Bool, copyAsPromised() }  // an answer that waits while something is said in the middle of it
 AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published var phase, lastReply, hasMemory, notice (set only by AppState and its extensions); isShowingMore; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; let permissions, dictation, speaker, connector, drawings, proofs, tutor, shelf, diary, clipboard, shortcuts, headStart, early; trail; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
   // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut, onHold once
   // the keys were down for long enough to be a question, onAct before the first step of an answer and after a yes to a risky one. drawings is

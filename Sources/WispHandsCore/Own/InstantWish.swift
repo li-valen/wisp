@@ -80,6 +80,18 @@ extension InstantWish {
         }
     }
 
+    static let undo = KeyChord(.character("z"), .command)
+    static let nextTab = KeyChord(.named(.tab), .control), previousTab = KeyChord(.named(.tab), [.control, .shift])
+
+    /// Whether it may have changed something that Command+Z takes back. Scrolling, going to another tab and zooming do not.
+    public var isUndoneByKey: Bool {
+        switch self {
+        case let .key(chord, _): !Self.zooms.contains(chord) && ![Self.nextTab, Self.previousTab].contains(chord)
+        case .click: true
+        case .scroll, .browserKey, .again, .stop: false
+        }
+    }
+
     static let goBack = KeyChord(.character("["), .command), goForward = KeyChord(.character("]"), .command)
     static let zoomIn = KeyChord(.character("="), .command), zoomOut = KeyChord(.character("-"), .command)
     private static let zooms = [zoomIn, zoomOut]

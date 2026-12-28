@@ -46,7 +46,7 @@ extension AppState {
 
     /// Forgets every question and answer. An answer that is still coming was built on them, so it is stopped too.
     func clearHistory() {
-        if phase == .thinking || phase == .speaking { cancel() }
+        if isAnswering || paused != nil { cancel() }
         conversation = Conversation()
         (lastQuestion, lastReply) = ("", "")
         hasMemory = false
@@ -55,6 +55,7 @@ extension AppState {
         diary.forgetConversation()
         forgetBoards()
         hands.log.forget()
+        (ownDeed, recalled) = (nil, nil)
         connector.resetConversation()
     }
 

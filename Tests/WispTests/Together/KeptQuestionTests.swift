@@ -111,6 +111,33 @@ final class KeptQuestionTests: DiaryTestCase {
         await app.shutdown()
     }
 
+    /// A text is one thing, whichever of its sheets was pinned. Both also stay open.
+    func testAPinnedSheetKeepsAllOfItsText() async throws {
+        let app = try await app(keeps: true)
+        script(Self.trip)
+        try await ask(app, "Write me a packing list")
+        let sheets = app.drawings.boards.map(\.id)
+        app.drawings.togglePin(sheets[0])
+        app.clearHistory()
+        XCTAssertEqual(Set(app.shelf.entries.map(\.id)), Set(sheets))
+        XCTAssertEqual(app.drawings.boards.map(\.id), sheets)
+        await app.shutdown()
+    }
+
+    func testASavedSheetKeepsAllOfItsText() async throws {
+        let first = try await app(keeps: true)
+        first.boardFolder = folder.appending(path: "pictures")
+        script(Self.trip)
+        try await ask(first, "Write me a packing list")
+        let problem = await first.export(first.drawings.boards[1], .png)
+        XCTAssertNil(problem)
+        XCTAssertEqual(first.diary.book.entries.last?.boards, [], "neither belongs to the question any more")
+        let app = try await restart(first)
+        app.clearHistory()
+        XCTAssertEqual(app.shelf.entries.count, 2)
+        await app.shutdown()
+    }
+
     // MARK: - Web pages
 
     func testThePageItselfIsNotKept() async throws {

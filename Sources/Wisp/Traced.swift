@@ -27,6 +27,14 @@ struct Traced: Sendable {
         items.flatMap(\.boards).reduce([]) { earlier, board in earlier.filter { $0.id != board.id } + [board] }
     }
 
+    /// What was marked on this board. Empty when that is all of it, or nothing in particular.
+    func parts(on board: OpenBoard?) -> [BoardPart] {
+        guard let board else { return [] }
+        let marks = items.filter { $0.boards.last?.id == board.id }
+        guard !marks.contains(where: { $0.boards.count > 1 || board.isWhole(in: $0.mark) }) else { return [] }
+        return marks.flatMap { board.parts(in: $0.mark) }.reduce([]) { $0.contains($1) ? $0 : $0 + [$1] }
+    }
+
     /// Something on a screen was marked, and no board.
     var isOnScreen: Bool { !items.isEmpty && boards.isEmpty }
 
