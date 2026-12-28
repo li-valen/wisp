@@ -15,7 +15,9 @@ class WrittenTestCase: PlanTestCase {
     private(set) var slips: [WrittenVoice.Slip] = []
     var watching: Set<AnyCancellable> = []
     var spoken: [String] { heard.withLock { $0 } }
-    var written: [String] { slips.filter { !$0.isQuestion }.map { $0.text.lines.joined(separator: " ") } }
+    var written: [String] { slips.filter { !$0.isQuestion && !$0.isCaption }.map { $0.text.lines.joined(separator: " ") } }
+    /// What the voice said and that stood there meanwhile.
+    var captioned: [String] { slips.filter(\.isCaption).map { $0.text.lines.joined(separator: " ") } }
     var asked: [String] { slips.filter(\.isQuestion).map { $0.text.lines.joined(separator: " ") } }
 
     override func setUp() async throws {
