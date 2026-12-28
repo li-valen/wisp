@@ -9,6 +9,8 @@ struct LoanMac: Sendable {
     let sinceSwitch: @Sendable () -> Duration
     /// Since they pressed, clicked or scrolled something.
     let sinceUse: @Sendable () -> Duration
+    /// Since they pressed a key, and since they clicked.
+    let sinceTyping: @Sendable () -> Duration, sinceClick: @Sendable () -> Duration
     /// Whether a menu is open. It would close, and the person may be about to choose from it.
     let isMenuOpen: @Sendable () -> Bool
     /// Whether somebody else has the keyboard than the app in front, as Spotlight does. It would close, and what they look for would stand in their text.
@@ -23,13 +25,15 @@ struct LoanMac: Sendable {
 
     /// Lends nothing.
     static let none = LoanMac(
-        quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, sinceSwitch: { .seconds(60) }, sinceUse: { .seconds(60) }, isMenuOpen: { false }, isKeyboardElsewhere: { false },
+        quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, sinceSwitch: { .seconds(60) }, sinceUse: { .seconds(60) }, sinceTyping: { .seconds(60) },
+        sinceClick: { .seconds(60) }, isMenuOpen: { false }, isKeyboardElsewhere: { false },
         pointer: { nil }, movePointer: { _ in }, keys: .none
     )
 
     static func live(_ person: PersonWatch) -> LoanMac {
         LoanMac(
             quiet: person.person.quiet, sinceInput: { person.sinceHeard() }, sinceSwitch: person.person.sinceSwitch, sinceUse: person.person.sinceUse,
+            sinceTyping: person.person.sinceTyping, sinceClick: { person.sinceHeard([.click]) },
             isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) }, isKeyboardElsewhere: {
                 // Nil: nobody can say, and then it is taken to be with the app in front.
                 guard let app = MacDesktop.keyboardProcess(), let front = NSWorkspace.shared.frontmostApplication else { return false }
@@ -58,11 +62,12 @@ struct LoanMac: Sendable {
     func holdingKeys<Value>(
         of app: pid_t, _ gate: InputGate, _ back: Once, first: @escaping @Sendable () -> Void, _ work: (KeyHold) async throws -> Value
     ) async throws -> Value {
+        let moves = gate.toScreen.moves
         let onLimit: @Sendable () -> Void = {
             first()
             back.begin()
         }
-        guard let hold = KeyHold.begin(for: app, keys, onLimit: onLimit) else { throw NothingHeld() }
+        guard let hold = KeyHold.begin(for: app, keys, isPointerTheirs: { gate.toScreen.moves == moves }, onLimit: onLimit) else { throw NothingHeld() }
         gate.lend { !hold.isOver }
         let result: Result<Value, any Error>
         do { result = .success(try await work(hold)) } catch { result = .failure(error) }

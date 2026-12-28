@@ -3,10 +3,16 @@ import Carbon.HIToolbox
 
 extension KeyHold.Mac {
     static let live = KeyHold.Mac(
-        tap: { open($0) }, isProtected: { IsSecureEventInputEnabled() }, deliver: { $0.postToPid($1) }, now: { .now }, after: alarm
+        tap: { open($0) }, isProtected: { IsSecureEventInputEnabled() }, deliver: { $0.postToPid($1) }, click: click, now: { .now }, after: alarm
     )
+    /// The window server hands it on, and letters that go straight to the app could overtake it.
+    private static let click: @Sendable (CGEvent) -> Void = { event in
+        event.post(tap: .cgSessionEventTap)
+        if [.leftMouseUp, .rightMouseUp, .otherMouseUp].contains(event.type) { Thread.sleep(forTimeInterval: afterClick) }
+    }
+    private static let afterClick = 0.03
     /// Refuses, so that nothing is ever held back.
-    static let none = KeyHold.Mac(tap: { _ in nil }, isProtected: { false }, deliver: { _, _ in }, now: { .now }, after: { _, _ in })
+    static let none = KeyHold.Mac(tap: { _ in nil }, isProtected: { false }, deliver: { _, _ in }, click: { _ in }, now: { .now }, after: { _, _ in })
 
     /// Strict, or macOS could let it ring a tenth later. On a queue of its own, which gets a thread also when all of Swift's are busy.
     static let alarm: @Sendable (Duration, @escaping @Sendable () -> Void) -> Void = { wait, ring in

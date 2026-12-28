@@ -33,6 +33,10 @@ public final class InputGate: @unchecked Sendable {
         public fileprivate(set) var last: ContinuousClock.Instant?
         /// Where the last click, drag or move has put the person's pointer. Nil if none has.
         public fileprivate(set) var pointer: CGPoint?
+        /// How often that was.
+        public fileprivate(set) var moves = 0
+        /// The wheel turns what is under the pointer, so that has to stay a moment longer.
+        public fileprivate(set) var lastWasScroll = false
         /// How often something was pressed through accessibility.
         public fileprivate(set) var presses = 0
     }
@@ -98,7 +102,9 @@ public final class InputGate: @unchecked Sendable {
     private func note(_ event: InputEvent) {
         posted.count += 1
         posted.last = .now
-        posted.pointer = event.place ?? posted.pointer
+        posted.lastWasScroll = if case .scroll = event { true } else { false }
+        guard let place = event.place else { return }
+        (posted.pointer, posted.moves) = (place, posted.moves + 1)
     }
 
     /// Shuts the gate and lets go of everything. Safe from any thread and more than once; the first reason stays.

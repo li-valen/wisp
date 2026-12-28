@@ -20,8 +20,17 @@ final class KeyHoldTests: XCTestCase {
 
     // MARK: - What it keeps
 
-    func testKeysAreHandedOnInOrderAndClicksAreNot() throws {
-        let hold = try XCTUnwrap(KeyHold.begin(for: pages, bench.mac))
+    func testKeysAndClicksAreHandedOnInOrder() throws {
+        try handsOn(isPointerTheirs: true, ["down 4 to 7", "press", "up 4 to 7", "down 34 to 7", "release"])
+    }
+
+    /// It was made at a place where Wisp had put the pointer.
+    func testAClickIsNotOnceWispHasMovedThePointer() throws {
+        try handsOn(isPointerTheirs: false, ["down 4 to 7", "up 4 to 7", "down 34 to 7"])
+    }
+
+    private func handsOn(isPointerTheirs: Bool, _ expected: [String]) throws {
+        let hold = try XCTUnwrap(KeyHold.begin(for: pages, bench.mac, isPointerTheirs: { isPointerTheirs }))
         XCTAssertFalse(hold.hasCaught)
         XCTAssertTrue(bench.feeds(.keyDown, try key(4)))
         XCTAssertTrue(hold.hasCaught)
@@ -31,7 +40,7 @@ final class KeyHoldTests: XCTestCase {
         XCTAssertTrue(bench.feeds(.leftMouseUp, try click(.leftMouseUp)))
         XCTAssertEqual(bench.delivered, [], "not before it is over")
         hold.finish()
-        XCTAssertEqual(bench.delivered, ["down 4 to 7", "up 4 to 7", "down 34 to 7"])
+        XCTAssertEqual(bench.delivered, expected)
         XCTAssertEqual([bench.opened, bench.closed], [1, 1])
     }
 
@@ -59,7 +68,7 @@ final class KeyHoldTests: XCTestCase {
     /// The code around it hangs, or has forgotten it: nobody calls `end`, and nobody holds on to it any more.
     func testItLetsGoByItselfAfterItsLimit() throws {
         let ended = CallNotes()
-        XCTAssertNotNil(KeyHold.begin(for: pages, bench.mac) { ended.all.append("limit") })
+        XCTAssertNotNil(KeyHold.begin(for: pages, bench.mac, onLimit: { ended.all.append("limit") }))
         XCTAssertTrue(bench.feeds(.keyDown, try key(4)))
         bench.advance(by: .milliseconds(1_499))
         XCTAssertTrue(bench.feeds(.keyDown, try key(5)))
@@ -73,7 +82,7 @@ final class KeyHoldTests: XCTestCase {
     /// Their keys may be for another window of the very app that Wisp has borrowed, and that one has to have them again first.
     func testAtTheLimitTheirWindowComesBackBeforeTheirKeys() throws {
         let bench = bench
-        XCTAssertNotNil(KeyHold.begin(for: pages, bench.mac) { bench.note("window") })
+        XCTAssertNotNil(KeyHold.begin(for: pages, bench.mac, onLimit: { bench.note("window") }))
         XCTAssertTrue(bench.feeds(.keyDown, try key(4)))
         bench.advance(by: KeyHold.limit)
         XCTAssertEqual(bench.order.suffix(3), ["let go", "window", "down 4 to 7"], "and nothing is held any more while that takes a moment")
@@ -93,7 +102,7 @@ final class KeyHoldTests: XCTestCase {
 
     func testTheLimitDoesNothingMoreAfterAnOrdinaryEnd() throws {
         let ended = CallNotes()
-        let hold = try XCTUnwrap(KeyHold.begin(for: pages, bench.mac) { ended.all.append("limit") })
+        let hold = try XCTUnwrap(KeyHold.begin(for: pages, bench.mac, onLimit: { ended.all.append("limit") }))
         hold.finish()
         bench.advance(by: .seconds(5))
         XCTAssertEqual([bench.closed, ended.all.count], [1, 0])
@@ -127,7 +136,7 @@ final class KeyHoldTests: XCTestCase {
 
     func testWithoutATapThereIsNoHold() {
         bench.allowsTap = false
-        XCTAssertNil(KeyHold.begin(for: pages, bench.mac) { XCTFail("nothing was held") })
+        XCTAssertNil(KeyHold.begin(for: pages, bench.mac, onLimit: { XCTFail("nothing was held") }))
         bench.advance(by: .seconds(2))
     }
 
@@ -135,10 +144,10 @@ final class KeyHoldTests: XCTestCase {
     func testTheRealAlarmGoesOff() async throws {
         let (bench, done) = (HoldBench(), expectation(description: "the limit"))
         let mac = KeyHold.Mac(
-            tap: bench.mac.tap, isProtected: { false }, deliver: bench.mac.deliver, now: { .now }, after: KeyHold.Mac.alarm
+            tap: bench.mac.tap, isProtected: { false }, deliver: bench.mac.deliver, click: bench.mac.click, now: { .now }, after: KeyHold.Mac.alarm
         )
         let start = ContinuousClock.now
-        XCTAssertNotNil(KeyHold.begin(for: pages, mac) { done.fulfill() })
+        XCTAssertNotNil(KeyHold.begin(for: pages, mac, onLimit: { done.fulfill() }))
         await fulfillment(of: [done], timeout: 10)
         XCTAssertGreaterThanOrEqual(start.duration(to: .now), KeyHold.limit)
         XCTAssertEqual(bench.closed, 1)
@@ -166,6 +175,10 @@ final class HoldBench: @unchecked Sendable {
             }
         }, isProtected: { [self] in isProtected }, deliver: { [self] event, app in
             let words = "\(event.type == .keyDown ? "down" : "up") \(event.getIntegerValueField(.keyboardEventKeycode)) to \(app)"
+            delivered.append(words)
+            order.append(words)
+        }, click: { [self] event in
+            let words = event.type == .leftMouseDown ? "press" : "release"
             delivered.append(words)
             order.append(words)
         }, now: { [self] in time }, after: { [self] wait, ring in

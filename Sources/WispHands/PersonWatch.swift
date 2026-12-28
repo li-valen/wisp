@@ -108,9 +108,9 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     var lastTyped: ContinuousClock.Instant? { lock.withLock { typed } }
 
     /// Since a key or click that the tap has heard, so surely one of theirs.
-    func sinceHeard() -> Duration {
+    func sinceHeard(_ kinds: [Kind] = [.key, .click]) -> Duration {
         let now = now()
-        return lock.withLock { [Kind.key, .click].compactMap { heard[$0]?.duration(to: now) }.min() ?? Self.never }
+        return lock.withLock { kinds.compactMap { heard[$0]?.duration(to: now) }.min() ?? Self.never }
     }
 
     private func since(_ kind: Kind) -> Duration {

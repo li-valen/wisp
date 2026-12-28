@@ -56,7 +56,7 @@ final class OwnWindowTests: XCTestCase {
                 }
             }
             let mac = LoanMac(
-                quiet: { [self] in quiet }, sinceInput: { .seconds(5) }, sinceSwitch: { .seconds(5) }, sinceUse: { .seconds(5) }, isMenuOpen: { [self] in isMenuOpen },
+                quiet: { [self] in quiet }, sinceInput: { .seconds(5) }, sinceSwitch: { .seconds(5) }, sinceUse: { .seconds(5) }, sinceTyping: { .seconds(5) }, sinceClick: { .seconds(5) }, isMenuOpen: { [self] in isMenuOpen },
                 isKeyboardElsewhere: { [self] in isSpotlightOpen }, pointer: { nil }, movePointer: { _ in }, keys: hold.mac
             )
             let windows = AppWindows(

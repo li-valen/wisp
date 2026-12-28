@@ -70,11 +70,16 @@ extension FakeMac {
     func personClicks(_ node: MacNode) {
         lock.withLock {
             (touches.input, touches.click, touches.change) = (.now, .now, .now)
-            let press = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)
+            let place = items[node.id]?.frame.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero
+            let press = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: place, mouseButton: .left)
             if let holding, let press, holding(.leftMouseDown, press) { return }
-            bringUp(root(of: node.id))
-            if ["AXTextField", "AXTextArea"].contains(items[node.id]?.role) { setFocus(to: node.id) }
+            click(theirs: node.id)
         }
+    }
+
+    func click(theirs id: Int) {
+        bringUp(root(of: id))
+        if ["AXTextField", "AXTextArea"].contains(items[id]?.role) { setFocus(to: id) }
     }
 
     func personScrolls() { lock.withLock { touches.scroll = .now } }

@@ -21,6 +21,7 @@ extension FakeMac {
         let person = person
         return LoanMac(
             quiet: person.quiet, sinceInput: person.sinceInput, sinceSwitch: person.sinceSwitch, sinceUse: person.sinceUse,
+            sinceTyping: person.sinceTyping, sinceClick: { [self] in lock.withLock { touches.click }?.duration(to: .now) ?? .seconds(1_000_000) },
             isMenuOpen: { [self] in lock.withLock { isMenuOpen || menu != nil } }, isKeyboardElsewhere: { [self] in lock.withLock { quirks.isSpotlightOpen } },
             pointer: { [self] in lock.withLock { pointer } }, movePointer: { [self] place in
                 lock.withLock {
@@ -29,7 +30,9 @@ extension FakeMac {
                 }
             }, keys: KeyHold.Mac(tap: { [self] in hold($0) }, isProtected: { [self] in
                 lock.withLock { isTypingProtectedForAll }
-            }, deliver: { [self] in deliver($0, to: $1) }, now: { .now }, after: KeyHold.Mac.alarm)
+            }, deliver: { [self] in deliver($0, to: $1) }, click: { [self] event in
+                lock.withLock { if event.type == .leftMouseDown, let item = hit(event.location) { click(theirs: item) } }
+            }, now: { .now }, after: KeyHold.Mac.alarm)
         )
     }
 
