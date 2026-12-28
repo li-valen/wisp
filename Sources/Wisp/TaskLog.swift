@@ -70,6 +70,7 @@ final class TaskLog {
         if limit == .busy {
             return "You were using the window I work in, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
         }
+        if limit == .circles { return "I kept trying the same thing and nothing changed, so I stopped here." + (trace.hasDone ? " Part of it is done." : "") }
         guard limit == .failures else {
             return "This is taking too long, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
         }

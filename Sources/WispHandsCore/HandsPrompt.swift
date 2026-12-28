@@ -88,8 +88,10 @@ public enum HandsPrompt {
     private static func opening(of turn: HandsTurn) -> String {
         guard turn.number > 1 else { return turn.request }
         let done = turn.results.filter { !$0.isReading }
-        return ((turn.hasOnlyRead ? [] : [steps(done)]) + turn.results.compactMap(\.page)).joined(separator: "\n\n")
+        return ((turn.hasOnlyRead ? [] : [steps(done) + (turn.isAgain ? " " + again : "")]) + turn.results.compactMap(\.page)).joined(separator: "\n\n")
     }
+
+    private static let again = "They were the same as before, and again nothing has changed. Try another way, or say what is in the way."
 
     // MARK: - How the steps went
 

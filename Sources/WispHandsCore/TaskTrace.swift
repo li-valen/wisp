@@ -121,6 +121,7 @@ public struct TaskTrace: Equatable, Sendable {
         case .stopped: return "they stopped it"
         case .gaveUp(.failures): return "it did not work" + (failure.map { " (\($0.note))" } ?? "")
         case .gaveUp(.busy): return "they were using that window themselves"
+        case .gaveUp(.circles): return "the same steps changed nothing again and again"
         case .gaveUp: return "it took too long"
         }
     }

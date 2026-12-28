@@ -9,13 +9,16 @@ public struct HandsTurn: Sendable {
     public let results: [StepResult]
     /// The turns of this task so far, for a connection that does not remember them itself.
     public let earlier: [TurnRecord]
+    /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
+    public let isAgain: Bool
 
-    public init(number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = []) {
+    public init(number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false) {
         self.number = number
         self.request = request
         self.look = look
         self.results = results
         self.earlier = earlier
+        self.isAgain = isAgain
     }
 }
 
@@ -164,6 +167,8 @@ public enum HandsLimit: Equatable, Sendable {
     case busy
     /// Too many turns in a row in which a step failed.
     case failures
+    /// The same steps again and again, and nothing on the screen has changed.
+    case circles
 }
 
 /// Limits on one task.
@@ -175,6 +180,8 @@ public struct HandsLimits: Equatable, Sendable {
     public let time: Duration
     public let stepsPerTurn: Int
     public let failedTurnsInARow: Int
+    /// How often in a row the same steps may change nothing, after the first time. Claude is told each time.
+    public let sameInARow: Int
     /// How many turns may end in a row because the person used the window, without a step in between.
     public let disturbedTurnsInARow: Int
     /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question, and the pictures
@@ -186,13 +193,14 @@ public struct HandsLimits: Equatable, Sendable {
     public let patience: Duration
 
     public init(
-        turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
+        turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3, sameInARow: Int = 2,
         disturbedTurnsInARow: Int = 3, lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm, patience: Duration = HandsTiming.patience
     ) {
         self.turns = turns
         self.time = time
         self.stepsPerTurn = stepsPerTurn
         self.failedTurnsInARow = failedTurnsInARow
+        self.sameInARow = sameInARow
         self.disturbedTurnsInARow = disturbedTurnsInARow
         self.lookAge = lookAge
         self.answer = answer

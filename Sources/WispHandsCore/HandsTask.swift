@@ -96,10 +96,10 @@ final class HandsTask {
         var look = first
         var results: [StepResult] = []
         var earlier: [TurnRecord] = []
-        var (failedInARow, disturbedInARow) = (0, 0)
+        var (failedInARow, disturbedInARow, again) = (0, 0, SameAgain())
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
-            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier)
+            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
             let overlap = overlap(on: look.screens)
             defer { overlap.stop() }
             let player = ReplyPlayer(
@@ -119,7 +119,11 @@ final class HandsTask {
             results = player.results
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
-            if !player.hasOnlyRead { look = try await overlap.nextLook() }
+            if !player.hasOnlyRead {
+                look = try await overlap.nextLook()
+                again = again.after(player.commands, look: look)
+                if again.count >= limits.sameInARow { return .gaveUp(.circles) }
+            }
             if let wish = player.wish { results = results.bringing(await reading.answer(to: wish, on: look, isActing: runner.isActing)) }
         }
         return .gaveUp(.turns)

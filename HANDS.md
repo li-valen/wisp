@@ -184,7 +184,7 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
    until the user asks for it. Otherwise settle `.endOfTurn`, look, next turn, within
    `HandsLimits`. With `HandsSettings.looksAhead` (the switch "Head start") `TurnOverlap` looks while the screen settles, once the reply has ended and
    the last step has landed. That look counts if the app in front reports what changes (`ScreenSettling.lastChange`) and has reported nothing since. If not,
-   there is another one when it would have been taken anyway. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
+   there is another one when it would have been taken anyway. If the steps of a reply are those of the reply before and neither the list nor the picture has changed either time (`SameAgain`), Claude is told so, and the second time in a row the task ends as `.gaveUp(.circles)`. Waiting alone does not count. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
    next turn says that it did not run.
 8. At the end, in every case, also when thrown or cancelled: watcher off, settling off, `gate.stop(.app)`. Work that is still
    under way can then do nothing more. Typed text and turns are forgotten.

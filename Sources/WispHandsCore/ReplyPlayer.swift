@@ -18,6 +18,8 @@ final class ReplyPlayer {
     /// The reply as far as it was read.
     private(set) var text = ""
     private var stepsRead = 0
+    /// What the steps of the reply are, in their order.
+    private(set) var commands: [HandCommand] = []
     private var stepsDone = 0
     private var failure: HandsFailure?
     /// Whether more of the reply counts. Once it does not, nothing more of it is spoken.
@@ -106,6 +108,7 @@ final class ReplyPlayer {
             hasAskedToRead = piece.isReading
             guard canAct || hasAskedToRead else { continue }
             stepsRead += 1
+            if case let .step(step) = piece { commands.append(step.command) }
             // "done" does nothing on the Mac, and refusing it would only cost another turn.
             let isWithinLimit = stepsRead <= stepLimit || piece.isDone
             if isWithinLimit { queue.yield(piece) }
