@@ -6,7 +6,9 @@ struct SayingsSection: View {
         "summarize this page", "check my proof", "copy that as LaTeX", "play it again", "reopen the kernel board", "hide yourself",
     ]
     /// These need no Claude.
-    static let doneAtOnce = ["scroll down a bit", "next tab", "zoom in", "press command T", "click", "again", "stop"]
+    static let doneAtOnce = [
+        "open Notes", "scroll down a bit", "next tab", "click", "again", "type see you at five", "volume 40", "copy your answer", "stop",
+    ]
     static let circle = "Circle something while you talk, and “this” means that."
 
     @Binding var isOpen: Bool
