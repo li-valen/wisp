@@ -78,13 +78,13 @@ struct StrandDrawing: WrittenDrawing {
     /// The places at the bottom with their numbers, the ones on the way as dots, and what is done in each step.
     private func seats(_ top: CGPoint, _ brush: Brush) -> [InkMark] {
         let path = CGMutablePath()
-        for row in 1 ... steps.count { for column in ways.indices { path.addPath(.disc(place(top, CGFloat(column), Double(row)), Metrics.seat)) } }
+        for row in 0 ..< steps.count where row > 0 { for column in ways.indices { path.addPath(.disc(place(top, CGFloat(column), Double(row)), Metrics.seat)) } }
         let bottom = Double(steps.count)
         let numbers = ways.indices.map { column -> InkMark in
             let seat = place(top, CGFloat(column), bottom)
             return InkShelf.words(String(column + 1), .tick).mark(at: CGPoint(x: seat.x, y: seat.y + Token.radius + 13), brush.theme.softInk)
         }
-        guard steps.count > 1 else { return [.fill(path, brush.theme.hairline)] + numbers }
+        guard steps.count > 1 else { return numbers }
         let right = top.x + gap * CGFloat(ways.count - 1) + Token.radius + Metrics.factorGap / 2 + 4
         let names = steps.enumerated().map { index, step -> InkMark in
             let words = InkShelf.words(step.name, .tick)
