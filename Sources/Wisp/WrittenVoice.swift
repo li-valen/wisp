@@ -2,17 +2,20 @@ import Combine
 import Foundation
 
 /// What stands on a slip of paper beside the ember: the sentences of an answer when nobody could hear them, one after the other and each
-/// long enough to read, and before that the person's own words while Wisp thinks.
+/// long enough to read, what the voice says while there is nothing else to see (`Captions`), and before that the person's own words while
+/// Wisp thinks.
 ///
 /// `Speaker` owns it, so whatever pauses or stops the voice does the same to the paper.
 @MainActor
 final class WrittenVoice: ObservableObject {
     /// Every slip is a thing of its own. A new one takes the place of the old one, and none ever grows.
     struct Slip: Equatable, Identifiable {
-        let id = UUID()
+        var id = UUID()
         let text: SlipText
         /// These are the words of the person, as Wisp understood them.
         var isQuestion = false
+        /// The voice says them right now, see `Captions`.
+        var isCaption = false
     }
 
     private enum Stage {
@@ -20,14 +23,18 @@ final class WrittenVoice: ObservableObject {
         /// The question is only shown if the answer lets wait for itself. For one that is there at once it would only flicker.
         case heard(String)
         case question
+        /// It stands there until the voice is past it.
+        case caption
         case reading(SlipText)
-        /// All of it was read. The last sentence stays a while for whoever looked elsewhere, and nothing waits for that.
+        /// All of it was read, or heard. The last sentence stays a while for whoever looked elsewhere, and nothing waits for that.
         case read
     }
 
     private enum Pace {
         static let question: Duration = .milliseconds(250)
         static let last: Duration = .seconds(3)
+        /// The same for whoever has heard it as well.
+        static let lastCaption: Duration = .milliseconds(1500)
     }
 
     @Published private(set) var slip: Slip?
@@ -64,8 +71,26 @@ final class WrittenVoice: ObservableObject {
     func answerBegins() {
         switch stage {
         case .heard, .question: clear()
-        case .empty, .reading, .read: break
+        case .empty, .caption, .reading, .read: break
         }
+    }
+
+    // MARK: - What the voice says
+
+    /// Stands there at once, in the place of what was there.
+    func putUp(caption text: SlipText) {
+        guard !isReading else { return }
+        slip = Slip(text: text, isCaption: true)
+        stage = .caption
+    }
+
+    /// The voice has nothing more to say.
+    func captionWasHeard() {
+        if case .caption = stage { stage = .read }
+    }
+
+    func takeDownCaption() {
+        if slip?.isCaption == true { clear() }
     }
 
     // MARK: - The answer
@@ -126,7 +151,9 @@ final class WrittenVoice: ObservableObject {
             return
         }
         row.removeFirst()
-        slip = Slip(text: next)
+        // When the Mac is muted, the sentence that was being said stands there already.
+        let isThere = slip?.isCaption == true && slip?.text == next
+        slip = Slip(id: isThere ? slip?.id ?? UUID() : UUID(), text: next)
         begin(next)
     }
 
@@ -144,10 +171,10 @@ final class WrittenVoice: ObservableObject {
         waiting?.cancel()
         guard !isPaused else { return }
         switch stage {
-        case .empty, .question: return
+        case .empty, .question, .caption: return
         case let .heard(question): after(Pace.question) { $0.putUp(question) }
         case .reading: after(due - time()) { $0.turn() }
-        case .read: after(Pace.last) { $0.clear() }
+        case .read: after(slip?.isCaption == true ? Pace.lastCaption : Pace.last) { $0.clear() }
         }
     }
 
