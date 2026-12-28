@@ -32,7 +32,7 @@ extension Door {
     private func ended(_ task: DoorTask) {
         guard !task.isOver, let state else { return }
         let isReplaced = state.replyTask != nil && state.replyTask != task.work
-        if !isReplaced, case let .failed(reason) = state.phase { return task.finish(DoorReport(reason, hasFailed: true)) }
+        if !isReplaced, case let .failed(reason) = state.phase { return task.finish(DoorWords.cut(reason, task)) }
         guard task.work?.isCancelled != true else {
             // The person may have begun something else by now, and then the notes are about that.
             return task.finish(DoorWords.stopped(task, isKnown: !isReplaced, isLocked: state.shortcut == .locked))

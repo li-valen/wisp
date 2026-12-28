@@ -261,11 +261,12 @@ final class DoorTaskTests: DoorAppCase {
 
     func testWhatGoesWrongIsToldInWords() async throws {
         let app = try openApp()
-        StubAPI.reset()  // no answer is ready, so the connection fails
+        (StubAPI.answer, StubAPI.stop) = (["It is a page about owls. And"], nil)  // the connection is lost in the middle
         let end = await call(.ask("What is this?"))
         XCTAssertTrue(end.hasFailed)
         guard case let .failed(reason) = app.phase else { return XCTFail("\(app.phase)") }
-        XCTAssertEqual(end.text, reason)
+        XCTAssertEqual(end.text, reason + "\nBefore that it had said: It is a page about owls.")
+        XCTAssertEqual(heard.all, [])
         await app.shutdown()
     }
 

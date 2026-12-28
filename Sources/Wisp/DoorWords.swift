@@ -38,6 +38,11 @@ enum DoorWords {
         let reason = if task.isUnwanted { "Stopped, as you asked." } else if isLocked { locked + " Wisp stopped." } else {
             "The person stopped it. Ask them before you begin again."
         }
+        return cut(reason, task, isKnown: isKnown)
+    }
+
+    /// With what there was until then.
+    static func cut(_ reason: String, _ task: DoorTask, isKnown: Bool = true) -> DoorReport {
         let said = task.said.isEmpty ? "" : "\nBefore that it had said: " + task.said.joined(separator: " ")
         return DoorReport(reason + said + (isKnown ? task.trace.map(done) ?? "" : ""), hasFailed: true)
     }
