@@ -10,6 +10,8 @@ import WispCore
 final class Captions {
     /// What is known about the next line of an answer that is still arriving.
     enum NextLine {
+        /// All of it is here.
+        case end
         case words, unknown, drawing
     }
 
@@ -17,7 +19,7 @@ final class Captions {
         static let look: Duration = .milliseconds(50)
         /// How often it looks before it comes up all the same. With the plan, an answer comes in pieces up to 0.5 s apart, and a caption that is
         /// gone again after a moment only flickers.
-        static let looks: [NextLine: Int] = [.words: 0, .unknown: 7, .drawing: 12]
+        static let looks: [NextLine: Int] = [.end: 0, .words: 5, .unknown: 7, .drawing: 12]
         /// What goes away often only makes room, such as marks before a step and a board before another one.
         static let back: Duration = .milliseconds(600)
     }
@@ -31,7 +33,7 @@ final class Captions {
     var isWanted: () -> Bool = { false }
     /// Whether something of the answer is on a screen.
     var isShowing: () -> Bool = { false }
-    var nextLine: () -> NextLine = { .words }
+    var nextLine: () -> NextLine = { .end }
     /// Whether the open panel has these words already.
     var isInPanel: (String) -> Bool = { _ in false }
     /// Ends the watch on what the answer shows, and on the switch, see `AppState.connectCaptions`.

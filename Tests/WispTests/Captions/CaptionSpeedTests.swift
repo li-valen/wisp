@@ -15,7 +15,7 @@ final class CaptionSpeedTests: XCTestCase {
         var asked = 0, slipsAtFirstSound = -1
         speaker.captions.isWanted = { asked += 1; return true }
         speaker.captions.isShowing = { asked += 1; return false }
-        speaker.captions.nextLine = { asked += 1; return .words }
+        speaker.captions.nextLine = { asked += 1; return .end }
         speaker.onFirstSound = { slipsAtFirstSound = speaker.paper.slip == nil ? asked : -2 }
         speaker.expectAnswer(to: "Where is it?")
         speaker.answerBegins()

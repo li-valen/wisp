@@ -131,6 +131,17 @@ final class CaptionQuestionTests: WrittenTestCase {
         }
     }
 
+    /// In pieces, as the plan sends them: the caption would stand there for 0.1 s.
+    func testTheRestOfALineIsAwaitedBecauseItMayDraw() async throws {
+        let app = try app(voice: patientVoice(2))
+        (StubAPI.answer, StubAPI.pace) = ([Self.start, "There are two of them. The fir", "st one is easy to miss.\n" + Self.circle, "Click it once."], 0.1)
+        app.ask("Where is Save?")
+        try await finish(app)
+        XCTAssertEqual(captioned, [])
+        XCTAssertTrue(app.drawings.hasDrawn)
+        await app.shutdown()
+    }
+
     /// The line for the mark is on its way when the first word is heard. A caption would be gone again at once.
     func testALineThatIsOnItsWayKeepsTheCaptionDown() async throws {
         let app = try app(voice: patientVoice(1.2))

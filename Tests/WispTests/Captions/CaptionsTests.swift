@@ -2,49 +2,9 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// When the words of the voice stand beside the ember, and when they give way, on a clock that only the test moves.
+/// When the words of the voice stand beside the ember, and when they give way.
 @MainActor
-final class CaptionsTests: XCTestCase {
-    private var clock = ManualClock()
-    private var paper = WrittenVoice()
-    private var captions: Captions!
-    private var said: [String] = []
-    private var isWanted = true, isShowing = false, next = Captions.NextLine.words, inPanel = ""
-    /// Everything that stood there, in order, and "" for nothing.
-    private var seen: [String] = []
-    private var watch: Any?
-    private var shown: String? { paper.slip?.text.lines.joined(separator: " ") }
-
-    override func setUp() async throws {
-        (clock, paper, said, seen) = (ManualClock(), WrittenVoice(), [], [])
-        (isWanted, isShowing, next, inPanel) = (true, false, .words, "")
-        paper.clock = clock
-        captions = Captions(on: paper)
-        captions.isWanted = { [unowned self] in isWanted }
-        captions.isShowing = { [unowned self] in isShowing }
-        captions.nextLine = { [unowned self] in next }
-        captions.isInPanel = { [unowned self] in !inPanel.isEmpty && inPanel.hasWords(of: $0) }
-        watch = paper.$slip.dropFirst().sink { [unowned self] in seen += [$0?.text.lines.joined(separator: " ") ?? ""] }
-    }
-
-    private func give(_ sentences: String...) {
-        said += sentences
-        sentences.forEach(captions.add)
-    }
-
-    /// The voice is at this sentence, and so far into it.
-    private func voice(at sentence: String, past part: String = "") throws {
-        let index = try XCTUnwrap(said.firstIndex(of: sentence))
-        captions.hears(Array(said[index...]), after: part, breath: BreathGroups.longest)
-    }
-
-    private func pass(_ milliseconds: Int) async throws {
-        try await until("somebody waits") { clock.sleeping > 0 }
-        clock.advance(by: .milliseconds(milliseconds))
-        for _ in 0 ..< 20 { await Task.yield() }
-        try await Task.sleep(for: .milliseconds(5))
-    }
-
+final class CaptionsTests: CaptionsTestCase {
     // MARK: With the voice
 
     func testEachSentenceStandsThereWhileItIsSaid() async throws {
@@ -190,12 +150,25 @@ final class CaptionsTests: XCTestCase {
         XCTAssertEqual(clock.sleeping, 0)
     }
 
-    func testItComesUpOnceTheNextWordsAreHere() async throws {
+    /// "There are two of them. The fir" and then the circle: with the plan the rest of a line is up to half a second behind.
+    func testItWaitsATouchForAnswersThatStillArrive() async throws {
+        next = .words
+        give("It is up here.")
+        try voice(at: "It is up here.")
+        for _ in 0 ..< 4 { try await pass(50) }
+        XCTAssertNil(shown)
+        try await pass(50)
+        XCTAssertEqual(shown, "It is up here.", "after 0.25 s")
+        try voice(at: "It is up here.", past: "It is ")
+        XCTAssertEqual(seen.count, 1)
+    }
+
+    func testItComesUpOnceAllOfTheAnswerIsHere() async throws {
         next = .unknown
         give("It is up here.")
         try voice(at: "It is up here.")
         try await pass(50)
-        next = .words
+        next = .end
         try await pass(50)
         XCTAssertEqual(shown, "It is up here.")
     }
@@ -259,7 +232,7 @@ final class CaptionsTests: XCTestCase {
         XCTAssertEqual(clock.sleeping, 0)
         XCTAssertFalse(captions.has("Open the File menu."))
         XCTAssertEqual(seen.filter { !$0.isEmpty }, [])
-        (said, next) = ([], .words)
+        (said, next) = ([], .end)
         give("Pick a folder.")
         try voice(at: "Pick a folder.")
         XCTAssertEqual(shown, "Pick a folder.", "The next answer counts from its own first word")
@@ -305,4 +278,5 @@ final class CaptionsTests: XCTestCase {
         isShowing = true
         XCTAssertFalse(captions.has("I saved it."), "Something is drawn, so it will not stand there")
     }
+
 }
