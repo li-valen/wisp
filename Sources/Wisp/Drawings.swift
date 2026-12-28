@@ -197,7 +197,9 @@ final class Drawings: ObservableObject {
         stop()
         lookAway()
         handover.forget()
-        (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
+        // A text is one thing, whichever of its sheets was pinned.
+        let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
+        (screens, boards, answer) = ([], pinned, Answer())
     }
 
     func spoken(_ lines: [AnswerLine]) -> String {

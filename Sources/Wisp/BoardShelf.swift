@@ -154,7 +154,9 @@ final class BoardShelf: ObservableObject {
 
     /// What `forgetConversation()` would take away now: nothing that the user pinned, copied or saved.
     var forgettable: ForgottenBoards {
-        let loose = entries.filter { !$0.isPinned && !held.contains($0.id) }
+        let ours = entries.filter { made[$0.id] != nil || earlier[$0.id] != nil }
+        // A text stays or goes with all of its sheets.
+        let loose = ours.filter { !ContinuedText.sheets(of: $0, among: entries).contains { $0.isPinned || held.contains($0.id) } }
         return ForgottenBoards(deleted: loose.filter { made[$0.id] != nil }, reverted: loose.filter { earlier[$0.id] != nil })
     }
 

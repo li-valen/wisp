@@ -142,7 +142,9 @@ extension AppState {
             } else {
                 try await Task.detached(priority: .userInitiated) { _ = try BoardExport.save(sheet, as: way, in: folder) }.value
             }
-            shelf.hold(open.id)
+            // All of a text stays, also when only one of its sheets was saved.
+            let sheets = ContinuedText.sheets(of: entry, among: shelf.entries).map(\.id)
+            Set(sheets + [open.id]).forEach(shelf.hold)
             return nil
         } catch {
             return error.localizedDescription
