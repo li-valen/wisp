@@ -26,7 +26,7 @@ extension LiveVisual {
     func after(_ words: String) -> LiveVisual { LiveVisual(sheet: sheet, stage: stage).applying(.speech(words)) }
 
     /// What could not be drawn on a stage, for Claude.
-    var problems: [StageProblem] { stage.map { Reel($0).problems } ?? [] }
+    var problems: [StageProblem] { stage.map { StageScene.problems(on: $0, painters: StageScene.painters(for:)) } ?? [] }
 }
 
 extension LaidOutVisual {
@@ -55,6 +55,12 @@ extension StageScene {
     init(_ stage: Stage, in room: CGSize) {
         let (reel, usual) = (Reel(stage), StageRoom.paper(for: stage.kind))
         let paper = CGSize(width: min(usual.width, room.width), height: min(usual.height, room.height))
-        self.init(reel, paper: paper, painters: [WrittenPainter(), SketchPainter(reel), PlotPainter(), LinearPainter()])
+        self.init(reel, paper: paper, painters: Self.painters(for: reel))
+    }
+
+    /// In their order. The first one that knows a thing draws it.
+    static func painters(for reel: Reel) -> [any StagePainter] {
+        let written = WrittenPainter(reel)
+        return [written, SketchPainter(reel, drawn: { written.frame(of: $0, in: $1) }), PlotPainter(reel), LinearPainter()]
     }
 }

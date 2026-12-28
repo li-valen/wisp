@@ -74,7 +74,11 @@ public final class StagePlayer: ObservableObject {
     /// The stage has more on it, or it came back from the shelf.
     func receive(_ next: StageScene, _ occasion: MotionChoice.Occasion) {
         let known = reel.beats.count
-        if next != scene { (scene, hasOldLight) = (next, false) }
+        if next != scene {
+            (scene, hasOldLight) = (next, false)
+            // The seats of its names during a play take a while to find, and nobody should have to wait for that.
+            if next.length > 0 { Task.detached(priority: .utility) { next.getReady() } }
+        }
         let isAwaited = isAsking && reel.length > 0
         switch (desk.choice(for: reel, occasion), turn) {
         case (.play, .open): turn = .due(0)

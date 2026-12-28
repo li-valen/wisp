@@ -52,6 +52,13 @@ public struct StageScene: Sendable {
         firstMover = drawn.firstIndex(where: reel.movers.contains) ?? drawn.count
     }
 
+    /// What cannot be read, worked out or drawn, without drawing the rest.
+    public static func problems(on stage: Stage, painters: (Reel) -> [any StagePainter]) -> [StageProblem] {
+        let reel = Reel(stage)
+        let painting = Painting(stage, view: stage.view ?? reel.fittingView(), paper: StageRoom.paper(for: stage.kind), .light, painters(reel))
+        return reel.problems + reel.still.figures.compactMap { figure in painting.problem(figure).map { StageProblem(id: figure.id, reason: $0) } }
+    }
+
     // MARK: - What to draw
 
     /// The finished picture, thing by thing, so that each can be inked in as it arrives. Names come last, on top of all lines.
