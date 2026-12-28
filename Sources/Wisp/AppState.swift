@@ -215,7 +215,7 @@ final class AppState: ObservableObject {
         let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
         switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, askedAt: askedAt)) {
         case .done: return
-        case let .says(words): return run { [self] in try await tell(words, answering: question) }
+        case let .says(words): return runCommand { [self] in try await tell(words, answering: question) }
         case nil: tutor.cut()
         }
         refreshSetup()

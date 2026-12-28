@@ -176,11 +176,12 @@ final class Door: ObservableObject {
         return reason.map { DoorReport($0, hasFailed: true) }
     }
 
-    /// The end of an answer that is only still being looked at does not count.
+    /// The end of an answer that is only still being looked at does not count. A short command does, although nothing says that it is being carried out: it
+    /// can wait for an app, or for a yes.
     private var isBusy: Bool {
         guard let state else { return false }
         switch state.phase {
-        case .idle, .failed, .listening: return state.isActing
+        case .idle, .failed, .listening: return state.isActing || state.commandAtWork != nil
         case .thinking, .speaking: return !(current?.isOver == true && current?.work == state.replyTask)
         }
     }

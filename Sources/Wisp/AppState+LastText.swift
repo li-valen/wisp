@@ -96,7 +96,7 @@ extension AppState {
     private func put(_ text: HandedText, for sentence: Sentence, by way: @escaping Way) {
         drawings.lookAway()
         let wish = InstantWish.answer(.insert(.answer))
-        run { [self] in
+        runCommand { [self] in
             let news = try await way(text, sentence.askedAt) { [self] in
                 takeMarksAlong(with: wish, at: sentence.pointer)
                 noteDeed(wish)

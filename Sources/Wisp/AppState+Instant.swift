@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispCore
 import WispHandsCore
 
@@ -31,8 +32,19 @@ extension AppState {
             openBoard(called: wish.name)
             return .done
         }
-        run { [self] in try await pass(on: try await carryOut(command, for: sentence), answering: sentence.text) }
+        runCommand { [self] in try await pass(on: try await carryOut(command, for: sentence), answering: sentence.text) }
         return .done
+    }
+
+    /// Nothing says that a short command is being carried out, but it can take a while, as with an app that has to start or a question before a click. Whoever
+    /// comes in through the door has to wait for it.
+    func runCommand(_ work: @escaping @MainActor () async throws -> Void) {
+        let id = UUID()
+        commandAtWork = id
+        run { [self] in
+            defer { if commandAtWork == id { commandAtWork = nil } }
+            try await work()
+        }
     }
 
     /// Does it. What is marked goes, and "undo that" is about this one, from when something really changes: not if they say no to it, nor if it cannot
