@@ -62,6 +62,26 @@ final class WholeTaskSightTests: XCTestCase {
         XCTAssertEqual(kit.stage.waits, [])
     }
 
+    /// On a second display. The app is awake then, also with the switch "Watch the screen during tasks" off.
+    func testAWindowOverWhichNothingLiesIsShownWithoutWakingIt() async throws {
+        for isChromium in [false, true] {
+            let mac = FakeMac(), chat = mac.addApp("Chat", "com.example.chat", window: "general", isChromium: isChromium)
+            mac.add("AXButton", "Join", at: button, in: chat) { $0.act = { _ in } }
+            let pages = mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter")
+            mac.change(pages) { $0.frame = CGRect(x: 1300, y: 0, width: 300, height: 900) }
+            mac.letsWake = false
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+                guard turn == 1 else { return write("I see.") }
+                mac.personGoes(to: "Pages")
+                write("@do scroll down 1\n")
+            })
+            _ = try await kit.run("Look at it")
+            XCTAssertEqual(kit.model.pictures.last, ["Window \(chat.id)"], "Chromium \(isChromium)")
+            XCTAssertEqual(mac.awake, [])
+            XCTAssertEqual(mac.scrolled, ["Chat": 100], "\(kit.model.messages.last ?? "")")
+        }
+    }
+
     // MARK: - In the middle of a look
 
     /// They press cmd+tab while the picture is taken.

@@ -189,7 +189,17 @@ extension MacDesktop {
 
     public func coveredWindow() throws -> Int? {
         guard let place = task.place, !isFront(place), let number = place.number else { return nil }
-        return [.behind, .elsewhere].contains(try whereabouts(of: place)) ? number : nil
+        switch try whereabouts(of: place) {
+        case .elsewhere: return number
+        case .behind: return try isInTheOpen() ? nil : number
+        case .inFront, .hidden, .closed: return nil
+        }
+    }
+
+    public func isInTheOpen() throws -> Bool {
+        guard let number = task.place?.number else { return false }
+        let windows = WindowOrder.windows()
+        return windows.contains { $0.number == number } && WindowOrder.covers(of: number, in: windows, without: getpid()).isEmpty
     }
 
     /// Chromium corrects everything once it is asked what is at a place.

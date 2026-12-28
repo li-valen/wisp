@@ -269,7 +269,7 @@ final class FakeMac: @unchecked Sendable {
             apps[app.name]?.window = window
             click(item)
         case let .scroll(down, _, _):
-            guard let window = target.window, !app.isChromium || awake.contains(window) else { return }
+            guard let window = target.window, !app.isChromium || awake.contains(window) || isInTheOpen() else { return }
             scrolled[app.name, default: 0] += down
         case .buttonDown, .buttonUp, .move, .drag, .keyUp: break
         }

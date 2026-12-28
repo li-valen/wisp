@@ -118,6 +118,14 @@ extension FakeMac: AccessDesktop {
 
     var isAppInFront: Bool { lock.withLock { place == nil || place?.app.name == front } }
 
+    /// As the window server would say.
+    func isInTheOpen() -> Bool {
+        lock.withLock {
+            guard let window = place?.window, let index = order.firstIndex(of: window), let frame = items[window]?.frame else { return false }
+            return !order[..<index].contains { items[$0]?.frame?.intersects(frame) == true }
+        }
+    }
+
     /// Whether somebody has found the window in front a moment ago. Nobody asks again then.
     private var wasSeenInFront: Bool { lock.withLock { isAppInFront && seenInFrontAt.map { $0 + .milliseconds(100) > .now } ?? false } }
     private func noteSight() { lock.withLock { seenInFrontAt = whereabouts() == .inFront ? .now : nil } }
@@ -180,7 +188,7 @@ extension FakeMac: AccessDesktop {
     func hasFilePanel() -> Bool { lock.withLock { isFilePanelOpen } }
 
     func coveredWindow() -> Int? {
-        lock.withLock { place.flatMap { $0.app.name != front && [.behind, .elsewhere].contains(whereabouts()) ? $0.window : nil } }
+        lock.withLock { place.flatMap { $0.app.name != front && !isInTheOpen() && [.behind, .elsewhere].contains(whereabouts()) ? $0.window : nil } }
     }
 
     func refresh() { lock.withLock { if place?.app.isChromium == true { refreshes += 1 } } }

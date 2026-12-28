@@ -49,6 +49,7 @@ extension ElementReader {
         case .hidden, .closed: return false
         case .behind, .elsewhere:
             if let isAwake = await wake() { return isAwake }
+            if isInTheOpen { return true }
             // They use another window of the same app. One that lies wholly under it stays asleep in a browser, whatever is done about it.
             guard desktop.pagesTakeClicks else { return true }
             refresh()
@@ -60,6 +61,10 @@ extension ElementReader {
         guard isAwake else { return }
         isAwake = false
         await waking.rest()
+    }
+
+    private var isInTheOpen: Bool {
+        do { return try desktop.isInTheOpen() } catch { return false }
     }
 
     public func sight() async -> Sight { known(desktop.sight) }

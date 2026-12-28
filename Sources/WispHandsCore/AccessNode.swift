@@ -95,8 +95,10 @@ public protocol AccessDesktop: Sendable {
     func cancelButton() throws -> Node?
     /// Whether an Open or Save panel lies over it. Those belong to a process of macOS: neither a press nor a key gets there, and nobody says so.
     func hasFilePanel() -> Bool
-    /// The number of its window, if others may cover it. Nil in front, and when it is hidden or gone.
+    /// The number of its window, if something lies over a part of it, so that its app may sleep. Nil in front, and when it is hidden or gone.
     func coveredWindow() throws -> Int?
+    /// Whether nothing lies over it, as on a second screen. Its app is awake then.
+    func isInTheOpen() throws -> Bool
     /// Brings up to date what the app says about a page that is not in front. Not needed in front. Afterwards its frames are right, also after it has scrolled.
     func refresh() throws
 
@@ -147,6 +149,7 @@ extension AccessDesktop {
     public func cancelButton() throws -> Node? { nil }
     public func hasFilePanel() -> Bool { false }
     public func coveredWindow() throws -> Int? { nil }
+    public func isInTheOpen() throws -> Bool { false }
     public func refresh() throws {}
     public func arrangement() throws -> Arrangement { Arrangement(app: nil) {} }
     public func comeForward() throws { throw AccessError.unsupported }
