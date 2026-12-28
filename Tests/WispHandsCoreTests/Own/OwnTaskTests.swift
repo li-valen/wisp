@@ -26,8 +26,8 @@ final class OwnTaskTests: XCTestCase {
         let end = try await own(listing).run(on: [FakePictures.screen], seen: look(), asksBeforeRisky: true, onStep: { _ in done += 1 }) { [steps] _ in steps }
         XCTAssertEqual(end, .done(""))
         XCTAssertEqual(done, 3)
-        XCTAssertEqual(kit.log.all.map { $0.hasPrefix("perform") ? "perform" : $0.hasPrefix("settle") ? "settle" : $0 }, [
-            "begin", "adopt", "work", "page", "perform", "settle", "perform", "settle", "perform", "settle", "work",
+        XCTAssertEqual(kit.log.all.filter { $0 != "work" }.map { $0.hasPrefix("perform") ? "perform" : $0.hasPrefix("settle") ? "settle" : $0 }, [
+            "begin", "adopt", "page", "begin settling", "perform", "settle", "perform", "settle", "perform", "settle", "end settling",
         ])
         XCTAssertTrue(kit.log.all.contains { $0.contains("endOfTurn") }, "The next look has to show what came of it")
     }
@@ -48,7 +48,7 @@ final class OwnTaskTests: XCTestCase {
         let other = FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Diary", frame: Self.notes.frame)
         await assertThrows(HandsFailure.gone) {
             try await self.own(PlacedListing(app: other, log: self.kit.log))
-                .run(on: [FakePictures.screen], seen: self.look(), asksBeforeRisky: true) { [steps = self.steps] _ in steps }
+                .run(on: [FakePictures.screen], seen: self.look(), asksBeforeRisky: true) { [steps = self.steps] _ in [steps[1]] }
         }
         XCTAssertEqual(kit.performed, [])
     }

@@ -175,7 +175,7 @@ final class DoorTaskTests: DoorAppCase {
         XCTAssertTrue(early.text.hasPrefix("Wisp is still working on it. Ask for the status to go on waiting."), early.text)
         let end = await call(.status)
         XCTAssertTrue(end.text.hasPrefix("On it. There."), end.text)
-        XCTAssertTrue(end.text.hasSuffix("2. press Command S: done"), end.text)
+        XCTAssertTrue(end.text.hasSuffix("2. press Command+S: done"), end.text)
         let again = await call(.status)
         XCTAssertEqual(again, DoorAnswer(call: again.call, parts: end.parts), "It is still there")
         await app.shutdown()
@@ -232,7 +232,7 @@ final class DoorTaskTests: DoorAppCase {
             case "stop":
                 let stopped = await call(.stop, by: guest)
                 XCTAssertTrue(stopped.hasFailed && stopped.text.hasPrefix("Stopped, as you asked."), stopped.text)
-                XCTAssertTrue(stopped.text.contains("1. press Command N: cut off, part of it may be done"), stopped.text)
+                XCTAssertTrue(stopped.text.contains("1. press Command+N: cut off, part of it may be done"), stopped.text)
                 try await eventually("who waited hears it, too") { end?.text == stopped.text }
             case "let go": guest?.letGo(try XCTUnwrap(number))
             default: guest = nil

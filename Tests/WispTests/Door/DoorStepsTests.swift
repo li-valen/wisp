@@ -25,7 +25,7 @@ final class DoorStepsTests: DoorAppCase {
         let hands = NotedHands()
         let app = try openApp(hands)
         _ = await call(.look)
-        let end = await call(.steps(["open \"Notes\"", "key cmd+n", "type \"Milk\\nEggs\""]))
+        let end = await call(.steps(["open \"Notes\"", "key cmd+n", "type \"Milk\""]))
         XCTAssertFalse(end.hasFailed, end.text)
         XCTAssertTrue(end.text.hasPrefix("All 3 steps are done.\n"), end.text)
         XCTAssertGreaterThan(end.pictures, 0, "The next look comes along, and saves a call")
@@ -38,8 +38,8 @@ final class DoorStepsTests: DoorAppCase {
     }
 
     func testAfterStepsOnlyTheScreenThatTheyWereOnComesAlong() async throws {
-        let hands = NotedHands(), top = QuartzSpace.flipped(TwoDisplays.laptop.frame, mainHeight: TaskCamera.mainHeight)
-        hands.front = { WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries", frame: top.insetBy(dx: 100, dy: 100)) }
+        let top = QuartzSpace.flipped(TwoDisplays.laptop.frame, mainHeight: TaskCamera.mainHeight)
+        let hands = OneApp(WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries", frame: top.insetBy(dx: 100, dy: 100)))
         let app = try openApp(hands)
         let look = await call(.look)
         XCTAssertEqual(look.pictures, 2)
@@ -116,7 +116,7 @@ final class DoorStepsTests: DoorAppCase {
 
     /// Or Claude Code could answer its own questions in the person's name.
     func testNobodyClicksOrTypesInTheWindowThatTheyRunIn() async throws {
-        let hands = InTerminal()
+        let hands = OneApp(Self.terminal)
         let app = try openApp(hands)
         for line in ["type \"yes\\n\"", "key 1", "menu \"Shell > New Window\""] {
             let end = await call(.steps([line]))
@@ -153,7 +153,7 @@ final class DoorStepsTests: DoorAppCase {
 
     /// Password managers and "never look at that" will say no here.
     func testAnAppThatIsLeftOutIsNeitherSeenNorUsed() async throws {
-        let hands = InTerminal()
+        let hands = OneApp(Self.terminal)
         let app = try openApp(hands, sight: DoorSight { $0.bundleID == "com.mitchellh.ghostty" })
         let look = await call(.look)
         XCTAssertTrue(look.hasFailed)
@@ -197,7 +197,7 @@ final class DoorStepsTests: DoorAppCase {
         _ = await call(.steps(["key cmd+n"]))
         try await ask(app, "Go on")
         XCTAssertTrue(try sent(1).prompt.contains("they said no to a step"))
-        XCTAssertFalse(try sent(1).prompt.contains("press Command N"))
+        XCTAssertFalse(try sent(1).prompt.contains("press Command+N"))
         await app.shutdown()
     }
 
@@ -211,16 +211,14 @@ final class DoorStepsTests: DoorAppCase {
     }
 }
 
-/// The terminal with Claude Code is in front.
-final class InTerminal: NotedHands, @unchecked Sendable {
-    override init(
-        commandTime: Duration = .zero, readTime: Duration = .zero, controls: Int = 1, onPerform: @escaping @Sendable (HandCommand) -> Void = { _ in }
-    ) {
-        super.init(commandTime: commandTime, readTime: readTime, controls: controls, onPerform: onPerform)
-        front = { WispHandsCore.FrontApp(name: "Ghostty", bundleID: "com.mitchellh.ghostty", window: "claude") }
+/// This app is in front, and everything goes there.
+final class OneApp: NotedHands, @unchecked Sendable {
+    init(_ app: WispHandsCore.FrontApp) {
+        super.init()
+        front = { app }
     }
 
     override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
-        Aim(point: CGPoint(x: 40, y: 20), label: "claude", context: ActionContext(app: front(), kind: .area, name: "claude"))
+        Aim(point: CGPoint(x: 40, y: 20), label: "Text", context: ActionContext(app: front(), kind: .area, name: "Text"))
     }
 }

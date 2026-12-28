@@ -52,6 +52,7 @@ final class OwnTaskOnMacTests: XCTestCase {
         let notes = mac.addApp("Notes", "com.apple.Notes", window: "Groceries")
         button("New Note", in: notes, at: 60)
         mac.addApp("Terminal", "com.apple.Terminal", window: "claude")
+        mac.personGoes(to: "Terminal")
         let first = try await look()
         XCTAssertEqual(first.list.app?.name, "Terminal")
         let end = try await run(["focus \"Notes\""], seen: first)
