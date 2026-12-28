@@ -88,20 +88,20 @@ final class PermissionQuestionTests: XCTestCase {
     func testAnItemOfTheAppleMenuIsKnownByItsMenu() async throws {
         for (title, isApple) in [("Apple", true), ("Server", false)] {
             let bar = tree.add("AXMenuBar"), holder = tree.add("AXMenuBarItem", title, in: bar), menu = tree.add("AXMenu", in: holder)
-            let restart = tree.add("AXMenuItem", "Restart…", in: menu), sleep = tree.add("AXMenuItem", "Sleep", in: menu)
+            let restart = tree.add("AXMenuItem", "Restart…", in: menu)
             let desk = Desk(app: notes, window: tree.window(), top: restart)
             let aim = try await ElementReader(desktop: desk).aim(.click(pixel), on: screens)
             XCTAssertEqual(aim.context.extras.isInAppleMenu, isApple, title)
-            _ = try await ElementReader(desktop: Desk(app: notes, window: tree.window(), top: sleep)).aim(.click(pixel), on: screens)
-            XCTAssertFalse(tree.wasAsked(holder) && !isApple && title == "Apple")
         }
     }
 
     /// Only for these items, or every click on a menu would cost two more trips to the app.
     func testOtherItemsAreNotFollowedToTheirMenu() async throws {
         let bar = tree.add("AXMenuBar"), holder = tree.add("AXMenuBarItem", "Apple", in: bar), menu = tree.add("AXMenu", in: holder)
-        let item = tree.add("AXMenuItem", "Copy", in: menu)
-        _ = try await ElementReader(desktop: Desk(app: notes, window: tree.window(), top: item)).aim(.click(pixel), on: screens)
-        XCTAssertFalse(tree.wasAsked(holder))
+        for name in ["Copy", "Sleep"] {
+            let item = tree.add("AXMenuItem", name, in: menu)
+            _ = try await ElementReader(desktop: Desk(app: notes, window: tree.window(), top: item)).aim(.click(pixel), on: screens)
+            XCTAssertFalse(tree.wasAsked(holder), name)
+        }
     }
 }
