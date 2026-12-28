@@ -135,6 +135,8 @@ extension StepRunner {
     private func takes(_ origin: Origin, _ moment: Moment, _ begun: Begun) async -> Bool {
         if origin == .step { return true }
         guard origin == .itself, [.afterWait, .beforeLook].contains(moment), areHandsOff(since: begun.at) else { return false }
+        // Whoever has gone somewhere else may only be reading there, and then it is for them.
+        guard !begun.isElsewhere || !haveTouchedAnything else { return false }
         // Once the window of the task is gone, macOS puts something else in front, and nobody has asked for that.
         return await parts.listing.sight() != .closed
     }

@@ -288,6 +288,21 @@ final class HandsPlaceTests: XCTestCase {
         }
     }
 
+    /// They read, with their hands still. Whatever comes up by itself then is for them.
+    func testBeforeALookNothingIsTakenFromSomebodyWhoReads() async {
+        for isAway in [false, true] {
+            let end = await end(front: pages) { scene, runner in
+                scene.at(0.3)
+                if !isAway { scene.clicks() }
+                scene.at(1); await runner.noteLook(isBehind: true)
+                scene.at(6); scene.bring(safari)
+                scene.at(6.5); await runner.follow(.beforeLook)
+            }
+            XCTAssertEqual(end.app, isAway ? 3 : 1, "nobody has touched anything since the question: \(isAway)")
+            XCTAssertEqual([end.front, Int32(end.gaveBack.count)], [3, 0])
+        }
+    }
+
     /// It is asked for long after it has come up.
     func testWhenItCameUpCounts() async {
         let end = await end(front: pages) { scene, runner in
