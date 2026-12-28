@@ -19,6 +19,8 @@ enum VectorInk {
         /// A line whose vector has shrunk to this part of what it was starts to shrink itself, or it would be gone all at once.
         static let shrinking = 0.05
         static let nameSpots = [0.86, 0.7, 0.5]
+        /// The stroke across a longer arrow where its tip was before.
+        static let mark: CGFloat = 7.5
     }
 
     private static let grip = StageStroke.Grip(weight: Metrics.weight, wobble: 0.4, entry: 0.8, exit: 1)
@@ -31,7 +33,7 @@ enum VectorInk {
         let (start, end) = (brush.room.point(from), brush.room.point(from.mixed(with: to, by: figure.reach)))
         guard figure.reach > 0.001 else { return [] }
         let length = hypot(end.x - start.x, end.y - start.y)
-        let ink = brush.ink(figure)
+        let ink = brush.arrowInk(figure)
         guard length > 1 else { return brush.room.reach.contains(end) ? [zero(at: end, ink)] : [] }
         // Where it is dotted, the last dash would end anywhere under the head.
         let line = figure.isDashed
@@ -39,7 +41,18 @@ enum VectorInk {
             : brush.room.visible([start, end]).map { StageStroke.line($0, grip, seed: figure.id) }
         guard brush.room.reach.contains(end) else { return line.map { .pen($0, ink) } }
         let back = CGPoint(x: end.x + (start.x - end.x) / length, y: end.y + (start.y - end.y) / length)
-        return (line + StageStroke.head(at: end, from: back, length: min(Metrics.head, length * Metrics.headShare), headGrip)).map { .pen($0, ink) }
+        return (line + StageStroke.head(at: end, from: back, length: min(Metrics.head, length * Metrics.headShare), headGrip)).map { .pen($0, ink) } + oldTip(figure, brush)
+    }
+
+    /// Where the arrow ended before a matrix made it longer.
+    private static func oldTip(_ figure: Figure, _ brush: Brush) -> [InkMark] {
+        guard figure.hasGrown, case let .arrow(start, old)? = figure.before else { return [] }
+        let (from, tip) = (brush.room.point(start), brush.room.point(old))
+        let length = max(hypot(tip.x - from.x, tip.y - from.y), 0.001)
+        let across = CGVector(dx: (tip.y - from.y) / length * Metrics.mark, dy: (from.x - tip.x) / length * Metrics.mark)
+        guard brush.room.reach.contains(tip) else { return [] }
+        let ends = [CGPoint(x: tip.x - across.dx, y: tip.y - across.dy), CGPoint(x: tip.x + across.dx, y: tip.y + across.dy)]
+        return [.pen(.line(ends, StageStroke.Grip(weight: 2.4, wobble: 0), seed: figure.id), brush.ink(figure))]
     }
 
     static let headGrip = StageStroke.Grip(weight: 2.5, wobble: 0, exit: 0.65, taper: 6)
