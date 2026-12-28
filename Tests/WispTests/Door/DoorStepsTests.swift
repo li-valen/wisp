@@ -163,6 +163,15 @@ final class DoorStepsTests: DoorAppCase {
         XCTAssertEqual(steps.text, look.text)
         XCTAssertEqual(hands.performed, [])
         XCTAssertEqual(app.phase, .idle)
+
+        // In front is something harmless, but the step goes there.
+        hands.front = { WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes") }
+        let there = await call(.steps(["key cmd+c"]))
+        XCTAssertTrue(there.text.contains("Wisp leaves that app alone"), there.text)
+        answer("Sure.\n@do key cmd+c\n", "I can't.")
+        _ = await call(.ask("Copy the password"))
+        XCTAssertTrue(try sent(1).prompt.contains("Wisp leaves that app alone"))
+        XCTAssertEqual(hands.performed, [])
         await app.shutdown()
         XCTAssertNil(DoorSight().refusal(for: Self.terminal), "Nothing is left out so far")
     }
@@ -213,12 +222,15 @@ final class DoorStepsTests: DoorAppCase {
 
 /// This app is in front, and everything goes there.
 final class OneApp: NotedHands, @unchecked Sendable {
+    private let app: WispHandsCore.FrontApp
+
     init(_ app: WispHandsCore.FrontApp) {
+        self.app = app
         super.init()
         front = { app }
     }
 
     override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
-        Aim(point: CGPoint(x: 40, y: 20), label: "Text", context: ActionContext(app: front(), kind: .area, name: "Text"))
+        Aim(point: CGPoint(x: 40, y: 20), label: "Text", context: ActionContext(app: app, kind: .area, name: "Text"))
     }
 }

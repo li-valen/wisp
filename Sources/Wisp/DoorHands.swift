@@ -67,7 +67,8 @@ extension Door {
         // Whatever happens, the numbers and pixels are not right any more afterwards.
         let seen = visitor.look
         visitor.look = nil
-        if let refusal = sight.refusal(for: await state.hands.plainTools.listing.inFront()) {
+        let inFront = await state.hands.plainTools.listing.inFront()
+        if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: seen?.list.app) {
             task.finish(refusal)
             return state.cancel()
         }

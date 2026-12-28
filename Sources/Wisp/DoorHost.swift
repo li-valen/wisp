@@ -15,9 +15,8 @@ struct DoorHost: Equatable {
     init(processes: Set<Int32>, bundleID: String? = nil) { (self.processes, self.bundleID) = (processes, bundleID) }
     init(of process: pid_t?, bundleID: String?) { self.init(processes: process.map(Self.line) ?? [], bundleID: bundleID) }
 
-    func contains(_ app: WispHandsCore.FrontApp?) -> Bool {
-        guard let app else { return false }
-        return app.pid.map(processes.contains) == true || bundleID != nil && app.bundleID == bundleID
+    func contains(_ app: WispHandsCore.FrontApp) -> Bool {
+        app.pid.map(processes.contains) == true || bundleID != nil && app.bundleID == bundleID
     }
 
     /// A process and its parents up to the one that macOS has started.
@@ -66,8 +65,8 @@ extension HandsTools {
 extension Door {
     /// Nil for everything that Wisp does for the person themselves.
     func refusal(of command: HandCommand, at aim: Aim) -> HandsFailure? {
-        guard isAsking, let current, command.setsSomethingOff, current.host.contains(aim.context.app) else { return nil }
-        return DoorHost.refusal
+        guard isAsking, let current, command.setsSomethingOff, let app = aim.context.app else { return nil }
+        return current.host.contains(app) ? DoorHost.refusal : sight.leavesOut(app) ? DoorSight.refusal : nil
     }
 }
 

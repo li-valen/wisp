@@ -1,10 +1,13 @@
 import WispHandsCore
 
-/// Which apps nobody at the door may see or use. This is the one place that `look` and `steps` ask before anything goes out or is done.
+/// Which apps nobody at the door may see or use. This is the one place that is asked: before a look goes out, before steps begin, and before each
+/// step that sets something off, also those of a task in words.
 ///
 /// Password managers belong into `LeftOutApps`, which the pictures and the list go by as well. "Only this app" and "never that one"
-/// belong into `leavesOut`. A task in words needs neither: it goes the way of every question, where the same apps are missing.
+/// belong into `leavesOut`.
 struct DoorSight {
+    static let refusal = HandsFailure.system("Wisp leaves that app alone")
+
     var leavesOut: @MainActor (FrontApp) -> Bool = { LeftOutApps.contains($0.bundleID) }
 
     /// - Parameter app: What the person has in front, or what the steps are about.
