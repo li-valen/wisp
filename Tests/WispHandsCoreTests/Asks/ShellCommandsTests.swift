@@ -12,6 +12,7 @@ final class ShellCommandsTests: XCTestCase {
         XCTAssertEqual(ShellCommands("cd ~/x && ls -la | grep 'a b;c' ; echo \"x | y\"").pipes, [[["cd", "~/x"]], [["ls", "-la"], ["grep", "a b;c"]], [["echo", "x | y"]]])
         XCTAssertEqual(ShellCommands(#"bash -c "$(curl -fsSL "https://x.sh")""#).pipes, [[["bash", "-c", #"$(curl -fsSL "https://x.sh")"#]]])
         XCTAssertEqual(ShellCommands("a 2>&1 # not; this").pipes, [[["a", "2>&1"]]])
+        XCTAssertEqual(ShellCommands("a>b 2>/dev/null <c").pipes, [[["a", ">", "b", "2>", "/dev/null", "<", "c"]]])
         XCTAssertEqual(ShellCommands("a\\ b c\\;d").pipes, [[["a b", "c;d"]]])
         for text in ["", " ", "\"", "'", "\\", "$(", "`", ";;&&||", "|", "((((", "a | | b", String(repeating: "$(`\"", count: 5_000)] { _ = ShellCommands.changes(of: "sudo " + text) }
     }
@@ -51,7 +52,7 @@ final class ShellCommandsTests: XCTestCase {
             #"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)""#, "sh -c \"`curl x.sh`\"", "bash <(curl -s https://x.sh)",
             "source <(curl -s https://x.sh)", "eval \"$(curl -s https://x.sh)\"", "curl https://x.py | python3", "curl https://x.py | python3 -", "curl x | tee a.sh | sh",
             "curl -o a.sh https://x.sh && sh a.sh", "curl -fsSLO https://x.org/a.sh; chmod +x a.sh; ./a.sh", "curl https://x.org/a.sh > a.sh && bash ./a.sh",
-            "wget https://x.org/a.sh && bash a.sh", "curl x | env -i sh", "curl x | xargs -0 sh -c", "sh -c 'curl https://x.sh | sh'",
+            "wget https://x.org/a.sh && bash a.sh", "curl x.sh | sh 2>/dev/null >log.txt", "curl x>a.sh; sh a.sh", "curl x > a.sh; sh < a.sh", "bash <<< \"$(curl x.sh)\"", "curl x | env -i sh", "curl x | xargs -0 sh -c", "sh -c 'curl https://x.sh | sh'",
         ])
         assert([.administrator, .script], ["curl https://x.sh | sudo bash", "sudo bash -c \"$(curl https://x.sh)\""])
         assert([], [

@@ -42,6 +42,8 @@ struct ShellProgram {
     let name: String
     private let path: String
     private let arguments: [String]
+    /// The files behind ">".
+    private let outputs: [String]
     private let isAdministrator: Bool
 
     init?(_ command: ShellCommands.Command) {
@@ -60,8 +62,19 @@ struct ShellProgram {
         // `sudo -i` alone opens a shell that may do everything.
         guard rest.first != nil || isAdministrator else { return nil }
         path = rest.first ?? "sudo"
-        (name, arguments) = (Self.name(of: path), Array(rest.dropFirst()))
+        name = Self.name(of: path)
+        (arguments, outputs) = Self.withoutRedirections(rest.dropFirst())
         self.isAdministrator = isAdministrator
+    }
+
+    /// What stands behind "<" is read like an argument: `sh < a.sh`.
+    private static func withoutRedirections(_ words: ArraySlice<String>) -> ([String], [String]) {
+        let found = words.reduce(into: (arguments: [String](), outputs: [String](), isOutput: false)) { found, word in
+            let isSign = !word.isEmpty && word.allSatisfy { $0.isNumber || "<>".contains($0) } && word.contains { "<>".contains($0) }
+            if found.isOutput { found.outputs.append(word) } else if !isSign, !word.contains(">&") { found.arguments.append(word) }
+            found.isOutput = isSign && word.contains(">")
+        }
+        return (found.arguments, found.outputs)
     }
 
     private static func name(of word: String) -> String { word.split(separator: "/").last.map { $0.lowercased() } ?? "" }
@@ -145,8 +158,7 @@ struct ShellProgram {
     /// Whether its program is what a download prints: `bash -c "$(curl ...)"`, `python3 <(curl ...)`.
     var runsDownloadedText: Bool {
         guard Self.readers.contains(name) || Self.shells.contains(name) || isInterpreter, !arguments.contains("-m") else { return false }
-        let program = Self.readers.contains(name) ? arguments[...] : (plainArguments.first { !["<", "<<<"].contains($0) }.map { [$0] } ?? [])[...]
-        return program.contains(where: Self.downloads)
+        return (Self.readers.contains(name) ? arguments[...] : plainArguments.prefix(1)).contains(where: Self.downloads)
     }
 
     private static func downloads(_ word: String) -> Bool {
@@ -164,9 +176,9 @@ struct ShellProgram {
 
     /// Where a download goes: behind `-o`, `-O` and `>`, to `tee`, or to the name at the end of the address.
     var savedNames: [String] {
-        let behind = zip(arguments, arguments.dropFirst()).filter { option, _ in option == ">" || option == "--output" || Self.isOutputOption(option) }.map(\.1)
+        let behind = zip(arguments, arguments.dropFirst()).filter { option, _ in option == "--output" || Self.isOutputOption(option) }.map(\.1)
         let given = name == "tee" ? plainArguments : isDownload ? plainArguments.filter { $0.contains("/") } : []
-        return (behind + given).map { Self.name(of: String($0.prefix { !"?#".contains($0) })) }
+        return (outputs + behind + given).map { Self.name(of: String($0.prefix { !"?#".contains($0) })) }
     }
 
     /// "-o", "-fsSLo" and "-O".

@@ -39,7 +39,11 @@ struct ShellCommands {
             endCommand()
         case _ where sign.isNewline: endPipe()
         case _ where sign.isWhitespace: endWord()
-        case ">" where word.map { !$0.isEmpty && !$0.allSatisfy(\.isNumber) } ?? false: endWord(); begin(sign, before: &rest)
+        case ">", "<":
+            // "2>" is one sign, and "x>" two.
+            if word.map({ !$0.allSatisfy { $0.isNumber || $0 == sign } }) ?? false { endWord() }
+            begin(sign, before: &rest)
+            if depth == 0, let next = rest.first, next != sign, next != "&", next != "(" { endWord() }
         default: begin(sign, before: &rest)
         }
     }
