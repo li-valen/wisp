@@ -104,8 +104,10 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - In the middle of a task nothing warms or replaces the plan's process. `AppState.openConnection` is for the key only.
 - No prompt but `HandsPrompt` may name `@do`, and no new draw command may be "do" with something after it.
 - **Somebody at the door.** A question or steps can come from another program (DOOR.md). It goes the ways that are there, so a new feature mostly has nothing to do. But whatever speaks goes through `AppState.say`, or it is heard although
-  nobody at the Mac has asked, and whatever asks the person something says for whom (`Door.signed`). Everything that acts takes its tools from `Hands`, or the window with Claude Code is not guarded. What nobody may see or use belongs into
-  `LeftOutApps` or `DoorSight`, and nowhere else. `Door.isAsking` is false for everything that the person wants.
+  nobody at the Mac has asked, and whatever asks the person something says for whom (`Door.signed`, `Door.asking`). Everything that acts takes its tools from `Hands`, or the window with Claude Code is not guarded. What nobody may see or use
+  belongs into `LeftOutApps` or `DoorSight`, and nowhere else. `Door.isAsking` is false for everything that the person wants.
+  **What an answer remembers is the person's only if `door.guest` is nil.** Something new that an answer leaves behind (a list, a note, an Undo) says that in one line, or gives each `DoorVisitor` one of its own. A board that is drawn asks `isAside`
+  before it changes, clears or replaces another one.
 - A new way to end an answer for good calls `tutor.begin`, `tutor.cut` or `tutor.close`: stopping the voice does not stop the hints that
   still arrive.
 - When the keys go down nothing is taken away yet, neither a message nor marks: that is `takeOver()`, once the hold is long enough for a question.
@@ -365,7 +367,7 @@ Math/BoardParts.swift is Wisp's own: struct BoardPart { kind, id, text, frame, m
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
-Door.swift, Door+Asking.swift, DoorHands.swift, DoorTask.swift, DoorWords.swift, DoorHost.swift, DoorSight.swift, PanelDoor.swift   Claude Code uses Wisp: DOOR.md. final class Door: ObservableObject { init(at: DoorAddress?, sight:); isOn, problem, lastVisit; connect(to:), turn(on:), close(); isAsking, note, hears(_:), answered(_:), signed(_:), refusal(of:at:) }
+Door.swift, Door+Asking.swift, DoorVisitor.swift, DoorHands.swift, DoorSlip.swift, DoorTask.swift, DoorWords.swift, DoorHost.swift, DoorSight.swift, PanelDoor.swift, Connector+Guest.swift, Drawings+Guest.swift   Claude Code uses Wisp: DOOR.md. final class Door: ObservableObject { init(at: DoorAddress?, sight:); isOn, problem, lastVisit; connect(to:), turn(on:), close(), forget(); guest, begin(_:for:_:), leave(); isAsking, note, newsWasTold(), hears(_:), answered(_:), signed(_:), asking(_:), refusal(of:at:reaching:) }
 TypedQuestion.swift   final class TypedQuestion: ObservableObject { text, isBlank, isBeingTyped, take() -> String?, answered(), failed(); put(_:), aside, takeBack() (a question from the list, and what the person was writing there) }  // the question field. The first step of a task waits while somebody is typing in it, 10 s at most. What failed before a word of an answer came is in it again
 SavedKey.swift        struct KeyStore { read, save, delete; static let keychain }; enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { init(store: KeyStore); status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last; tests use a KeyStore in memory
 ClaudeClient.swift    struct ClaudeClient: Sendable { func openConnection(); func stream(_ request: URLRequest, retries: Bool = true) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted. openConnection() sends a HEAD without key or content, so the question finds an open connection

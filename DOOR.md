@@ -17,7 +17,9 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 - With the switch off nothing of it exists: no file, no thread, no folder. On, a source waits for somebody to knock.
 - One line of JSON each way (`DoorCall`, `DoorAnswer`), several calls at once. A call of more than 1 MB, or one that is no call, ends the connection. 32 connections at most: each Claude Code that has used Wisp keeps one.
 - `Wisp --mcp` answers what the protocol itself asks, also while Wisp is closed, and connects with the first call. After Wisp was started again the next call works.
-- Whoever goes, goes with their task: quitting Claude Code, Ctrl+C in Terminal and Esc in Claude Code (`notifications/cancelled`) all stop what Wisp does for them.
+- Whoever goes, goes with their task: quitting Claude Code, Ctrl+C in Terminal and Esc in Claude Code (`notifications/cancelled`) all stop what Wisp does for them. All helpers of one Claude Code share a connection, so letting go names the
+  call (`letGo(Int)`): the task ends with the call that has begun it, or with the last one that waited for it, and never with a look. A program that gives up because its own time limit is over, which the reason says, ends nothing.
+- A number that another program has written can be any: `DoorCall.wait` brings the time into bounds. `Duration.seconds(1e300)` would end Wisp.
 
 ## 2. The tools
 
@@ -31,33 +33,53 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 
 - `do`, `steps` and `status` wait up to 50 s, because some programs give up after a minute, and then say that it goes on. `Wisp --do` waits to the end.
 - An answer goes back the moment it is complete (`Door.answered`, from `AppState.complete`), and not when the companion has gone home.
-- **Nobody hears it.** `AppState.say` asks `Door.hears`, so the words neither go to the voice nor on slips. What the person sees: the slip "Claude Code: “open the preview ...”" until the answer begins, the companion, the
-  panel with Stop, and the last answer there.
+- **Nobody hears it.** `AppState.say` asks `Door.hears`, so the words neither go to the voice nor on slips, `phase` never becomes `.speaking`, and Escape stays with the app in front. What the person sees: the companion, the panel with Stop,
+  and **a slip for as long as it takes**, "Claude Code: “open the preview ...”" or "Claude Code: 3 steps in Notes" (`WrittenVoice.show(task:)`). It is away only while the question before a risky step is open, which says for whom it is as well.
 - Claude is told who asks (`Door.note`, a line in `AppState.prompt`), and only then. The instructions did not grow. Hints first does not count, because nobody who learns is listening, and the sentences that turn a switch of the person are left to Claude.
 - If Claude writes on a board of text all the same, that text goes back behind its words (`Drawings.newText`).
-- The conversation is the same one, so "go on with that" works for the person. With "Keep my questions" on, these are in the list, too. Steps are in neither.
+- Wisp keeps no picture. The look after steps goes to those who wait for it, and if nobody does, it is taken when somebody asks for the status (`DoorTask.isLookDue`).
 - An id or a pixel is about the last look of that connection. `OwnSteps.run(seen:)` puts the meaning of its numbers back (`adopt`) and compares window and title as for Claude's first step. After steps the numbers go on.
 - `steps` waits for the screen after each step and lets the companion fly ahead (`OwnSteps(isTask:)`, `DoorStage`), but nothing watches the screens, so the sharing sign stays away.
 
-## 3. Who comes first
+## 3. Whose is what
+
+Between `Door.begin` and `Door.leave` a visitor is the `guest`, and what an answer goes by and leaves behind is theirs and not the person's:
+
+| | A guest has |
+| --- | --- |
+| Conversation, with the plan also the `claude` process (`Connector+Guest`, ended after 10 minutes without a question) | their own, for each connection. Nobody can ask what the person has asked |
+| What became of a task (`TaskLog`), an open check of a proof, what was shown and could be handed over | their own |
+| Hints that wait | none. The person's stay, and go on arriving |
+| "Last answer", "Keep my questions", the message in the panel, Undo for a deleted board, the clipboard, "again" | nothing. All of that stays as it is |
+| Boards | They can draw new ones, and clear or change those. The person's stay as they are, make no room, and are not named to Claude. With the person's next question all of them are the person's |
+| Marks | The person's own and "Do it for me" are left alone for the 20 seconds that they stand there: until then `do` and `steps` are refused. Those of a checked proof stay for minutes. They go with the first step that changes the screen, or when the guest marks something |
+
+`AppState.tutor`, `proofs`, `conversation`, `Hands.log` and `Drawings.handover` are the guest's in that time, so nothing in an answer has to ask whose it is. What always means the person, as the panel does, uses `ownTutor`, `ownProofs`,
+`ownConversation` and `ownHandover`. `AppState.stopReply` ends with `door.leave()`: whatever the person begins finds everything as it was.
+
+If a guest has done something on the Mac, the person's next question says so once (`DoorWords.news`), or "go on with that" would mean nothing. A question where nothing was done says nothing.
+
+## 4. Who comes first
 
 One thing at a time (`Door.refusal(for:)`). While Wisp does something, or the person talks to it or is typing in the panel, `do` and `steps` are refused with a sentence that says so, and nothing is queued: Claude Code can
 wait, and an order from five minutes ago is a surprise. The person never waits: holding the keys, a typed question, Esc twice, Stop and a lock end what goes on for somebody at the door, and that one hears it.
 
 `Door.isAsking` is the question behind all of this: whether `AppState.replyTask` is the work of the newest `DoorTask`. It turns false in the same moment in which anything else begins.
 
-## 4. What is asked, and what is refused
+## 5. What is asked, and what is refused
 
 - **Risky steps** ask on the screen, for `do` and `steps` alike, with "For Claude Code:" in front (`RiskQuestion.asker`). The switch "Ask before risky steps" counts as ever. A no goes back as final, or the next thing that an
   agent does is to try another way.
 - **The window that it runs in.** Claude Code asks its own questions in a terminal, and Wisp could type "yes" there. So nobody at the door clicks, types, presses keys, drags or uses menus in the app that they run in, not even in words:
-  `GuardedHands` is around the hands of every step and asks `Door.refusal(of:at:)`. Which app that is: the parents of the process as macOS says, and what macOS told it about its app (`__CFBundleIdentifier`), for tmux and iTerm. In an
+  `GuardedHands` is around the hands of every step and asks `Door.refusal(of:at:reaching:)`. Which app that is: the parents of the process as macOS says, and what macOS told it about its app (`__CFBundleIdentifier`), for tmux and iTerm. In an
   editor with a terminal that means all of the editor.
+  **A pixel is only known by the app in front**, but its window can stand beside that, and there the click lands. So right before each step `MacHands.others(reachedBy:at:)` says whose windows are on top at both ends of it, and who has the
+  keyboard. A window that is covered is used without the mouse and gets the step alone, so nobody else counts then. If nobody can tell, nothing is done: a new wrapper of `HandsActing` that forgets to pass this on is noticed at once.
 - **`DoorSight` is the one place for password managers and for apps that are never to be looked at.** It is asked about the app in front and the one that steps have led to, before a look goes out and before steps begin, and in `Door.refusal(of:at:)` about the app of each step that sets
-  something off, also of a task in words. It goes by `LeftOutApps`, which is empty now. What pictures and lists leave out for everybody is not in those that go through the door either.
-- A locked Mac: nothing, and what was seen before does not count any more.
+  something off, also of a task in words, and about everybody else whom such a step reaches. It goes by `LeftOutApps`, which is empty now. What pictures and lists leave out for everybody is not in those that go through the door either.
+- A locked Mac: nothing, not even the status, and what was seen before does not count any more.
 
-## 5. Files
+## 6. Files
 
 | WispDoor | Holds |
 | --- | --- |
@@ -70,16 +92,19 @@ wait, and an order from five minutes ago is a surprise. The person never waits: 
 | --- | --- |
 | Door | the switch, whoever comes in, who comes first |
 | Door+Asking | `do`, and what the app asks while it answers |
-| DoorHands | `look` and `steps`, `DoorStage` |
+| DoorVisitor, Connector+Guest, Drawings+Guest | section 3 |
+| DoorHands, DoorSlip | `look` and `steps`, `DoorStage`; what the slip says about steps |
 | DoorTask, DoorWords | one thing that Wisp does for somebody and its end; what they read |
-| DoorHost, DoorSight | section 4 |
+| DoorHost, DoorSight | section 5 |
 | PanelDoor | the row under More |
 
-In WispHandsCore: `Own/OwnLook.swift` (a list for somebody outside, reading their lines), `OwnSteps` with `isTask`, `seen` and `onStep`.
+In WispHandsCore: `Own/OwnLook.swift` (a list for somebody outside, reading their lines), `Own/GuardedHands.swift`, `OwnSteps` with `isTask`, `seen` and `onStep`. In WispHands: `Own/MacHands+Others.swift`.
 
-## 6. Tests
+## 7. Tests
 
 WispDoorTests: real sockets in a folder of the test, and the protocol line by line. WispTests/Door: whole tasks and steps with `NotedHands`; `DoorProcessTests` starts the real program with `WISP_DOOR`; `--filter DoorShots` renders the
-row, the slips and the question. OwnTaskTests and OwnTaskOnMacTests: ids, windows and chats with the real reader on a made-up Mac.
+row, the slips and the question. DoorPersonTests and DoorTalkTests: section 3. OwnTaskTests, OwnTaskOnMacTests and GuardOnMacTests: ids, windows, chats and two windows side by side with the real reader and hands on a made-up Mac.
+
+`WISP_CLAUDE_CODE=$(which claude) swift test --filter DoorRealClaude` has a real Claude Code use the tools, with an API that `Fixtures/tool-api` plays on 127.0.0.1: no account, no key, no network. Try it with each new Claude Code.
 
 A stranger's process cannot be made in a test, so `isFriend` is handed in there, and `DoorAddress.user(at:)` is only known to say who we are ourselves.

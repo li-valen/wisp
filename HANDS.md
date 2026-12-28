@@ -329,7 +329,7 @@ quietly, never prompt.
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Place, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where the task goes on after it; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
-| Own/OwnLook | the list and the lines of steps for somebody outside of Wisp: DOOR.md |
+| Own/OwnLook, GuardedHands | the list and the lines of steps for somebody outside of Wisp, and where they must not act: DOOR.md |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
@@ -369,7 +369,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
 | InstantHands.swift, InstantScroll.swift, AppState+Instant.swift | short commands without Claude: section 11 |
-| DoorHands.swift, DoorHost.swift | looks and steps for Claude Code, and the window that it runs in: DOOR.md |
+| DoorHands.swift, DoorHost.swift | looks and steps for Claude Code, and the window that it runs in: DOOR.md. `Hands.log` is that of whoever is answered |
 | Handover.swift, AppState+Handover.swift | "do it for me": what was shown before goes in front of the request. CONTRACT.md says how |
 
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
