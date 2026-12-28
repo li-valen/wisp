@@ -112,7 +112,8 @@ final class InstantHands {
     }
 
     private func news(of end: HandsOutcome) -> News? {
-        switch end {
+        if let words = state?.door.lastWords(for: end) { return .says(words) }
+        return switch end {
         case .stopped(.declined): .shows("Okay, I left it.")
         case .stopped(.unanswered): state.map { .shows($0.hands.log.words(forNoAnswerTo: stage.question)) }
         case .stopped(.escape), .stopped(.talkShortcut): .shows("Stopped.")
@@ -155,6 +156,7 @@ private final class InstantStage: HandsStage {
 
     func confirm(_ question: RiskQuestion) async -> Bool {
         guard let state else { return false }
+        let question = state.door.signed(question)
         self.question = question
         state.cues.play(.ask)
         Announcer.announce(question.text)

@@ -215,6 +215,19 @@ final class DoorTaskTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// Also for a short command that needs no Claude.
+    func testARiskyShortCommandAsksAsWell() async throws {
+        let hands = NotedHands()
+        let app = try openApp(hands)
+        let no = await call(.ask("press return"))
+        XCTAssertEqual(questions.count, 1)
+        XCTAssertTrue(questions.first?.hasPrefix("For Claude Code: ") ?? false, "\(questions)")
+        XCTAssertTrue(no.hasFailed)
+        XCTAssertEqual(no.text, "The person said no to this step. That is final: don't try another way, ask them.")
+        XCTAssertEqual(hands.performed, [])
+        await app.shutdown()
+    }
+
     func testTheStatusSaysThatThePersonIsAsked() async throws {
         answer(Self.answerToSend)
         let app = try openApp()
