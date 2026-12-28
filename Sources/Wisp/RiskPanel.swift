@@ -32,7 +32,7 @@ final class RiskPanel {
         let pointer = NSEvent.mouseLocation
         let place = Self.place(of: question, pointer: pointer, mainHeight: TaskCamera.mainHeight)
         let screen = NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? NSScreen.main
-        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer)) }
+        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer, and: question.place == nil ? nil : place)) }
         window.orderFrontRegardless()
     }
 
