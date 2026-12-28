@@ -226,7 +226,9 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
 - **open, focus**: `NSWorkspace.openApplication` with `activates`, for running apps too: an app that is not in front itself,
   as Wisp never is, cannot rely on `NSRunningApplication.activate`. Names: running apps, then the application folders, by
   file name, bundle id or shown name; then an app whose name has all the words or their first letters ("VS Code"), if it is the
-  only one. Done when the app is in front, `.notAnswering` after `HandsTiming.launch`. An app that stays in the menu bar has half a
+  only one. Whether it may come to the front is `mayTakeFront`, and from then on it depends on whether the person has pressed or clicked anything since (`AppLauncher.mayCome`). An app that has to start does so without `activates`,
+  because they may be typing elsewhere by the time that it is there. Then it is called: first as the front is given back (`FrontSwitch`), and if macOS ignores that for half a second, by opening it once more. Never the page or folder, or it would be there twice. For
+  somebody who has gone on it is done once the app has a window, and a page in the window that they are using is not opened at all (`.theirWindow`). Otherwise done when the app is in front, `.notAnswering` after `HandsTiming.launch`. An app that stays in the menu bar has half a
   second to take the keyboard, else `.notInSight`. A page or folder in an app that was running is there once the front window or
   its title is another one, within `HandsTiming.page`, else `.notInSight`. "github.com" is a site unless an app is called that. Files,
   other schemes and addresses with a user name are refused.
@@ -329,6 +331,8 @@ quietly, never prompt.
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Place, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where the task goes on after it; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
+| Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |
+| Own/OpeningHands, CursorReading | section 11: who keeps the front when something opens; what has the cursor |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
@@ -367,7 +371,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | RiskPanel.swift | the question before a risky step |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
-| InstantHands.swift, InstantScroll.swift, AppState+Instant.swift | short commands without Claude: section 11 |
+| InstantHands.swift, InstantHands+More.swift, InstantScroll.swift, AppState+Instant.swift, AppState+LastText.swift, SoundKnob.swift | short commands without Claude: section 11 |
 | Handover.swift, AppState+Handover.swift | "do it for me": what was shown before goes in front of the request. CONTRACT.md says how |
 
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
@@ -469,7 +473,7 @@ are only told apart by their place in the app's tree.
 
 ## 11. Without Claude
 
-"Scroll down a bit", "next tab", "press command T", "click", "again", "stop". No question, no picture for Claude, no list, no flight, no sharing sign, no words when it worked.
+"Scroll down a bit", "next tab", "press command T", "click", "again", "stop", and further down "open Notes", "type see you at five", "volume 40", "type it here". No question, no picture for Claude, no list, no flight, no sharing sign, no words when it worked.
 
 **The words.** `InstantWords.wish(in:)` takes a whole sentence or nothing. `mayBecomeWish` is for half a sentence, and `isComplete` for one that no further word would turn into something else: only behind those does `Dictation`
 wait 0.4 s in place of 1.2 for the recognizer (`SpeechEnd.settlesAt(isWhole:)`). The phrases are in `InstantLists`, as patterns: "go|switch? to? the? next tab". A new one goes there, and into `InstantWordsTests` and `InstantHalfSentenceTests`.
@@ -501,6 +505,21 @@ watcher. The tools (`Hands.plainTools`) note nothing for the task, so `TaskTrace
 it takes the wish to be told. So `lastChange` says nothing here. The value of the scroll bar was right in both. A part of a page that scrolls by itself has no scroll bar in the tree, so in a page Wisp only ever says "That's the end.", and only if the same thing
 lies under the pointer in the same place as before (`ScrollSight.spot`): everything that scrolls takes that along. An area that names no bar, around or in one that does, makes all of it uncertain. Chrome 159 has
 the area and no bars, as the tests for working behind other windows have shown, and is never said to be stuck. Looking for the bars took 0.1 to 1.4 ms in that app, and gives up after 15.
+
+**Opening.** `OpenWords.wish` finds one thing by its name, in this order: an app, one of the usual folders, a site, a board with that title. `OpenNames` has them and is only asked once a sentence begins with opening something. Names are compared by their letters, so "text edit"
+is TextEdit. People may leave out the maker ("Chrome") and what `OpenThings` calls an edition ("QuickTime", "Pages", "zoom"). If two apps fit, or none of all these, it is for Claude, as is every sentence that goes on.
+- The app is always found by `ClearlyNamedApp` first, as for the head start, or the one that comes forward early and this one could be two.
+- "Go to" only means pages, "launch" and "switch to" only apps, and a folder of their own needs the word: "open my Projects folder". `KnownSites` is a fixed list. No address is ever made up from a name.
+- `earlyLeave` says "may not ask, may open" for a sentence that only opens an app that is running. That one is in front before the keys are up. One that has to start is left to `AppLauncher`, or it could take the front from somebody who has gone on.
+- `OpeningHands` compares `Person.sinceInput` with `Sentence.askedAt`, when the keys went up or Return was pressed. What was pressed before that does not count. If the app has stayed behind, a notice says so.
+
+**Typing.** `TypeWords.text` gives the words only if they are the text and no description of one (`TextOrTask`). In doubt it is for Claude, who can type as well: a description in somebody's mail would have to be deleted. The full stop that the recognizer has added goes, one that was
+typed stays. No line breaks. The text is in no notice, and "again" does not repeat it. `Diary` hears of it as of all typed text, to leave it out of answers that repeat it.
+
+**The last answer.** `CursorWay` decides how a finished text gets to the cursor. One line is typed. Several are pasted, because a line break is Return, which sends in a chat, and because editors go on with lists and indents by themselves. The clipboard can only be written, so what was on it is lost,
+and Wisp says that it is there. That is why `CursorReading` looks first whether anything there takes a text. A terminal gets only the code, and several lines of it are only copied, because each would run.
+
+**The volume** is turned by CoreAudio (`SoundKnob`), not by keys: no app can press those. `VolumeWish.applied(to:)` works out the new level. Louder also turns the sound on, quieter does not. Without a mute switch, mute is 0, and unmute goes back to what it was.
 
 **Try this first in the real app.** 1. "Scroll down", "a little more", "to the top" in Safari, Chrome, Finder and Notes, with the pointer on a sidebar and on the text. 2. "Next tab", "back", "press command T" in Chrome. 3. "Click" on a link, an icon and on Send. 4. "Scroll
 down to the comments", said quickly: **if it only scrolls**, `SpeechEnd.shortLag` is too short. 5. "Scroll down" at the end of a page: the slip has to say so, and nowhere else.

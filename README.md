@@ -136,6 +136,15 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   "Click", "double click" and "right click" are for what the pointer is on, and so is scrolling. For a few seconds "again" does the same once more, "a little more" half of it, and "scroll back
   up" goes as far up as it went down. "Stop", "never mind", "stop talking" and "that's enough" end whatever Wisp is doing.
   It has to be all you say: "scroll to the comments" is for Claude. A click on something like Send still asks, and typed commands go to the window in front.
+- **Open something:** "open Notes", "switch to Safari", "open github.com", "open YouTube", "open Downloads" and "open my Projects folder" are done at once as well, without Claude.
+  Other folders are found by name if they are in your home folder or in Developer, Projects or Code there. "Open the login flow" brings back a board with that title. An app comes to the front unless you have
+  gone on typing or clicked somewhere else since you asked: then it opens behind that, and Wisp says so. A name that Wisp does not know is for Claude.
+- **Type for you, word for word:** "type see you at five" puts just these words where the cursor is and presses nothing after them. "Type a reply to Anna" is for Claude, who writes one. If your words
+  sound like that, put them in quotes in the panel. Nothing goes into a password field, and Wisp keeps no copy.
+- **Volume:** "mute", "unmute", "volume up", "a bit quieter", "volume 40". It turns the volume of whatever the sound comes out of. Some displays have none, and then Wisp says so.
+- **Use the last answer:** "copy your answer", or "type your answer here" with the cursor where it should go. If the answer wrote a text on a board, that text is meant, and "type it here" does the same. One
+  line is typed. Several lines are pasted, so they replace what was on your clipboard. In a terminal each line would run, so there Wisp only copies them. The two small buttons beside "Last answer" in the
+  panel do the same.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
   saying it. "Yes please" does as well while it hangs there. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
@@ -282,7 +291,7 @@ pictures when you have held the keys for a third of a second and pause, and send
 rested for a moment, at most twice while you hold the keys. If you then say something else, let go without wanting an answer, or press
 another app's shortcut, Wisp drops that answer and shows you nothing of it. But Anthropic has received what you said until then, the
 pictures and everything else that goes with a question in the table below. So the time to hide something is before you
-hold the keys. A sentence that Wisp answers by itself, such as "show my boards" or "scroll down", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
+hold the keys. A sentence that Wisp answers by itself, such as "show my boards", "scroll down" or "open Notes", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
 you let go.** The pictures are then taken the moment you let go of the keys, and if Wisp hears no question, it drops them and sends nothing.
 
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
