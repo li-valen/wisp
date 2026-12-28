@@ -65,7 +65,7 @@ extension AppState {
             KnownSentences(answer: marksAnswer) { [drawings] in drawings.mayMeanMarks($0) },
             // "Play it again", while a board that moves was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasMotion && PlayAgain.mayBeAsked(in: $0) },
-            // "Animate it", "pause", "make a video".
+            // "Animate it", "pause", "slower", "save the video".
             KnownSentences(answer: motionAnswer) { [drawings] in (drawings.hasMotion || drawings.isFilming) && MotionRequest.mayBecome($0) },
             // "Hide yourself", "come back".
             KnownSentences(answer: presenceAnswer) { [self] in PresenceWords.mayBecomeWish($0, isHidden: isHidden) },

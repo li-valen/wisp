@@ -11,6 +11,15 @@ public enum Speed: Double, CaseIterable, Sendable {
         }
     }
 
+    /// By one step, and never beyond the last.
+    func step(slower: Bool) -> Speed {
+        switch self {
+        case .usual: return slower ? .slow : .fast
+        case .slow: return slower ? .slow : .usual
+        case .fast: return slower ? .usual : .fast
+        }
+    }
+
     var title: String {
         switch self {
         case .usual: return "1×"

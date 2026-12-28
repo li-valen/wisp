@@ -126,6 +126,18 @@ final class StagePlayerTests: PlayerTestCase {
         XCTAssertEqual(player.rest.face, .offer(.again))
     }
 
+    func testSlowerAndFasterBeginAgainAndStopAtTheLastSpeed() async throws {
+        let player = try open(Self.offered, screen: screen)
+        for (slower, speed) in [(true, Speed.slow), (true, .slow), (false, .usual), (false, .fast), (false, .fast), (true, .usual)] {
+            player.replay(slower: slower)
+            XCTAssertEqual(player.show.speed, speed)
+            XCTAssertTrue(player.show.isRunning)
+            XCTAssertEqual(player.show.time(at: clock.now), 0, "from the start")
+            await pass(0.5)
+            XCTAssertGreaterThan(player.show.time(at: clock.now), 0)
+        }
+    }
+
     func testAClickOnThePaperEndsItAndTheNextOnePlaysItAgain() async throws {
         let player = try open(Self.offered, screen: screen)
         await pass(1)

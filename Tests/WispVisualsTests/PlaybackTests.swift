@@ -121,6 +121,9 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(MotionRequest("Make a video"), .video)
         XCTAssertEqual(MotionRequest("Pause."), .stop)
         XCTAssertEqual(MotionRequest("Save the video"), .video)
+        XCTAssertEqual(MotionRequest("A bit slower, please"), .slower)
+        XCTAssertEqual(MotionRequest("Can you play it faster?"), .faster)
+        for sentence in ["Speak slower", "Slow down", "Scroll faster", "Why is it slower?"] { XCTAssertNil(MotionRequest(sentence), sentence) }
         for sentence in ["animate how a determinant changes", "play some music", "", "why does it stop there", "please", "stop", "show me"] + playAgain {
             XCTAssertNil(MotionRequest(sentence), sentence)
         }

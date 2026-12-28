@@ -169,6 +169,12 @@ public final class StagePlayer: ObservableObject {
         play()
     }
 
+    /// From the start, slower or faster than the last time. Whoever asks for that has missed something, or has seen enough of it.
+    public func replay(slower: Bool) {
+        show = show.going(show.speed.step(slower: slower), at: wall)
+        replay()
+    }
+
     public func pause() {
         show = show.paused(at: wall)
         goOn()

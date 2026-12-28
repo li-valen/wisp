@@ -76,6 +76,8 @@ public enum MotionChoice: Equatable, Sendable {
 /// Both mean the same board, see VISUALS.md.
 public enum MotionRequest: Equatable, Sendable {
     case play, stop, video
+    /// Once more, at another speed.
+    case slower, faster
     /// A video without the voice, and the end of one that is being made.
     case silentVideo, stopVideo
 
@@ -86,6 +88,9 @@ public enum MotionRequest: Equatable, Sendable {
         (["stop the animation", "stop it", "stop moving", "pause", "pause it", "pause the animation", "freeze"], .stop),
         (["make a video", "make it a video", "make a video of it", "make a video of this", "make a video of that", "save it as a video", "save a video",
           "save this as a video", "save the video", "save a video of it", "save a video of this", "save a video of that"], .video),
+        (["slower", "a bit slower", "a little slower", "play it slower", "play that slower", "show it slower", "show me that slower", "slow motion",
+          "in slow motion", "play it in slow motion", "show it in slow motion"], .slower),
+        (["faster", "a bit faster", "a little faster", "play it faster", "play that faster", "show it faster", "show me that faster"], .faster),
         (["make a silent video", "make a video without sound", "make a video without the voice", "make a silent video of this"], .silentVideo),
         (["stop the video", "cancel the video", "stop making the video"], .stopVideo),
     ].flatMap { texts, request in texts.map { ($0, request) } })

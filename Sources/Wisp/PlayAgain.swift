@@ -33,35 +33,51 @@ extension AppState {
     private enum Reply {
         static let off = "Movement is turned off. You find it in my panel, under More."
         static let nothing = "Nothing moves on this board."
+        static let oneSpeed = "That one is over in a moment, and has only one speed."
     }
 
     /// Shows once more how something moves when that is what was asked for. Returns nil for every other sentence. With something circled
     /// on a screen, "that" is there.
     func replayAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard PlayAgain.isAsked(in: sentence.text), !sentence.isAboutScreen else { return nil }
-        let shown = drawings.boards.first { $0.id == drawings.shownMotion }
-        guard let board = [sentence.board, shown].compactMap({ $0 }).first(where: { $0.laidOut.motion?.isOffered == true }) else { return nil }
-        return play(board)
+        return shownMotion(sentence).map(play)
     }
 
-    /// "Animate it", "pause", "make a video". Nil when nothing that can move is meant, because Claude may still have something to say.
+    /// The one that moves and that "again" and "slower" are about: under the pointer, or else what was shown last.
+    private func shownMotion(_ sentence: Sentence) -> OpenBoard? {
+        let shown = drawings.boards.first { $0.id == drawings.shownMotion }
+        return [sentence.board, shown].compactMap { $0 }.first { $0.laidOut.motion?.isOffered == true }
+    }
+
+    /// "Animate it", "pause", "slower", "make a video". Nil when nothing that can move is meant, because Claude may still have something to say.
     func motionAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard let request = MotionRequest(sentence.text), !sentence.isAboutScreen else { return nil }
-        if request == .stop {
+        switch request {
+        case .stop:
             guard drawings.motion.mayFreeze else { return nil }
             cancel()
             drawings.motion.freeze()
             return .done
+        case .stopVideo: return stopFilm()
+        case .slower, .faster: return shownMotion(sentence).map { play($0, slower: request == .slower) }
+        case .play: return drawings.moving(sentence.board).map(play)
+        case .video, .silentVideo: return drawings.moving(sentence.board).map { film($0, isSilent: request == .silentVideo) }
         }
-        if request == .stopVideo { return stopFilm() }
-        guard let board = drawings.moving(sentence.board) else { return nil }
-        return request == .play ? play(board) : film(board, isSilent: request == .silentVideo)
     }
 
     private func play(_ board: OpenBoard) -> OwnAnswer {
         guard drawings.motion.setting() != .never else { return .says(Reply.off) }
         cancel()
         drawings.playAgain(board.id)
+        return .done
+    }
+
+    private func play(_ board: OpenBoard, slower: Bool) -> OwnAnswer {
+        guard drawings.motion.setting() != .never else { return .says(Reply.off) }
+        guard let player = drawings.motion.player(for: board.id) else { return .says(Reply.oneSpeed) }
+        cancel()
+        drawings.noteMotion(on: board.id)
+        player.replay(slower: slower)
         return .done
     }
 

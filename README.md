@@ -212,8 +212,8 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Boards that move:** curves, vectors, groups, space and sketches of anything come as a finished picture at once. When the movement is the
   point, it plays once along with the voice and ends on that picture. When it only helps, "Open animation" stands at the bottom of the paper,
   or say "animate it". While it plays, the pointer on the picture holds it, a click or Esc ends it, and the line at the bottom goes back
-  and forth. "Pause" and "play it again" work, too. In the panel, under More, Movement is Automatic, Only when I ask or Never.
-- **Videos:** "make a video" or the film button saves what moves on a board to `~/Pictures/Wisp`, with the voice, or without it if you hold Option or
+  and forth. "Pause", "slower" and "play it again" work, too. In the panel, under More, Movement is Automatic, Only when I ask or Never.
+- **Videos:** "make a video", "save the video" or the film button saves what moves on a board to `~/Pictures/Wisp`, with the voice, or without it if you hold Option or
   say "make a silent video". "Stop the video" ends it.
 - **Over your screen:** besides rings and arrows, Wisp can dim all but one place, hold several lines with a bracket, and show small print larger beside it.
 - **Quiet or plain:** under More, the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
