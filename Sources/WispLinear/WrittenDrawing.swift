@@ -49,6 +49,7 @@ enum Written {
         switch (picture.group.kind, picture.subgroup) {
         case let (.cyclic(count), _): return ClockDrawing(picture, count: count, in: box)
         case let (.dihedral(count), nil): return SymmetryDrawing(picture.group, count: count, in: box)
+        case (.klein, nil), (.quaternion, nil), (.product, nil): return ProductTable(picture.group, in: box)
         default: return ElementTable(picture, in: box)
         }
     }

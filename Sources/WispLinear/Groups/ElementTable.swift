@@ -18,6 +18,8 @@ struct ElementTable: WrittenDrawing {
         static let nameGap: CGFloat = 14
         static let corner: CGFloat = 9
         static let mostColumns = 3
+        /// For the line under a table of classes.
+        static let captionHeight: CGFloat = 34
     }
 
     private struct Row {
@@ -59,25 +61,29 @@ struct ElementTable: WrittenDrawing {
         }
     }
 
-    var size: CGSize { plan.size }
+    var size: CGSize { CGSize(width: max(plan.size.width, caption?.size.width ?? 0), height: plan.size.height + (caption == nil ? 0 : Metrics.captionHeight)) }
     private let picture: GroupWord
     private let rows: [Row]
     private let colors: [Permutation: Int]
     private let corners: Int?
     private let plan: Plan
     private let stretch: CGFloat
+    /// What the rows are, when they are no cosets.
+    private let caption: InkWords?
 
     init(_ picture: GroupWord, in box: CGSize) {
         self.picture = picture
         let sets = picture.subgroup == nil ? picture.group.classes : picture.cosets.map(\.elements)
         let isMath: Bool
-        if case let .dihedral(count) = picture.group.kind { (corners, isMath) = (count, true) } else { (corners, isMath) = (nil, false) }
+        if case let .dihedral(count) = picture.group.kind { (corners, isMath) = (count, true) } else { (corners, isMath) = (nil, picture.group.hasMathNames) }
+        let sizes = sets.map { String($0.count) }.joined(separator: "+")
+        caption = picture.subgroup == nil ? InkShelf.words("conjugacy classes: $\(picture.group.elements.count)=\(sizes)$", .label) : nil
         rows = sets.enumerated().map { index, elements in
             let name = picture.subgroup == nil ? String(elements.count) : Self.name(of: picture.cosets[index], number: index, picture)
             return Row(name: InkShelf.words(name, .label), elements: elements, names: elements.map { InkShelf.words(isMath ? "$\(picture.group.name($0))$" : picture.group.name($0), .label) })
         }
         colors = Dictionary(uniqueKeysWithValues: sets.enumerated().flatMap { index, elements in elements.map { ($0, picture.subgroup == nil ? index : picture.color($0)) } })
-        (plan, stretch) = Self.plan(rows, isPolygon: corners != nil, in: box)
+        (plan, stretch) = Self.plan(rows, isPolygon: corners != nil, in: CGSize(width: box.width, height: box.height - (caption == nil ? 0 : Metrics.captionHeight)))
     }
 
     private static func name(of coset: GroupWord.Coset, number: Int, _ picture: GroupWord) -> String {
@@ -113,9 +119,10 @@ struct ElementTable: WrittenDrawing {
     // MARK: - Ink
 
     func marks(around middle: CGPoint, _ figure: Figure, _ brush: Brush) -> [InkMark] {
-        let way = CGVector(dx: middle.x - size.width / 2, dy: middle.y - size.height / 2)
+        let way = CGVector(dx: middle.x - plan.size.width / 2, dy: middle.y - size.height / 2)
+        let words = caption.map { [$0.mark(at: CGPoint(x: middle.x, y: middle.y + size.height / 2 - $0.size.height / 2), brush.theme.softInk)] } ?? []
         // What is still on its way comes last, on top of the rows that are there.
-        return rows.indices.flatMap { band($0, way, figure, brush) } + rows.indices.reversed().flatMap { chips($0, way, figure, brush) }
+        return words + rows.indices.flatMap { band($0, way, figure, brush) } + rows.indices.reversed().flatMap { chips($0, way, figure, brush) }
     }
 
     private func part(of row: Int, _ reach: Double) -> Double {

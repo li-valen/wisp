@@ -36,7 +36,7 @@ struct PolygonPose: Hashable, Sendable {
         let corners = (0 ..< count).map { point(place(of: $0, at: part), radius) }
         let line = isFlip && look.showsAxis ? StageStroke.dashes([point(axis * -1, radius * 1.32), point(axis, radius * 1.32)], .thin, on: 5, off: 5, seed: "axis").map { InkMark.pen($0, brush.theme.softInk) } : []
         let dots = corners.enumerated().flatMap { index, corner -> [InkMark] in
-            let color = index < 4 ? Hue.number(index, brush.theme).tint : brush.theme.card
+            let color = Hue.number(index, brush.theme).tint
             return [.fill(.disc(corner, look.dot + 1.3), brush.theme.ink), .fill(.disc(corner, look.dot), color)]
         }
         return [.fill(.ring(corners), look.fill), .pen(.loop(corners, StageStroke.Grip(weight: look.weight, wobble: 0.3, entry: 0.7, exit: 0.5), seed: look.seed), brush.theme.ink)] + line + dots
