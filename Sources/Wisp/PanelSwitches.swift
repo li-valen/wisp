@@ -38,7 +38,7 @@ extension Switch {
         case .speakAnswers:
             "With this off, or while the sound of your Mac is, every sentence stands beside the ember instead. You can also say “write your answers” or “talk to me again”."
         case .askBeforeRisky:
-            "Wisp asks before it sends something, deletes it for good, pays, or hands in your details. Everything else it just does. Esc twice stops it."
+            "Wisp asks before it sends something, deletes it for good, pays, or hands in your details or signature. It also asks if it would restart your Mac, log you out or run a command as administrator and you didn't ask for that. Everything else it just does. Esc twice stops it."
         case .sounds, .drawings, .boards, .hintsFirst: nil
         }
     }

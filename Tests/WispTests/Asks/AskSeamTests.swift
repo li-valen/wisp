@@ -6,6 +6,14 @@ import XCTest
 final class AskSeamTests: HandsTestCase {
     private static let restart = "Sure.\n@do menu \"Apple > Restart…\"\n@do done \"It restarts.\""
 
+    // MARK: - What macOS asks
+
+    func testTheSwitchNamesWhatElseItAsksAbout() throws {
+        let tip = try XCTUnwrap(Switch.askBeforeRisky.tip(in: try settings()))
+        for word in ["signature", "restart your Mac", "administrator", "you didn't ask for"] { XCTAssertTrue(tip.contains(word), word) }
+        XCTAssertLessThan(tip.count, 330, "nobody reads more")
+    }
+
     // MARK: - The window
 
     /// The ember has just flown to the button. Whoever is asked about it wants to see it.
