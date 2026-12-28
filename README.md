@@ -211,7 +211,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   panel, and "talk to me again" turns the voice back on. With the voice on, nothing is written beside the ember but your own question.
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
 - **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
-  with drawing off. What goes wrong and why a task stopped is said aloud. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
+  with drawing off. What goes wrong and why a task stopped is said aloud. With the sound off, answers are still written, on slips without the ember. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel. It comes up on the display with the pointer.
 - **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once, and the panel then leads you there.
 - **Talk without the keys:** click the microphone in the panel, talk as long as you like, and click it again or press Return. The panel stays open meanwhile, also when you
@@ -231,11 +231,11 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Remember:** say "remember that I use Arc", "remember that Anna works at Google", "call me Sam", "from now on answer in French" or "never use emojis". Wisp says back what it understood, and goes by it from
   then on, also after a restart. "Remember that in Mail I sign with Best, Sam" only counts in Mail: while Mail is in front, when you name it, as in "open Mail and
   write to Anna" or "mail Anna", and once Wisp works in it. "In this app" is the one in front. Say "forget that" right after it, or later "forget that I use Arc", "stop answering in French", "forget the
-  notes for Mail" or "forget everything about me". Wisp says what it took off. If it can't tell what you mean, or you ask "what do you know about me?", it opens the list, which is under More in the panel. The cross takes
+  notes for Mail" or "forget everything about me". Wisp says what it took off, and "undo that" right after brings it back. If it can't tell what you mean, or you ask "what do you know about me?", it opens the list, which is under More in the panel. The cross takes
   something off, and Undo brings it back until you close the list. There is room for 12 things, and for 5 more in each of 10 apps, with up to 200 characters each.
   - Say it as a sentence of its own. If you ask something behind it, Claude answers that, and nothing is kept. When in doubt, Wisp takes it for a question.
   - What belongs to the exercise or only to today is not kept: "remember that V is finite-dimensional", "my deadline is tomorrow". Claude knows that for the last 10 questions. With "my exam is on Friday", Wisp also writes down on which day you said it.
-  - What sounds like a password, a code, a key or a card number is neither kept nor sent to Claude. How Wisp speaks and whether it asks before a risky step is set in the panel and not by a sentence.
+  - What sounds like a password, a code, a key or a card number is neither kept nor sent to Claude, and a question with one in it is left out of the list of your questions. How Wisp speaks and whether it asks before a risky step is set in the panel and not by a sentence.
   - Forget conversation leaves the list alone.
 
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the

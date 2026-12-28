@@ -41,7 +41,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   `Sentence` also has the board that was circled or is under the pointer, whether something on a screen was circled instead, where the pointer was, and
   whether holding the keys has stopped a task. Every
   feature that knows "this", "that" or "again" looks at both: the board that is pointed at comes before the newest, and none is swapped for another.
-- **Who wins when two could take a sentence.** The features in `knownSentences` come first, in the order of that list. "Show me", "the rest", "another
+- **Who wins when two could take a sentence.** The features in `knownSentences` come first, in the order of that list: boards, LaTeX and copying, which name their thing; hints, the voice and the memory, which are set or asked in whole sentences; then what only counts while it is there (marks, a plane, a hidden companion); and last the short commands, because "again" and "stop" can mean any of these. `OneOwnerTests` has sentences for each, and no other feature may know them. "Undo that" is about the memory for 15 seconds after a change there. "Show me", "the rest", "another
   hint" and "I'm stuck" belong to the tutor while a hint waits, and otherwise to Claude. LaTeX comes before copying, because it has more words, and the voice before short commands: "stop speaking your answers" is a switch,
   "stop speaking" only stops. Short commands (`instantAnswer`) come last: "again" belongs to a plane if that was shown last. What they turn down goes to Claude. `WhoseSentenceTests` has "copy that", "again", "stop",
   "write" and "read back" with several features at once. A command that another sentence may begin with is not `isComplete`, or its rest is cut off. "Do it", "do the next step" and "do step two" belong to
@@ -95,7 +95,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - **The person's own list of questions.** `Diary` gets a question in `respond`, when it goes out, and its end from `AppState.writeDown`, which only counts once: from `remember` with what was heard, and from
   `keepInterruptedReply` for all that got no answer. How it ended comes from `TaskLog`, so a new way to end a task has to end that first. An answer that is told later, or taken back, says so beside the change of `conversation`. A new
   `TaskTrace.End` or `HandsLimit` gets its `DiaryEntry.Ending`: the compiler names the place. With the switch off nothing of it is kept, and no file may exist.
-  What Wisp answers by itself is no question to Claude and is not in it. Nothing new may go into the file that README does not name. Whatever goes into it and may repeat a typed text passes `TypedText` first. What is
+  What Wisp answers by itself is no question to Claude and is not in it. Neither is a question with a password in it (`Secrets`), because the list is a file. Nothing new may go into the file that README does not name. Whatever goes into it and may repeat a typed text passes `TypedText` first. What is
   forgotten in memory (a lock, Forget conversation) is forgotten in the file as well, and whatever Claude would hear of again after a restart goes with the question that it came from. With the switch off each of these ways may cost one check
   and nothing more: ask `isOn` or `isWaiting` before anything is put together.
 - What an answer that acted says last is shown as well (`notice`): the panel had to go, and the sound may be off.
@@ -110,7 +110,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   them away at its end (`wordsAreKnown`). The slip of a handover still goes with the hold.
 - What opens the microphone without the keys goes through `beginListening(by:)` with a `Press.Way` of its own, so that there is one microphone, one head start and one way to end them. `onHold` is
   only for the keys, because it closes the panel. The keys end such a talk when they are let go, and another app's shortcut does not. Whatever closes the panel drops it (`isPanelOpen`).
-- What Wisp shows beside the companion only is not seen while `AppState.isHidden`. A failure, and why a task stopped, is said aloud then (`sayIfHidden`). A place that it would fly to is marked with the pen
+- What Wisp shows beside the companion only is not seen while `AppState.isHidden`. A failure, why a task stopped and what a short command shows is said aloud then (`show`, `sayIfHidden`). What is said is written without the ember if nobody could hear it (`Overlay.write`), but not the person's own words. A place that it would fly to is marked with the pen
   (`Drawings.marksPlaces`, `pointOut`), and what is shown once ever waits until it can be seen.
 - On Wisp's own panel the pointer is on nothing, because no picture shows the panel (`Drawings.isPointerOnPanel`). Whatever asks where the pointer is for a question asks that first, and the early look has the same rule, or
   no early answer would ever be used.
@@ -121,6 +121,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - A single mark goes with `DrawnScreen.erasing(_:)`, which leaves it in the list and only does not show it: the labels of the others keep clear of it, and marks never move. Count marks with `shown` and not `marks`.
 - Marks belong to the windows in the pictures, whatever is in front when they come. Whoever takes pictures of a question lets `Camera.capture` do it, which notes where the windows are (`CapturedScreen.desk`).
 - Whatever changes something in a window without the person calls `drawings.screenChanges(_:)` and says which one: kept marks in it go. `.none` for what only brings another one up.
+- **Escape** does one thing with each press, in one order, which stands at `Drawings.escape`: the list of questions or the shelf, the voice, a board, the newest marks. The panel is asked before that, as long as it has the keyboard, and drops a talk before it closes. During a task it belongs to the app in front, and twice stops the task. Whoever wants Escape as well gets a place in that list and a line in `EscapeOrderTests`.
 - Nothing that outlives an answer may hold its pictures. `CapturedScreen.withoutPicture` is enough to find a place.
 - Every picture that Claude gets of a whole screen has to pass `LiveParts.brain`, which it does if it is in the look of a turn. A place that Claude
   names is looked up in the picture that Claude has, whoever took it.
