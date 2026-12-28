@@ -281,7 +281,7 @@ final class StepRunner {
         do {
             // Not while an app starts: Stop has to take a click then.
             effect = try await lending(mayTakeFront && !command.standsAlone, for: aim) {
-                try await parts.hands.perform(command, aim: aim.with(theirHands(hasGoneOn: hasGoneOn)), mayTakeFront: mayTakeFront, through: stop.gate)
+                try await parts.hands.perform(command, aim: aim.with(theirHands(for: meaning, hasGoneOn: hasGoneOn)), mayTakeFront: mayTakeFront, through: stop.gate)
             }
         } catch let error as NeedsHands {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere

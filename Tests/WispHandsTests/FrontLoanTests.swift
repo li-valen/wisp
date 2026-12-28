@@ -320,18 +320,18 @@ final class FrontLoanTests: XCTestCase {
     // MARK: - In front
 
     /// What was dragged would be dropped wherever the pointer is.
-    func testInFrontThePointerGoesBackAfterAClickAndNotAfterADragOrAScroll() async throws {
+    func testInFrontThePointerGoesBackAfterAClickOrAScrollAndNotAfterADrag() async throws {
         mac.add("AXRow", "Monday", at: row(100), in: mail) { $0.act = { _ in } }
-        let bench = try await bench(), start = mac.pointer, place = CGPoint(x: 150.5, y: 110.5)
+        let bench = try await bench(), start = mac.pointer
         let pixel = HandTarget.pixel(PicturePixel(x: 150, y: 110)), end = HandTarget.pixel(PicturePixel(x: 200, y: 310))
         mac.bringUp(mail.id)
         try await bench.perform(.click(pixel))
         XCTAssertEqual([mac.pointer, start], [start, start])
         try await bench.perform(.scroll(.down, steps: 1, at: pixel))
-        XCTAssertEqual(mac.pointer, place)
+        XCTAssertEqual(mac.pointer, start, "or the next turn of their wheel would go there")
         try await bench.perform(.drag(from: pixel, to: end))
         XCTAssertEqual(mac.pointer, CGPoint(x: 200.5, y: 310.5))
-        XCTAssertEqual(mac.loans, ["pointer"], "nothing is held back, and nothing changes places")
+        XCTAssertEqual(mac.loans, ["pointer", "pointer"], "nothing is held back, and nothing changes places")
     }
 
     /// Whoever begins to type in the window stops the step at its next pause.

@@ -10,10 +10,22 @@ extension StepRunner {
 
     /// For `open` and `focus`, whether the app may come forward and stay there. For all others, whether their hands are at rest.
     func mayTakeFront(for command: HandCommand, isInFront: Bool, hasGoneOn: Bool) -> Bool {
-        command.standsAlone ? settings.showing == .atOnce && !hasGoneOn : parts.person.quiet() >= Self.rest(for: command, isInFront: isInFront)
+        command.standsAlone ? settings.showing == .atOnce && !hasGoneOn : rested(for: command) >= Self.rest(for: command, isInFront: isInFront)
     }
 
-    func theirHands(hasGoneOn: Bool) -> TheirHands { TheirHands(areWaiting: !hasGoneOn && settings.showing != .never) }
+    /// How long they have touched nothing that the step is in the way of.
+    private func rested(for command: HandCommand) -> Duration { isBeside(command) ? parts.person.mouseQuiet() : parts.person.quiet() }
+
+    /// Whether the wheel turns over something else than the window that they write in, such as the article beside the essay.
+    func isBeside(_ command: HandCommand) -> Bool {
+        guard case let .scroll(_, _, .pixel(pixel)?) = command, let window = view?.frame,
+              let place = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { return false }
+        return !window.contains(place)
+    }
+
+    func theirHands(for command: HandCommand, hasGoneOn: Bool) -> TheirHands {
+        TheirHands(areWaiting: !hasGoneOn && settings.showing != .never, areBeside: isBeside(command))
+    }
 
     /// How long they have to have touched nothing for this step. In the window in front a click only takes a moment, and somebody who watches may have a
     /// hand on the mouse.
@@ -83,14 +95,14 @@ extension StepRunner {
         let person = parts.person, age = theirs.askedAt.duration(to: now())
         guard !command.standsAlone, person.quiet() < age else { return false }
         try await startActing()
-        if person.sinceInput() < age, await parts.listing.isUsed() {
+        if !isBeside(command), person.sinceInput() < age, await parts.listing.isUsed() {
             try await wait(for: .window, atMost: limits.patience, orThrow: WindowIsInUse()) {
                 await parts.listing.isUsed() ? HandsTiming.rest - person.sinceInput() : .zero
             }
             return true
         }
-        guard command.usesPointer, person.quiet() < HandsTiming.shortRest else { return false }
-        try await wait(for: .hands, atMost: limits.patience, orThrow: HandsFailure.mouseMoves) { HandsTiming.shortRest - person.quiet() }
+        guard command.usesPointer, rested(for: command) < HandsTiming.shortRest else { return false }
+        try await wait(for: .hands, atMost: limits.patience, orThrow: HandsFailure.mouseMoves) { HandsTiming.shortRest - rested(for: command) }
         return true
     }
 
@@ -98,11 +110,11 @@ extension StepRunner {
     /// - Parameter begin: When the step was tried first.
     func waitForHands(since begin: ContinuousClock.Instant, for command: HandCommand, isInFront: Bool) async throws {
         let age = begin.duration(to: now()), left = limits.patience - age, rest = Self.rest(for: command, isInFront: isInFront)
-        let failure: HandsFailure = command.standsAlone ? .theirWindow : isInFront && parts.person.quiet() < HandsTiming.rest ? .mouseMoves : .onlyInFront
-        if min(age, parts.person.quiet()) >= HandsTiming.noUse { throw failure }
+        let failure: HandsFailure = command.standsAlone ? .theirWindow : isInFront && rested(for: command) < HandsTiming.rest ? .mouseMoves : .onlyInFront
+        if min(age, rested(for: command)) >= HandsTiming.noUse { throw failure }
         // Also if they rest already: a menu may be open, or Wisp's own panel has the keyboard. After a short rest the next move may be about to come.
-        if rest == HandsTiming.rest || parts.person.quiet() >= rest { try await Task.sleep(for: Self.betweenLooks) }
-        try await wait(for: .hands, atMost: left, since: begin, orThrow: failure) { rest - parts.person.quiet() }
+        if rest == HandsTiming.rest || rested(for: command) >= rest { try await Task.sleep(for: Self.betweenLooks) }
+        try await wait(for: .hands, atMost: left, since: begin, orThrow: failure) { rest - rested(for: command) }
     }
 
     /// The task's time stands still meanwhile. After a few seconds, or at once if this happens again and again, Wisp says what it waits for.

@@ -112,7 +112,8 @@ final class InstantHands {
             if case let .open(wish) = wish { return await news(of: wish, after: steps.opened, in: stage.sight) }
             return try await scroll?.news()
         } catch let failure as HandsFailure {
-            return .says(failure.inFewWords(for: wish))
+            // They write on beside what was to scroll, and a voice in the middle of that disturbs more than it helps.
+            return wish.isScroll ? .shows(failure.inFewWords(for: wish)) : .says(failure.inFewWords(for: wish))
         }
     }
 

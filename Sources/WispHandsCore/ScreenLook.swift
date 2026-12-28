@@ -130,6 +130,8 @@ public struct Aim: Equatable, Sendable {
 public struct TheirHands: Equatable, Sendable {
     /// They have touched nothing since they asked, so a page may go into the browser that they are looking at.
     public internal(set) var areWaiting = false
+    /// The wheel turns over another window than the one they write in, so their keys are nothing to it.
+    public internal(set) var areBeside = false
 
-    public init(areWaiting: Bool = false) { self.areWaiting = areWaiting }
+    public init(areWaiting: Bool = false, areBeside: Bool = false) { (self.areWaiting, self.areBeside) = (areWaiting, areBeside) }
 }

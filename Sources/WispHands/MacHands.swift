@@ -138,7 +138,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there, and a click elsewhere would
         // close Wisp's panel in the middle of a question.
         if sight == .inFront, try await probe.isKeyboardFree() {
-            try await loan.inPlace(step.gate, returnsPointer: !command.isLongMove) { try await pausing($0).carryOut(command, step) }
+            try await loan.inPlace(step.gate, returnsPointer: !command.isDrag, isBesideThem: step.aim.theirHands.areBeside) {
+                try await pausing($0).carryOut(command, step)
+            }
             return .done
         }
         do {
@@ -214,11 +216,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
 private extension HandCommand {
     /// Whether something may still go by the pointer once its last event is out.
-    var isLongMove: Bool {
-        switch self {
-        case .drag, .scroll: return true
-        case .click, .type, .key, .menu, .open, .focus, .wait, .done: return false
-        }
+    var isDrag: Bool {
+        if case .drag = self { return true }
+        return false
     }
 
     /// Whether its events move the pointer.

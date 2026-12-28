@@ -148,6 +148,7 @@ extension HandsFailure {
         case (.onlyInFront, _): "You were busy somewhere else, so I left it."
         case (.mouseMoves, _): "Hold the mouse still for a moment, and say it again."
         case (.interrupted, .type): "You began to type, so only a part of it is there."
+        case (.interrupted, .scroll): "You clicked, so I stopped."
         case (.interrupted, _): "You began to type, so I stopped."
         case (Self.usedByThem, _): InstantHands.inUse
         case (Self.notThereYet, _): "Another window came up."

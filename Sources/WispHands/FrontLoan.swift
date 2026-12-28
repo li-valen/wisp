@@ -30,19 +30,22 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
 
     /// Only the pointer is borrowed. Their keys are not held back, because a long text takes longer than that may last. So whoever uses the window
     /// meanwhile stops the step at its next pause.
-    /// - Parameter returnsPointer: Not after a drag or a scroll. macOS and the app may still go by where the pointer is, and nobody says when they
-    ///   are done: what was dragged would be dropped somewhere else.
-    func inPlace(_ gate: InputGate, returnsPointer: Bool, _ work: Work) async throws {
+    /// - Parameters:
+    ///   - returnsPointer: Not after a drag. macOS and the app may still go by where the pointer is, and nobody says when they are done: what was dragged would
+    ///     be dropped somewhere else.
+    ///   - isBesideThem: Whether they write in another window. Then only a click stops the step.
+    func inPlace(_ gate: InputGate, returnsPointer: Bool, isBesideThem: Bool = false, _ work: Work) async throws {
         let (pointer, before, begin) = (returnsPointer ? mac.pointer() : nil, gate.toScreen, ContinuousClock.now)
         late.isOver()  // what comes up from here on may be what this step is for
         let sleep: InputRunner.Sleep = { [probe, mac] time in
             try await probe.sleep(time)
-            if mac.sinceInput() < begin.duration(to: .now) { throw HandsFailure.interrupted }
+            if (isBesideThem ? mac.sinceClick() : mac.sinceInput()) < begin.duration(to: .now) { throw HandsFailure.interrupted }
         }
         do { try await work(sleep) } catch {
             await Once { await giveBack(pointer, gate, since: before.count) }.isDone()
             throw Self.hasDoneNothing(error, gate, since: before) ? NeedsHands() : error
         }
+        if gate.toScreen.lastWasScroll { await untilTakenIn(gate, since: before.count) }
         await giveBack(pointer, gate, since: before.count)
     }
 
