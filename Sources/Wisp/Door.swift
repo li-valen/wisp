@@ -44,6 +44,7 @@ final class Door: ObservableObject {
         isOn = state.defaults.bool(forKey: Self.switchKey)
         // Whoever unlocks the Mac may be somebody else, and what was seen before is not for them.
         lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.guests.values.forEach { $0.look = nil } } }
+        open()
     }
 
     // MARK: - Open and closed
@@ -54,8 +55,7 @@ final class Door: ObservableObject {
         if isWanted { open() } else { close() }
     }
 
-    /// Call it at launch and after the switch.
-    func open() {
+    private func open() {
         guard isOn, listener == nil, let address else { return }
         do {
             listener = try DoorListener(at: address) { [weak self] news in

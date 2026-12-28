@@ -160,7 +160,6 @@ final class AppState: ObservableObject {
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
-        door.open()
         Task {  // once the menu bar icon is there
             getReady()
             await early.getReady()

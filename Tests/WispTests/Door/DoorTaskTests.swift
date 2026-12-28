@@ -10,7 +10,6 @@ final class DoorTaskTests: DoorAppCase {
     func testWithTheSwitchOffNothingListens() async throws {
         door = Door(at: address)
         let app = try app(NotedHands())
-        app.door.open()
         XCTAssertFalse(app.door.isOn)
         XCTAssertFalse(FileManager.default.fileExists(atPath: address.folder.path), "Not even a folder")
         app.door.turn(on: true)
@@ -23,7 +22,15 @@ final class DoorTaskTests: DoorAppCase {
 
         let again = try self.app(NotedHands())
         XCTAssertFalse(again.door.isOn, "It stays as it was left")
+        again.door.turn(on: true)
         await again.shutdown()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: address.folder.path + "/wisp.sock"), "Wisp is quit")
+
+        door = Door(at: address)
+        let last = try self.app(NotedHands())
+        let look = await call(.look)
+        XCTAssertFalse(look.hasFailed, "On from the start: \(look.text)")
+        await last.shutdown()
     }
 
     func testATaskIsCarriedOutAndAnsweredWithoutAWordAloud() async throws {
