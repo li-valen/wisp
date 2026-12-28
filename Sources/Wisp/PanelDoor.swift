@@ -46,3 +46,10 @@ struct DoorRow: View {
         return "claude mcp add --scope user wisp -- \(path) --mcp"
     }
 }
+
+/// When Wisp takes pictures by itself, at the foot of the panel. It has to be true with the switch on as well.
+struct LookPromise: View {
+    @ObservedObject var door: Door
+
+    var body: some View { Text(door.isOn ? "It looks when you or Claude Code ask." : "It looks when you hold the keys or ask.").panelCaption() }
+}

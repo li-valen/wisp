@@ -195,7 +195,7 @@ private struct PanelFooter: View {
 
     var body: some View {
         HStack {
-            Text("It looks when you hold the keys or ask.").panelCaption()
+            LookPromise(door: state.door)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }
