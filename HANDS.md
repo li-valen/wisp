@@ -196,7 +196,8 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
 
 - **the same element**: apps use an element again for the next row or the next step of a form. It has to have the kind and
   name it was listed with; fields only if the name comes from a label, a title or a description. If another one in the list has the
-  same kind and name, such as "Delete" in each row, the nearest text beside it has to be the same as well (`NearbyText`).
+  same kind and name, such as "Delete" in each row, the nearest text beside it has to be the same as well (`NearbyText`). The list waits 30 ms
+  for these texts. What a slow app has not said by then is read right after Claude got the list, for at most half a second (`ElementReader.readTheRest`).
 - **click**: `ElementKind.canBePressed` things (buttons, links, checkboxes, tabs, menu items) get `press()`: it needs no free
   view and leaves the mouse alone. `AccessError.busy` is success: the app got it and is opening a dialog. Everything else, and
   what takes no press, gets a real click in the middle of the visible part, where the element is now. A pop-up button too: it
@@ -495,6 +496,10 @@ watcher. The tools (`Hands.plainTools`) note nothing for the task, so `TaskTrace
   scrolling gets the wheel where the pointer is (`InstantScroll.find`).
 - A click lands where the pointer was when the keys were let go. The wheel turns where it is by then, or a pointer that has moved on would be pulled back.
   A scroll in the middle of the window, also a typed one, has to take the pointer there, and puts it back afterwards unless they have moved it (`InstantScroll.wayBack`).
+- A scroll, a zoom, a tab or a key in the middle of an answer leaves that running (AppState+Paused.swift). It takes the marks away, because the page moves under them, and an answer that begins to act after that stops:
+  its places are those of before.
+- "Undo that" is Command+Z only if the last thing was done in the app in front (`AppState.isUndoElsewhere`): not after a board, a copy or a switch, and not after a task in another window. "Undo" and "press command Z" always are.
+- "Cancel this" stops something only if something was going on. Otherwise it is about what is in front, and Claude gets it.
 - Boards let the wheel and keys through (`Drawings.isActing`), but not a click: on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.
 
 **Nothing moved.** `ScrollSight` compares the scroll bars before and 300 ms after. Tried with a small app made for it on macOS 26.6: AppKit's scroll views report `AXValueChanged` for their scroll bar, but a WebKit page reports nothing when it scrolls, although
