@@ -27,7 +27,7 @@ let package = Package(
         .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore"], path: "Tests/LiveWatchFakes"),
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
-            "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch",
+            "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch", "WispDoor",
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
