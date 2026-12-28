@@ -57,6 +57,7 @@ final class SketchShots: XCTestCase {
     /// The answers of `StageShots`, with arrows that know what they join.
     func testBoards() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/StageShots/Fixtures+Sketch.swift")
+        guard FileManager.default.fileExists(atPath: file.path) else { throw XCTSkip("Those answers are only in the package that the sketches were made in") }
         let source = try String(contentsOf: file, encoding: .utf8)
         for match in source.matches(of: #/Fixture\(name: "(\w+)", answer: """\n(.*?)\n    """\)/#.dotMatchesNewlines()) {
             let answer = String(match.2).replacingOccurrences(of: "    @", with: "@").replacingOccurrences(of: "\\\\", with: "\\")
