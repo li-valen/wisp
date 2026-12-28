@@ -75,7 +75,8 @@ public struct StageRoom: Equatable, Sendable {
         return CGPoint(x: area.midX + (point.x - area.midX) * part, y: area.midY + (point.y - area.midY) * part)
     }
 
-    private static let farthest: CGFloat = 1e7
+    /// So far that a tenth of a point can still be told apart. A number on an axis may be measured from a zero that is a million steps away.
+    private static let farthest: CGFloat = 1e14
 
     public func points(_ spots: [Spot]) -> [CGPoint] { spots.map(point) }
 

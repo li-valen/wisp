@@ -76,6 +76,15 @@ final class EndsAndNumbersTests: XCTestCase {
         }
     }
 
+    /// Far from zero, the numbers of one axis are still where they belong, although the other axis has its zero a million steps away.
+    func testNumbersStandAtTheirPlacesFarFromZero() throws {
+        let scene = try stageScene("@board plot \"Far\" 90..110 1000000..1000008\n@put f 1000002+abs(x-100)")
+        let ground = PlotGround(scene.brush).marks.filter(\.isWords).map(\.bounds)
+        let across = ground.filter { $0.minY > scene.room.area.maxY - 30 }.map(\.midX).sorted()
+        XCTAssertGreaterThanOrEqual(across.count, 3)
+        for (left, right) in zip(across, across.dropFirst()) { XCTAssertGreaterThan(right - left, 40) }
+    }
+
     /// Both strips of an epsilon and a delta have a line on every side that is not at the edge of the paper.
     func testALevelAreaHasItsEdges() throws {
         let scene = try stageScene("@board plot \"Strips\" 0..4 0..8\n@put E area 3 5 0..4\n@put D area 0 8 1..2\n@put F area x^2 0..2")
