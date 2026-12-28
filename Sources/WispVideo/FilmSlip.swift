@@ -9,7 +9,7 @@ public struct FilmSlip: View {
     private enum Size {
         /// The height of the row of buttons next to it.
         static let height: CGFloat = 28
-        static let making: CGFloat = 226
+        static let making: CGFloat = 252
         static let mostForAReason: CGFloat = 380
         static let line: CGFloat = 78
     }
@@ -63,7 +63,7 @@ public struct FilmSlip: View {
 
     private func making(_ words: String, _ part: Double) -> some View {
         HStack(spacing: 8) {
-            Text(words)
+            Text(words).fixedSize()
             Spacer(minLength: 0)
             if case .making = progress {
                 ProgressInk(part: part, theme: Self.theme).frame(width: Size.line, height: 10)
