@@ -23,6 +23,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
 
     private let lock = NSLock()
     private var heard: [Kind: ContinuousClock.Instant] = [:]
+    /// What Wisp has done for them with the mouse beside a task. No hand was on it.
+    private var done: [Kind: ContinuousClock.Instant] = [:]
     private var switched: ContinuousClock.Instant?
     /// When the desktop has changed last.
     private var swiped: ContinuousClock.Instant?
@@ -66,19 +68,22 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     func didForThem(_ deed: Person.Deed) {
         switch deed {
         case .letters: hears(.key)
-        case .scroll: hears(.scroll)
         case .shortcut: hears(.key, maySwitch: true)
-        case .click: hears(.click, maySwitch: true)
-        case .copy:
-            let now = now()
-            lock.withLock { copied = now }
+        case .scroll: does { $0.done[.scroll] = $1 }
+        case .click: does { ($0.done[.click], $0.switched) = ($1, $1) }
+        case .copy: does { $0.copied = $1 }
         }
+    }
+
+    private func does(_ change: (PersonWatch, ContinuousClock.Instant) -> Void) {
+        let now = now()
+        lock.withLock { change(self, now) }
     }
 
     /// The tap is on from now on, or off.
     func listens(_ isOn: Bool) {
         // What was counted until now, nobody tells of any more.
-        let (now, before) = (now(), Kind.allCases.map { ($0, since($0)) })
+        let (now, before) = (now(), Kind.allCases.map { ($0, sinceTheirs($0)) })
         lock.withLock {
             if isOn {
                 for (kind, time) in before where time < Self.never { heard[kind] = now - time }
@@ -113,7 +118,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     var person: Person {
         Person(
             quiet: { [self] in isHolding() || isDragging() ? .zero : (Kind.allCases.map(since) + [sinceSwipe()]).min() ?? Self.never },
-            mouseQuiet: { [self] in isDragging() ? .zero : [Kind.click, .own, .scroll, .move].map(since).min() ?? Self.never },
+            mouseQuiet: { [self] in isDragging() ? .zero : [Kind.click, .own, .scroll, .move].map(sinceTheirs).min() ?? Self.never },
             sinceInput: { [self] in min(since(.key), since(.click)) }, sinceTyping: { [self] in since(.key) }, sinceScroll: { [self] in since(.scroll) },
             sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount },
             sinceCopied: { [self] in
@@ -126,13 +131,18 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     /// When they typed the last letter that the tap has heard. Nil if there was none.
     var lastTyped: ContinuousClock.Instant? { lock.withLock { typed } }
 
-    /// Since a key or click that the tap has heard, so surely one of theirs.
+    /// Since a key or click that the tap has heard, so surely one of theirs, or that was done for them.
     func sinceHeard(_ kinds: [Kind] = [.key, .click]) -> Duration {
         let now = now()
-        return lock.withLock { kinds.compactMap { heard[$0]?.duration(to: now) }.min() ?? Self.never }
+        return lock.withLock { kinds.flatMap { [heard[$0], done[$0]] }.compactMap { $0?.duration(to: now) }.min() ?? Self.never }
     }
 
     private func since(_ kind: Kind) -> Duration {
+        let now = now()
+        return min(sinceTheirs(kind), lock.withLock { done[kind]?.duration(to: now) } ?? Self.never)
+    }
+
+    private func sinceTheirs(_ kind: Kind) -> Duration {
         let (now, counted) = (now(), counted(kind)), isHeard = kind != .move && !([.key, .modifier].contains(kind) && isProtected())
         return lock.withLock {
             let own = posted?.duration(to: now) ?? Self.never, heard = heard[kind]?.duration(to: now) ?? Self.never

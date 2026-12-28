@@ -1,5 +1,6 @@
 import AppKit
 import os
+import WispCore
 import WispHandsCore
 import XCTest
 @testable import Wisp
@@ -92,6 +93,28 @@ final class CompanionAsideTests: HandsTestCase {
         XCTAssertEqual(stage?.model.bubble?.text, "Go on. I wait until you pause.")
         app.isActing = false
         try await eventually("it comes back") { !self.isAside }
+        await app.shutdown()
+    }
+
+    /// They write, and hold the keys in between. Whatever Wisp does for them then, their hands are still at the text.
+    func testItStaysInTheCornerWhileTheyTalkToIt() async throws {
+        let app = try opened(), task = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }
+        defer { task.cancel() }
+        (app.phase, app.draft, app.replyTask) = (.thinking, ReplyDraft(question: "Write it down"), task)
+        app.isActing = true
+        hands.isWriting = true
+        try await eventually("it goes aside") { self.isAside }
+        app.beginListening()
+        for _ in 1 ... 10 {
+            try await Task.sleep(for: .milliseconds(60))
+            XCTAssertTrue(isAside)
+        }
+        XCTAssertNotNil(app.paused)
+        app.abandonListening()
+        app.tellBeside("Volume 40%")
+        XCTAssertTrue(isAside)
+        XCTAssertEqual(stage?.model.bubble?.text, "Volume 40%")
+        app.isActing = false
         await app.shutdown()
     }
 

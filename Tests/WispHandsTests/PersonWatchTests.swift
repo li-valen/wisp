@@ -226,4 +226,26 @@ final class PersonWatchTests: XCTestCase {
         counters.count(.scroll)
         XCTAssertEqual(watch.person.sinceScroll(), .zero)
     }
+
+    /// Wisp has scrolled and clicked for somebody who writes. For a task that is as if they had done it, but no hand has left the keys, so what waits in the
+    /// corner of the screen stays there.
+    func testWhatWispHasDoneForThemIsNoMoveOfTheirMouse() {
+        let watch = counters.watch
+        watch.hears(.click)
+        counters.pass(9_000)
+        watch.hears(.key)
+        counters.pass(100)
+        watch.didForThem(.scroll)
+        XCTAssertEqual(watch.person.sinceScroll(), .zero)
+        XCTAssertEqual(watch.person.mouseQuiet(), .milliseconds(9_100))
+        counters.pass(100)
+        watch.didForThem(.click)
+        XCTAssertEqual([watch.person.sinceInput(), watch.person.sinceSwitch(), watch.person.quiet()], [.zero, .zero, .zero])
+        watch.listens(true)
+        counters.pass(100)
+        XCTAssertEqual([watch.person.sinceTyping(), watch.person.mouseQuiet()], [.milliseconds(300), .milliseconds(9_300)])
+        XCTAssertEqual([watch.person.sinceInput(), watch.sinceHeard()], [.milliseconds(100), .milliseconds(100)])
+        watch.hears(.scroll)
+        XCTAssertEqual(watch.person.mouseQuiet(), .zero)
+    }
 }
