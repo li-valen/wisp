@@ -51,7 +51,10 @@ final class TaskLog {
         ["Stopped.", whatIsDone].compactMap { $0 }.joined(separator: " ")
     }
 
-    private var whatIsDone: String? {
+    /// The next question has ended it.
+    var wordsForEnd: String { ["I stopped what I was doing.", whatIsDone].compactMap { $0 }.joined(separator: " ") }
+
+    var whatIsDone: String? {
         switch trace.doneRisk {
         case .send: "It was already sent."
         case .delete: "It was already deleted."

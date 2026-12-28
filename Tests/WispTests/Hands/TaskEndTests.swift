@@ -147,6 +147,8 @@ final class TaskEndTests: HandsTestCase {
         XCTAssertTrue(app.isActing)
         XCTAssertNil(app.notice, "the task goes on")
         try await ask(app, "Is it there?")
+        XCTAssertEqual(app.notice, "I stopped what I was doing.", "The question has ended it")
+        app.notice = nil
         app.beginListening()
         app.abandonListening()
         XCTAssertNil(app.notice, "nothing was going on")

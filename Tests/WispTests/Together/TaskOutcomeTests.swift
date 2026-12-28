@@ -68,6 +68,51 @@ final class TaskOutcomeTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Something else is asked
+
+    /// They look at something else, and the task was behind that. So they have to see that it is over.
+    func testAQuestionThatEndsATaskSaysSo() async throws {
+        for (isDone, words) in [(false, "I stopped what I was doing."), (true, "I stopped what I was doing. Part of it is done.")] {
+            voice = patient(0.3)
+            let hands = NotedHands()
+            hands.slows = { if case .type = $0 { .seconds(5) } else { .zero } }
+            let app = try await wisp(hands), model = try overlay(app)
+            var shown: [String] = []
+            let watching = model.$bubble.compactMap { $0?.text }.sink { shown += [$0] }
+            script("Sure.\n" + (isDone ? "@do key cmd+n\n" : "") + "@do type \"Milk\"\n", "The sea rises and falls.")
+            app.ask("Put milk on my list")
+            try await eventually("it types") { hands.performed.contains { $0.contains("Milk") } }
+            app.ask("What is a tide?")
+            try await eventually("they see it") { shown.contains(words) }
+            try await finish(app)
+            XCTAssertFalse(heard.all.contains { $0.contains("stopped") }, "Nobody has to listen to it")
+            XCTAssertEqual(heard.all.last, "The sea rises and falls.")
+            watching.cancel()
+            await app.shutdown()
+        }
+    }
+
+    /// It stands beside the pointer, and so does what the answer shows.
+    func testItMakesWayForWhatTheAnswerShows() async throws {
+        voice = patient(0.3)
+        let hands = NotedHands()
+        hands.slows = { if case .type = $0 { .seconds(5) } else { .zero } }
+        let app = try await wisp(hands), model = try overlay(app)
+        var shown: [String] = []
+        let watching = model.$bubble.compactMap { $0?.text }.sink { shown += [$0] }
+        script("Sure.\n@do type \"Milk\"\n", "The moon pulls it up.\n@board flow \"Tide\"\n@node a \"Moon\" start\n@node b \"High water\"\n@edge a b\nTwice a day.")
+        app.ask("Put milk on my list")
+        try await eventually("it types") { !hands.performed.isEmpty }
+        app.ask("What is a tide?")
+        try await eventually("the board is there") { !app.drawings.boards.isEmpty }
+        XCTAssertTrue(shown.contains("I stopped what I was doing."), "They have seen it before")
+        XCTAssertNil(app.notice)
+        XCTAssertNil(model.bubble)
+        try await finish(app)
+        watching.cancel()
+        await app.shutdown()
+    }
+
     // MARK: - At the end
 
     /// What a task finds out goes on a board, and captions make way for that. The last sentence stood there while the voice was still at the first.

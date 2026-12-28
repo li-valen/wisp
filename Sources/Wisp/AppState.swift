@@ -139,6 +139,8 @@ final class AppState: ObservableObject {
     var isBesideTask = false, newsStays: ContinuousClock.Instant?, stopping: Task<Void, Never>?
     /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
+    /// What became of the task that the question for Claude has put an end to, until the answer shows something.
+    var endedTask: (words: String, isShown: Bool)?
     /// Where it was done. Nil if nobody knows, or if it was in no app.
     var deedPlace: FrontPlace?
     /// The short command that is being carried out, see `runCommand`, and what became of the task that was stopped last.

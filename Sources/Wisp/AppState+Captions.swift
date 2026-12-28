@@ -22,7 +22,10 @@ extension AppState {
         captions.now = { [drawings] in drawings.now() }
         drawings.hasNewCaption = { [weak captions] in captions?.hasJustComeUp == true }
         captions.isInPanel = { [weak self] in self?.isInPanel($0) ?? false }
-        drawings.willShow = { [weak captions] in captions?.giveWay() }
+        drawings.willShow = { [weak self, weak captions] in
+            captions?.giveWay()
+            self?.endedTaskMakesWay()
+        }
         // One moment later, because these are announced before they have changed. More can take the place of the answer in the panel.
         let settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in }
         // Marks go out of sight with their window.

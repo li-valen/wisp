@@ -103,8 +103,21 @@ extension AppState {
             }
             return own
         }
-        stopNews = nil
+        (stopNews, endedTask) = (nil, sentence.hasStoppedTask ? ((stoppedLog ?? hands.log).wordsForEnd, false) : nil)
         return nil
+    }
+
+    /// Claude hears of it in a note, and they would never know: the task was somewhere behind their window. Nobody has to wait for it, and it is not said.
+    func showWhatEnded() {
+        guard let words = endedTask?.words, endedTask?.isShown == false else { return }
+        (notice, endedTask) = (words, (words, true))
+    }
+
+    /// It would hang over the board or the mark that the answer is about.
+    func endedTaskMakesWay() {
+        guard let endedTask, endedTask.isShown else { return }
+        if notice == endedTask.words { notice = nil }
+        self.endedTask = nil
     }
 
     /// The same beside a task, which goes on: none of these needs its hands, its voice or Claude. Whatever they stop first, that is not stopped, see `cancel()`.

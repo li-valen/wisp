@@ -28,6 +28,7 @@ extension AppState {
         to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil,
         isForMore: Bool = false, covered: CoveredScreen? = nil, early: EarlyReply? = nil, page: PageAhead? = nil
     ) async throws {
+        showWhatEnded()
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
             question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing,
