@@ -125,8 +125,9 @@ extension AppState {
 
     /// The first step is about to be done. From here on Escape belongs to the app in front and to whoever wants Wisp to stop.
     func willAct() async {
+        // Something is done beside this answer, or they are talking. If that ends the answer, it is cancelled.
+        do { try await waitWhilePaused() } catch { return }
         guard !Task.isCancelled else { return }
-        if paused != nil { return dropPaused() }
         guard !isHeld else {  // the keys went down a moment ago
             stopReply(keepsMarks: true)
             return phase = .listening
