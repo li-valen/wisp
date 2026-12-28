@@ -93,16 +93,24 @@ extension CurveTracer {
         return broken(from, to)
     }
 
-    /// A single point without a value where both sides meet.
+    /// A single point without a value where both sides meet. Both have to come to rest there: the cosine of 1/x is the same on both sides, and still
+    /// gets close to no height at all.
     private func hole(at: Double) -> Gap? {
-        guard let unit else { return nil }
+        guard let unit, isCalm(at: at, -unit), isCalm(at: at, unit) else { return nil }
+        let goals = [1.0, 2, 4].compactMap { goal(at: at, unit / $0) }
+        guard goals.count == 3, let first = goals.first, goals.allSatisfy({ $0.ring.distance(to: first.ring) < 1 }) else { return nil }
+        return Gap(before: first.sides.0, after: first.sides.1, rings: [first.ring])
+    }
+
+    /// Where both sides are heading, as seen from this close. Nil when they head for different places.
+    private func goal(at: Double, _ unit: Double) -> (ring: CGPoint, sides: (CGPoint, CGPoint))? {
         let sides = places([-Break.further, -Break.near, Break.near, Break.further].map { at + $0 * unit })
         guard sides.allSatisfy(box.contains) else { return nil }
         let part = CGFloat(Break.near / (Break.further - Break.near))
         func goal(_ from: CGPoint, _ to: CGPoint) -> CGPoint { CGPoint(x: to.x + (to.x - from.x) * part, y: to.y + (to.y - from.y) * part) }
         let (left, right) = (goal(sides[0], sides[1]), goal(sides[3], sides[2]))
         guard left.distance(to: right) < 1 else { return nil }
-        return Gap(before: sides[1], after: sides[2], rings: [CGPoint(x: (left.x + right.x) / 2, y: (left.y + right.y) / 2)])
+        return (CGPoint(x: (left.x + right.x) / 2, y: (left.y + right.y) / 2), (sides[1], sides[2]))
     }
 
     /// Whether the curve comes to rest there from one side, whatever its value is at the very end. The sine of 1/x never does, and has no end
