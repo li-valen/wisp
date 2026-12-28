@@ -18,6 +18,8 @@ public struct DiaryEntry: Codable, Equatable, Sendable, Identifiable {
         /// The connection was lost, or something else went wrong.
         case brokeOff
         case nothingDone, didNotWork, tookTooLong
+        /// They kept using the window that the task worked in.
+        case inUse
     }
 
     public struct Step: Codable, Equatable, Sendable {

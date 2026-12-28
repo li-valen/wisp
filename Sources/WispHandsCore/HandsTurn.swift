@@ -140,6 +140,8 @@ public enum HandsOutcome: Equatable, Sendable {
 
 public enum HandsLimit: Equatable, Sendable {
     case turns, time
+    /// The person kept using the very window that the task works in.
+    case busy
     /// Too many turns in a row in which a step failed.
     case failures
 }

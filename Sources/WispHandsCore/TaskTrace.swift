@@ -114,6 +114,7 @@ public struct TaskTrace: Equatable, Sendable {
         case .stopped(.unanswered): return "they did not answer when Wisp asked about a step"
         case .stopped: return "they stopped it"
         case .gaveUp(.failures): return "it did not work" + (failure.map { " (\($0.note))" } ?? "")
+        case .gaveUp(.busy): return "they were using that window themselves"
         case .gaveUp: return "it took too long"
         }
     }

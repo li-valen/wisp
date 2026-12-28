@@ -167,7 +167,7 @@ private extension DiaryEntry.Ending {
     var color: Color {
         switch self {
         case .answered: Theme.sage
-        case .interrupted, .stopped, .declined, .unanswered, .tookTooLong: Theme.apricot
+        case .interrupted, .stopped, .declined, .unanswered, .tookTooLong, .inUse: Theme.apricot
         case .brokeOff, .nothingDone, .didNotWork: Theme.coral
         }
     }

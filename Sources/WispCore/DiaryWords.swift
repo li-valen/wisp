@@ -23,6 +23,7 @@ public extension DiaryEntry {
         case .nothingDone: "Nothing was done"
         case .didNotWork: "It didn’t work"
         case .tookTooLong: "Took too long"
+        case .inUse: "You were using the window"
         }
     }
 

@@ -67,6 +67,9 @@ final class TaskLog {
     }
 
     func words(forGivingUp limit: HandsLimit) -> String {
+        if limit == .busy {
+            return "You were using the window I work in, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
+        }
         guard limit == .failures else {
             return "This is taking too long, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
         }

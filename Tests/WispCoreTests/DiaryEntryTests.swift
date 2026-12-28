@@ -40,6 +40,7 @@ final class DiaryEntryTests: XCTestCase {
         let expected: [(DiaryEntry.Ending, String)] = [
             (.interrupted, "Interrupted"), (.stopped, "Stopped"), (.declined, "You said no"), (.unanswered, "You didn’t answer"),
             (.brokeOff, "Broke off"), (.nothingDone, "Nothing was done"), (.didNotWork, "It didn’t work"), (.tookTooLong, "Took too long"),
+            (.inUse, "You were using the window"),
         ]
         XCTAssertEqual(expected.count, DiaryEntry.Ending.allCases.count - 1, "each one has words")
         for (ending, words) in expected {

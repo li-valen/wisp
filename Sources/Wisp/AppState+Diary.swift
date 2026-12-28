@@ -40,6 +40,7 @@ private extension DiaryEntry.Ending {
         case .stopped: .stopped
         case .gaveUp(.failures): .didNotWork
         case .gaveUp(.turns), .gaveUp(.time): .tookTooLong
+        case .gaveUp(.busy): .inUse
         case nil: .interrupted
         }
     }
