@@ -41,7 +41,8 @@ final class Hands {
     private func tools() -> HandsTools {
         do {
             let made = try makeTools()
-            (hasTools, plain) = (true, made)
+            // What they type has to be known again all the same: a later answer may repeat it.
+            (hasTools, plain) = (true, made.noting { [link] in link.state?.diary.note($0) })
             return made.noting { [link] in link.note($0) }
         } catch { return .refusing(error) }
     }
