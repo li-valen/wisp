@@ -35,6 +35,8 @@ public struct DoorSender: Codable, Equatable, Sendable {
 }
 
 public struct DoorCall: Codable, Equatable, Sendable {
+    private static let longestWait: Double = 600
+
     /// Counts for one connection. The answer has the same.
     public let id: Int
     public let wish: DoorWish
@@ -45,6 +47,9 @@ public struct DoorCall: Codable, Equatable, Sendable {
     public init(id: Int, wish: DoorWish, sender: DoorSender, patience: Double? = nil) {
         (self.id, self.wish, self.sender, self.patience) = (id, wish, sender, patience)
     }
+
+    /// The same as a time. Another program has written the number, and it can be any.
+    public var wait: Duration? { patience.map { .seconds($0.isFinite ? min(max($0, 0), Self.longestWait) : 0) } }
 }
 
 public enum DoorPart: Codable, Equatable, Sendable {

@@ -91,7 +91,7 @@ final class Door: ObservableObject {
 
     /// What has to happen in the order of the calls happens before this returns.
     private func take(_ call: DoorCall, from visitor: DoorVisitor, _ answer: @escaping @MainActor (DoorReport) -> Void) {
-        let patience = call.patience.map { Duration.seconds($0) }
+        let patience = call.wait
         lastVisit = Visit(name: visitor.sender.name, at: .now)
         switch call.wish {
         case .look: Task { answer(await look(for: visitor)) }
