@@ -47,6 +47,27 @@ final class MeantLinesTests: XCTestCase {
     @focus x
     """
 
+    /// One text at an axis, and the curve, both areas and the line were gone.
+    func testATextCalledXLeavesXToTheFormulas() throws {
+        let stage = try stage(Self.area), reel = Reel(stage)
+        XCTAssertEqual(reel.problems, [])
+        XCTAssertEqual(stage.things.count, 5)
+        XCTAssertEqual(stage.things.last?.label, "x")
+        XCTAssertEqual(stage.focused(at: .end), stage.things.last?.id)
+        XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n") + "\n").things, stage.things)
+        XCTAssertFalse(try WispVisualsTests.stage(Self.area + "\n@put x gone\n").things.contains { $0.label == "x" })
+    }
+
+    func testTheSameForTAndForPlacesAndCurves() throws {
+        for line in ["@put t text 1,1 \"t\"", "@put y arrow 0,0 0,2 \"y\"", "@put x 2,0 \"x\"", "@put y 2*x"] {
+            let stage = try stage("@board plot \"A\" -3..3 -3..3\n@put c cos(t),sin(t)\n@put f sin(x)\n\(line)\nSo.\n@move show \(line.split(separator: " ")[1])\nAnd.\n")
+            XCTAssertEqual(Reel(stage).problems, [], line)
+            XCTAssertEqual(stage.things.count, 3, line)
+        }
+        XCTAssertThrowsError(try command("@put x 3"), "a number is there for formulas, so Claude hears of it")
+        XCTAssertEqual(try command("@put t 3"), .put(Thing(id: "t", shape: .formula(try Formula("3"), over: nil))))
+    }
+
     // MARK: - Movements
 
 }

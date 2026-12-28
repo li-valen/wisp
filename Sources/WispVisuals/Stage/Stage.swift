@@ -53,9 +53,9 @@ public struct Stage: Equatable, Sendable {
         switch command {
         case let .board(kind, title, view, mark, across): return Stage(kind: kind, title: title, view: view, mark: mark, across: across)
         case let .put(thing): next.put(thing)
-        case let .remove(id): next.remove(id)
-        case let .step(step): next.add(step, said)
-        case let .focus(id): next.focus = Array((next.focus + [Focus(id: id, cue: said)]).suffix(StageLimits.steps))
+        case let .remove(id): next.remove(known(id))
+        case let .step(step): next.add(step.renaming(known), said)
+        case let .focus(id): next.focus = Array((next.focus + [Focus(id: known(id), cue: said)]).suffix(StageLimits.steps))
         case let .axes(x, y): (next.xName, next.yName) = (x, y)
         }
         return next
@@ -109,6 +109,10 @@ public struct Stage: Equatable, Sendable {
             return stage.applying(command)
         }
     }
+
+    /// The name of a thing that was called like something in formulas, such as a text called x.
+    static func aside(_ id: String) -> String { id + "_" }
+    private func known(_ id: String) -> String { things.contains { $0.id == id } || !things.contains { $0.id == Self.aside(id) } ? id : Self.aside(id) }
 
     // MARK: - Changes
 

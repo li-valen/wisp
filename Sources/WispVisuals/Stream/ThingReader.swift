@@ -11,13 +11,21 @@ enum ThingReader {
         let isQuoted = rest.isEmpty
         if isQuoted, let text { rest = [text.filter { $0 != " " }] }
         let shape = try drawn(id, try shape(id, opened(rest)), look)
-        return .put(Thing(id: id, shape: shape, label: isQuoted ? "" : text ?? "", look: look))
+        return .put(Thing(id: try name(id, for: shape), shape: shape, label: isQuoted ? "" : text ?? "", look: look))
     }
 
     /// Nobody asks for a dashed number, but for the line across the board at that height.
     private static func drawn(_ id: String, _ shape: ThingShape, _ look: Look) throws -> ThingShape {
         guard look.isDashed, case let .formula(formula, nil) = shape, formula.constant != nil else { return shape }
         return try equation(id, "y=" + formula.source, over: nil)
+    }
+
+    /// A text at the end of an axis is easily called x, and then no formula could say x any more. It gets a name that none says. A number of that name
+    /// was meant for formulas, so Claude has to hear of it.
+    private static func name(_ id: String, for shape: ThingShape) throws -> String {
+        guard !FormulaWords.isFree(id) else { return id }
+        if case let .formula(formula, nil) = shape, formula.names.isDisjoint(with: FormulaWords.variables) { throw StageLineError("\(id) already means something in formulas") }
+        return Stage.aside(id)
     }
 
     /// `polygon(A,B,C)` was meant as `polygon A B C`.
@@ -79,7 +87,6 @@ enum ThingReader {
 
     /// A number, a dot, a curve, a path, a field or an equation, whichever it turns out to be.
     private static func written(_ id: String, _ words: ArraySlice<String>) throws -> ThingShape {
-        guard FormulaWords.isFree(id) else { throw StageLineError("\(id) already means something in formulas") }
         var rest = words
         let span = try rest.last.flatMap(StageWords.span)
         if span != nil { rest = rest.dropLast() }

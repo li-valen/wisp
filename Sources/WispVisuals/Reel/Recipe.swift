@@ -213,13 +213,24 @@ extension Recipe {
             let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: [counter], in: scope, budget: .number) }
             return .terms(programs[0], programs[1], try SpanProgram(span, in: scope))
         }
-        let variables = variables(in: across.names.union(up.names), scope)
+        let scope = freeing(FormulaWords.along, for: [across, up], in: scope), variables = variables(in: across.names.union(up.names), scope)
         if variables.isEmpty { return .dot(try PlaceProgram(Place(source: "", value: .pair(across, up)), in: scope)) }
         let isPath = variables == [FormulaWords.along]
         guard isPath || !variables.contains(FormulaWords.along) else { throw StageLineError("it mixes t with x and y") }
         let names = isPath ? [FormulaWords.along] : [FormulaWords.across, FormulaWords.up]
         let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: names, in: scope) }
         return isPath ? .trail(programs[0], programs[1], try span.map { try SpanProgram($0, in: scope) }) : .field(programs[0], programs[1])
+    }
+
+    /// A text or a triangle may be called t, and `cos(t),sin(t)` still runs over t: that only makes sense there.
+    private static func freeing(_ name: String, for formulas: [Formula], in scope: FormulaScope) -> FormulaScope {
+        guard let meaning = scope.meanings[name], formulas.contains(where: { $0.names.contains(name) }) else { return scope }
+        if case .number = meaning { return scope }
+        // `len(t),0` is about the thing.
+        guard formulas.contains(where: { (try? FormulaCompiler.number($0.node, in: scope)) == nil }) else { return scope }
+        var free = scope
+        free.meanings[name] = nil
+        return free
     }
 
     /// A curve by its name or as a formula in x.

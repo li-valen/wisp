@@ -20,6 +20,20 @@ public enum Motion: Equatable, Sendable {
     /// It grows out of another shape or curve, which stays.
     case morph(String, from: String)
 
+    /// The same with other names for the things on the board.
+    func renaming(_ name: (String) -> String) -> Motion {
+        switch self {
+        case let .trace(ids): .trace(ids.map(name))
+        case let .show(ids): .show(ids.map(name))
+        case let .slide(id, from): .slide(name(id), from: from)
+        case let .turn(ids, degrees, about): .turn(ids.map(name), degrees: degrees, about: about)
+        case let .flip(ids, first, second): .flip(ids.map(name), first, second)
+        case let .run(id, from): .run(name(id), from: from)
+        case let .apply(id): .apply(name(id))
+        case let .morph(id, from): .morph(name(id), from: name(from))
+        }
+    }
+
     /// The things that it moves.
     public var targets: [String] {
         switch self {
@@ -47,7 +61,7 @@ public enum Pace: String, CaseIterable, Sendable {
 
 /// One line of movement.
 public struct Step: Equatable, Sendable {
-    public let motion: Motion
+    public private(set) var motion: Motion
     /// A few words under the picture while it runs, for when no voice explains it. "" for none.
     public let caption: String
     public let pace: Pace?
@@ -61,4 +75,10 @@ public struct Step: Equatable, Sendable {
     }
 
     var seconds: Double { motion.seconds * (pace?.factor ?? 1) }
+
+    func renaming(_ name: (String) -> String) -> Step {
+        var step = self
+        step.motion = motion.renaming(name)
+        return step
+    }
 }
