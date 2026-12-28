@@ -26,19 +26,21 @@ public final class OwnSteps {
     ///   - screens: A pixel of a step is one of these. No picture has to belong to them.
     ///   - askedAt: When the person asked. An app only comes to the front if they have touched nothing since.
     ///   - earlier: Returns once whatever used the same tools before has let go of them.
+    ///   - onAct: Called right before each step is done, and never for one that they say no to.
     ///   - steps: Gets the app in front.
     public func run(
         on screens: [ScreenFrame], asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant = .now, after earlier: @escaping @MainActor () async -> Void = {},
-        _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
+        onAct: @escaping @MainActor @Sendable () -> Void = {}, _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
     ) async throws -> HandsOutcome {
         let before = current
         before?.stop.halt(.app)
         let stop = TaskStop(gate: InputGate(poster: parts.poster))
+        let hands = OpeningHands(hands: parts.hands, person: person, askedAt: askedAt, onAct: onAct) { [weak self] in self?.opened = $0 }
         let work = Task {
             _ = await before?.work.result
             await earlier()
             opened = nil
-            return try await carryOut(steps, on: screens, asksBeforeRisky: asksBeforeRisky, askedAt: askedAt, stop)
+            return try await carryOut(steps, on: screens, asksBeforeRisky: asksBeforeRisky, parts.with(hands: hands), stop)
         }
         stop.cancels(work)
         current = (stop, work)
@@ -50,9 +52,8 @@ public final class OwnSteps {
     }
 
     private func carryOut(
-        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant, _ stop: TaskStop
+        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], asksBeforeRisky: Bool, _ parts: HandsParts, _ stop: TaskStop
     ) async throws -> HandsOutcome {
-        let parts = self.parts.with(hands: OpeningHands(hands: self.parts.hands, person: person, askedAt: askedAt) { [weak self] in self?.opened = $0 })
         let clock = TaskClock(limit: limits.time, stop: stop)
         let runner = StepRunner(
             parts: parts, settings: .ownDoing(asksBeforeRisky: asksBeforeRisky), answerTime: limits.answer, stop: stop, clock: clock

@@ -7,7 +7,9 @@ struct OpeningHands: HandsActing {
     let person: Person
     /// When they asked: the keys went up, or Return was pressed.
     let askedAt: ContinuousClock.Instant
-    /// Gets what became of it.
+    /// Called right before anything is done. By then they have said yes, if it had to be asked.
+    let onAct: @MainActor @Sendable () -> Void
+    /// Gets what became of opening something.
     let onOpen: @MainActor @Sendable (HandsEffect) -> Void
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
@@ -15,6 +17,7 @@ struct OpeningHands: HandsActing {
     }
 
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        await onAct()
         guard command.standsAlone else { return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate) }
         let hasGoneOn = person.sinceInput() < askedAt.duration(to: .now)
         let effect = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront && !hasGoneOn, through: gate)

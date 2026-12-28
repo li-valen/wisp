@@ -75,7 +75,7 @@ extension InstantHands {
     private static let paste = KeyChord(.character("v"), .command)
 
     /// Puts a text where the cursor is, as if they had typed or pasted it. Nothing is pressed after it, so nothing is sent.
-    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping () -> Void = {}) async throws -> News? {
+    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
         guard let state else { return nil }
         guard state.permissions.accessibility else { throw AccessError.notAllowed }
         state.onAct?()
@@ -101,7 +101,7 @@ extension InstantHands {
     }
 
     /// "Paste it here": what is on the clipboard, if that came after the answer, and otherwise the text.
-    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping () -> Void = {}) async throws -> News? {
+    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
         guard let state, hasNewerCopy else { return try await insert(text, askedAt: askedAt, onChange: onChange) }
         if state.clipboard.hasOwnLines, await state.hands.plainTools.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
         return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt, onChange: onChange)

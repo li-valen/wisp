@@ -67,6 +67,18 @@ final class OwnStepsTests: XCTestCase {
         XCTAssertEqual(kit.performed.count, 1)
     }
 
+    /// What is shown on the screen goes with the step. So nobody is told before it is certain that there is one, and always before it is done.
+    func testItIsToldRightBeforeTheStepAndNeverAfterANo() async throws {
+        let send = listing(ActionContext(app: Self.notes, kind: .button, name: "Send")), log = kit.log
+        for (isYes, notes) in [(false, []), (true, ["told", "perform"])] {
+            kit.stage.answer = isYes
+            let before = log.all.count
+            _ = try await own(send).run(on: [FakePictures.screen], asksBeforeRisky: true, onAct: { log.add("told") }) { [click] _ in [click] }
+            XCTAssertEqual(log.all.dropFirst(before).map { $0.hasPrefix("perform") ? "perform" : $0 }.filter { ["told", "perform"].contains($0) }, notes)
+        }
+        XCTAssertEqual(kit.stage.questions.count, 2)
+    }
+
     /// The person points at it, so nobody has to be told what it is.
     func testAnIconWithoutANameIsClicked() async throws {
         var context = ActionContext(app: Self.notes, kind: .button, name: "")

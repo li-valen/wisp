@@ -556,6 +556,7 @@ watcher. The tools (`Hands.plainTools`) note nothing for the task, so `TaskTrace
 - A scroll, a zoom, a tab, a key or the volume in the middle of an answer leaves that running (AppState+Paused.swift). All but the volume take the marks away, because the page moves under them, and an answer that begins to act after that stops:
   its places are those of before. Opening and typing end the answer.
 - Marks go, and "undo that" is about the command, once it really changes something (`onChange` of `InstantHands.carryOut`): not while Wisp asks about it, and not after a no.
+  `OpeningHands` calls it right before each step (`onAct` of `OwnSteps.run`), and not `approach`, which nobody waits for on a busy Mac.
 - "Undo that" is Command+Z only if the last thing was done in the app in front (`AppState.isUndoElsewhere`): not after a board, a copy, a switch, the volume or something that was opened, not after a text that did not get there, and not after a task in another window. "Undo" and "press command Z" always are.
 - "Cancel this" stops something only if something was going on. Otherwise it is about what is in front, and Claude gets it.
 - Boards let the wheel and keys through (`Drawings.isActing`), but not a click: on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.

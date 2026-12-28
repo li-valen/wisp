@@ -90,7 +90,7 @@ extension AppState {
         return .done
     }
 
-    private typealias Way = @MainActor (HandedText, ContinuousClock.Instant, @escaping () -> Void) async throws -> InstantHands.News?
+    private typealias Way = @MainActor (HandedText, ContinuousClock.Instant, @escaping @MainActor @Sendable () -> Void) async throws -> InstantHands.News?
 
     /// Everything else is over by now.
     private func put(_ text: HandedText, for sentence: Sentence, by way: @escaping Way) {

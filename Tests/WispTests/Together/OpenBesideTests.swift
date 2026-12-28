@@ -164,7 +164,7 @@ final class OpenBesideTests: TogetherTestCase {
         let app = try await app(hearing: "Type it here")
         try await write(app)
         try await hold(app)
-        try await finish(app)
+        try await eventually("it is told") { !self.heard.all.isEmpty && app.phase == .idle }
         XCTAssertEqual(hands.performed, ["\(HandCommand.key(KeyChord(parsing: "cmd+v")!))"])
         let lines = try XCTUnwrap(copied.first).components(separatedBy: "\n")
         XCTAssertEqual(lines, (1 ... lines.count).map { "- Thing \($0)" })

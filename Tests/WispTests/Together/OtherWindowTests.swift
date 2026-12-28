@@ -108,8 +108,7 @@ final class OtherWindowTests: TogetherTestCase {
             XCTAssertTrue((sent.earlier + [sent.prompt]).joined().contains("The person keeps these marks of yours"), "with look \(index)")
         }
         app.ask("scroll down")
-        try await eventually("it scrolled") { app.phase == .idle }
-        XCTAssertEqual(marks(app), [])
+        try await eventually("it scrolled, and the mark went with it") { app.phase == .idle && self.marks(app) == [] }
         await app.shutdown()
     }
 }

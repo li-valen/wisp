@@ -37,7 +37,7 @@ extension AppState {
 
     /// Does it. What is marked goes, and "undo that" is about this one, from when something really changes: not if they say no to it, nor if it cannot
     /// be done.
-    func carryOut(_ command: InstantHands.Command, for sentence: Sentence, onChange: @escaping () -> Void = {}) async throws -> InstantHands.News? {
+    func carryOut(_ command: InstantHands.Command, for sentence: Sentence, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> InstantHands.News? {
         if command.wish.isAboutSound { noteDeed(command.again) }
         let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt) { [self] in
             onChange()
