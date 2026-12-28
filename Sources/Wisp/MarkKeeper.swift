@@ -59,6 +59,8 @@ final class MarkKeeper: ObservableObject {
     /// Whether that was after the pictures.
     private var hasLooked = false
     private var reading: Task<Void, Never>?
+    /// The windows in which a step has pressed a button, with what each was called right before that. Called something else, it shows another page.
+    private var followed: [UInt32: String] = [:]
 
     /// Whether Escape and "clear that" have something to take away here.
     var isShowing: Bool { kept.contains(where: \.isInSight) }
@@ -75,10 +77,16 @@ final class MarkKeeper: ObservableObject {
     /// An answer about these pictures begins, or its next turn.
     func begins(with pictures: [CapturedScreen]) {
         stopPointing()
-        reading?.cancel()
-        (pictured, isNew, hasLooked) = (pictures.lazy.compactMap(\.desk).first, true, false)
+        (pictured, isNew, hasLooked, followed) = (nil, true, false, [:])
         if !hidden.isEmpty { hidden = [] }
-        guard pictured == nil, let desk else { return }
+        goesOn(with: pictures)
+    }
+
+    /// The same page once more. What was marked stays where it stands.
+    func goesOn(with pictures: [CapturedScreen]) {
+        reading?.cancel()
+        if let windows = pictures.lazy.compactMap(\.desk).first { return pictured = windows }
+        guard let desk else { return }
         reading = Task { [weak self] in
             let windows = await Task.detached(priority: .userInitiated) { desk() }.value
             guard !Task.isCancelled else { return }
@@ -199,7 +207,7 @@ final class MarkKeeper: ObservableObject {
     /// Whether the window that was at this spot in the pictures cannot be seen there any more.
     func hasLost(_ spot: CGPoint) -> Bool {
         guard hasLooked, let pictured else { return false }
-        return MarkFooting().standing(on: [spot], in: pictured).states(in: latest) != [.inSight]
+        return MarkFooting().standing(on: [spot], in: pictured).states(in: latest) != [.inSight] || turned.contains { stands(spot, in: $0) }
     }
 
     /// Whether anybody knows which windows were in the pictures.
@@ -213,6 +221,14 @@ final class MarkKeeper: ObservableObject {
         guard let pictured else { return [] }
         let footing = MarkFooting().standing(on: screen.middles, in: pictured)
         return screen.left.filter { footing.window(of: $0)?.number == window && !screen.fixed.contains($0) }
+    }
+
+    /// Something is pressed in this window that need not change the page.
+    func follows(_ window: UInt32) { if followed[window] == nil { followed[window] = latest.first { $0.number == window }?.title } }
+
+    /// Those that show another page than before the step.
+    private var turned: Set<UInt32> {
+        Set(latest.filter { window in followed[window.number].map { !MarkFooting.showsSame($0, window.title ?? $0) } ?? false }.map(\.number))
     }
 
     // MARK: - What moves under kept marks
@@ -265,7 +281,7 @@ final class MarkKeeper: ObservableObject {
         let up = Set((kept.map(\.screen) + screens).map(\.layer))
         footings = footings.filter { up.contains($0.key) }
         stand(screens, on: pictured ?? windows)
-        let states = footings.mapValues { $0.states(in: windows) }
+        let states = footings.mapValues { $0.states(in: windows) }, turned = turned
         func places(_ screen: DrawnScreen, _ state: MarkFooting.State) -> Set<Int> {
             Set((states[screen.layer] ?? []).enumerated().filter { $0.element == state }.map(\.offset))
         }
@@ -279,7 +295,7 @@ final class MarkKeeper: ObservableObject {
         }
         if hidden != Set(covered.map(\.layer)) { hidden = Set(covered.map(\.layer)) }
         return screens.map { screen in
-            let lost = places(screen, .lost).intersection(screen.left)
+            let lost = turned.reduce(places(screen, .lost)) { $0.union(marks(on: screen, in: $1)) }.intersection(screen.left)
             guard !lost.isEmpty else { return screen }
             let ground = lost.compactMap { footings[screen.layer]?.window(of: $0)?.frame }
             last = last?.losing(ground)

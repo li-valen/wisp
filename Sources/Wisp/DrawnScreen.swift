@@ -108,6 +108,15 @@ struct DrawnScreen: Equatable, Identifiable {
         texture?.edges(in: CGRect(x: area.minX - displayFrame.minX, y: displayFrame.maxY - area.maxY, width: area.width, height: area.height)) ?? 0
     }
 
+    /// The marks under which something else stands in a newer picture of this screen. None as long as nobody has looked at the one they were made for.
+    func moved(in newer: ScreenTexture) -> Set<Int> {
+        guard let texture else { return [] }
+        return left.filter { index in
+            guard let area = area(of: marks[index])?.insetBy(dx: Self.labelRoom - Self.lineReach, dy: Self.labelRoom - Self.lineReach) else { return false }
+            return !texture.isSame(as: newer, in: CGRect(x: area.minX - displayFrame.minX, y: displayFrame.maxY - area.maxY, width: area.width, height: area.height))
+        }
+    }
+
     /// Nil for a command that draws nothing on a screen.
     func area(of mark: DrawCommand) -> CGRect? {
         let labelRoom = Self.labelRoom

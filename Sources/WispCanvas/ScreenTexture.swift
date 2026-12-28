@@ -72,6 +72,24 @@ public struct ScreenTexture: Equatable, Sendable {
         return CGFloat(count) / (scale * scale)
     }
 
+    /// Whether the same thing stands there in both pictures, at the same place. Two pictures of one page differ by a hair.
+    public func isSame(as other: ScreenTexture, in rect: CGRect) -> Bool {
+        guard !rect.isNull, !rect.isInfinite, rect.width < 10_000, rect.height < 10_000 else { return true }
+        var (change, all): (CGFloat, CGFloat) = (0, 0)
+        for y in stride(from: rect.minY, to: rect.maxY, by: Self.part) {
+            for x in stride(from: rect.minX, to: rect.maxX, by: Self.part) {
+                let part = CGRect(x: x, y: y, width: min(Self.part, rect.maxX - x), height: min(Self.part, rect.maxY - y)), (one, two) = (edges(in: part), other.edges(in: part))
+                (change, all) = (change + abs(one - two), all + max(one, two))
+            }
+        }
+        return change <= max(all * Self.usualChange, Self.leastChange)
+    }
+
+    /// Small enough that a line of text that has moved by its own height is another one there.
+    private static let part: CGFloat = 12
+    /// How much of the edges may be different, and how many always may: a cursor, or the light under the pointer.
+    private static let (usualChange, leastChange): (CGFloat, CGFloat) = (0.35, 60)
+
     /// About the color of the screen around a place.
     func color(at point: CGPoint) -> InkColor? {
         guard point.x >= 0, point.y >= 0, !grid.patches.isEmpty else { return nil }

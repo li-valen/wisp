@@ -20,10 +20,11 @@ extension Drawings {
     }
 
     /// Reads them off the main thread. Marks that are drawn already keep the shape they have.
-    func readPictures() {
+    /// - Parameter isAnew: What is known of these screens is from an earlier picture of the same page.
+    func readPictures(isAnew: Bool = false) {
         answer.reading = Reading(start: now())
         guard answer.isDrawing || marksPlaces else { return }
-        for screen in screens where screen.texture == nil && answer.pictures.indices.contains(screen.id - 1) {
+        for screen in screens where (isAnew || screen.texture == nil) && answer.pictures.indices.contains(screen.id - 1) {
             let image = answer.pictures[screen.id - 1].image
             if !image.jpeg.isEmpty { read(image, of: screen) }
         }
@@ -49,6 +50,7 @@ extension Drawings {
     private func takes(_ texture: ScreenTexture?, of id: Int, _ look: UUID) {
         guard isWanted(look) else { return }
         answer.reading.unseen.remove(id)
+        if let texture { erases({ $0.id == id ? $0.moved(in: texture) : [] }, andPlaces: { _ in false }) }
         screens = screens.map { $0.id == id && !$0.isBegun ? $0.with(texture: texture) : $0 }
     }
 
