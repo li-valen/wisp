@@ -68,11 +68,14 @@ extension Door {
         let seen = visitor.look
         visitor.look = nil
         let inFront = await state.hands.plainTools.listing.inFront()
+        try Task.checkCancellation()
         if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: seen?.list.app) {
             task.finish(refusal)
             return state.cancel()
         }
         let end = try await hands.run(steps, seen: seen)
+        // Whatever the person has begun since then is not for this one to end.
+        try Task.checkCancellation()
         state.isActing = false
         var report = DoorWords.steps(end, of: steps.count)
         if case let .success(.stopped(reason)) = end.outcome {

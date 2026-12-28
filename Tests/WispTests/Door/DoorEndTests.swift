@@ -37,4 +37,33 @@ final class DoorEndTests: DoorAppCase {
         try await eventually("it has stopped") { !app.isActing && app.phase == .idle }
         await app.shutdown()
     }
+
+    // MARK: - The person begins something else
+
+    /// "Esc Esc, no, do this instead": the keys go down while the step still lets go of what it held.
+    func testAQuestionRightAfterEscapeIsNotThrownAway() async throws {
+        for wish in [DoorWish.steps(["key cmd+n"]), .ask("Make a message")] {
+            answer("On it.\n@do key cmd+n\n@do done \"There.\"")
+            let hands = SlowToLetGo()
+            hands.slows = { _ in .seconds(20) }
+            let app = try openApp(hands, cues: NotedCues())
+            let running = begin(wish)
+            try await eventually("it acts") { !hands.performed.isEmpty }
+            hands.watcher.onStop?(.escape)
+            app.beginListening()
+            XCTAssertTrue(app.isHeld)
+            let end = await running.value
+            XCTAssertTrue(end.hasFailed && end.text.contains("person"), end.text)
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertTrue(app.isHeld, "\(wish): they still talk")
+            XCTAssertEqual(app.phase, .listening, "\(wish)")
+            app.abandonListening()
+            await app.shutdown()
+        }
+    }
+}
+
+/// Needs a moment to give back what it held.
+private final class SlowToLetGo: NotedHands, @unchecked Sendable {
+    override func end() { Thread.sleep(forTimeInterval: 0.15) }
 }
