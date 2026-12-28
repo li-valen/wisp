@@ -1,5 +1,6 @@
 import WispCore
 import WispHandsCore
+import WispVisuals
 
 /// An answer that waits while something is said in the middle of it.
 struct PausedAnswer {
@@ -122,8 +123,12 @@ extension AppState {
         return true
     }
 
+    private func isAboutMotion(_ sentence: Sentence) -> Bool {
+        drawings.hasMotion && (PlayAgain.isAsked(in: sentence.text) || MotionRequest(sentence.text) != nil)
+    }
+
     private func commandBeside(_ sentence: Sentence) -> InstantHands.Command? {
-        guard !sentence.isAboutScreen, !(drawings.hasPlane && PlayAgain.isAsked(in: sentence.text)),
+        guard !sentence.isAboutScreen, !isAboutMotion(sentence),
               let command = instant.command(in: sentence.text) else { return nil }
         switch command.wish {
         case .scroll: return command
