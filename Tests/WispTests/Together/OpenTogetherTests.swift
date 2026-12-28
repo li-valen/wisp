@@ -189,6 +189,21 @@ final class OpenTogetherTests: TogetherTestCase {
         XCTAssertEqual(hands.performed, [typed("Friday works."), typed("Friday works.")])
     }
 
+    /// The panel is empty then, and so is what could be handed over.
+    func testNothingIsThereOnceTheConversationWasForgotten() async throws {
+        let app = try await app()
+        answer(Self.text)
+        try await ask(app, "Write to Anna")
+        app.clearHistory()
+        XCTAssertEqual(app.copyFromPanel(), AppState.withoutAnswer)
+        app.insertLastAnswer()
+        XCTAssertEqual(app.notice, AppState.withoutAnswer)
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual([copied.count, hands.performed.count], [0, 0])
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Copy the answer", pointer: pointer)), "Wisp has given none any more, so it is one on the screen")
+        await app.shutdown()
+    }
+
     // MARK: - A task that is over
 
     /// Why it is over is said once, and not again with a button that is clicked later.
