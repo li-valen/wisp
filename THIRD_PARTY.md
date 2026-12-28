@@ -92,6 +92,8 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/WindowOrder.swift` | `FreefallClient/Executor.swift` (Open and Save panels belong to a process of macOS) |
 | `WispHands/WebTree.swift` | `FreefallClient/SecureFieldMask.swift` (Chromium browsers, waking the tree) |
 | `WispHandsCore/InputPlanner.swift` | `FreefallCore/EventPlan.swift` (pieces of text, parts and pauses of a drag) |
+| `Wisp/Microphones.swift` | `FreefallClient/Companion.swift` (list of the inputs), `FreefallCore/Companion.swift` (kept by its lasting id, macOS's own while it is away) |
+| `Wisp/SoundSource.swift`, `MicrophoneFeed.swift` | `FreefallClient/Audio.swift` (the device is set before its format is read, and tapped in the format of the hardware) |
 | `WispHandsCore/OpenRequest.swift` | `FreefallCore/OpenTarget.swift` (which addresses and folders open) |
 | `WispHands/EventPoster.swift` | `FreefallClient/EventPoster.swift` (events with a tag and their own source, the character of Return and Tab for one process) |
 | `WispHands/KeyboardLayout.swift` | `FreefallClient/KeyboardLayout.swift` (which key types a character) |

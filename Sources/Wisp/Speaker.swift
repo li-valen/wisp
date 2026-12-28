@@ -13,6 +13,8 @@ final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
     /// Called when the first sound of an answer is about to be heard, which can be long after its sentence was handed over.
     var onFirstSound: (() -> Void)?
+    /// The one that was chosen to talk to Wisp in, for answers that do not say theirs. Nil to go by the Mac.
+    var language: Locale?
 
     /// Any voice can say it, whatever its language.
     private static let rehearsal = "1"
@@ -217,7 +219,7 @@ final class Speaker: NSObject, ObservableObject {
 
     // MARK: - The macOS voice
 
-    private var user: Locale { SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
+    private var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
     private var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
 
     private func sayWithMac(_ text: String, in language: Locale) {

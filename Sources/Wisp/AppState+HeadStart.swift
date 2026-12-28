@@ -16,6 +16,7 @@ extension AppState {
         early.begin(found: displays)
         headStart.isOn = isHeadStartOn
         if !headStart.isOn { connector.endEarly() }
+        followLanguage()
         // Without it nobody has to work out where the voice ends.
         dictation.onVoice = headStart.isOn ? { [weak self] in self?.headStart.voice(quietFor: $0) } : nil
         headStart.pressed()

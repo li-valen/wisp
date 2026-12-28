@@ -18,7 +18,7 @@ enum InputDevice {
     }
 
     /// The first value of a property that is a number, or a list of them.
-    private static func first(
+    static func first(
         _ selector: AudioObjectPropertySelector, of object: AudioObjectID, scope: AudioObjectPropertyScope
     ) -> UInt32? {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)

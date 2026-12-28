@@ -213,6 +213,12 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
 
+**Microphone and language.** Both are under More in the panel, and both count from the next time you hold the keys. "Automatic" goes by your Mac.
+If the microphone you chose is not connected, Wisp takes the one of the Mac until it is back, also in the middle of a question. It does the same
+for that question when the chosen one gives no sound for a second and a half. A wireless one takes a second before it hears you, and the built-in
+one starts at once, so choosing that one is quicker with a headset on. Under the menus it says whether your voice stays on this Mac. If your Mac
+cannot turn a language into text by itself, the menu lists it under "Goes to Apple", and the panel says how to add it to your Mac.
+
 **Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later
 (but not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far
 it is in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. When the Mac is too busy

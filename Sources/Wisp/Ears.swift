@@ -13,6 +13,14 @@ protocol Ears {
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone
+    /// Counts from the next time on. What is being listened to goes on as it began.
+    func use(_ choice: EarChoice)
+    /// The one that `recognize` listened for last, or nil if nobody knows.
+    var language: Locale? { get }
+    /// Whether speech in that language stays on this Mac. Can take some 10 ms the first time.
+    func way() -> SpeechWay?
+    /// The person may have got the language for this Mac meanwhile.
+    func lookAgain()
 }
 
 /// News from the recognizer.
@@ -46,16 +54,39 @@ extension MicrophoneFeed: Microphone {}
 @MainActor
 final class SystemEars: Ears {
     private var recognizer: SFSpeechRecognizer?
+    private var choice = EarChoice()
+    private let microphones: Microphones
+    private let makeSource: @Sendable () -> any SoundSource
+    private var pick: MicrophonePick { MicrophonePick(chosen: choice.microphone?.id, microphones: microphones) }
 
-    nonisolated init() {}
+    nonisolated init(microphones: Microphones = .mac, makeSource: @escaping @Sendable () -> any SoundSource = { EngineSource() }) {
+        (self.microphones, self.makeSource) = (microphones, makeSource)
+    }
+
+    func use(_ choice: EarChoice) {
+        if choice.language != self.choice.language { recognizer = nil }
+        self.choice = choice
+    }
+
+    var language: Locale? { recognizer?.locale }
+
+    func way() -> SpeechWay? {
+        recognizer = recognizer ?? Self.makeRecognizer(for: choice.language)
+        guard let recognizer else { return .notAtAll }
+        return recognizer.supportsOnDeviceRecognition ? .onThisMac(recognizer.locale) : .throughApple(recognizer.locale)
+    }
+
+    func lookAgain() {
+        if recognizer?.supportsOnDeviceRecognition != true { recognizer = nil }
+    }
 
     func check() throws {
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             throw DictationError.microphoneNotAllowed
         }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw DictationError.speechNotAllowed }
-        guard InputDevice.current != nil else { throw DictationError.noMicrophone }
-        recognizer = recognizer ?? Self.makeRecognizer()
+        guard pick.find() != nil else { throw DictationError.noMicrophone }
+        recognizer = recognizer ?? Self.makeRecognizer(for: choice.language)
         guard let recognizer, recognizer.supportsOnDeviceRecognition || recognizer.isAvailable else {
             throw DictationError.recognizerUnavailable
         }
@@ -70,18 +101,19 @@ final class SystemEars: Ears {
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        MicrophoneFeed(format: format, onAudio: onAudio, onSound: onSound, onLive: onLive)
+        MicrophoneFeed(format: format, pick: pick, makeSource: makeSource, onAudio: onAudio, onSound: onSound, onLive: onLive)
     }
 
-    /// Takes the first of the user's languages that macOS can recognize, on this Mac if possible. A recognizer for
+    /// Takes the chosen language, or the first of the user's languages that macOS can recognize, on this Mac if possible. A recognizer for
     /// another language is never a substitute: it would turn every question into nonsense.
-    private static func makeRecognizer() -> SFSpeechRecognizer? {
-        SpokenLanguage.recognitionLocales(preferred: Locale.preferredLanguages, current: .current).lazy
+    private static func makeRecognizer(for chosen: String?) -> SFSpeechRecognizer? {
+        if let chosen { return ListeningLanguage.offeredByMac().first { $0.id == chosen }.flatMap { recognizer(forOneOf: $0.locales) } }
+        return SpokenLanguage.recognitionLocales(preferred: Locale.preferredLanguages, current: .current).lazy
             .compactMap(recognizer(forOneOf:))
             .first
     }
 
-    private static func recognizer(forOneOf locales: [Locale]) -> SFSpeechRecognizer? {
+    nonisolated static func recognizer(forOneOf locales: [Locale]) -> SFSpeechRecognizer? {
         let options = locales.compactMap { locale in
             SFSpeechRecognizer(locale: locale).flatMap { SpokenLanguage.isSameLanguage($0.locale, locale) ? $0 : nil }
         }
@@ -91,10 +123,12 @@ final class SystemEars: Ears {
 
 private final class AppleRecognition: Recognition, @unchecked Sendable {
     private let request = SFSpeechAudioBufferRecognitionRequest()
+    private let recognizer: SFSpeechRecognizer  // another language may be chosen while the last words are still on their way
     private let task: SFSpeechRecognitionTask
 
     @MainActor
     init(recognizer: SFSpeechRecognizer, onHeard: @escaping @MainActor (Heard) -> Void) {
+        self.recognizer = recognizer
         request.taskHint = .dictation
         request.addsPunctuation = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
