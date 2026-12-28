@@ -45,6 +45,7 @@ struct MoreSection: View {
         HearingSection(ears: state.ears)
         Text(Self.sentences).panelCaption()
         Text(Self.commands).panelCaption()
+        MovementRow(drawings: state.drawings, defaults: state.defaults)
         PictureFolderRow(state: state)
         DiaryRow(diary: state.diary)
         if let voice = state.speaker.natural { VoiceSection(voice: voice, onChoice: state.playSample) }
@@ -52,7 +53,7 @@ struct MoreSection: View {
 
     /// What Wisp understands by itself, which nobody would guess.
     static let sentences = """
-    You can say “summarize this page”, “check my proof”, “copy that as LaTeX”, “play it again” or “bring back the kernel board”. Go around something with the \
+    You can say “summarize this page”, “check my proof”, “copy that as LaTeX”, “animate it”, “play it again” or “bring back the kernel board”. Go around something with the \
     pointer while you talk, and “this” means that.
     """
 

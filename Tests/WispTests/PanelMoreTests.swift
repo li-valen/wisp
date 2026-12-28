@@ -1,5 +1,6 @@
 import SwiftUI
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -35,10 +36,10 @@ final class PanelMoreTests: ShortcutAppCase {
     /// It names sentences that nobody would guess, so they have to work.
     func testTheSentencesInThePanelAreUnderstood() {
         let named = MoreSection.sentences.matches(of: #/“([^”]+)”/#).map { String($0.1) }.filter { $0 != "this" }
-        XCTAssertEqual(named.count, 5)
+        XCTAssertEqual(named.count, 6)
         for sentence in named {
             let isKnown = ProofWords.request(in: sentence, isOpen: false) != nil || LaTeXWords.wish(in: sentence) != nil
-                || PlayAgain.isAsked(in: sentence) || ShelfPhrase(sentence) != nil || PageWords.wantsPage(sentence)
+                || PlayAgain.isAsked(in: sentence) || ShelfPhrase(sentence) != nil || PageWords.wantsPage(sentence) || MotionRequest(sentence) != nil
             XCTAssertTrue(isKnown, sentence)
         }
     }
