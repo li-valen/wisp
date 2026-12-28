@@ -71,7 +71,7 @@ final class InstantHands {
         defer { stage.end() }
         var scroll: InstantScroll?
         do {
-            let end = try await steps.run(on: map.screens, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() }) { [self] app in
+            let end = try await steps.run(on: map.screens, asksBeforeRisky: state.asksBeforeRisky, after: { await Self.earlierSteps(of: state) }) { [self] app in
                 guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
                 // Not where the keys were let go: that would pull back a pointer that has moved on.
                 let now = map.place(of: state.camera.pointer())
@@ -86,6 +86,11 @@ final class InstantHands {
         } catch let failure as HandsFailure {
             return .says(failure.inFewWords(isScrolling: scroll != nil))
         }
+    }
+
+    /// A task may just be ending, and uses the same mouse until then. An answer that waits for this has not begun to use it.
+    private static func earlierSteps(of state: AppState) async {
+        if state.paused == nil { await state.hands.isOver() }
     }
 
     /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky

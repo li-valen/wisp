@@ -10,6 +10,7 @@ final class ShelfWindow {
 
     private let state: AppState
     private let willShow: () -> Void
+    private let place: WindowPlace
     private var panel: ShelfPanel?
     private var pictures: ShelfPictures?
     private var outsideClicks: Any?
@@ -18,12 +19,13 @@ final class ShelfWindow {
     init(state: AppState, willShow: @escaping () -> Void) {
         self.state = state
         self.willShow = willShow
+        place = WindowPlace(.shelf, in: state.drawings)
         state.shelf.onShow = { [weak self] in self?.show(search: $0) }
         // While a board is open, macOS hands Escape to the boards and not to this window, so they ask here first.
         state.drawings.closesShelf = { [weak self] in self?.panel?.model.handle(.close) ?? false }
         state.$phase.sink { [weak self] in if $0 == .listening { self?.hide() } }.store(in: &watches)
-        // It has the keyboard, so what Wisp types would land in its search field.
-        state.$isActing.sink { [weak self] in if $0 { self?.hide() } }.store(in: &watches)
+        // It has the keyboard, so what Wisp types would land in its search field. That goes for a short command as well, which is no task.
+        state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }.store(in: &watches)
     }
 
     func show(search: String) {
@@ -39,6 +41,7 @@ final class ShelfWindow {
         let panel = ShelfPanel(model)
         self.panel = panel
         panel.setFrame(Self.frame(), display: true)
+        place.opened(panel)
         panel.makeKeyAndOrderFront(nil)
         panel.startSearching()
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
@@ -51,6 +54,7 @@ final class ShelfWindow {
         if let panel { DispatchQueue.main.async { panel.close() } }
         panel?.orderOut(nil)
         panel = nil
+        place.closed()
     }
 
     /// In the middle of the screen with the pointer.

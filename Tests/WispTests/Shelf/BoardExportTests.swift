@@ -120,7 +120,7 @@ final class BoardExportTests: XCTestCase {
     }
 
     func testTheClipboardGetsAPictureAndAPDF() throws {
-        let clipboard = NSPasteboard.withUniqueName()
+        let clipboard = NSPasteboard.ofItsOwn()
         defer { clipboard.releaseGlobally() }
         let sheet = ShelfFixture.sheet(ShelfFixture.math)
         XCTAssertTrue(Clipboard(clipboard).write(png: try BoardExport.png(sheet), pdf: try BoardExport.pdf(sheet)))

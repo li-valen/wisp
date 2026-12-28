@@ -236,6 +236,7 @@ final class ProofQuestionTests: ProofTestCase {
             guard isQuestion else {
                 app.abandonListening()  // it was another app's shortcut, held for long
                 XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0])
+                try await eventually("the explanation goes on to its end", within: 20) { app.phase == .idle }
                 for wait in [20, 280] {
                     try await Task.sleep(for: .milliseconds(50))
                     XCTAssertTrue(app.drawings.hasLastingMarks)

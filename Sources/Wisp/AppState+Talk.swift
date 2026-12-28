@@ -33,22 +33,4 @@ extension AppState {
         abandonListening()
         return true
     }
-
-    // MARK: - Holds that were no question
-
-    func finishTap(_ tap: Press) {
-        abandonListening()
-        noteTap(from: tap.startedAt, to: .now)
-    }
-
-    /// The keys were not held for a question after all. What was heard is thrown away, a paused answer goes on, and a message is there again.
-    func abandonListening() {
-        guard let press else { return }
-        endPress()
-        dropHeadStart()
-        dictation.cancel()
-        speaker.resume()
-        if phase == .listening { phase = press.before }
-        if press.hasStoppedTask { showStop(by: .talkShortcut) }
-    }
 }

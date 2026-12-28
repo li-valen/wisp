@@ -1,20 +1,47 @@
 import XCTest
 @testable import Wisp
 
-/// `Senses.live` has a voice, real hands and the person's own files, so no test may make one. But several features add to it, and without its line a
-/// feature is off in the app while every other test still passes. So this reads the file.
+/// Some connections need a real window, a real voice, real hands or the person's own files, so no test may make them. Without its line a feature is off in
+/// the app while every other test still passes. So this reads the files.
 @MainActor
 final class AppPartsTests: XCTestCase {
-    func testTheAppHasEveryPartOfTheMac() throws {
+    private func source(_ name: String) throws -> String {
         let package = (0 ..< 4).reduce(URL(filePath: #filePath)) { file, _ in file.deletingLastPathComponent() }
-        let file = try String(contentsOf: package.appending(path: "Sources/Wisp/Senses.swift"), encoding: .utf8)
-        let live = try XCTUnwrap(file.components(separatedBy: "static var live: Senses").last)
+        return try String(contentsOf: package.appending(path: "Sources/Wisp/\(name).swift"), encoding: .utf8)
+    }
+
+    func testTheAppHasEveryPartOfTheMac() throws {
+        let live = try XCTUnwrap(source("Senses").components(separatedBy: "static var live: Senses").last)
         for part in [
-            "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
+            "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
             "Diary(folder: Diary.standardFolder)", "memory: .live", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
-            "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "confirmRisk: RiskPanel().ask",
+            "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "confirmRisk: RiskPanel(over: drawings).ask",
         ] {
             XCTAssertTrue(live.contains(part), part)
+        }
+    }
+
+    func testTheWindowsAreConnected() throws {
+        for (file, lines) in [
+            "DrawingWindows": [
+                // Escape silences Wisp while it talks, and only then closes a board.
+                "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
+                "esc.pressed(hasSilenced: drawings.onSilence())", "drawings.closesShelf()", "drawings.$isActing.removeDuplicates()",
+            ],
+            // With the sound off, this is all that anybody gets of an answer.
+            "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "WispApp": ["statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)"],
+            "AppState": ["speaker.paper.show(heard: question)"],
+            // A slip flies along with the ember, and nobody reads on the way.
+            "AppState+Hands": ["speaker.paper.flies(for: flight)"],
+            "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly("],
+            "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary)"],
+            "RiskPanel": ["self.place.opened(window)", "place.closed()"],
+            "DiaryWindow": ["place.opened(panel)", "place.closed()"],
+            "ShelfWindow": ["place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }"],
+        ] {
+            let text = try source(file)
+            for line in lines { XCTAssertTrue(text.contains(line), "\(file): \(line)") }
         }
     }
 }

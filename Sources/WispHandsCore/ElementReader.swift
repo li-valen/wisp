@@ -96,6 +96,18 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     private func remember(_ list: ElementList) {
         guard let next = list.memory.value as? ElementMemory<Node> else { return }
         (memory, hasLooked) = (next, true)
+        if !next.unread.isEmpty { Task { readTheRest() } }
+    }
+
+    /// Of an app that was too slow for the list. Claude has it by now and still thinks, and without this the "Delete" of one row could pass for that
+    /// of another.
+    private func readTheRest() {
+        let looks = looksForList(until: now() + ListLimits.restTime)
+        for id in memory.unread {
+            guard let node = memory.listed[id]?.node else { continue }
+            do { memory.note(beside: try looks.textBeside(node), of: id) } catch is AccessError { continue } catch { break }
+        }
+        memory.missing([])
     }
 
     private func list(_ app: FrontApp, isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
@@ -115,22 +127,28 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         let isFilledIn = next.notePersonalFields(in: walk.found, app: app.bundleID)
         next.windows = app.sight == .inFront ? desktop.windowOwners() : nil
         next.window = window.flatMap { node in app.windowNumber.map { (node, $0) } }
-        let beside = try textsBeside(kept, looks)
+        let twins = Self.namesakes(kept)
+        let beside = try textsBeside(twins, looks)
         let elements = kept.map { next.number($0, beside: beside[$0.node], in: app) }
+        next.missing(twins.filter { beside[$0] == nil })
         var list = ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
         list.hasPersonalDetails = isFilledIn
         return list.remembering(next)
     }
 
-    /// What stands beside the controls that have a namesake in the list. Rows and cells are what stands there themselves.
-    private func textsBeside(_ found: [FoundElement<Node>], _ looks: Looks) throws -> [Node: String] {
+    /// The controls that have a namesake in the list. Rows and cells are what stands there themselves.
+    private static func namesakes(_ found: [FoundElement<Node>]) -> [Node] {
+        let groups = Dictionary(grouping: found) { [$0.facts.kind.rawValue, $0.facts.name] }.values.filter { $0.count > 1 }
+        return groups.joined().filter { ![.row, .cell].contains($0.facts.kind) }.map(\.node)
+    }
+
+    private func textsBeside(_ nodes: [Node], _ looks: Looks) throws -> [Node: String] {
         let end = now() + ListLimits.besideTime
-        let namesakes = Dictionary(grouping: found) { [$0.facts.kind.rawValue, $0.facts.name] }.values.filter { $0.count > 1 }
         var texts: [Node: String] = [:]
-        for element in namesakes.joined() where ![.row, .cell].contains(element.facts.kind) {
+        for node in nodes {
             guard now() < end else { break }
             do {
-                texts[element.node] = try looks.textBeside(element.node)
+                texts[node] = try looks.textBeside(node)
             } catch is AccessError {
                 continue  // the element is known by its name alone then
             } catch is Looks.Spent {

@@ -157,8 +157,10 @@ final class DrawnQuestionTests: PlanTestCase {
         try await eventually("the board opened") { !app.drawings.boards.isEmpty }
         app.beginListening()
         try await eventually("it listens") { app.phase == .listening }
-        let (board, reply) = (app.drawings.boards, app.lastReply)
         XCTAssertEqual(app.drawings.screens.map(\.marks.count), [0, 1], "The person may be about to keep it")
+        try await eventually("the words are a question") { !app.lastReply.isEmpty }
+        let (board, reply) = (app.drawings.boards, app.lastReply)
+        XCTAssertEqual(app.drawings.screens.map(\.marks.count), [0, 1], "Nor now, as long as not all words are known")
         XCTAssertEqual(board.count, 1, "The new question may be about the board")
         XCTAssertTrue(reply.hasPrefix(Self.words[0]), reply)
         XCTAssertFalse(reply.contains("@") || reply.contains("Click Share"), reply)

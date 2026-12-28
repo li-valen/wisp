@@ -58,14 +58,9 @@ final class WrittenSlipTests: XCTestCase {
     }
 
     func testItIsCreamPaperOnADarkMac() throws {
-        func pixels(_ scheme: ColorScheme) throws -> [UInt8] {
-            let view = WrittenSlip(look: try look("Click Save.")).frame(width: 300, height: 120).environment(\.colorScheme, scheme)
-            let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
-            return [UInt8](try XCTUnwrap(image.dataProvider?.data as Data?))
-        }
-        let (light, dark) = try (pixels(.light), pixels(.dark))
-        XCTAssertEqual(light.count, dark.count)
-        XCTAssertLessThanOrEqual(zip(light, dark).map { abs(Int($0) - Int($1)) }.max() ?? 0, 1)
+        let slip = WrittenSlip(look: try look("Click Save.")).frame(width: 300, height: 120)
+        let light = try slip.pixels(in: .light)
+        XCTAssertEqual(light, try slip.pixels(in: .dark))
         XCTAssertGreaterThan(light.max() ?? 0, 200, "something is painted")
     }
 

@@ -161,7 +161,7 @@ final class InstantWordsTests: XCTestCase {
             "Stop", "stop it", "Stop now!", "stop, stop", "Stop stop stop", "cancel", "Cancel that.", "never mind", "Nevermind", "Okay, stop please",
             "Wisp, stop", "abort", "halt", "freeze", "arrête", "Arrete", "Annule", "para", "Stopp!", "abbrechen", "hör auf", "توقف", "停止", "やめて", "멈춰",
             "стоп", "रुको", "No, stop", "Wait, stop!", "No, please stop", "Oh, never mind", "stop talking", "Stop speaking now", "Stop scrolling", "Be quiet",
-            "Quiet, please", "please be quiet", "shut up", "Enough", "That's enough", "Cancel this", "stop, stop talking", "Stop it now for me",
+            "Quiet, please", "please be quiet", "shut up", "Enough", "That's enough", "Cancel this", "stop, stop talking", "Stop it now for me", "stop writing", "Stop typing",
         ] {
             XCTAssertEqual(InstantWords.wish(in: sentence), .stop, sentence)
         }

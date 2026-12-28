@@ -9,12 +9,14 @@ struct ElementMemory<Node: AccessNode> {
         let isNameFixed: Bool
         /// The nearest text beside it, if another one in the list has the same kind and name. Apps use the "Delete" of one row
         /// for the next row once the first is gone.
-        let beside: String?
+        var beside: String?
         /// Whose it is. It can be pressed while another app is in front.
         let app: FrontApp
     }
 
     private(set) var listed: [ElementID: Listed] = [:]
+    /// Those with a namesake whose text beside them there was no time to read.
+    private(set) var unread: [ElementID] = []
     /// Fields for personal details in `personalApp`, also those that were scrolled away since. The last seen come last.
     private(set) var personal: [Node] = []
     private(set) var personalApp = ""
@@ -39,6 +41,10 @@ struct ElementMemory<Node: AccessNode> {
             isOnTop: element.isOnTop, isFixed: !element.scrolls && !element.isOnTop
         )
     }
+
+    mutating func missing(_ nodes: [Node]) { unread = nodes.compactMap { ids[$0] } }
+
+    mutating func note(beside text: String, of id: ElementID) { listed[id]?.beside = text }
 
     /// Says whether one of them is filled in.
     mutating func notePersonalFields(in found: [FoundElement<Node>], app: String) -> Bool {

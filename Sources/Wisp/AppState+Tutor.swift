@@ -107,6 +107,7 @@ extension AppState {
     private func tell(_ rung: String, after earlier: [String]) async throws -> [String] {
         var (told, chunker) = (earlier, SpeechChunker())
         while let line = tutor.untold.first {
+            try await waitWhilePaused()
             if isDrawing, !told.isEmpty, line.hasPrefix("@") { try await pause(for: Self.inkPause) }
             tutor.toldLine()
             let (next, sentences) = chunker.appending(drawings.words(in: line + "\n"))

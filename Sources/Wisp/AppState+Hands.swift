@@ -21,6 +21,7 @@ extension AppState {
         try Task.checkCancellation()  // a newer answer may be on its way
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
+        try await waitWhilePaused()
         if !isFirst { lookAgain(at: turn.look, isNew: !turn.hasOnlyRead) }
         let question = screenQuestion(for: turn, answering)
         record.asked(question)
@@ -59,6 +60,7 @@ extension AppState {
         guard !reply.isOver else { return nil }
         do {
             let piece = try await reply.next()
+            try await waitWhilePaused()
             // A cancelled stream ends quietly, and a newer answer may be on its way.
             try Task.checkCancellation()
             guard let piece else {
@@ -73,6 +75,7 @@ extension AppState {
             drawings.handover.holdsBack()
             return words + restForNow(readingOn: reply.pieces)
         } catch {
+            if !(error is CancellationError) { try await waitWhilePaused() }  // nobody wants to hear of it in the middle of a sentence
             let failure = connector.failure(from: error) as? ClaudeError
             if failure != .refused, !(error is CancellationError), try await reply.beginsAnew() { return try await nextPiece(of: reply) }
             if failure == .overloaded, try await standsIn(for: reply) { return try await nextPiece(of: reply) }
@@ -86,6 +89,7 @@ extension AppState {
 
     private func firstPiece(of reply: ArrivingReply) {
         reply.isNew = false
+        recalled?.last = nil
         mark(.firstText)
         speaker.answerBegins()
         typed.answered()
@@ -121,7 +125,15 @@ extension AppState {
     func willAct() async {
         await waitForTyping()
         guard !Task.isCancelled else { return }
-        guard !isHeld else { return takeOver() }  // the keys went down a moment ago
+        if paused != nil { return dropPaused() }
+        guard !isHeld else {  // the keys went down a moment ago
+            stopReply(keepsMarks: true)
+            return phase = .listening
+        }
+        guard !hasMovedPage else {  // it would click where things were before
+            cancel()
+            return show(Self.wordsForMovedPage)
+        }
         isActing = true
         showHowToStop()
         drawings.handover.willAct()

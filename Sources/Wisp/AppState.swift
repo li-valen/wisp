@@ -117,7 +117,13 @@ final class AppState: ObservableObject {
     var press: Press?
     var isShutDown = false
     var shownProblem: Problem?
-    private var replyTask: Task<Void, Never>?
+    var replyTask: Task<Void, Never>?
+    /// See AppState+Paused.swift.
+    var paused: PausedAnswer?, copyWhenDone: Sentence?, hasMovedPage = false
+    /// See AppState+Undo.swift, and `showNews`.
+    var ownDeed: OwnDeed?, stopNews: String?
+    /// See AppState+Recalled.swift.
+    var recalled: RecalledTalk?
     var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
@@ -195,10 +201,13 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
+        if doBesideAnswer(typed: Sentence(text: question)) { return }
+        let (hadTask, hadAnswer) = (isActing, isAnswering)
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
-        let pointedAt = drawings.boardAtPointer
-        switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
+        // The pointer is where the list was, and not on what lay under it.
+        let pointedAt = typed.isFromList ? nil : drawings.boardAtPointer
+        switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer)) {
         case .done: return
         case let .says(words): return run { [self] in try await tell(words, answering: question) }
         case nil: tutor.cut()
@@ -221,12 +230,13 @@ final class AppState: ObservableObject {
     /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
     /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
     /// just now and is still being turned into text, and the reason why one failed. Marks stay until the words are known.
-    /// Only what Wisp does on the Mac ends at once, whatever the keys turn out to be for. A click is always meant, so then all of it ends at once.
+    /// After that the answer still waits for the first words, see AppState+Paused.swift. Only what Wisp does on the Mac ends at once, whatever the
+    /// keys turn out to be for. A click is always meant, so then nothing waits for a longer hold.
     func beginListening(by way: Press.Way = .keys) {
         guard !isShutDown, !isTalking else { return }
         let wasActing = isActing
         if wasActing { cancel() }
-        let isAnswering = phase == .thinking || phase == .speaking
+        let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
@@ -241,7 +251,7 @@ final class AppState: ObservableObject {
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(
             way: way, startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase,
-            hasStoppedTask: wasActing
+            hasStoppedTask: wasActing, hasStoppedAnswer: isAnswering
         )
         if problem != nil, way == .click { finishListening() }  // which says it
         guard problem == nil else { return }
@@ -256,15 +266,11 @@ final class AppState: ObservableObject {
     /// The keys are down, so an answer that begins to use the Mac now is not wanted any more.
     var isHeld: Bool { press != nil }
 
-    func takeOver() {
-        stopReply(keepsMarks: true)
-        phase = .listening
-    }
-
     /// While the person still talks. The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is
     /// stopped for good, Claude Code takes no other question.
     private func hear(_ soFar: String, isReleased: Bool) {
-        if press != nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
+        heardWhilePaused(soFar)
+        if press != nil, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
         headStart.heard(soFar, afterRelease: isReleased)
     }
 
@@ -273,7 +279,8 @@ final class AppState: ObservableObject {
         mark(.released)
         let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way == .click)
         guard isHold || isClick else { return finishTap(press) }
-        stopReply(keepsMarks: true)  // the circle of the last question fades, and this one's stays until the answer begins
+        // The circle of the last question fades, and this one's stays until the answer begins.
+        if paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
         typed.answered()
         let marks = trail.finish()
         endPress()
@@ -284,20 +291,26 @@ final class AppState: ObservableObject {
         phase = .thinking
         let traced = Traced(marks, on: drawings.boards)
         let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
-        let look = lookAtRelease(marked: traced, pointingAt: pointedAt, found: press.displays)
+        // Looking ahead ends whatever still goes on, and an answer that waits may go on.
+        let isWaiting = paused != nil, list = isWaiting ? hands.peek() : hands.lookAhead()
+        let look = lookAtRelease(with: list, marked: traced, pointingAt: pointedAt, found: press.displays)
         run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer()] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
             let transcript = try await dictation.finish(isWhole: instant.isComplete)
             try Task.checkCancellation()
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sentence = Sentence(
+                text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
+                isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer
+            )
+            if paused != nil, try await doBesideAnswer(sentence) { return }
+            dropPaused()
+            if isWaiting { hands.use(list) }
             guard !question.isEmpty else {
                 return fail(Problem(press.nothingHeard(keys: shortcutName), cause: NothingHeard()))
             }
-            let own = ownAnswer(to: Sentence(
-                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, isBoardCircled: !traced.boards.isEmpty, pointer: pointer,
-                hasStoppedTask: press.hasStoppedTask
-            ))
+            let own = ownAnswer(to: sentence)
             if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
             switch own {
             case .done: return
@@ -354,11 +367,16 @@ final class AppState: ObservableObject {
         stopReply(keepsMarks: keepsMarks)
     }
 
-    private func stopReply(keepsMarks: Bool = false) {
-        replyTask?.cancel()  // which lets go of every key and button before it returns
-        replyTask = nil
+    func stopReply(keepsMarks: Bool = false) {
+        [replyTask, paused?.work].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
+        (replyTask, paused) = (nil, nil)
         headStart.stopAnswer()
-        isActing = false
+        windDown(keepsMarks: keepsMarks)
+    }
+
+    /// Takes away what an answer that was stopped has left.
+    func windDown(keepsMarks: Bool) {
+        (isActing, copyWhenDone) = (false, nil)
         if notice != nil { notice = nil }
         keepInterruptedReply()
         speaker.stop()
@@ -378,6 +396,8 @@ final class AppState: ObservableObject {
     func fail(_ problem: Problem) {
         record.failed(problem.troubleName)
         headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
+        paused?.work.cancel()
+        paused = nil
         speaker.stop()
         isActing = false
         drawings.stop()

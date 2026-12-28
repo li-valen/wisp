@@ -216,10 +216,7 @@ final class HandoverSlipTests: XCTestCase {
 
     /// The owner wants cream paper everywhere, also on a Mac in dark mode.
     func testItLooksTheSameInDarkMode() throws {
-        let pixels = try [ColorScheme.light, .dark].map { scheme in
-            try XCTUnwrap(ImageRenderer(content: HandoverSlip().environment(\.colorScheme, scheme)).cgImage?.dataProvider?.data as Data?)
-        }
-        XCTAssertEqual(pixels[0], pixels[1])
+        XCTAssertEqual(try HandoverSlip().pixels(in: .light), try HandoverSlip().pixels(in: .dark))
     }
 
     func testItsWindowNeverTakesTheKeyboard() {

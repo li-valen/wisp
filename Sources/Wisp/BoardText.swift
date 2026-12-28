@@ -10,13 +10,17 @@ enum BoardText {
     /// Only goes along with a text, which has no names for its lines but their numbers.
     static let changingText = "A line sent again with its number is replaced, and removed if it is \"\"."
 
+    static let open = "The board that is open now, as draw lines:"
+    /// For a text from before Wisp was started again.
+    static let closed = "The board of your last answer, as draw lines. It is closed, and opens again when you change it:"
+
     /// What goes in front of a question while a board is open. `others` are the titles of the boards beside it.
-    static func note(for board: LiveBoard, besides others: [String] = []) -> String {
-        note(as: lines(of: board), ways: board.page == nil ? buttons : changingText + " " + buttons, besides: others)
+    static func note(for board: LiveBoard, besides others: [String] = [], opening: String = open) -> String {
+        note(as: lines(of: board), ways: board.page == nil ? buttons : changingText + " " + buttons, besides: others, opening: opening)
     }
 
-    static func note(as lines: [String], ways: String, besides others: [String]) -> String {
-        let note = "The board that is open now, as draw lines:\n" + lines.joined(separator: "\n") + "\n" + ways
+    static func note(as lines: [String], ways: String, besides others: [String], opening: String = open) -> String {
+        let note = opening + "\n" + lines.joined(separator: "\n") + "\n" + ways
         let titles = others.filter { !$0.isEmpty }.map(quoted)
         guard !titles.isEmpty else { return note }
         return note + "\nAlso open: \(titles.joined(separator: ", ")). To change one of these, draw all of it again, with that title in @board."

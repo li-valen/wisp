@@ -21,6 +21,9 @@ final class TypedQuestion: ObservableObject {
     @Published private(set) var aside: [String] = []
     /// The last one from the list, and what was in the field right after the last question was asked. Neither has to be kept.
     private var (picked, left) = ("", "")
+    /// Whether the one that was asked last came from the list. Then the pointer is where the list was, and points at nothing.
+    private(set) var isFromList = false
+    private var isPicked = false
 
     var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
 
@@ -33,7 +36,7 @@ final class TypedQuestion: ObservableObject {
     /// Empties the field for the next question. Nil when there is nothing in it.
     func take() -> String? {
         guard !isBlank else { return nil }
-        (asked, left) = (text, aside.last ?? "")
+        (asked, left, isFromList, isPicked) = (text, aside.last ?? "", isPicked && text == picked, false)
         aside = aside.dropLast()
         place(left)
         return asked
@@ -42,7 +45,7 @@ final class TypedQuestion: ObservableObject {
     /// A question from the list goes into the field. What the person was writing there comes back once this one was asked, or before.
     func put(_ question: String) {
         makeRoom(for: question)
-        picked = question
+        (picked, isPicked) = (question, true)
     }
 
     private func makeRoom(for question: String) {
@@ -63,7 +66,7 @@ final class TypedQuestion: ObservableObject {
     }
 
     /// There is an answer, or the person has moved on.
-    func answered() { asked = nil }
+    func answered() { (asked, isFromList) = (nil, false) }
 
     /// Whatever was typed meanwhile is left alone.
     func failed() {

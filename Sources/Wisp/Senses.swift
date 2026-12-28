@@ -48,16 +48,17 @@ struct Senses {
 
     /// Several features add to this call. The line above is out of their way, because nobody would notice at once if it got lost.
     private static var liveWithoutEarParts: Senses {
-        Senses(
+        let drawings = Drawings()
+        return Senses(
             loginItem: LoginItem(.mac),
-            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            speaker: Speaker(natural: NaturalVoice()), drawings: drawings, proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             diary: Diary(folder: Diary.standardFolder), memory: .live,
             hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
                 )
-            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowserInFront: { FrontApp.isBrowser() }, confirmRisk: RiskPanel().ask
+            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowserInFront: { FrontApp.isBrowser() }, confirmRisk: RiskPanel(over: drawings).ask
         )
     }
 }

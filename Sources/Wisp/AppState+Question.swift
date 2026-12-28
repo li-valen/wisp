@@ -1,4 +1,5 @@
 import CoreGraphics
+import WispCanvas
 import WispCore
 import WispHandsCore
 
@@ -7,14 +8,16 @@ struct Sentence {
     let text: String
     /// The board that was circled last, or else the one that the pointer was on when the keys were let go or Return was pressed.
     var board: OpenBoard?
+    /// What was circled on that board. Empty for all of it.
+    var parts: [BoardPart] = []
     /// Something on a screen was circled, so "this" is not a board, whatever the pointer is on.
     var isAboutScreen = false
     /// The board was circled. Otherwise the pointer only happens to be on it.
     var isBoardCircled = false
     /// Where the pointer was when the keys were let go. Nil when it was typed.
     var pointer: CGPoint?
-    /// Holding the keys has stopped what Wisp was doing.
-    var hasStoppedTask = false
+    /// Holding the keys, or Return, has stopped what Wisp was doing, or what it was saying or writing.
+    var hasStoppedTask = false, hasStoppedAnswer = false
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.
@@ -32,6 +35,8 @@ struct KnownSentences {
     /// Whether it would take what was said so far, or could with more words. Must do nothing, and yes when in doubt: such a sentence
     /// never goes to Claude early.
     let mayTake: (String) -> Bool
+    /// Whether it does something in the app in front. Everything else is no concern of that one, and "undo that" must not end up there.
+    var isInFront = false
 }
 
 /// What happens to every question before Claude gets it, spoken or typed. New features go into the two lists here.
@@ -46,7 +51,7 @@ extension AppState {
             // "Copy that as LaTeX".
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Copy that board", "copy the reply". LaTeX comes first, because it has more words.
-            KnownSentences(answer: boardCopyAnswer) { [drawings] in !drawings.boards.isEmpty && CopyWords.mayBecomeWish($0) },
+            KnownSentences(answer: boardCopyAnswer) { [self] in mayCopyBoard && CopyWords.mayBecomeWish($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
@@ -59,17 +64,24 @@ extension AppState {
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
             // "Hide yourself", "come back".
             KnownSentences(answer: presenceAnswer) { [self] in PresenceWords.mayBecomeWish($0, isHidden: isHidden) },
+            // "Undo that", after an answer has changed a board. The short commands know these words, too.
+            KnownSentences(answer: undoAnswer) { _ in false },
             // "Scroll down", "next tab", "press command T", "click", "again", "stop". Last, so that "again" can belong to a plane.
-            KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish),
+            KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish, isInFront: true),
         ]
     }
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
         defer { drawings.wordsAreKnown() }
+        stopNews = sentence.hasStoppedTask ? hands.log.words(forStopBy: .talkShortcut) : nil
         for feature in knownSentences {
-            if let own = feature.answer(sentence) { return own }
+            guard let own = feature.answer(sentence) else { continue }
+            if !feature.isInFront { ownDeed = .elsewhere }
+            if own == .done, stopNews != nil { showNews(nil) }
+            return own
         }
+        stopNews = nil
         return nil
     }
 
@@ -112,6 +124,12 @@ extension AppState {
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
         say(words)
-        notice = words
+        showNews(words)
+    }
+
+    /// Whoever only wanted to scroll has to hear that the task is over, which every hold of the keys ends. So that stands in front.
+    func showNews(_ words: String?) {
+        let all = [stopNews, words].compactMap { $0 }
+        notice = all.isEmpty ? nil : all.joined(separator: " ")
     }
 }

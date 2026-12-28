@@ -13,24 +13,29 @@ extension AppState {
             instant.forget()
             return nil
         }
-        if command.wish == .stop { return stopped(saidIn: sentence) }
+        if command.wish == .stop {
+            cancel()  // Nothing is left of what it could stop, but for a sentence that comes from nowhere.
+            return .done
+        }
         if case .click = command.wish, sentence.pointer == nil { return .says(Self.wordsWithoutPointer) }
         cancel()
         drawings.lookAway()
         takeMarksAlong(with: command.wish, at: sentence.pointer)
         instant.remember(command)
+        if command.again.isUndoneByKey { ownDeed = .inFront }
         run { [self] in
             switch try await instant.carryOut(command.wish, at: sentence.pointer) {
             case let .says(words): try await tell(words, answering: sentence.text)
-            case let .shows(words): show(words)
-            case nil: break
+            case let .shows(words): showNews(words)
+            // The panel has closed meanwhile, and what stood there went with it.
+            case nil: if stopNews != nil { showNews(nil) }
             }
         }
         return .done
     }
 
     /// Marks that are kept go with what is under them. A scroll is where the pointer is, and a click in the window in front.
-    private func takeMarksAlong(with wish: InstantWish, at pointer: CGPoint?) {
+    func takeMarksAlong(with wish: InstantWish, at pointer: CGPoint?) {
         switch wish {
         case .click: drawings.screenChanges()
         case .scroll:
@@ -40,22 +45,18 @@ extension AppState {
         }
     }
 
-    /// Everything was stopped before the sentence got here.
-    private func stopped(saidIn sentence: Sentence) -> OwnAnswer {
-        cancel()
-        if sentence.hasStoppedTask { showStop(by: .talkShortcut) }
-        return .done
-    }
-
     private func isAboutSomethingElse(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
         // What Claude does goes on until they say stop.
         if isActing { return wish != .stop }
         switch wish {
         // What was circled, or what Wisp has just pointed at.
         case let .click(_, mayMeanShown): return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
-        // "Cancel this", with a ring around an order.
-        case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
-        case .scroll, .key, .browserKey, .again: return false
+        // "Cancel this", with a ring around an order, or with nothing going on that it could stop.
+        case .stop:
+            let hasStopped = sentence.hasStoppedTask || sentence.hasStoppedAnswer
+            return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text) || !hasStopped && InstantWords.cancelsThat(sentence.text)
+        case .key: return isUndoElsewhere(sentence)
+        case .scroll, .browserKey, .again: return false
         }
     }
 }

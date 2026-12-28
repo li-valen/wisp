@@ -45,6 +45,8 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
     @Published var isActing = false
+    /// Where the other windows of Wisp's are, see Drawings+Windows.swift.
+    @Published var ownWindows: [OwnWindow: CGRect] = [:]
     /// Whether Wisp talks, or writes because nobody can hear it. Escape then silences it.
     @Published var isTalking = false
     /// Silences it, and returns false if there was nothing more to silence.
@@ -69,7 +71,7 @@ final class Drawings: ObservableObject {
     var newBoard: OpenBoard? { answer.newBoards > 0 || !(answer.before ?? []).contains { $0.id == answer.boardID } ? openBoard : nil }
     var hasSeveralNewBoards: Bool { answer.newBoards > 1 }
     /// The board that the last answer drew is not open any more.
-    var hasLostBoard: Bool { (earlier ?? answer).drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
+    var hasLostBoard: Bool { lastAnswer.drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 
     /// What was shown can be handed over. Its slip comes and goes with the marks.
     let handover = Handover()
@@ -79,7 +81,9 @@ final class Drawings: ObservableObject {
     let pointer: () -> CGPoint
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
-    private var earlier: Answer?
+    private(set) var earlier: Answer?
+    /// See Drawings+That.swift.
+    var that = WhatIsMeant()
     /// The words that are known now only took a single mark away.
     var hasErasedOne = false
     /// Removes the marks after a while.
@@ -135,7 +139,7 @@ final class Drawings: ObservableObject {
     /// Something of the new answer is here, so the one before is over. With drawing off, boards that it is not about go now. A question
     /// that comes to nothing closes no board.
     func arrive() {
-        earlier = nil
+        (earlier, that) = (nil, that.afterNextAnswer)
         guard !answer.unrelated.isEmpty else { return }
         boards = boards.filter { $0.isPinned || !answer.unrelated.contains($0.id) }
         answer.unrelated = []
@@ -145,6 +149,7 @@ final class Drawings: ObservableObject {
     func finish() -> String {
         let rest = spoken(answer.splitter.lastLines())
         settleBoard()
+        noteEnd(isWhole: true)
         answer.pictures = []
         answer.isRunning = false
         dropTextures()
@@ -159,6 +164,7 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         if outline != nil { outline = nil }
         settleBoard()
+        noteEnd(isWhole: false)
         answer.isRunning = false
         let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) ? answer : nil
         if staying == nil { removeMarks() } else { handover.takeAway() }
@@ -197,9 +203,10 @@ final class Drawings: ObservableObject {
         if let before = answer.before { boards = before }
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
-        (answer.hasUnsettledBoard, answer.changed) = (false, restored)
+        (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
         stop()
         keeper.forget()
+        that.rewritten = nil
         if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
@@ -210,13 +217,16 @@ final class Drawings: ObservableObject {
         lookAway()
         handover.forget()
         keeper.forget()
-        (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
+        // A text is one thing, whichever of its sheets was pinned.
+        let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
+        (screens, boards, answer, that) = ([], pinned, Answer(), WhatIsMeant())
     }
 
     func spoken(_ lines: [AnswerLine]) -> String {
         var words = ""
         for line in lines {
             for piece in line.pieces {
+                answer.hasGoneOn = piece.isWords ?? answer.hasGoneOn
                 switch piece {
                 case let .speech(text): words += text
                 case let .draw(command): draw(command.onWholeScreen(parts()).fitted(to: keeper.fit(), on: screens))
@@ -340,6 +350,7 @@ extension Drawings {
     func keep(_ board: OpenBoard? = nil) {
         if let board { answer.changed = answer.changed.filter { $0.id != board.id } + [board] }
         guard !answer.isRunning, !answer.changed.isEmpty else { return }
+        noteRewritten()
         onKeep?(answer.changed)
         answer.changed = []
     }
