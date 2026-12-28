@@ -55,6 +55,6 @@ extension StageScene {
     init(_ stage: Stage, in room: CGSize) {
         let (reel, usual) = (Reel(stage), StageRoom.paper(for: stage.kind))
         let paper = CGSize(width: min(usual.width, room.width), height: min(usual.height, room.height))
-        self.init(reel, paper: paper, painters: [SketchPainter(), PlotPainter(), LinearPainter()])
+        self.init(reel, paper: paper, painters: [SketchPainter(reel), PlotPainter(), LinearPainter()])
     }
 }
