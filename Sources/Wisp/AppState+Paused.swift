@@ -119,6 +119,11 @@ extension AppState {
             hasMovedPage = true
         }
         try Task.checkCancellation()  // the next command may be here, and then the answer waits for that one
+        guard news != .shows(Self.wordsForStopped) else {  // with Escape, and whoever wants quiet wants it from all of it
+            cancel()
+            showNews(Self.wordsForStopped)
+            return true
+        }
         goOn()
         guard let news else { return true }
         // How loud it is they hear, because Wisp talks on.

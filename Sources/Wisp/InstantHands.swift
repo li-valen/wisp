@@ -160,7 +160,7 @@ final class InstantHands {
         return switch end {
         case .stopped(.declined): .shows("Okay, I left it.")
         case .stopped(.unanswered): state.map { .shows($0.hands.log.words(forNoAnswerTo: stage.question)) }
-        case .stopped(.escape): .shows("Stopped.")
+        case .stopped(.escape): .shows(AppState.wordsForStopped)
         case .gaveUp(.busy): .shows(Self.inUse)
         default: nil
         }

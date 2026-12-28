@@ -151,6 +151,7 @@ final class NotedCompanion: Companion {
     var flight = 0.0
     var drawn: Int { calls.count { $0 == "draw" } }
 
+    func forget() { calls = [] }
     func show() { calls += ["show"] }
     func hide() { calls += ["hide"] }
     func fly(to target: CGPoint, label: String, tint: MarkTint, within limit: Double) -> Double {
