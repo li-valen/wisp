@@ -150,6 +150,34 @@ final class DoorStepsTests: DoorAppCase {
         XCTAssertFalse(DoorHost(processes: [], bundleID: nil).contains(WispHandsCore.FrontApp(name: "", bundleID: "")))
     }
 
+    /// An everyday layout: Notes is in front, and the window of the terminal stands beside it. A pixel is only known by the app in front.
+    func testNobodyClicksInTheirWindowBesideTheAppInFront() async throws {
+        let notes = WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries")
+        let safe = WispHandsCore.FrontApp(name: "Safe", bundleID: "com.example.safe")
+        for (other, words) in [(Self.terminal, "the window you were asked from"), (safe, "Wisp leaves that app alone")] {
+            let hands = OneApp(notes)
+            hands.beside = { _ in [notes, other] }
+            let app = try openApp(hands, sight: DoorSight { $0.bundleID == safe.bundleID })
+            for line in ["click 1340 112", "drag 40 20 1340 112", "type 1340 112 \"yes\"", "key return"] {
+                _ = await call(.look)
+                let end = await call(.steps([line]))
+                XCTAssertTrue(end.hasFailed && end.text.contains(words), "\(line): \(end.text)")
+            }
+            answer("Sure.\n@do click 1340 112 safe\n", "I can't.")
+            _ = await call(.ask("Click yes"))
+            XCTAssertTrue(try sent(StubAPI.questions.count - 1).prompt.contains(words), "Not in words either")
+            XCTAssertEqual(hands.performed, [])
+            hands.beside = { _ in nil }
+            _ = await call(.look)
+            let unknown = await call(.steps(["click 10 10"]))
+            XCTAssertTrue(unknown.text.contains("nobody can tell whose window is there"), unknown.text)
+            try await over(app)
+            saysYes = true
+            try await ask(app, "Click it")
+            await app.shutdown()
+        }
+    }
+
     /// Password managers and "never look at that" will say no here.
     func testAnAppThatIsLeftOutIsNeitherSeenNorUsed() async throws {
         let safe = WispHandsCore.FrontApp(name: "Safe", bundleID: "com.example.safe", window: "Passwords")

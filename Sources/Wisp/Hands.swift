@@ -40,7 +40,7 @@ final class Hands {
     /// Whether a step was really carried out is noted here, and not believed from what Claude says.
     private func tools() -> HandsTools {
         do {
-            let made = try makeTools().guarded { [link] in link.state?.door.refusal(of: $0, at: $1) }
+            let made = try makeTools().guarded { [link] in await link.state?.door.refusal(of: $0, at: $1, reaching: $2) }
             // What they type has to be known again all the same: a later answer may repeat it.
             (hasTools, plain) = (true, made.noting { [link] in link.state?.diary.note($0) })
             return made.noting { [link] in link.note($0) }

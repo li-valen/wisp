@@ -5,6 +5,7 @@ import WispHandsCore
 /// answer their own questions in the person's name.
 struct DoorHost: Equatable {
     static let refusal = HandsFailure.system("that is the window you were asked from, and only the person clicks and types there")
+    static let unknown = HandsFailure.system("nobody can tell whose window is there")
     private static let mostParents = 32
 
     /// The program itself and everything that it was started by.
@@ -36,37 +37,16 @@ struct DoorHost: Equatable {
     }
 }
 
-/// Asks before each step whether it may be done there.
-struct GuardedHands: HandsActing {
-    let hands: any HandsActing
-    let refusal: @MainActor @Sendable (HandCommand, Aim) -> HandsFailure?
-
-    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
-        try await perform(command, aim: aim, mayTakeFront: true, through: gate)
-    }
-
-    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
-        if let refusal = await refusal(command, aim) { throw refusal }
-        return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate)
-    }
-
-    func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
-}
-
-extension HandsTools {
-    func guarded(_ refusal: @escaping @MainActor @Sendable (HandCommand, Aim) -> HandsFailure?) -> HandsTools {
-        HandsTools(
-            listing: listing, hands: GuardedHands(hands: hands, refusal: refusal), settling: settling, watcher: watcher, poster: poster,
-            person: person, prepare: prepare
-        )
-    }
-}
-
 extension Door {
-    /// Nil for everything that Wisp does for the person themselves.
-    func refusal(of command: HandCommand, at aim: Aim) -> HandsFailure? {
-        guard isAsking, let current, command.setsSomethingOff, let app = aim.context.app else { return nil }
-        return current.host.contains(app) ? DoorHost.refusal : sight.leavesOut(app) ? DoorSight.refusal : nil
+    /// Why this step must not be done for somebody at the door. Nil for everything that Wisp does for the person themselves.
+    ///
+    /// A pixel is known by the app in front, although it can lie on a window beside it, and that is where the click lands. So everybody counts who
+    /// would get something of the step, also at the far end of a drag.
+    func refusal(of command: HandCommand, at aim: Aim, reaching others: GuardedHands.Others) async -> HandsFailure? {
+        guard isAsking, let current, command.setsSomethingOff else { return nil }
+        guard let others = await others() else { return DoorHost.unknown }
+        let apps = others + [aim.context.app].compactMap { $0 }
+        return apps.contains(where: current.host.contains) ? DoorHost.refusal : apps.contains(where: sight.leavesOut) ? DoorSight.refusal : nil
     }
 }
 

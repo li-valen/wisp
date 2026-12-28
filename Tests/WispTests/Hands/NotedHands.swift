@@ -19,6 +19,8 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     var fails: @Sendable (HandCommand) -> HandsFailure? = { _ in nil }
     /// What is in front. Mail for the list of controls, if nobody says.
     var front: @Sendable () -> WispHandsCore.FrontApp? = { nil }
+    /// Whose windows lie where a step acts, besides that one.
+    var beside: @Sendable (Aim) -> [WispHandsCore.FrontApp]? = { _ in [] }
     @MainActor let watcher = NotedWatcher()
 
     init(
@@ -65,6 +67,7 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
         return .done
     }
 
+    func others(reachedBy command: HandCommand, at aim: Aim) -> [WispHandsCore.FrontApp]? { beside(aim) }
     func settle(_ moment: SettleMoment) {}
     func end() {}
     func post(_ event: InputEvent) {}
