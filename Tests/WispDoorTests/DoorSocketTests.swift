@@ -36,7 +36,8 @@ final class DoorSocketTests: DoorTestCase {
     func testAFolderThatIsALinkToElsewhereIsNotUsed() throws {
         let other = address.folder.appendingPathExtension("other")
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
-        defer { XCTAssertNoThrow(try FileManager.default.removeItem(at: other)) }
+        // The link first: once it leads nowhere, `tearDown` does not see it.
+        defer { for item in [address.folder, other] { XCTAssertNoThrow(try FileManager.default.removeItem(at: item)) } }
         try FileManager.default.createSymbolicLink(at: address.folder, withDestinationURL: other)
         XCTAssertThrowsError(try listener())
         XCTAssertEqual(try mode(other.path), 0o755)
