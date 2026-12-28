@@ -4,7 +4,7 @@ import CoreGraphics
 /// films or prints a stage draws them in order.
 public struct InkMark: Sendable {
     enum Content: @unchecked Sendable {
-        case fill(CGPath)
+        case fill(CGPath, around: [CGPoint])
         case pen(StageStroke, CGPath)
         case words(InkWords, at: CGPoint)
     }
@@ -17,7 +17,8 @@ public struct InkMark: Sendable {
         (self.content, self.color, self.opacity) = (content, color, opacity)
     }
 
-    public static func fill(_ path: CGPath, _ color: InkColor) -> InkMark { InkMark(.fill(path), color) }
+    /// `points` are the middles of what is small enough to be hidden by a name, such as dots.
+    public static func fill(_ path: CGPath, _ color: InkColor, around points: [CGPoint] = []) -> InkMark { InkMark(.fill(path, around: points), color) }
 
     /// `reach` is the part of the stroke that is on the paper already.
     public static func pen(_ stroke: StageStroke, _ color: InkColor, upTo reach: CGFloat = 1) -> InkMark {
@@ -44,7 +45,7 @@ public struct InkMark: Sendable {
         context.saveGState()
         context.setAlpha(opacity)
         switch content {
-        case let .fill(path), let .pen(_, path):
+        case let .fill(path, _), let .pen(_, path):
             if !path.isEmpty {
                 context.setFillColor(color.cgColor)
                 context.addPath(path)
@@ -61,7 +62,7 @@ public struct InkMark: Sendable {
     /// Where its ink is.
     public var bounds: CGRect {
         switch content {
-        case let .fill(path), let .pen(_, path): return path.boundingBoxOfPath
+        case let .fill(path, _), let .pen(_, path): return path.boundingBoxOfPath
         // Slanted and tall letters reach a little past their line.
         case let .words(words, corner): return CGRect(origin: corner, size: words.size).insetBy(dx: -3, dy: -3)
         }
@@ -75,10 +76,16 @@ public struct InkMark: Sendable {
         return stroke.course
     }
 
+    /// The middles of dots. Empty for everything else.
+    public var dots: [CGPoint] {
+        guard case let .fill(_, points) = content else { return [] }
+        return points
+    }
+
     var part: InkElement.Part {
         let color = opacity < 1 ? color.opacity(color.alpha * opacity) : color
         switch content {
-        case let .fill(path): return .fill(path, color)
+        case let .fill(path, _): return .fill(path, color)
         case let .pen(stroke, path): return .stroke(stroke.stroke, path: path, color, during: 0 ... 1)
         case let .words(words, corner): return .text(words.text, at: corner, scale: words.scale, color)
         }

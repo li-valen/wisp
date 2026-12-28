@@ -35,6 +35,8 @@ enum Recipe: Equatable, Sendable {
     case dot(PlaceProgram)
     case curve(Program, SpanProgram?)
     case trail(Program, Program, SpanProgram?)
+    /// `1/n 1..20`: a dot for every whole number. The second program is for the way up of dots with two coordinates.
+    case terms(Program, Program?, SpanProgram)
     case contour(Program)
     case field(Program, Program)
     case arrow(PlaceProgram?, PlaceProgram)
@@ -62,6 +64,16 @@ enum Recipe: Equatable, Sendable {
         case let .trail(across, up, span):
             let (from, to) = span?.ends(slots) ?? (0, 2 * .pi)
             return .trail(Trail(across: across, up: up, slots: slots, from: from, to: to))
+        case let .terms(first, up, span):
+            let (from, to) = span.ends(slots)
+            guard let up else {
+                var graph = Graph(program: first, slots: slots, from: min(from, to), to: max(from, to))
+                graph.isCounted = true
+                return .graph(graph)
+            }
+            var trail = Trail(across: first, up: up, slots: slots, from: from, to: to)
+            trail.isCounted = true
+            return .trail(trail)
         case let .contour(program): return .contour(SpotFormula(program: program, slots: slots))
         case let .field(across, up): return .field(SpotFormula(program: across, slots: slots), SpotFormula(program: up, slots: slots))
         case let .arrow(from, to): return .arrow(from: from?.spot(slots) ?? .origin, to: to.spot(slots))
@@ -110,7 +122,7 @@ enum Recipe: Equatable, Sendable {
         case .number: return 1
         case .matrix: return 4
         case .dot, .arrow, .course, .circle, .angle, .text, .span, .stamp: return 2
-        case .curve, .trail, .contour, .field, .area, .bars: return 0
+        case .curve, .trail, .terms, .contour, .field, .area, .bars: return 0
         }
     }
 }
@@ -149,7 +161,17 @@ extension Recipe {
         names.intersection(FormulaWords.variables).filter { scope.meanings[$0] == nil }
     }
 
+    /// The name that counts in a formula with a range, unless it runs over x, y or t. It is that also when the board has a number of that name.
+    private static func counter(in names: Set<String>, _ span: StageSpan?, _ scope: FormulaScope) -> String? {
+        guard span != nil, variables(in: names, scope).isEmpty else { return nil }
+        let counters = names.intersection(StageNumber.counters)
+        return counters.count == 1 ? counters.first : nil
+    }
+
     private static func written(_ formula: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {
+        if let span, let counter = counter(in: formula.names, span, scope) {
+            return .terms(try FormulaCompiler.number(formula.node, over: [counter], in: scope), nil, try SpanProgram(span, in: scope))
+        }
         let variables = variables(in: formula.names, scope)
         guard variables.count <= 1, variables.first != FormulaWords.up else {
             throw StageLineError("a formula in x and y needs an equals sign, or two parts with a comma")
@@ -164,6 +186,10 @@ extension Recipe {
     }
 
     private static func pair(_ across: Formula, _ up: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {
+        if let span, let counter = counter(in: across.names.union(up.names), span, scope) {
+            let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: [counter], in: scope) }
+            return .terms(programs[0], programs[1], try SpanProgram(span, in: scope))
+        }
         let variables = variables(in: across.names.union(up.names), scope)
         if variables.isEmpty { return .dot(try PlaceProgram(Place(source: "", value: .pair(across, up)), in: scope)) }
         let isPath = variables == [FormulaWords.along]
@@ -188,6 +214,8 @@ extension Recipe {
         case (.matrix, _): return .matrix(slot: slot)
         case let (.curve, .formula(formula, _)):
             return .curve(formula.node, over: Self.variables(in: formula.names, scope).first ?? FormulaWords.across)
+        case let (.terms(_, nil, _), .formula(formula, span)):
+            return Self.counter(in: formula.names, span, scope).map { .curve(formula.node, over: $0) }
         case let (.trail, .pair(across, up, _)): return .path(across.node, up.node)
         default: return slotCount == 2 ? .place(slot: slot) : nil
         }

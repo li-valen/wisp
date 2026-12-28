@@ -12,6 +12,8 @@ public struct PlotPainter: StagePainter {
 
     public func marks(_ figure: Figure, _ brush: Brush) -> [InkMark]? {
         switch figure.form {
+        case let .graph(graph) where graph.isCounted: return CurveInk(figure, brush).dots(PlotSpots.terms(of: graph, in: brush.room))
+        case let .trail(trail) where trail.isCounted: return CurveInk(figure, brush).dots(PlotSpots.terms(of: trail))
         case let .graph(graph): return CurveInk(figure, brush).marks(CurveTracer.traced(graph, in: brush.room))
         case let .trail(trail): return CurveInk(figure, brush).marks(CurveTracer.traced(trail, in: brush.room))
         case let .area(top, bottom): return AreaInk(figure, brush).marks(top, bottom)
@@ -26,6 +28,8 @@ public struct PlotPainter: StagePainter {
     public func labelSpots(_ figure: Figure, _ brush: Brush) -> [Spot]? {
         let spots = PlotSpots(room: brush.room)
         switch figure.form {
+        case let .graph(graph) where graph.isCounted: return PlotSpots.some(of: PlotSpots.terms(of: graph, in: brush.room))
+        case let .trail(trail) where trail.isCounted: return PlotSpots.some(of: PlotSpots.terms(of: trail))
         case let .graph(graph): return spots.on(graph)
         case let .trail(trail): return spots.around(trail)
         case let .area(top, bottom): return spots.inside(top, bottom)

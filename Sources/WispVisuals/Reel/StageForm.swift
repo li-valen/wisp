@@ -48,6 +48,8 @@ public struct Graph: Equatable, Sendable {
     public let from: Double?, to: Double?
     /// What the finished picture gives this graph, unless it was moved.
     public var placement = Placement.still
+    /// It only has values at whole numbers, and is a row of dots.
+    public internal(set) var isCounted = false
     /// The graph that this one grows out of, and how far it has come.
     private(set) var start: [Graph] = []
     private(set) var part = 1.0
@@ -82,6 +84,8 @@ public struct Trail: Equatable, Sendable {
     let slots: [Double]
     public let from: Double, to: Double
     public var placement = Placement.still
+    /// Only for whole numbers, as single dots.
+    public internal(set) var isCounted = false
 
     public func spot(at t: Double) -> Spot { placement(Spot(across.value(at: t, slots: slots), up.value(at: t, slots: slots))) }
 

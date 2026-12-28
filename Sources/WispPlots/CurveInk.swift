@@ -59,9 +59,24 @@ struct CurveInk {
         if figure.isDashed { return ring(place, brush.ink(figure)) }
         let color = figure.tint == .ink || figure.isFaint ? brush.ink(figure) : brush.marker(figure.tint).tint
         let rim = InkMark.fill(Self.disc(place, Metrics.dot + Metrics.rim), brush.theme.paper)
-        guard figure.tint != .ink, !figure.isFaint else { return [rim, .fill(Self.disc(place, Metrics.dot), color)] }
+        guard figure.tint != .ink, !figure.isFaint else { return [rim, .fill(Self.disc(place, Metrics.dot), color, around: [place])] }
         // A light marker needs an edge to be seen on cream.
-        return [rim, .fill(Self.disc(place, Metrics.dot + 0.4), brush.ink(figure)), .fill(Self.disc(place, Metrics.dot - 1), color)]
+        return [rim, .fill(Self.disc(place, Metrics.dot + 0.4), brush.ink(figure), around: [place]), .fill(Self.disc(place, Metrics.dot - 1), color)]
+    }
+
+    /// Many points as two marks. The closer together they are, the smaller, and the pen sets one after the other.
+    func dots(_ spots: [Spot]) -> [InkMark] {
+        let places = brush.room.points(spots)
+        let gap = zip(places, places.dropFirst()).map { $0.distance(to: $1) }.min() ?? .infinity
+        let radius = max(1.6, min(Metrics.dot - 0.6, gap * 0.34))
+        let shown = places.prefix(Int((Double(places.count) * figure.reach).rounded(.up))).filter(brush.room.reach.contains)
+        guard !shown.isEmpty else { return [] }
+        let (rims, dots) = (CGMutablePath(), CGMutablePath())
+        for place in shown {
+            rims.addEllipse(in: Self.box(place, radius + Metrics.rim * 0.7))
+            dots.addEllipse(in: Self.box(place, radius))
+        }
+        return [.fill(rims, brush.theme.paper), .fill(dots, brush.ink(figure), around: Array(shown))]
     }
 
     private func ring(_ place: CGPoint, _ ink: InkColor) -> [InkMark] {

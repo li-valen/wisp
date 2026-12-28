@@ -101,7 +101,7 @@ extension Actor {
     /// Whether a linear map takes it along.
     var isCarried: Bool {
         switch recipe {
-        case .dot, .curve, .trail, .arrow, .course, .circle, .angle, .span, .matrix: return true
+        case .dot, .curve, .trail, .terms, .arrow, .course, .circle, .angle, .span, .matrix: return true
         case .number, .contour, .field, .area, .bars, .text, .stamp: return false
         }
     }

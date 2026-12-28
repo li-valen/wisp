@@ -53,7 +53,7 @@ public struct StageScene: Sendable {
         plan = NamePlan(Self.axisNames(ground, room) + still.figures.map { figure in
             NamePlan.Name(
                 id: figure.id, kind: figure.nameKind, size: words[figure.id]?.size ?? numbers[figure.id]?.size,
-                spots: Self.spots(figure, painters, brush), ink: (finished[figure.id] ?? []).flatMap(\.course)
+                spots: Self.spots(figure, painters, brush), ink: (finished[figure.id] ?? []).flatMap(\.course), dots: (finished[figure.id] ?? []).flatMap(\.dots)
             )
         }, in: room.page)
         let drawn = (stage.things.filter(\.isMatrix) + stage.things.filter(\.isArea) + stage.things.filter { !$0.isMatrix && !$0.isArea }).map(\.id)

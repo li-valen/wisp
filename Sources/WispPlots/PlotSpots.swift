@@ -48,6 +48,31 @@ struct PlotSpots {
         }.0
     }
 
+    // MARK: - Rows of dots
+
+    private static let mostTerms = 300
+
+    private static func counts(_ from: Double, _ to: Double) -> [Double] {
+        let (low, high) = (min(from, to).rounded(.up), max(from, to).rounded(.down))
+        guard low <= high else { return [] }
+        let counts = Array(stride(from: low, through: min(high, low + Double(mostTerms)), by: 1))
+        return from <= to ? counts : counts.reversed()
+    }
+
+    /// The dots of a sequence, as far as they are on the paper from left to right.
+    static func terms(of graph: Graph, in room: StageRoom) -> [Spot] {
+        let counts = counts(max(graph.from ?? room.x.lowerBound, room.x.lowerBound), min(graph.to ?? room.x.upperBound, room.x.upperBound))
+        return zip(counts, graph.heights(at: counts)).map { graph.placement(Spot($0, $1)) }.filter(\.isFinite)
+    }
+
+    static func terms(of trail: Trail) -> [Spot] { trail.spots(at: counts(trail.from, trail.to)).filter(\.isFinite) }
+
+    static func some(of dots: [Spot]) -> [Spot] {
+        dots.isEmpty ? [] : [1, 0.8, 0.6, 0.4, 0.2, 0].map { dots[Int(Double(dots.count - 1) * $0)] }
+    }
+
+    // MARK: - Around
+
     /// The outermost points of an equation, so that its name stands outside of it.
     func around(_ curve: TracedCurve) -> [Spot] {
         let points = curve.pieces.joined().filter(room.area.contains)

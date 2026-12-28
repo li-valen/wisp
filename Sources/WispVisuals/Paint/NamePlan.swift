@@ -32,6 +32,8 @@ struct NamePlan: Sendable {
         let spots: [CGPoint]
         /// Where the lines of the thing run.
         let ink: [CGPoint]
+        /// Names keep away from them too, but no slip of paper may ever hide one.
+        var dots: [CGPoint] = []
     }
 
     private static let gap: CGFloat = 8
@@ -59,7 +61,7 @@ struct NamePlan: Sendable {
         for name in names {
             let through = frames.filter { item in name.ink.contains { item.frame.insetBy(dx: 1, dy: 2).contains($0) } }
             crossed.formUnion(through.map(\.id))
-            ink += name.ink
+            ink += name.ink + name.dots
             guard let size = name.size else { continue }
             if name.kind == .number { addRow(name.id, size) } else { seat(name, size) }
         }
