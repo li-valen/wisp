@@ -250,7 +250,7 @@ question waits for either. `peek()` does the same for a question that may never 
 changes with the list that Claude gets (`ElementListing.preview` and `adopt`).
 A task works in one app and window, the workplace, whatever comes to the front (`ElementListing.work(in:)`). While that is behind, `BehindHands` presses, types and scrolls there without the
 person's mouse and keyboard. `NeedsHands` says that a step cannot do without them: then `FrontLoan` brings the window forward for a moment, once their hands have rested for a second, and puts everything back. `KeyHold` holds back what they type in that moment and hands it on. It may never last longer
-than 1.5 s, and nothing but its own alarm may be needed for that. `LeftOutApps` is the one place that says which apps no list and no picture may show; it is empty so far, and pictures do not ask it yet.
+than 1.5 s, and nothing but its own alarm may be needed for that. `LeftOutApps` is the one place that says which apps no list and no picture may show; it is empty so far. An app that starts while an answer runs would only be left out from the next one on, because the filters are made at its beginning.
 `InputGate` is the only way to the mouse and keyboard, and `stop` lets go of everything before it returns. Adapted from Freefall (MIT, see THIRD_PARTY.md).
 
 ## HeadStartCore (pure) and HeadStartMac (macOS): starting before the person has finished talking
@@ -334,7 +334,8 @@ PlanClient.swift, PlanCheck.swift, PlanProcess.swift, PlanSetup.swift   actor Pl
   // A cancelled answer has to end for good before the next question is sent, or the process is replaced within a second.
   // PlanSetup: where `claude` may be, Wisp's own CLAUDE_CONFIG_DIR (~/Library/Application Support/Wisp/claude), an empty work folder,
   // an environment built from a short list so that no key, token or server address gets in, and the time limits.
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool; takeSharp? }; struct Shot { displayFrame, hidesWisp, take, takeSharp?, takePart? }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; feed; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse(), pictureSize(for:maxEdge:) }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool; takeSharp? }; struct Shot { displayFrame, hidesWisp, take, takeSharp?, takePart?, takeWindow? }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; feed; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse(), pictureSize(for:maxEdge:) }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
+  // takeWindow, in WindowPicture.swift, is the same display with one window in it: for a task, while the person has something else in front.
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge and rounded down to even numbers, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release. The pictures of a question show the moment of the release, or an early one that looks the same, and are always single ones. `feed` is only for a task: see TaskWatch. takeSharp takes the same display again,

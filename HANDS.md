@@ -87,6 +87,9 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
 - Turn 1 has a picture of every screen, later turns only of the screen of the last step and the one of the front window. If the app
   says nothing about its window, all of them. Those of turn 1 are always single pictures of the camera. The later ones come from the live view
   if there is one (WATCH.md), and otherwise from the camera, too.
+- **While the person has something else in front** (`HandsTask.lookBehind`), Claude gets one picture: the screen on which the window of the task lies, with nothing in it but that window, whatever lies over it. It has the number and size that it always has, so ids, pixels and places in the list mean the same.
+  What the person has in front is none of its business. There is no picture when it would show the past or nothing (`ElementListing.canBeSeen`): the window is hidden, minimized or closed, nobody could wake its app, or it lies under another window of the same browser. The list goes out alone then, and a
+  step at a pixel fails as `.noPicture` (`ScreenLook.isBlind`).
 - `HandsTurn.earlier` is for the API key, which remembers nothing: the messages without lists, and the replies in full.
 
 **The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 2,350
@@ -446,9 +449,7 @@ steps goes out as soon after its words as it did before there were hands.
 
 Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first.
 
-**Behind another window** (section 4) Claude still gets a picture of the whole screen and not of the window it works in. With live watching on, a pixel and a row of a
-list are looked up in the picture of the display, which shows what lies on top, so these mostly fail as `.gone` there. That is what comes next.
-Not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.
+**Behind another window**, not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.
 
 Elements are only listed for the window of the task; anything else on the screen goes by pixel. So do apps without an accessibility tree
 (games, remote desktops, some Java apps), rows and cells of tables in web pages, and lists that pages draw themselves. A field in

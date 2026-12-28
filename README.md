@@ -202,7 +202,7 @@ you let go.** The pictures are then taken the moment you let go of the keys, and
 
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
 
-While Wisp does something for you, it sends Anthropic another picture of the screens it works on after each round of steps, until it is done or you stop it. With "Watch the screen
+While Wisp does something for you, it sends Anthropic another picture of the screens it works on after each round of steps, until it is done or you stop it. While you have something else in front, that is a picture of the window that Wisp works in and of nothing else. With "Watch the screen
 during tasks" on, which it is at first, Wisp also follows all your screens during that time, from the first step to the end, and macOS shows its sign for it. While its window is covered it also captures four by four pixels of
 that window once a second, only to keep it awake, and looks at none of them. Apart from those pictures, that stays in the memory of this Mac: it is never sent, saved or logged, and it is gone when the task is over. An answer without steps never starts it, and neither does holding the keys.
 
