@@ -10,17 +10,17 @@ extension Drawings {
 
     // MARK: - While an answer arrives
 
-    /// More words of the answer. The first ones after a picture say that it is complete, so it gets its frame.
+    /// More words of the answer. The first ones after a picture say that it is complete, so it gets its frame and its names.
     func said(_ words: String) {
         answer.words += words
-        let known = answer.board.stage?.view
+        let wasComplete = answer.board.stage?.isComplete ?? true
         answer.board = answer.board.applying(.speech(words))
-        if let stage = answer.board.stage, stage.view != known { showStage() }
+        if !wasComplete, answer.board.stage?.isComplete == true { showStage() }
     }
 
     /// A picture that nobody said a word about gets its frame at the end.
     func endStage() {
-        guard let stage = answer.board.stage, stage.view == nil else { return }
+        guard let stage = answer.board.stage, !stage.isComplete else { return }
         answer.board = answer.board.finished()
         showStage()
     }
