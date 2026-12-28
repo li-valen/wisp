@@ -307,7 +307,7 @@ final class AppState: ObservableObject {
         dictation.cancel()
         speaker.resume()
         if phase == .listening { phase = press.before }
-        if press.hasStoppedTask { notice = stoppedLog?.words(forStopBy: .talkShortcut) }
+        if press.hasStoppedTask { notice = (stoppedLog ?? hands.log).words(forStopBy: .talkShortcut) }
     }
 
     private func endPress() {

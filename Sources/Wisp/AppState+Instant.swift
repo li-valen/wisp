@@ -30,7 +30,7 @@ extension AppState {
     /// Everything was stopped before the sentence got here.
     private func stopped(saidIn sentence: Sentence) -> OwnAnswer {
         cancel()
-        if sentence.hasStoppedTask { notice = stoppedLog?.words(forStopBy: .talkShortcut) }
+        if sentence.hasStoppedTask { notice = (stoppedLog ?? hands.log).words(forStopBy: .talkShortcut) }
         return .done
     }
 
