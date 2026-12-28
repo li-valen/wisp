@@ -18,6 +18,99 @@ final class HiddenCaptionTests: TogetherTestCase {
         try await eventually("it talks") { self.heard.all.count > count }
     }
 
+    func testAHiddenWispHasNone() async throws {
+        voice = patient(0.3)
+        let app = try await wisp()
+        app.isHidden = true
+        answer("It is open until nine. On Sundays only until six.", "It is closed.")
+        try await ask(app, "When does it close?")
+        XCTAssertEqual(heard.all, [Self.opening, "On Sundays only until six."])
+        XCTAssertEqual(captioned + written, [])
+        app.isHidden = false
+        try await ask(app, "And on Mondays?")
+        XCTAssertEqual(captioned, ["It is closed."])
+        await app.shutdown()
+    }
+
+    func testHiddenInTheMiddleTheyGoAtOnceAndComeBackWithTheEmber() async throws {
+        voice = patient(6)
+        let app = try await wisp()
+        try await talking(app)
+        try await eventually("it stands there") { self.shown(app) == Self.opening }
+        app.showCompanion(false)
+        XCTAssertNil(shown(app), "at once, or it would stand there without the ember")
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertNil(shown(app))
+        XCTAssertTrue(app.speaker.isSpeaking)
+        app.showCompanion()
+        try await eventually("Wisp still talks") { self.shown(app) == Self.opening }
+        app.cancel()
+        await app.shutdown()
+    }
+
+    /// The last ones stay a moment longer than the voice.
+    func testTheLastWordsGoWithTheEmber() async throws {
+        voice = patient(0.2)
+        let app = try await wisp()
+        try await talking(app)
+        try await finish(app)
+        XCTAssertEqual(shown(app), Self.opening)
+        app.showCompanion(false)
+        XCTAssertNil(shown(app))
+        await app.shutdown()
+    }
+
+    func testTheSentencesThatHideItAndBringItBack() async throws {
+        voice = patient(0.3)
+        let app = try await wisp()
+        try await askWisp(app, "Hide yourself")
+        XCTAssertEqual(captioned, [])
+        try await askWisp(app, "Come back")
+        XCTAssertEqual(captioned, ["Here I am."])
+        XCTAssertEqual(heard.all.count, 2)
+        await app.shutdown()
+    }
+
+    func testWithoutTheSoundItIsStillWritten() async throws {
+        isMuted.withLock { $0 = true }
+        let app = try await wisp()
+        app.isHidden = true
+        answer(Self.opening)
+        try await ask(app, "When does it close?")
+        XCTAssertEqual(written, [Self.opening])
+        XCTAssertEqual(captioned, [])
+        await app.shutdown()
+    }
+
+    /// No slip stands there that could be read on, so all of the sentence that nobody has heard to its end is written.
+    func testMutedInTheMiddleTheRestIsWritten() async throws {
+        voice = patient(60)
+        let app = try await wisp()
+        app.isHidden = true
+        try await talking(app)
+        XCTAssertEqual(written, [])
+        isMuted.withLock { $0 = true }
+        try await eventually("it is written") { self.written == [Self.opening] }
+        XCTAssertEqual(captioned, [])
+        app.cancel()
+        await app.shutdown()
+    }
+
+    /// Nothing else would tell why none come.
+    func testCaptionsOnSaysThatTheyWaitForTheEmber() async throws {
+        let app = try await wisp()
+        app.isHidden = true
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Captions off")), .says("Okay, no captions."))
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Captions on")), .says("Okay, captions once I'm back."))
+        XCTAssertTrue(Switch.captions.isOn(in: app.defaults))
+        app.isHidden = false
+        app.defaults.set(false, forKey: Switch.captions.rawValue)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Captions on")), .says("Okay, captions are on."))
+        await app.shutdown()
+    }
+
+    // MARK: - What was shown while it was away
+
     /// Hidden, a board that is open already gets a frame for a while. It may still be there when the ember is back.
     func testTheFrameAroundABoardComesFirst() async throws {
         let clock = ManualClock()
