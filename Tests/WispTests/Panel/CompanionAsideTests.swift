@@ -237,6 +237,20 @@ final class CompanionAsideTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Beside an answer the companion sets out to the next mark after a moment, and nobody had read why the volume stayed as it was.
+    func testWhyItDidNotWorkComesAlongToTheNextMark() async throws {
+        for (words, stays) in [(InstantHands.withoutVolume, true), ("Volume 40%", false)] {
+            let app = try opened()
+            app.phase = .speaking
+            app.notice = words
+            XCTAssertEqual(stage?.model.bubble?.text, words)
+            app.overlay?.fly(to: CGPoint(x: 300, y: 300), label: "Share", within: .infinity)
+            XCTAssertEqual(stage?.model.bubble?.text, stays ? words : nil)
+            app.phase = .idle
+            await app.shutdown()
+        }
+    }
+
     /// As with "Waiting": once it could be read, a small sign is enough.
     func testTheSlipOfAGuestGetsSmall() async throws {
         let paper = WrittenVoice()

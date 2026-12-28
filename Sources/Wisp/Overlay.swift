@@ -31,7 +31,7 @@ final class Overlay {
     /// While Wisp acts, the companion flies from step to step, and what it has to say comes along. The names of the buttons wait until that was
     /// read: nobody misses one, and "press Esc twice" would be gone at once.
     private var isActing = false
-    private var isReading: Bool { isActing && hasNotice && (noteTimeout != nil || note?.stays == true) }
+    private var isReading: Bool { (isActing || note?.takesTime == true) && hasNotice && (noteTimeout != nil || note?.stays == true) }
     /// While Wisp works, or somebody else has it work.
     private let aside: CompanionAside
     /// In points. A flight this short is not worth waiting for.
@@ -207,7 +207,7 @@ final class Overlay {
             note = nil
             returnHome()
             show(CompanionNote(words: message))
-        } else if !motion.isPerched, !(hasNotice && (phase == .idle || isActing)) {
+        } else if !motion.isPerched, !(hasNotice && (phase == .idle || isActing || isReading)) {
             clearBubble()
         }
         wake()
