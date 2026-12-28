@@ -62,6 +62,34 @@ final class WholeTaskSightTests: XCTestCase {
         XCTAssertEqual(kit.stage.waits, [])
     }
 
+    /// The list of the second turn is missing, because the app was busy just then. A link brings up the browser all the same.
+    func testALookWithoutAnAppDoesNotLoseTheTask() async throws {
+        let mac = FakeMac(), mail = mac.addApp("Mail", "com.apple.mail", window: "Inbox")
+        let link = mac.add("AXButton", "Open", at: button, in: mail) { $0.act = { $0.switchTo("Safari") } }
+        mac.add("AXButton", "Mark", at: button.offsetBy(dx: 200, dy: 0), in: mail) { $0.act = { _ in } }
+        mac.add("AXLink", "Weather", at: button, in: mac.addApp("Safari", "com.apple.Safari", window: "News"))
+        let letter = mac.add("AXTextArea", "Letter", at: area, in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter"))
+        mac.putFocus(on: letter)
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            switch turn {
+            case 1:
+                mac.personGoes(to: "Pages")
+                try await Task.sleep(for: HandsTiming.before)
+                mac.personTypes("Dear Ann")
+                mac.reacts { $0.quirks.hangsBehind = true }
+                write("@do click \(message.id(of: "button \"Mark\""))\n")
+            case 2:
+                mac.reacts { _ in }
+                mac.quirks.hangsBehind = false
+                write("@do click e\(link.id - mail.id)\n")
+            default: write("It is about the weather.")
+            }
+        })
+        _ = try await kit.run("Mark it, and open the link")
+        XCTAssertTrue(kit.model.messages[2].contains("App: Safari"), kit.model.messages[2])
+        XCTAssertEqual(mac.frontName, "Pages")
+    }
+
     /// On a second display. The app is awake then, also with the switch "Watch the screen during tasks" off.
     func testAWindowOverWhichNothingLiesIsShownWithoutWakingIt() async throws {
         for isChromium in [false, true] {

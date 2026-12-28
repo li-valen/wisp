@@ -124,11 +124,16 @@ extension MacDesktop {
 
     /// Also once it has quit: then nobody else takes its place.
     func app(of task: TaskWindow.Place) throws -> FrontApp {
-        let place = try found() ?? task
-        let (window, sight) = try look(at: place)
-        let bare = FrontApp(name: place.app.name, bundleID: place.app.bundleID, pid: place.pid, windowNumber: place.number, sight: sight)
-        guard let window else { return bare }
-        do { return try Self.facts(bare, window) } catch is AccessError { return bare }
+        let bare = { (place: TaskWindow.Place, sight: Sight) in
+            FrontApp(name: place.app.name, bundleID: place.app.bundleID, pid: place.pid, windowNumber: place.number, sight: sight)
+        }
+        do {
+            let place = try found() ?? task, (window, sight) = try look(at: place)
+            guard let window else { return bare(place, sight) }
+            do { return try Self.facts(bare(place, sight), window) } catch is AccessError { return bare(place, sight) }
+        } catch let error as AccessError where error != .notAllowed {
+            return bare(task, isFront(task) ? .inFront : Self.sight(of: task))  // it does not answer, and is still the app of the task
+        }
     }
 
     /// The window of the task or the sheet on it, or without a task what the app in front names.

@@ -85,8 +85,9 @@ final class StepRunner {
     func begin(on look: ScreenLook) {
         screens = look.screens
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
-        (view, seen) = (look.list.app, look.list.app)
-        (needsLook, hasActed) = (false, false)
+        // An app that was busy just then says nothing about itself, and is still the one of the task.
+        view = look.list.app ?? view
+        (seen, needsLook, hasActed) = (view, false, false)
         theirs = theirs.seen(at: look.takenAt)
         beginsWithQuestion(at: look.takenAt)
         memory.saw(look.list)

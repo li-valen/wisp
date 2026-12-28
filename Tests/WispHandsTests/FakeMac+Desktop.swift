@@ -35,7 +35,7 @@ extension FakeMac: AccessDesktop {
             let shown = window.flatMap { items[sheet(on: $0) ?? $0] }
             return FrontApp(
                 name: app.name, bundleID: app.bundleID, window: window.flatMap { items[$0]?.title } ?? "", frame: shown?.frame, pid: app.pid,
-                windowNumber: window, sight: sight
+                windowNumber: window ?? place?.window, sight: sight
             )
         }
     }
