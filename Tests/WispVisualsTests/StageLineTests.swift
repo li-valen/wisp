@@ -206,6 +206,24 @@ final class StageLineTests: XCTestCase {
         XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n")).things.map(\.tint), stage.things.map(\.tint))
     }
 
+    /// There are four markers. The fifth curve shares one with a faint line or a dashed one, which still looks like another.
+    func testTheFifthCurveLooksLikeNoOther() throws {
+        for look in ["faint", "dashed"] {
+            let stage = try stage("""
+            @board plot "Taylor polynomials of sine" -7..7 -3..3
+            @put s sin(x) "sine"
+            @put a x "degree 1" \(look)
+            The straight line only matches sine close to zero.
+            @put b x-x^3/6 "degree 3" apricot
+            @put c x-x^3/6+x^5/120 "degree 5" lilac
+            Further out.
+            @put d x-x^3/6+x^5/120-x^7/5040 "degree 7" coral
+            Nearly half a wave.
+            """)
+            XCTAssertEqual(stage.things.map(\.tint), [.coral, .sage, .apricot, .lilac, .sage], look)
+        }
+    }
+
     /// What was asked for by name twice was meant.
     func testTwoThatAskForTheSameGetIt() throws {
         let stage = try stage("@board plot \"A\" -1..1 -1..1\n@put f x^2 coral\nA curve.\n@put a area f 0..1 coral\nAnd what is under it.\n")
