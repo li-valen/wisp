@@ -155,4 +155,37 @@ final class WholeTaskPlaceTests: XCTestCase {
         let outcome = try await kit.run("Save it")
         XCTAssertEqual(outcome, .done("Saved."))
     }
+
+    // MARK: - Pixels
+
+    /// Mail has come up over the game: the click is still for the game.
+    func testAPixelIsForTheWindowInThePictureWhateverLiesOverIt() async throws {
+        let mac = FakeMac(), clicks = CallNotes()
+        let game = mac.addApp("Game", "com.example.game", window: "Game")
+        let place = CGRect(x: 600, y: 300, width: 100, height: 30)
+        mac.add("AXGroup", at: place, in: game) { $0.act = { _ in clicks.all.append("played") } }
+        mac.add("AXButton", "Archive", at: place, in: mac.addApp("Mail", "com.apple.mail", window: "Inbox")) {
+            $0.act = { _ in clicks.all.append("archived") }
+        }
+        let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in
+            mac.personGoes(to: "Mail")
+            write("@do click 640 312 safe\n@do done \"It runs.\"\n")
+        })
+        let outcome = try await kit.run("Press Play")
+        XCTAssertEqual(outcome, .done("It runs."))
+        XCTAssertEqual(clicks.all, ["played"])
+        XCTAssertEqual(mac.frontName, "Mail")
+    }
+
+    func testAPixelIsNotClickedInAWindowThatWasMoved() async throws {
+        let mac = FakeMac(), game = mac.addApp("Game", "com.example.game", window: "Game")
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("It is not there any more.") }
+            mac.change(game) { $0.frame = $0.frame?.offsetBy(dx: 50, dy: 0) }
+            write("@do click 640 312\n@do done \"It runs.\"\n")
+        })
+        let outcome = try await kit.run("Press Play")
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(mac.posted, [])
+    }
 }

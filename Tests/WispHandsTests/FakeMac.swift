@@ -25,6 +25,8 @@ final class FakeMac: @unchecked Sendable {
         var label: Int?
         /// Whether it says yes to everything, and letters that are sent to its app vanish.
         var isDeaf = false
+        /// Whether it only takes the focus from a real click.
+        var wantsClick = false
         /// Of a window or a sheet: what Return and Esc press.
         var defaultButton: Int?, cancelButton: Int?
         /// What a click or a press sets off, on top of what every control of its kind does.

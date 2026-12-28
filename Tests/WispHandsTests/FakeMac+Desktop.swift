@@ -207,7 +207,7 @@ extension FakeMac: AccessDesktop {
     fileprivate func giveFocus(to id: Int) throws {
         asks()
         try lock.withLock {
-            guard ["AXTextField", "AXTextArea"].contains(items[id]?.role ?? "") else { throw AccessError.unsupported }
+            guard ["AXTextField", "AXTextArea"].contains(items[id]?.role ?? ""), items[id]?.wantsClick == false else { throw AccessError.unsupported }
             setFocus(to: id)
         }
     }

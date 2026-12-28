@@ -206,6 +206,31 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertEqual(mac.value(letter), "a")
     }
 
+    func testAFieldThatDoesNotTakeTheFocusIsTypedIntoWithALoan() async throws {
+        let bench = try await bench()
+        mac.change(subject) { $0.wantsClick = true }
+        try await bench.perform(.type(text: "Rent", into: .element(ElementID(1))))
+        XCTAssertEqual(mac.value(subject), "Rent")
+        XCTAssertEqual(mac.value(letter), "")
+        assertEverythingIsBack()
+    }
+
+    /// Moves are not held back. What is dragged would be dropped wherever they have taken the pointer.
+    func testADragGoesBackIfTheyMoveTheMouse() async throws {
+        let mac = mac, place = CGPoint(x: 900, y: 30), moved = CallNotes()
+        mac.add("AXRow", "Report.pdf", at: row(100), in: mail)
+        let bench = try await bench(sleep: { _ in
+            guard mac.posted.count >= 10, moved.all.isEmpty else { return }
+            moved.all.append("moved")
+            mac.personMoves(to: place)
+        })
+        let start = HandTarget.pixel(PicturePixel(x: 150, y: 110)), end = HandTarget.pixel(PicturePixel(x: 200, y: 310))
+        await assertFails(with: HandsFailure.interrupted) { try await bench.perform(.drag(from: start, to: end)) }
+        let first = CGPoint(x: 150.5, y: 110.5)
+        XCTAssertEqual(mac.posted.suffix(2), [.drag(.left, to: first), .buttonUp(.left, at: first)])
+        XCTAssertEqual(mac.frontName, "Pages")
+    }
+
     // MARK: - In front
 
     /// What was dragged would be dropped wherever the pointer is.
