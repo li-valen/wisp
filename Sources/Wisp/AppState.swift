@@ -379,6 +379,8 @@ final class AppState: ObservableObject {
         keepInterruptedReply()
         if error as? AccessError == .notAllowed { permissions.isWantedForSteps = true }
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
-        fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil, cause: error))
+        // Whoever hears only that the connection was lost would send it a second time.
+        let words = [error.localizedDescription, isActing ? hands.log.whatIsDone : nil].compactMap { $0 }.joined(separator: " ")
+        fail(Problem(words, blocks: isSetupGap ? .typing : nil, cause: error))
     }
 }

@@ -115,7 +115,7 @@ final class StandInTests: CostTestCase {
         let click = CostTestCase.steps("Sure.\n@do click e1\n")
         let app = try app(CountedAPI.session(.init(text: click), Self.busy))
         let reason = try await fail(app, "Click Send")
-        XCTAssertEqual(reason, ClaudeError.overloaded.localizedDescription)
+        XCTAssertEqual(reason, ClaudeError.overloaded.localizedDescription + " It was already sent.")
         XCTAssertEqual(CountedAPI.models, ["sonnet", "sonnet", "sonnet", "sonnet"], "tried again twice, as ever")
         await app.shutdown()
     }

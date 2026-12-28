@@ -68,6 +68,25 @@ final class TaskOutcomeTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    // MARK: - The connection is lost
+
+    /// "The connection closed" sounds as if nothing had happened, and the question is back in the field.
+    func testWhatWasDoneBeforeAConnectionWasLostIsSaid() async throws {
+        for (step, words) in [("@do click e1\n", "It was already sent."), ("@do key cmd+n\n", "Part of it is done.")] {
+            saysYes = true
+            let hands = NotedHands(commandTime: .milliseconds(300)), app = try await wisp(hands)
+            script("Sure.\n" + step)
+            app.ask("Send it")
+            try await eventually("it was done") { hands.performed.count == 1 }
+            (StubAPI.stop, StubAPI.answer) = (nil, [])  // the line is cut before the next reply has ended
+            try await eventually("it has failed") { if case .failed = app.phase { true } else { false } }
+            guard case let .failed(message) = app.phase else { return XCTFail("It has not failed") }
+            XCTAssertTrue(message.hasSuffix(words), message)
+            app.dismissFailure()
+            await app.shutdown()
+        }
+    }
+
     // MARK: - Something else is asked
 
     /// They look at something else, and the task was behind that. So they have to see that it is over.

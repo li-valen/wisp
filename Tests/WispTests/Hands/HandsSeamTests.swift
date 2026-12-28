@@ -115,7 +115,7 @@ final class HandsSeamTests: HandsTestCase {
         let hands = NotedHands(commandTime: .milliseconds(200)) { _ in StubAPI.stop = "refusal" }
         let app = try app(hands)
         app.ask("Make a new message")
-        try await eventually("it was refused", within: 15) { app.phase == .failed(ClaudeError.refused.localizedDescription) }
+        try await eventually("it was refused", within: 15) { app.phase == .failed(ClaudeError.refused.localizedDescription + " Part of it is done.") }
         XCTAssertEqual(app.drawings.boards.count, 0)
         XCTAssertEqual(app.shelf.entries, [])
         XCTAssertEqual(app.conversation.exchanges, [])
