@@ -114,4 +114,6 @@ final class NotedWatcher: StopWatching {
 
     func start(_ onStop: @escaping @MainActor (StopReason) -> Void) { all += [onStop] }
     func stop() { all = all.dropLast() }
+    /// Pressed twice, which every one of them hears.
+    func hearsEscape() { all.forEach { $0(.escape) } }
 }
