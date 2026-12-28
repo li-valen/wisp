@@ -160,9 +160,9 @@ extension FakeMac: WindowWaking {
 }
 
 extension FakeMac: AppOpening {
-    func open(_ request: OpenRequest, through gate: InputGate) async throws -> HandsEffect {
+    func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
         switch request {
-        case let .app(name): return try await focus(name, through: gate)
+        case let .app(name): return try await focus(name, mayComeForward: mayComeForward, through: gate)
         case let .link(url):
             try gate.check()
             lock.withLock { links.append(url) }
@@ -171,11 +171,11 @@ extension FakeMac: AppOpening {
         }
     }
 
-    func focus(_ name: String, through gate: InputGate) async throws -> HandsEffect {
+    func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
         guard let app = lock.withLock({ apps[name] }) else { throw HandsFailure.noSuchApp }
         try await Task.sleep(for: launchTime)
         try gate.check()
-        switchTo(name)
+        if mayComeForward { switchTo(name) }
         return .opened(app.pid)
     }
 }

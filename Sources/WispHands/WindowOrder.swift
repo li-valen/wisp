@@ -16,9 +16,8 @@ enum WindowOrder {
     }
 
     /// From front to back.
-    static func windows() -> [Window] {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] else { return [] }
+    static func windows(_ which: CGWindowListOption = .optionOnScreenOnly) -> [Window] {
+        guard let list = CGWindowListCopyWindowInfo([which, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] else { return [] }
         return list.compactMap { info in
             guard let app = info[kCGWindowOwnerPID] as? pid_t, let bounds = info[kCGWindowBounds] as? [String: Any],
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
@@ -44,6 +43,13 @@ enum WindowOrder {
         guard let index = windows.firstIndex(where: { $0.number == number }) else { return [] }
         return windows[..<index].filter { $0.layer == 0 && $0.opacity > 0 && $0.app != own && $0.frame.intersects(windows[index].frame) }
     }
+
+    /// Apps also have small ones that nobody ever sees.
+    static func hasWindow(_ app: pid_t, in windows: [Window]) -> Bool {
+        windows.contains { $0.app == app && $0.layer == 0 && $0.opacity > 0 && $0.frame.width >= smallest && $0.frame.height >= smallest }
+    }
+
+    private static let smallest = 60.0
 
     static func isMenuOpen(in windows: [Window], without own: pid_t) -> Bool {
         windows.contains { $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) && $0.opacity > 0 && $0.app != own }

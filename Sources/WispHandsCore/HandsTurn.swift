@@ -80,6 +80,12 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case opensMenu
     /// The person's mouse and keyboard had to be given back in the middle of a step.
     case interrupted
+    /// It goes to wherever the cursor is, and the person has put it there.
+    case theirCursor
+    /// The person has copied something since: Wisp neither pastes that nor puts something else in its place.
+    case theirClipboard
+    /// It would open in the window that the person is using.
+    case theirWindow
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -104,6 +110,9 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
         case .opensMenu: return "its menu would take their keyboard: ask them to choose, or to bring the window to the front"
         case .interrupted: return "they began to use the keyboard, so it stopped, maybe half done: look what is there now"
+        case .theirCursor: return "they moved the cursor: place it first, with an id, a click or a key such as cmd+down"
+        case .theirClipboard: return "they copied something themselves since: type the text instead, or ask them"
+        case .theirWindow: return "it would open in the window they are using: ask them first"
         case .system(let reason): return reason
         }
     }

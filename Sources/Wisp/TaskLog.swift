@@ -91,6 +91,9 @@ private extension HandsFailure {
         case .onlyInFront: "it needed its window in front"
         case .opensMenu: "somebody has to choose from a menu"
         case .interrupted: "you began to use the keyboard"
+        case .theirCursor: "you had moved the cursor"
+        case .theirClipboard: "you had copied something yourself"
+        case .theirWindow: "it would have opened in the window you are using"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine: nil
         }
