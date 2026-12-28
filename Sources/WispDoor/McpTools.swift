@@ -41,7 +41,8 @@ enum McpTools {
         Tool(name: "steps", title: "Carry out steps", about: """
         Carries out steps that you have decided on, in this order, and then hands back a new look. Stops at the first one that fails and says why; \
         those before it are done, so don't send them again. If one line can't be read, nothing is done. The window in front is mostly the one that \
-        you run in, and Wisp does not click or type there: begin with open or focus. One step per line, 25 at most:
+        you run in, and Wisp does not click or type there: begin with open or focus. What you open stays behind the \
+        window that the person uses, and your steps go on in it there. One step per line, 25 at most:
         click T
         double T
         right T
