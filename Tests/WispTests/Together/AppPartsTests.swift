@@ -11,7 +11,7 @@ final class AppPartsTests: XCTestCase {
         let live = try XCTUnwrap(file.components(separatedBy: "static var live: Senses").last)
         for part in [
             "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
-            "Diary(folder: Diary.standardFolder)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
+            "Diary(folder: Diary.standardFolder)", "memory: .live", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
             "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "confirmRisk: RiskPanel().ask",
         ] {
             XCTAssertTrue(live.contains(part), part)
