@@ -60,6 +60,32 @@ final class KeptSecretTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// "What does this note say? Write it down." It can be read and copied as ever.
+    func testAPasswordOnTheScreenIsShownAndNotKept() async throws {
+        let app = try await wisp()
+        answer(
+            "@board text \"Wifi\"\n@text \"Network: Guest\"\n@text \"Password: hunter2-blue-horse\"\nIt is for guests.", "Your wifi password is hunter2-blue-horse.",
+            "@board text \"Opening hours\"\n@text \"Nine to five\"\nIt is open now."
+        )
+        try await ask(app, "What does this note say? Write it down")
+        XCTAssertEqual(app.drawings.boards.map(\.board.title), ["Wifi"])
+        XCTAssertEqual(app.shelf.entries, [])
+        try await askWisp(app, "Copy that")
+        XCTAssertEqual(copied, ["Network: Guest\n\nPassword: hunter2-blue-horse"])
+        try await ask(app, "What is the wifi password?")
+        XCTAssertEqual(heard.all.last, "Your wifi password is hunter2-blue-horse.")
+        XCTAssertEqual(app.diary.book.entries.map(\.question), ["What does this note say? Write it down"])
+        try await ask(app, "When is it open?")
+        XCTAssertEqual(app.shelf.entries.map(\.title), ["Opening hours"])
+        var text = try await files(app)
+        XCTAssertFalse(text.contains("hunter2"), text)
+        XCTAssertTrue(text.contains("Nine to five"))
+        app.drawings.togglePin(try XCTUnwrap(app.drawings.boards.first { $0.board.title == "Wifi" }).id)
+        text = try await files(app)
+        XCTAssertTrue(text.contains("hunter2"), "Whoever pins it wants it kept")
+        await app.shutdown()
+    }
+
     // MARK: - Facts and the list
 
     /// Neither takes the other one along, and Wisp says so when it could be meant.
