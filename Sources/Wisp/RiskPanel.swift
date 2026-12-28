@@ -9,8 +9,12 @@ import WispHandsCore
 /// Only `Senses.live` has it. No test may open it.
 @MainActor
 final class RiskPanel {
+    private let place: WindowPlace
     private var window: RiskWindow?
     private var answer: CheckedContinuation<Bool, Never>?
+
+    /// - Parameter drawings: So that no slip and no board lies over the question.
+    init(over drawings: Drawings) { place = WindowPlace(.question, in: drawings) }
 
     /// False for no, and when the task is stopped meanwhile.
     func ask(_ question: RiskQuestion) async -> Bool {
@@ -34,6 +38,7 @@ final class RiskPanel {
         let screen = NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? NSScreen.main
         if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer)) }
         window.orderFrontRegardless()
+        self.place.opened(window)
     }
 
     /// Where somebody looks who watches the step. A button is mostly pressed without the mouse, so that can be on another screen.
@@ -51,6 +56,7 @@ final class RiskPanel {
         if let window { DispatchQueue.main.async { window.close() } }
         window?.orderOut(nil)
         window = nil
+        place.closed()
         answer?.resume(returning: isYes)
         answer = nil
     }

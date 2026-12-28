@@ -148,6 +148,7 @@ final class WrittenGroundTests: XCTestCase {
         let watching = drawings.ground(under: slips).sink { seen += [$0.ground] }
         defer { watching.cancel() }
         _ = drawings.begin(question: "What is this?", on: TwoDisplays.pictures(), isDrawing: true)
+        looks = 0  // a question looks whether the pointer is on the panel
         _ = drawings.words(in: "@circle 800 450 100 50 \"Here\"\n")
         XCTAssertEqual(looks, 0)
         _ = drawings.words(in: "@board flow \"Login\"\n@node a \"Sign in\" start\n")  // which looks for a place beside the panel

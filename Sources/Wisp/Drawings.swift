@@ -39,6 +39,8 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
     @Published var isActing = false
+    /// Where the other windows of Wisp's are, see Drawings+Windows.swift.
+    @Published var ownWindows: [OwnWindow: CGRect] = [:]
     /// Whether Wisp talks, or writes because nobody can hear it. Escape then silences it.
     @Published var isTalking = false
     /// Silences it, and returns false if there was nothing more to silence.
