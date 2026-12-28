@@ -64,7 +64,13 @@ final class WholeTaskOwnThingsTests: XCTestCase {
             case 2:
                 mac.change(tabs.window) { $0.title = "News" }
                 write("@do scroll down 1\n")
-            case 3: write("@do click \(message.id(of: "tab \"Trains\""))\n@do done \"There.\"\n")
+            case 3:
+                // They have typed in it, and the app says so.
+                mac.personTypes("x")
+                mac.personPresses(KeyChord(.character("s"), .command))
+                mac.change(tabs.window) { $0.title = "News — Edited" }
+                write("@do scroll down 1\n")
+            case 4: write("@do click \(message.id(of: "tab \"Trains\""))\n@do done \"There.\"\n")
             default: XCTFail("turn \(turn)")
             }
         })

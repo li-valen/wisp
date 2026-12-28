@@ -18,10 +18,10 @@ struct FrontPlace: Equatable {
         return window == there
     }
 
-    /// Whether that window shows something else by now. Only the letters count, because many titles count unread mail.
+    /// Whether that window shows something else by now. Only the letters count, because many titles count unread mail, and a title may grow.
     func showsAnother(than other: FrontPlace) -> Bool {
         guard isSameWindow(as: other), let title, let before = other.title else { return false }
-        return title.filter(\.isLetter) != before.filter(\.isLetter)
+        return title.contains(where: \.isLetter) && before.contains(where: \.isLetter) && !WispHandsCore.FrontApp.oneBeginsTheOther(title, before)
     }
 }
 

@@ -52,6 +52,14 @@ public struct FrontApp: Equatable, Sendable {
         return letters == other.window.filter(\.isLetter) && (!letters.isEmpty || window == other.window)
     }
 
+    /// Whether the window may be about the same as before: many titles only grow, as "Trains" to "Trains to Lisbon", and some apps add that a document was edited.
+    func mayShowSame(as other: FrontApp) -> Bool { showsSame(as: other) || isSame(as: other) && Self.oneBeginsTheOther(window, other.window) }
+
+    public static func oneBeginsTheOther(_ one: String, _ other: String) -> Bool {
+        let titles = [one, other].map { $0.filter(\.isLetter) }
+        return !titles.contains("") && (titles[0].hasPrefix(titles[1]) || titles[1].hasPrefix(titles[0]))
+    }
+
     /// The app alone, for whatever window it names now.
     var withoutWindow: FrontApp { FrontApp(name: name, bundleID: bundleID, pid: pid) }
     func with(window number: Int) -> FrontApp { FrontApp(name: name, bundleID: bundleID, pid: pid, windowNumber: number) }

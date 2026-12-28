@@ -160,7 +160,7 @@ extension StepRunner {
     /// - Parameter hasUsed: Whether they have used the window since the look before. A page can change its title by itself, and so can a step.
     func noteTab(in app: FrontApp?, hasUsed: Bool) {
         guard let app else { return }
-        let isSameWindow = shown.map { $0.isIn(sameWindowAs: app) } ?? false, isSame = shown.map(app.showsSame) ?? true
+        let isSameWindow = shown.map { $0.isIn(sameWindowAs: app) } ?? false, isSame = shown.map(app.mayShowSame) ?? true
         isTabTheirs = isSameWindow && !isSame && (isTabTheirs || hasUsed && !mayHaveChangedTab)
         if !isTabTheirs { shown = app }
     }
