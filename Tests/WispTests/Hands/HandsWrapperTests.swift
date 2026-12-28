@@ -19,6 +19,7 @@ final class HandsWrapperTests: XCTestCase {
         init(waits: Int = 0) { self.waits = waits }
 
         var all: [String] { lock.withLock { notes } }
+        func note(_ words: String) { lock.withLock { notes.append(words) } }
 
         func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
             lock.withLock { notes.append("not asked") }
@@ -54,7 +55,9 @@ final class HandsWrapperTests: XCTestCase {
     private func tools(_ hands: AskedHands, _ note: @escaping @MainActor @Sendable (HandsNews) -> Void = { _ in }) -> HandsTools {
         let noted = NotedHands()
         let person = Person(quiet: { .seconds(3) }, sinceInput: { .zero }, sinceScroll: { .zero }, sinceSwitch: { .zero }, clipboard: { 5 })
-        return HandsTools(listing: noted, hands: hands, settling: noted, watcher: noted.watcher, poster: noted, person: person).noting(note)
+        return HandsTools(
+            listing: noted, hands: hands, settling: noted, watcher: noted.watcher, poster: noted, person: person, clickedWisp: { hands.note("clicked Wisp") }
+        ).noting(note)
     }
 
     func testItGetsThroughBothWrappers() async throws {
@@ -66,11 +69,12 @@ final class HandsWrapperTests: XCTestCase {
         }
         await live.hands.giveFront(to: WispHandsCore.FrontApp(name: "Pages", bundleID: ""))
         await live.hands.comeForward()
+        live.clickedWisp()
         let hasKeys = try await live.hands.takeKeys(through: gate)
         XCTAssertFalse(hasKeys)
         let isInSight = try await live.hands.bringIntoSight(ElementID(3), through: gate)
         XCTAssertTrue(isInSight)
-        XCTAssertEqual(hands.all, ["may take front: true", "may take front: false", "front to Pages", "come forward", "keys", "e3 into sight"])
+        XCTAssertEqual(hands.all, ["may take front: true", "may take front: false", "front to Pages", "come forward", "clicked Wisp", "keys", "e3 into sight"])
         XCTAssertEqual([live.person.clipboard(), Int(live.person.quiet() / .seconds(1))], [5, 3])
     }
 

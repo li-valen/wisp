@@ -34,7 +34,7 @@ public final class LiveParts {
         (self.feed, self.changes, self.gate, self.listing, self.clock) = (feed, changes, gate, listing, clock)
         self.tools = HandsTools(
             listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler, watcher: tools.watcher,
-            poster: tools.poster, person: tools.person, prepare: tools.prepare
+            poster: tools.poster, person: tools.person, clickedWisp: tools.clickedWisp, prepare: tools.prepare
         )
     }
 

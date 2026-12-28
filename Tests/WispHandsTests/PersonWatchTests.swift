@@ -96,6 +96,38 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(300))
     }
 
+    /// To close a board. The window of the task was not used by that, and no app has come up.
+    func testAClickOnSomethingOfWispsIsNoUseOfTheTasksWindow() {
+        let watch = counters.watch
+        watch.listens(true)
+        watch.hears(.click, maySwitch: true)
+        counters.pass(2_000)
+        watch.hears(.click, maySwitch: true)
+        counters.pass(5)
+        watch.clickWasForWisp()
+        counters.pass(10)
+        XCTAssertEqual([watch.person.sinceInput(), watch.person.sinceSwitch()], [.milliseconds(2_015), .milliseconds(2_015)], "the click before")
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(10), "their hands do not rest")
+        counters.pass(1_000)
+        watch.hears(.click, maySwitch: true)
+        counters.pass(300)
+        watch.clickWasForWisp()
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(300), "that was another click")
+    }
+
+    /// Before the first step there is no tap.
+    func testAClickOnSomethingOfWispsIsNotCountedEither() {
+        let watch = counters.watch
+        counters.count(.click)
+        counters.pass(8)
+        watch.clickWasForWisp()
+        counters.pass(500)
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        counters.count(.click)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(100))
+    }
+
     func testAKeyAfterWispsLastOneIsTheirs() {
         let watch = counters.watch
         watch.posts()

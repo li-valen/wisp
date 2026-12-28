@@ -11,10 +11,14 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     enum Kind: CaseIterable, Sendable {
         /// `modifier` is Command, Shift and the like alone. That types nothing, and the talk shortcut is mostly made of them.
         case key, modifier, click, scroll, move
+        /// A click on something of Wisp's own.
+        case own
     }
 
     /// How much later than Wisp's own last event one has to be. Moves come in long rows, so of theirs only the first ones are missed.
     static let margin: Duration = .milliseconds(20), moveMargin: Duration = .milliseconds(100)
+    /// How long a click may take from macOS to a window of Wisp's.
+    static let delivery: Duration = .milliseconds(250)
     private static let never: Duration = .seconds(1_000_000)
 
     private let lock = NSLock()
@@ -22,6 +26,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     private var switched: ContinuousClock.Instant?
     /// A key that can only have typed something.
     private var typed: ContinuousClock.Instant?
+    /// What was known right before the last click that was heard.
+    private var beforeClick: (click: ContinuousClock.Instant?, switched: ContinuousClock.Instant?)
     private var posted: ContinuousClock.Instant?
     /// Whether the tap is on, which hears everything but moves.
     private var isListening = false
@@ -45,6 +51,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     func hears(_ kind: Kind, maySwitch: Bool = false) {
         let now = now()
         lock.withLock {
+            if kind == .click { beforeClick = (heard[.click], switched) }
             heard[kind] = now
             if maySwitch { switched = now } else if kind == .key { typed = now }
         }
@@ -68,6 +75,15 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     func changesDesktop() {
         let now = now()
         lock.withLock { switched = now }
+    }
+
+    /// The click that has just come went to a window of Wisp's own. That uses no app, but their hands do not rest either.
+    func clickWasForWisp() {
+        let now = now()
+        lock.withLock {
+            heard[.own] = now
+            if let click = heard[.click], click + Self.delivery > now { (heard[.click], switched) = beforeClick }
+        }
     }
 
     /// Wisp posts something to the screen.
@@ -99,6 +115,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
             let own = posted?.duration(to: now) ?? Self.never, heard = heard[kind]?.duration(to: now) ?? Self.never
             // Then the tap would have told, and an event of Wisp's own may be counted late when the Mac is busy.
             if isListening, isHeard { return heard }
+            if kind == .click, let own = self.heard[.own], (.zero...Self.delivery).contains((now - counted).duration(to: own)) { return heard }
             return counted + (kind == .move ? Self.moveMargin : Self.margin) < own ? min(counted, heard) : heard
         }
     }
@@ -142,6 +159,7 @@ private extension PersonWatch.Kind {
         case .modifier: return [.flagsChanged]
         case .click: return [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         case .scroll: return [.scrollWheel]
+        case .own: return []
         case .move: return [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
         }
     }

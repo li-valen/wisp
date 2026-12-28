@@ -17,6 +17,7 @@ final class Hands {
     /// first step says why it cannot be done.
     private lazy var loop = makeLoop()
     private var hasTools = false
+    private var clickedWisp: @Sendable () -> Void = {}
     /// What was done for the last answer, and how it ended.
     var log: TaskLog { link.log }
     /// Whether macOS gave Wisp what it needs to click and type. The permission is another matter.
@@ -34,7 +35,7 @@ final class Hands {
     private func tools() -> HandsTools {
         do {
             let tools = try makeTools().noting { [link] in link.note($0) }
-            hasTools = true
+            (hasTools, clickedWisp) = (true, tools.clickedWisp)
             return tools
         } catch { return .refusing(error) }
     }
@@ -54,6 +55,14 @@ final class Hands {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
         loop.openConnection = { [weak state] in state?.openConnection() }
+    }
+
+    /// From now on a click on one of Wisp's own boards is no use of the window that a task works in. Once, when Wisp starts.
+    func watchOwnClicks() {
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            self?.clickedWisp()
+            return event
+        }
     }
 
     /// Call it when the person begins to ask: Chrome and some other apps need a moment before their window can be read.

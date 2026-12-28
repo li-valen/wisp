@@ -18,7 +18,8 @@ extension HandsTools {
         return HandsTools(
             listing: reader, hands: MacHands(reader: reader, desktop: desktop, person: watch, waking: waking),
             settling: ScreenSettler(events: FrontAppEvents(desktop: desktop, person: person)), watcher: StopWatcher(isAllowed: isAllowed, person: watch),
-            poster: try EventPoster(layout: KeyboardLayout(), person: watch), person: person, prepare: { MacDesktop.prepare() }
+            poster: try EventPoster(layout: KeyboardLayout(), person: watch), person: person,
+            clickedWisp: { watch.clickWasForWisp() }, prepare: { MacDesktop.prepare() }
         )
     }
 }

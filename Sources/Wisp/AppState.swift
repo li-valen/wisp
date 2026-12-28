@@ -143,6 +143,7 @@ final class AppState: ObservableObject {
         self.overlay = overlay
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
+        hands.watchOwnClicks()
         trail.window = TrailWindow(trail)
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
