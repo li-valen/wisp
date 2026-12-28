@@ -18,6 +18,8 @@ extension MarkGround {
     /// What a text to read looks like: how high its letters are, how far apart its lines, and how full.
     private static let highestLetters: CGFloat = 48, widestStep: CGFloat = 2.4, filledPart: CGFloat = 0.6, fullLine: CGFloat = 0.5
     private static let longestTighter = 5
+    /// A highlighter goes over a line of text, or over a few. What is higher and has little to read in it is a picture.
+    private static let highestStroke: CGFloat = 64, leastFilled: CGFloat = 0.15
     /// The part of a side along which a ring runs straight.
     private static let straightPart: CGFloat = 0.5
 
@@ -42,6 +44,16 @@ extension MarkGround {
             return CGRect(x: words.frame.minX + start, y: line.lowerBound - margin, width: words.frame.width - start - end, height: height + margin * 2)
         }
         return bands.isEmpty ? unread : Self.apart(bands)
+    }
+
+    /// Whether an area for the highlighter is something else than words: much higher than a line, and what looks like lines in it fills hardly any of it. A
+    /// triangle with a letter at its side got two crooked bars.
+    func isPicture(_ rect: CGRect) -> Bool {
+        guard texture != nil, rect.height > Self.highestStroke else { return false }
+        let bands = bands(over: rect)
+        guard !bands.isEmpty, bands != [rect] else { return !bands.isEmpty }
+        let filled = bands.reduce(0) { $0 + $1.width * $1.height } / max(rect.width * rect.height, 1)
+        return filled < Self.leastFilled && !bands.contains { $0.width > rect.width / 2 }
     }
 
     /// Two strokes that lie on each other would show a darker stripe, so each ends in the middle between them.

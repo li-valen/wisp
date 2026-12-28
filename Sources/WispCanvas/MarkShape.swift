@@ -61,7 +61,8 @@ struct MarkShape {
         case let .pen(places, _, _) where places.count < 2: return nil
         case let .pen(places, label, _): self = Self.pen(places.map(point), index, label)
         case let .marker(over, label, _):
-            guard let shape = Self.highlight(over: rect(over), index, label, ground) else { return nil }
+            let area = rect(over), isPicture = ground.isPicture(area)
+            guard let shape = isPicture ? Self.around(area, isFrame: true, isControl: isControl, index, label, ground) : Self.highlight(over: area, index, label, ground) else { return nil }
             self = shape
         case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
         }

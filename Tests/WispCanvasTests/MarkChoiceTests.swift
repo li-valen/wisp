@@ -84,6 +84,20 @@ final class MarkChoiceTests: XCTestCase {
     }
 
     /// Where two see-through strokes lie on each other, a stripe gets darker.
+    /// Claude sent the highlighter for a whole triangle, and it struck out a letter and a piece of one side.
+    func testAHighlighterOverADrawingIsATint() throws {
+        let area = CGRect(x: 300, y: 200, width: 242, height: 180)
+        let page = try texture { context in
+            context.setLineWidth(2)
+            context.addLines(between: [CGPoint(x: 310, y: 370), CGPoint(x: 520, y: 370), CGPoint(x: 520, y: 215), CGPoint(x: 310, y: 370)])
+            context.strokePath()
+            self.words(context, CGRect(x: 400, y: 260, width: 12, height: 14))
+        }
+        XCTAssertEqual(try shape(.marker(over: area, label: "the shape"), page).kind, .area)
+        let text = try texture { context in for row in 0 ..< 4 { self.words(context, CGRect(x: 300, y: 200 + CGFloat(row) * 26, width: row == 3 ? 90 : 420, height: 14)) } }
+        XCTAssertEqual(try shape(.marker(over: CGRect(x: 298, y: 196, width: 426, height: 100)), text).kind, .marker, "a paragraph is still words")
+    }
+
     func testStrokesOverLinesThatStandCloseTogetherDoNotOverlap() throws {
         let lines = [0, 1, 2].map { CGRect(x: 100, y: 200 + CGFloat($0) * 19, width: 400, height: 14) }
         let page = try texture { context in lines.forEach { self.words(context, $0) } }
