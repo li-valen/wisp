@@ -122,6 +122,30 @@ final class CaptionVoiceTests: XCTestCase {
         XCTAssertEqual(shown(speaker), "")
     }
 
+    /// Whoever turns the sound off begins to read just then.
+    func testTheSlipStaysAlsoWithSeveralPartsOnIt() async throws {
+        for last in ["Dana", "according"] {
+            let (speaker, clock) = (speaker(), ManualClock())
+            speaker.paper.clock = clock
+            (voice.length, seen) = (0.1, [])
+            voice.onSpeak = { [voice] in if $0.hasPrefix(last) { voice.length = 60 } }
+            ["Dana Whitlock wrote it,", "according to the byline under the headline.", "She is a biologist."].forEach(speaker.enqueue)
+            try await until("it is heard") { self.voice.length == 60 }
+            try await Task.sleep(for: .milliseconds(30))
+            isMuted.withLock { $0 = true }
+            await speaker.listenAgain()
+            XCTAssertTrue(speaker.paper.isReading)
+            XCTAssertFalse(speaker.captions.has("She is a biologist."), "Now it is a written answer")
+            XCTAssertEqual(seen.last, "Dana Whitlock wrote it, according to the byline under the headline.")
+            try await until("it can be read") { clock.sleeping > 0 }
+            clock.advance(by: .seconds(5))
+            try await until("it was read") { self.shown(speaker) == "She is a biologist." }
+            XCTAssertEqual(Set(seen).count, 2)
+            speaker.stop()
+            isMuted.withLock { $0 = false }
+        }
+    }
+
     func testAWrittenAnswerHasNoCaptions() async throws {
         isMuted.withLock { $0 = true }
         let speaker = speaker()

@@ -198,18 +198,22 @@ final class Speaker: NSObject, ObservableObject {
         }
     }
 
-    /// What nobody has heard to its end goes on paper if the Mac was muted, and the voice stops.
+    /// What nobody has heard to its end goes on paper if the Mac was muted, and the voice stops. The slip that stands there stays.
     func listenAgain() async {
         guard isTalking, !isPaused, await !hearing.isStillPossible(), isTalking, !isPaused else { return }
-        // The natural voice takes breaths, so its pieces are not the sentences any more. But they have the same words.
-        let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
-        let rest = answer.split(whereSeparator: \.isWhitespace).suffix(count).joined(separator: " ")
+        let rest = captions.rest ?? unheardSentences
         silence()
         isWriting = true
         captions.forget()
-        let (chunker, sentences) = SpeechChunker().appending(rest)
-        (sentences + chunker.finish()).forEach(paper.add)
+        rest.forEach(paper.add)
         if !paper.isReading { isSpeaking = false }
+    }
+
+    /// The natural voice takes breaths, so its pieces are not the sentences any more. But they have the same words.
+    private var unheardSentences: [String] {
+        let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
+        let (chunker, sentences) = SpeechChunker().appending(answer.split(whereSeparator: \.isWhitespace).suffix(count).joined(separator: " "))
+        return sentences + chunker.finish()
     }
 
     /// In its order. The one that is being said counts as a whole.

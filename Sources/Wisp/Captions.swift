@@ -139,6 +139,17 @@ final class Captions {
         return ([standing].compactMap { $0 } + unheard.map(\.text)).joined(separator: " ").hasWords(of: words)
     }
 
+    /// What is left to write when the voice falls silent, from the slip that stands there on. Nil if none does.
+    var rest: [String]? {
+        guard standing != nil, let first = shown?.letters.lowerBound else { return nil }
+        var start = 0
+        return sentences.flatMap { sentence in
+            defer { start += sentence.letters }
+            if start > first { return [sentence.text] }
+            return lines(of: sentence, from: start).filter { $0.letters.lowerBound >= first }.map { $0.slip.words }
+        }
+    }
+
     private var letters: Int { sentences.reduce(0) { $0 + $1.letters } }
     private var standing: String? { paper.slip.flatMap { $0.isCaption ? $0.text.words : nil } }
 
