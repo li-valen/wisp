@@ -19,6 +19,7 @@ extension Trouble {
         case is NothingHeard: "no words were heard"
         case KeyRefused.unknown: name(of: ClaudeError.badKey)
         case KeyRefused.organization: "the API key is for the whole organization"
+        case let KeychainError.status(number): "the Keychain refused (\(number))"
         default: code(of: error)
         }
     }

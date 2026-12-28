@@ -6,7 +6,7 @@ extension AppState {
     func report(at date: Date = .now, bundle: Bundle = .main) -> Report {
         Report(
             setup: [("Wisp", Self.version(of: bundle)), ("macOS", Self.system), ("Mac", Self.mac)] + permissionLines + connectionLines + switchLines,
-            times: record.times, looks: record.looks, end: record.end, trouble: record.trouble, date: date
+            times: record.times, looks: record.looks, chosen: record.chosen, end: record.end, trouble: record.trouble, date: date
         )
     }
 

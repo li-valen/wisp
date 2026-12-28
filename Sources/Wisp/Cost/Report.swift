@@ -8,6 +8,8 @@ struct Report {
     let setup: [(name: String, value: String)]
     let times: StepTimes?
     let looks: [AnswerRecord.Look]
+    /// The model that was too busy, if another one was asked in its place.
+    let chosen: ClaudeModel?
     let end: String?
     let trouble: Trouble?
     let date: Date
@@ -27,20 +29,24 @@ struct Report {
 
     private var steps: [String] {
         guard let times else { return ["Nothing was asked since Wisp was opened."] }
-        let start = times.isSpoken ? "after letting go of the keys" : "after pressing Return"
+        let start = times.isSpoken ? "after letting go of the keys" : "after Return or a click"
+        let early = looks.first?.meter.isEarly == true ? ", asked while they were down" : ""
         let rows = Milestone.inOrder.compactMap { step in times.reached[step].map { (step.reportName, Self.seconds($0)) } }
-        return ["Last question, \(start)\(looks.first?.meter.isEarly == true ? ", asked while they were down" : ""):"] + Self.columns(rows)
+        return ["Last question, \(start)\(early):" + (rows.isEmpty ? " no steps." : "")] + Self.columns(rows)
     }
 
     private var answers: [String] {
-        guard let first = looks.first else { return [] }
+        guard let first = looks.first else { return times == nil ? [] : ["Claude was not asked."] }
         let start = times?.start ?? first.askedAt
         let rows = looks.enumerated().map { index, look in
             let tokens = look.meter.count
             let counts = "read \(Self.number(tokens.read)), \(Self.number(tokens.kept)) of it kept from before, wrote \(Self.number(tokens.written))\(tokens.isWhole ? "" : " or more")"
             return ("Look \(index + 1)", "\(Self.seconds(start.duration(to: look.askedAt))), \(tokens.total > 0 ? counts : "nothing counted")")
         }
-        return ["Answered by \(first.model.rawValue)\(end.map { ", " + $0 } ?? ""):"] + Self.columns(rows)
+        // Without a first word there was no answer, whoever was asked.
+        let asked = (times?.reached[.firstText] == nil ? "Asked " : "Answered by ") + first.model.rawValue
+        let reason = chosen.map { ", because \($0.rawValue) was too busy" } ?? ""
+        return [asked + reason + ":"] + Self.columns(rows + (end.map { [("Ended", $0)] } ?? []))
     }
 
     // MARK: - Writing

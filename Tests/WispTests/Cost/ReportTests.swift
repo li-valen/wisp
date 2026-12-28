@@ -49,7 +49,7 @@ final class ReportTests: CostTestCase {
         let app = try app(CountedAPI.session(.init()))
         try await ask(app)
         let text = app.report().text
-        XCTAssertTrue(text.contains("after pressing Return"))
+        XCTAssertTrue(text.contains("after Return or a click"))
         XCTAssertTrue(text.contains("Pictures ready"))
         XCTAssertFalse(text.contains("Words understood"))
         await app.shutdown()
@@ -59,6 +59,51 @@ final class ReportTests: CostTestCase {
         let app = try app(CountedAPI.session(.init(failure: .notConnectedToInternet)))
         _ = try await fail(app)
         XCTAssertNotNil(app.report().text.firstMatch(of: #/Last problem: the answer did not come through: This Mac is offline, [A-Z]/#))
+        await app.shutdown()
+    }
+
+    func testItSaysWhoWasTooBusy() async throws {
+        let busy = CountedAPI.Reply(status: 529)
+        let answered = try app(CountedAPI.session(busy, busy, .init()))
+        try await ask(answered)
+        XCTAssertTrue(answered.report().text.contains("Answered by claude-haiku-5-5, because claude-sonnet-5-6 was too busy:"), answered.report().text)
+        await answered.shutdown()
+
+        let failed = try app(CountedAPI.session(busy))
+        _ = try await fail(failed)
+        let text = failed.report().text
+        XCTAssertTrue(text.contains("Asked claude-haiku-5-5, because claude-sonnet-5-6 was too busy:"), text)
+        XCTAssertFalse(text.contains("Answered by"), text)
+        await failed.shutdown()
+    }
+
+    func testHowATaskEndedIsALineOfItsOwn() async throws {
+        let done = CostTestCase.steps("@do done \"Sent it.\"\n")
+        let app = try app(CountedAPI.session(.init(text: CostTestCase.steps("Sure.\n@do click e1\n")), .init(text: done)))
+        try await ask(app, "Click Send")
+        XCTAssertNotNil(app.report().text.firstMatch(of: #/Answered by claude-sonnet-5-6:\nLook 1 .*\nLook 2 .*\nEnded +done\n/#), app.report().text)
+        await app.shutdown()
+    }
+
+    func testAKeychainThatRefusesHasItsNumber() async throws {
+        let locked = KeychainError.status(-25_308)
+        let app = try app(CountedAPI.session(.init()), vault: Vault("x", refusal: locked, deletion: locked))
+        app.loadKey()
+        XCTAssertEqual(app.phase, .failed(locked.localizedDescription))
+        XCTAssertEqual(app.record.trouble?.name, "the Keychain refused (-25308)")
+        app.fail("Something else")
+        app.removeKey()
+        XCTAssertEqual(app.phase, .failed(locked.localizedDescription))
+        XCTAssertEqual(app.record.trouble?.name, "the Keychain refused (-25308)")
+        await app.shutdown()
+    }
+
+    /// The panel then says it beside the key.
+    func testWithThePlanAKeyThatCannotBeReadIsNoProblem() async throws {
+        let app = try app(CountedAPI.session(.init()), vault: Vault("x", refusal: .unreadable), via: .plan)
+        app.loadKey()
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertNil(app.record.trouble)
         await app.shutdown()
     }
 
@@ -77,7 +122,7 @@ final class ReportTests: CostTestCase {
         app.notice = secret
         app.hands.log.asked(RiskQuestion(risk: .send, app: secret, name: secret, window: secret))
         assertSecretStays(app, "the notice and the question before a step")
-        for end in [HandsOutcome.done(secret), .answered, .stopped(.mouse), .gaveUp(.failures)] {
+        for end in [HandsOutcome.done(secret), .answered, .stopped(.escape), .gaveUp(.failures)] {
             app.record.ended(end)
             assertSecretStays(app, "\(end)")
         }
