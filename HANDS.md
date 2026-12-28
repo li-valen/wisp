@@ -553,9 +553,10 @@ watcher. The tools (`Hands.plainTools`) note nothing for the task, so `TaskTrace
   scrolling gets the wheel where the pointer is (`InstantScroll.find`).
 - A click lands where the pointer was when the keys were let go. The wheel turns where it is by then, or a pointer that has moved on would be pulled back.
   A scroll in the middle of the window, also a typed one, has to take the pointer there, and puts it back afterwards unless they have moved it (`InstantScroll.wayBack`).
-- A scroll, a zoom, a tab or a key in the middle of an answer leaves that running (AppState+Paused.swift). It takes the marks away, because the page moves under them, and an answer that begins to act after that stops:
-  its places are those of before.
-- "Undo that" is Command+Z only if the last thing was done in the app in front (`AppState.isUndoElsewhere`): not after a board, a copy or a switch, and not after a task in another window. "Undo" and "press command Z" always are.
+- A scroll, a zoom, a tab, a key or the volume in the middle of an answer leaves that running (AppState+Paused.swift). All but the volume take the marks away, because the page moves under them, and an answer that begins to act after that stops:
+  its places are those of before. Opening and typing end the answer.
+- Marks go, and "undo that" is about the command, once it really changes something (`onChange` of `InstantHands.carryOut`): not while Wisp asks about it, and not after a no.
+- "Undo that" is Command+Z only if the last thing was done in the app in front (`AppState.isUndoElsewhere`): not after a board, a copy, a switch, the volume or something that was opened, not after a text that did not get there, and not after a task in another window. "Undo" and "press command Z" always are.
 - "Cancel this" stops something only if something was going on. Otherwise it is about what is in front, and Claude gets it.
 - Boards let the wheel and keys through (`Drawings.isActing`), but not a click: on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.
 
@@ -578,7 +579,8 @@ typed stays. No line breaks. The text is in no notice, and "again" does not repe
 
 **The last answer.** `CursorWay` decides how a finished text gets to the cursor. One line is typed. Several are pasted, because a line break is Return, which sends in a chat, and because editors go on with lists and indents by themselves. The clipboard can only be written, so what was on it is lost,
 and Wisp says that it is there, also when the paste did not arrive. That is why `CursorReading` looks first whether anything there takes a text. A terminal gets only the code, and several lines of it are only copied, because each would run.
-"Paste it here" is what they have copied, if the clipboard has changed since the answer (`InstantHands.answered`, `Clipboard.changes`), and otherwise the text like "type it here". "The answer" without "your" or "last" is Wisp's for three minutes, and only for copying and inserting: "type the answer"
+"Paste it here" is what they have copied, if the clipboard has changed since the answer (`InstantHands.answered`, `Clipboard.changes`), and otherwise the text like "type it here". "It" is the text that was brought back or written last, as in "copy that", and "your answer" what the last answer wrote.
+After a restart both are the text that was closed with Wisp, which opens again. If some of a text never came, Wisp says so. "The answer" without "your" or "last" is Wisp's for three minutes, and only for copying and inserting: "type the answer"
 on a worksheet is work for Claude.
 
 **The volume** is turned by CoreAudio (`SoundKnob`), not by keys: no app can press those. `VolumeWish.applied(to:)` works out the new level. Louder also turns the sound on, quieter does not. Without a mute switch, mute is 0, and unmute goes back to what it was. "Make it softer" is about a text that Wisp has just written, and

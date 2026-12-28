@@ -145,7 +145,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   not asked, so nothing is sent and it costs nothing. In a browser that goes for "back", "go forward", "reload", "new tab" and "find" as well, and for "forward" alone right after "back".
   "Click", "double click" and "right click" are for what the pointer is on, and so is scrolling. For a few seconds "again" does the same once more, "a little more" half of it, and "scroll back
   up" goes as far up as it went down. "Stop", "never mind", "stop talking" and "that's enough" end whatever Wisp is doing.
-  You can scroll, zoom, go to another tab or press a key like that while Wisp explains or writes something: the answer waits as long as you hold the keys, and then goes on. A task ends as soon as you hold them, and Wisp shows that.
+  You can scroll, zoom, go to another tab, turn the volume or press a key like that while Wisp explains or writes something: the answer waits as long as you hold the keys, and then goes on. A task ends as soon as you hold them, and Wisp shows that.
   "Undo that" presses Command+Z only if the last thing was done in the app in front. If Wisp has just changed a board, that is put back as it was.
   It has to be all you say: "scroll to the comments" is for Claude. A click on something like Send still asks, and typed commands go to the window in front.
 - **Open something:** "open Notes", "switch to Safari", "open github.com", "open YouTube", "open Downloads" and "open my Projects folder" are done at once as well, without Claude.
@@ -155,8 +155,8 @@ numbers, and for how much was kept from before, which costs less. An answer that
   sound like that, put them in quotes in the panel. Nothing goes into a password field, and the words are not kept with your questions.
 - **Volume:** "mute", "unmute", "volume up", "a bit quieter", "volume 40". It turns the volume of whatever the sound comes out of. Some displays have none, and then Wisp says so. After a draft, "make it softer" changes the draft.
 - **Use the last answer:** "copy your answer" or "copy the last answer", or "type your answer here" with the cursor where it should go. If the answer wrote a text on a board, that text is meant, and "type it here" does the same. One
-  line is typed. Several lines are pasted, so they replace what was on your clipboard. In a terminal each line would run, so there Wisp only copies them. "Paste it here" does the same, unless you have copied something since: then it pastes that. The two small buttons beside "Last answer" in the
-  panel do the same.
+  line is typed. Several lines are pasted, so they replace what was on your clipboard. In a terminal each line would run, so there Wisp only copies them. "Paste it here" does the same, unless you have copied something since: then it pastes that. If you have
+  brought a text back since, "it" is that one. Say "copy your answer" while it still arrives, and Wisp copies it once all of it is there. The two small buttons beside your question above the answer in the panel do the same.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
   saying it. "Yes please" does as well while it hangs there. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
