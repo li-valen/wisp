@@ -315,6 +315,16 @@ final class HandsPlaceTests: XCTestCase {
         XCTAssertEqual(end, End(app: 1, window: 10, front: 3, needsLook: true))
     }
 
+    /// Some take a moment, as with a loan. An app has its two seconds from then on.
+    func testTheTimeOfAStepCountsFromItsEnd() async {
+        let end = await end(front: pages) { scene, runner in
+            scene.at(1.4); runner.noteEnd()
+            scene.at(3); scene.bring(safari); scene.types()
+            scene.at(3.2); await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 3, window: 30, front: 2, gaveBack: [2]))
+    }
+
     /// It is asked for long after it has come up.
     func testWhenItCameUpCounts() async {
         let end = await end(front: pages) { scene, runner in

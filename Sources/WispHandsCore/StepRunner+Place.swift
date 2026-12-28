@@ -3,7 +3,7 @@ extension StepRunner {
     /// How things were at one moment, to see later what has come up since.
     struct Begun {
         let at: ContinuousClock.Instant
-        /// When the last step began that can bring something up. Nil if there was none yet.
+        /// When the last step ended that can bring something up, or when it began, as long as it is not over. Nil if there was none yet.
         let step: ContinuousClock.Instant?
         /// What the person had in front.
         let front: FrontApp?
@@ -13,6 +13,10 @@ extension StepRunner {
         let other: Int?
         /// Whether Claude has looked at that moment. What comes up after it, Claude does not know.
         let isSeen: Bool
+
+        func with(step: ContinuousClock.Instant?) -> Begun {
+            Begun(at: at, step: step, front: front, isElsewhere: isElsewhere, other: other, isSeen: isSeen)
+        }
     }
 
     /// Where another app comes from that is in front now.
@@ -56,6 +60,9 @@ extension StepRunner {
             other: named.flatMap { $0 == view?.windowNumber ? nil : $0 }, isSeen: isSeen
         )
     }
+
+    /// The step is done. Some take a moment, and what it brings up can only come now.
+    func noteEnd() { begun = begun.map { $0.with(step: $0.step.map { _ in now() }) } }
 
     // MARK: - What was opened
 

@@ -267,6 +267,7 @@ final class StepRunner {
             throw error
         }
         memory.hasDone(meaning, in: aim.context)
+        if meaning.mayBringSomethingUp { noteEnd() }
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()
         isOftenDisturbed = false
