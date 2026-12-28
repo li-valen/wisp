@@ -55,10 +55,14 @@ public enum InstantWords {
 
     /// "Undo that for", which can only go on with "me".
     private static func isThanking(after words: ArraySlice<String>, spelled: ArraySlice<String>) -> Bool {
+        isPolitelyEnding(words) { wish(in: $0, spelled: spelled.dropLast(words.count - $0.count)) != nil }
+    }
+
+    /// - Parameter isWhole: Whether these words, without the last ones, are all of a command.
+    static func isPolitelyEnding(_ words: ArraySlice<String>, after isWhole: (ArraySlice<String>) -> Bool) -> Bool {
         InstantLists.after.contains { phrase in
             (1 ..< max(phrase.count, 1)).contains { length in
-                guard words.count > length, words.suffix(length).elementsEqual(phrase.prefix(length)) else { return false }
-                return wish(in: words.dropLast(length), spelled: spelled.dropLast(length)) != nil
+                words.count > length && words.suffix(length).elementsEqual(phrase.prefix(length)) && isWhole(words.dropLast(length))
             }
         }
     }
@@ -72,7 +76,7 @@ public enum InstantWords {
     private static let longestCommand = 100
 
     /// In small letters, without accents, punctuation and what is only polite before a command. Nil for a question, and for something in quotes.
-    private static func plainWords(in sentence: String) -> ArraySlice<String>? {
+    static func plainWords(in sentence: String) -> ArraySlice<String>? {
         guard sentence.utf16.count <= longestCommand, !isQuoted(sentence) else { return nil }
         let words = plain(sentence)
         // "Can you scroll down?" asks for it, and "Back?" asks what that is.
