@@ -48,7 +48,7 @@ CanvasTheme.swift    colors, type steps. In Wisp every view is light, see CONTRA
 ScreenTexture.swift  struct ScreenTexture { init?(_ image: CGImage, size: CGSize); init?(data: Data, size: CGSize) }
   // Where the screen has something to read. Make it off the main thread, once per screenshot.
 BoardView.swift      BoardView(laidOut:progress:showsPaper:)
-MarksView.swift      MarksView(marks:size:screenshot:screen:texture:taken:progress:); static func room(of:...) -> [CGRect]  // what marks and labels cover
+MarksView.swift      MarksView(marks:size:screenshot:screen:texture:taken:erased:progress:); static func room(of:...) -> [CGRect]  // what marks and labels cover. erased: not shown any more, but nothing else moves
   // Each new element animates in under 280 ms; its words come with it and are whole within 50 ms. Reduce Motion fades only.
   // SwiftUI draws while something moves. At rest the drawing is one picture, made by Core Graphics.
 CanvasShots          every fixture to PNG at 2x: `swift run -c release CanvasShots <outdir> [<contact.png>]`; `--time` times them

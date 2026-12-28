@@ -289,7 +289,7 @@ quietly, never prompt.
 | HandCommand, KeyChord | what a line can say: `HandCommand`, `HandTarget`, `HandStep`, `HandsPiece`, `LineLimits`; `KeyChord` |
 | StepMark, HandsSplitter, HandLine | what a line that acts starts with; a streamed reply to steps and text; one line to a `HandStep` |
 | HandsPrompt, ElementListText | the instructions, the text of a turn, the list |
-| HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim` |
+| HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim`. `ScreenElement.isFixed`: no scroll area or page around it, so a mark on it stays when something is scrolled |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; what is known from the steps before; where a step is cut; what a step needs and is called |

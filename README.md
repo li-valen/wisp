@@ -126,8 +126,11 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
-  after Wisp stops talking, with your next question, and when their window moves or closes. Say "keep that there", and they stay, also through more questions, until you press Esc or say "clear
-  that". They also go when you scroll there. If another app covers them, they are hidden and come back. "You marked the wrong one" works, too.
+  after Wisp stops talking, with your next question, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
+- **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
+  marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, only
+  what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll with the keys, or
+  when another page has the same title.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
   fix it", "show me the gap again" or what you changed, such as "I added the base case". Any other question ends the check, and
@@ -243,12 +246,12 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   macOS tells Wisp when that one key goes down and up. While a board is open, and for a while after a proof check, macOS also tells
   Wisp when you press Esc, and no other key. While the mark of a proof check is on the screen, macOS tells Wisp when something is
   scrolled and which app comes to the front, so that the mark can go. The same goes for marks that you keep. While anything is marked, and never otherwise, Wisp looks twice a second where the
-  windows are and whose, without their titles, to notice one that moves or closes. With hints first on, Wisp looks up the number of the window in
+  windows are and whose, and at the titles of those with marks, to notice one that moves, closes or shows another page. The titles stay in memory and are not sent. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
 - While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it. It
   looks at no other key. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use. In a terminal that is the last command, when
-  Wisp did not type all of it: it stays on this Mac. With each question Wisp also notes where windows are and whose, without their titles, to notice one that has come up over a place it is about to click.
+  Wisp did not type all of it: it stays on this Mac. With each question Wisp also notes where windows are and whose, without their titles, to notice one that has come up over a place it is about to click, and to know which one a mark belongs to.
 - While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may offer to do, it notices that you click in another
   app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it. What it had shown can no longer be handed over then.
