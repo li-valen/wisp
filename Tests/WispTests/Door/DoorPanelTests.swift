@@ -4,7 +4,7 @@ import WispDoor
 import XCTest
 @testable import Wisp
 
-/// The switch under More and the command for Terminal.
+/// The switch under More, behind Claude Code, and the command for Terminal.
 @MainActor
 final class DoorPanelTests: ShortcutAppCase {
     func testTheSwitchIsOffAndBehindMore() async throws {
@@ -13,6 +13,15 @@ final class DoorPanelTests: ShortcutAppCase {
         let window = panel(app)
         XCTAssertFalse(texts(in: window).contains(DoorProblem.switchName))
         app.isShowingMore = true
+        let folded = texts(in: window)
+        XCTAssertTrue(folded.contains(DoorSection.title) && folded.contains("Closed, Off"))
+        XCTAssertFalse(folded.contains(DoorProblem.switchName))
+        let height = window.frame.height
+        app.door.turn(on: true)
+        settle(window)
+        XCTAssertEqual(window.frame.height, height, "Nothing in the panel moves for it")
+        app.door.turn(on: false)
+        app.rows.unfolded = [.door]
         let more = texts(in: window)
         XCTAssertTrue(more.contains(DoorProblem.switchName))
         XCTAssertTrue(more.contains("It then sees your screens, clicks and types. Risky steps still ask you."), "Before anybody turns it on")
@@ -20,7 +29,8 @@ final class DoorPanelTests: ShortcutAppCase {
         app.door.turn(on: true)
         let on = texts(in: window)
         XCTAssertTrue(on.contains("Copy the command and run it once in Terminal."))
-        XCTAssertTrue(on.contains("It looks when you or Claude Code ask.") && !on.contains("It looks when you hold the keys or ask."), "Else it would not be true")
+        XCTAssertTrue(on.contains("Open, On"))
+        XCTAssertTrue(on.contains("Looks when you or Claude Code ask.") && !on.contains("Wisp looks only when you ask."), "Else it would not be true")
         app.isPanelOpen = false
         await app.shutdown()
     }

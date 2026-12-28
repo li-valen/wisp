@@ -109,7 +109,7 @@ final class DoorListenerTests: DoorTestCase {
     func testWithoutWispItSaysWhatToDo() async {
         let answer = await DoorClient(at: address).call(.look, by: sender)
         XCTAssertTrue(answer.hasFailed)
-        XCTAssertEqual(answer.text, "Wisp doesn't answer. Open Wisp, and turn on “Let Claude Code use Wisp” under More in its panel.")
+        XCTAssertEqual(answer.text, "Wisp doesn't answer. Open Wisp, and turn on “Let Claude Code use Wisp” in its panel, under More and then Claude Code.")
         XCTAssertFalse(FileManager.default.fileExists(atPath: address.folder.path), "Knocking makes nothing")
     }
 

@@ -9,10 +9,11 @@ struct MoreButton: View {
     @ObservedObject private var shortcuts: ShortcutStore
     @ObservedObject private var memory: Memory
     @ObservedObject private var diary: Diary
+    @ObservedObject private var door: Door
 
     init(state: AppState) {
         self.state = state
-        (shortcuts, memory, diary) = (state.shortcuts, state.memory, state.diary)
+        (shortcuts, memory, diary, door) = (state.shortcuts, state.memory, state.diary, state.door)
     }
 
     var body: some View {
@@ -34,7 +35,7 @@ struct MoreButton: View {
         }
     }
 
-    private var hint: String? { shortcuts.hint?.message ?? memory.problem ?? diary.problem }
+    private var hint: String? { shortcuts.hint?.message ?? memory.problem ?? diary.problem ?? door.problem }
 }
 
 /// What is rarely changed, by subject. A setting that takes more than a switch belongs in here.
@@ -44,7 +45,7 @@ struct MoreSection: View {
     let isSettingUp: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             if state.rows.isMemoryFirst { memory }
             talking
             keeping
@@ -76,9 +77,9 @@ struct MoreSection: View {
     }
 
     private var folded: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 9) {
             if !isSettingUp { ConnectionRow(state: state, isOpen: isOpen(.connection)) }
-            DoorRow(door: state.door, clipboard: state.clipboard, asksBeforeRisky: state.asksBeforeRisky)
+            DoorSection(door: state.door, clipboard: state.clipboard, asksBeforeRisky: state.asksBeforeRisky, isOpen: isOpen(.door))
             SayingsSection(isOpen: isOpen(.sayings))
             if !state.rows.isMemoryFirst { memory }
         }

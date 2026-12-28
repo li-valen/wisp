@@ -1,7 +1,30 @@
 import SwiftUI
 import WispDoor
 
-/// The switch that lets Claude Code use Wisp, and what has to be done once for it. It stands behind More.
+/// Under More, folded away: whether Claude Code can use Wisp, and when it last did.
+struct DoorSection: View {
+    static let title = "Claude Code"
+    private static let tip = "Claude Code can ask Wisp for a task, look at your screens and send steps, if you let it."
+
+    @ObservedObject var door: Door
+    let clipboard: Clipboard
+    let asksBeforeRisky: Bool
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        FoldRow(title: Self.title, note: note, tip: Self.tip, isOpen: $isOpen) {
+            DoorRow(door: door, clipboard: clipboard, asksBeforeRisky: asksBeforeRisky)
+        }
+    }
+
+    private var note: String {
+        guard door.isOn else { return "Off" }
+        if door.problem != nil { return "Doesn't work" }
+        return door.lastVisit.map { "Used at \($0.time)" } ?? "On"
+    }
+}
+
+/// The switch that lets Claude Code use Wisp, and what has to be done once for it.
 struct DoorRow: View {
     @ObservedObject var door: Door
     let clipboard: Clipboard
@@ -42,7 +65,7 @@ struct DoorRow: View {
         guard door.isOn else { return "It then sees your screens, clicks and types." + (asksBeforeRisky ? " Risky steps still ask you." : "") }
         if let problem = door.problem { return problem }
         if copied == false { return "The clipboard didn't take it. Try\u{A0}once\u{A0}more." }
-        if let visit = door.lastVisit { return "\(visit.name) used it at \(visit.at.formatted(date: .omitted, time: .shortened))." }
+        if let visit = door.lastVisit { return "\(visit.name) used it at \(visit.time)." }
         return copied == true ? "Paste it in Terminal once, then start Claude Code again." : "Copy the command and run it once in Terminal."
     }
 
@@ -56,9 +79,21 @@ struct DoorRow: View {
     }
 }
 
-/// When Wisp takes pictures by itself, at the foot of the panel. It has to be true with the switch on as well.
+private extension Door.Visit {
+    var time: String { at.formatted(date: .omitted, time: .shortened) }
+}
+
+/// When Wisp takes pictures by itself, at the foot of the panel. It has to be true with the switch on as well, and still be one line.
 struct LookPromise: View {
+    private static let looks = """
+    It takes pictures of your screens while you hold the keys or talk here, with a typed question, and while it does something for you.
+    """
+    private static let looksForOthers = " And when Claude Code asks for one, because you let it use Wisp."
+
     @ObservedObject var door: Door
 
-    var body: some View { Text(door.isOn ? "It looks when you or Claude Code ask." : "It looks when you hold the keys or ask.").panelCaption() }
+    var body: some View {
+        Text(door.isOn ? "Looks when you or Claude Code ask." : "Wisp looks only when you ask.").panelCaption()
+            .help(Self.looks + (door.isOn ? Self.looksForOthers : ""))
+    }
 }

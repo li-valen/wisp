@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What is unfolded in the panel, and which small question waits there. All of it is over when the panel closes.
 struct PanelRows: Equatable {
-    enum Fold: Hashable { case connection, sayings, memory }
+    enum Fold: Hashable { case connection, door, sayings, memory }
     enum Question { case removeKey, deleteQuestions }
 
     var unfolded: Set<Fold> = []

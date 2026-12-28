@@ -1,5 +1,6 @@
 import SwiftUI
 import WispCore
+import WispDoor
 import XCTest
 @testable import Wisp
 
@@ -8,7 +9,7 @@ import XCTest
 final class PanelMoreTests: ShortcutAppCase {
     private static let settings = [
         "Change the shortcut", "Microphone", "Language", "Keep my questions", "Change the folder for pictures", "Show Wisp beside the pointer",
-        "Open at login", "Connection", "What you can say", "Remembered", "Copy a report", MoreSection.wayBack(isShortcutOn: true),
+        "Open at login", "Connection", DoorSection.title, "What you can say", "Remembered", "Copy a report", MoreSection.wayBack(isShortcutOn: true),
     ]
 
     func testEverySwitchHasOneLineAndTheRestIsBehindMore() async throws {
@@ -79,10 +80,11 @@ final class PanelMoreTests: ShortcutAppCase {
         let window = panel(app)
         let behind: [(PanelRows.Fold, String)] = [
             (.connection, "API key is saved"), (.connection, "Permissions are on"), (.sayings, "“summarize this page”"), (.sayings, "“next tab”"), (.memory, MemorySection.example),
+            (.door, DoorProblem.switchName),
         ]
         let folded = texts(in: window)
         for (_, text) in behind { XCTAssertFalse(folded.contains(text), text) }
-        app.rows.unfolded = [.connection, .sayings, .memory]
+        app.rows.unfolded = [.connection, .door, .sayings, .memory]
         let open = texts(in: window)
         for (_, text) in behind { XCTAssertTrue(open.contains(text), text) }
         app.isPanelOpen = false

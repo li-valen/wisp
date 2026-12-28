@@ -83,7 +83,7 @@ public enum DoorProblem: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .closed: "Wisp doesn't answer. Open Wisp, and turn on “\(Self.switchName)” under More in its panel."
+        case .closed: "Wisp doesn't answer. Open Wisp, and turn on “\(Self.switchName)” in its panel, under More and then Claude Code."
         case .lost: "Wisp was closed, or “\(Self.switchName)” was turned off. Nobody knows how far it got, so look before you do it again."
         case .stranger: "What answers there does not belong to this user."
         case .taken: "Another Wisp is open that lets Claude Code in."
