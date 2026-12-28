@@ -168,7 +168,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens. Only after a short command such as "scroll down" the answer goes on, and what you have open in the panel stays as it was.
 - **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
 - **Marks:** the ember flies to what Wisp talks about, draws a light mark there while the sentence is being said, and stays beside it with a small label. The next sentence with a mark takes its place; arrows, lines and numbers stay until the answer is over. Marks sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. It never cuts a word: loops and strokes end between two of them. Marks go about 20 seconds
-  after Wisp stops talking, with your next question, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
+  after Wisp stops talking, with your next question, when you scroll there, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
 - **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
   marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, or say "zoom in", only
   what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll or zoom with the keys, or
@@ -183,7 +183,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   nudge. Say "another hint" for the next one or "show me" for the rest, or press the buttons in the panel. The small gray embers
   show how many are left. The last one is the solution, which only "show me" tells. Say "just give me the answers" to turn it
   off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
-- **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
+- **Boards:** a board opens beside what you asked about, where it hides the least. What is on it comes with the sentences about it, and nothing that is there moves. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
   oldest one goes. Close a board yourself with its button or Esc; while Wisp talks, the first Esc only silences it. Pin it to keep it whatever you ask; then Esc closes it only
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
@@ -212,10 +212,10 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Boards that move:** curves, vectors, groups, space and sketches of anything come as a finished picture at once. When the movement is the
   point, it plays once along with the voice and ends on that picture. When it only helps, "Open animation" stands at the bottom of the paper,
   or say "animate it". While it plays, the pointer on the picture holds it, a click or Esc ends it, and the line at the bottom goes back
-  and forth. "Pause", "slower" and "play it again" work, too. In the panel, under More, Movement is Automatic, Only when I ask or Never.
+  and forth. "Play again" stands there afterwards. "Pause", "slower" and "play it again" work, too. In the panel, under More, Movement is Automatic, Only when I ask or Never.
 - **Videos:** "make a video", "save the video" or the film button saves what moves on a board to `~/Pictures/Wisp`, with the voice, or without it if you hold Option or
   say "make a silent video". "Stop the video" ends it.
-- **Over your screen:** besides rings and arrows, Wisp can dim all but one place, hold several lines with a bracket, and show small print larger beside it.
+- **Over your screen:** besides rings and arrows, Wisp can dim all but one place, hold several lines with a bracket, and show small print larger beside it. The dark goes with the voice, or with Esc.
 - **Quiet or plain:** under More, the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
@@ -376,8 +376,8 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
   the Mac's count of key presses went up, to notice other apps' shortcuts. With some shortcuts it also looks at the count of
   clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
   macOS tells Wisp when that one key goes down and up. While a board is open, while Wisp talks, and for a while after a proof check, macOS also tells
-  Wisp when you press Esc, and no other key. Wisp also looks at whether the sound of your Mac is on, to know whether to talk or to write. While the mark of a proof check is on the screen, macOS tells Wisp when something is
-  scrolled and which app comes to the front, so that the mark can go. The same goes for marks that you keep. While anything is marked, and never otherwise, Wisp looks twice a second where the
+  Wisp when you press Esc, and no other key. Wisp also looks at whether the sound of your Mac is on, to know whether to talk or to write. While something is marked on the screen, or is about to be in the answer that you hear, macOS tells Wisp when something is
+  scrolled and which app comes to the front, so that the mark can go. While anything is marked or about to be, and never otherwise, Wisp looks twice a second where the
   windows are and whose, and at the titles of those with marks, to notice one that moves, closes or shows another page. The titles stay in memory and are not sent. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
