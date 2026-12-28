@@ -62,6 +62,8 @@ public struct CanvasTheme: Equatable, Sendable {
 
 public extension CanvasTheme {
     static let brandCoral = InkColor(0xFF6B4A)
+    /// The same coral for thin lines and small labels over other apps, deep enough for white words.
+    static let markCoral = InkColor(0xF2542D)
     static let brandCream = InkColor(0xFFF4E8)
     static let brandPlum = InkColor(0x2A1A2E)
     static let brandSage = InkColor(0x8FBF9F)
