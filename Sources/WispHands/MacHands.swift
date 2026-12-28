@@ -6,7 +6,7 @@ import WispHandsCore
 /// Everything that acts goes through the gate, and nothing acts twice to make sure.
 ///
 /// Here is how a step gets to the window of the task. In front it is clicked and typed for real: MacHands+Click and MacHands+Keys. While the
-/// person has something else in front, `BehindHands` does it without their mouse and keyboard.
+/// person has something else in front, `BehindHands` does it without their mouse and keyboard, and `FrontLoan` borrows them for what is left.
 public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     typealias FindNode = @Sendable (ElementID) async -> Desktop.Node?
 
@@ -18,29 +18,29 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         let mayTakeFront: Bool
     }
 
-    let probe: ScreenProbe<Desktop>
+    private(set) var probe: ScreenProbe<Desktop>
     let pauseInputMethod: Typist<Desktop>.PauseInputMethod
     private let findNode: FindNode
     private let apps: any AppOpening
-    private let fronts: FrontSwitch
+    let loan: FrontLoan<Desktop>
     private let waking: any WindowWaking
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
-    public init(reader: ElementReader<Desktop>, desktop: Desktop, waking: any WindowWaking = NoWaking()) {
+    init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
         self.init(
-            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(), fronts: .live, waking: waking,
+            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(), fronts: .live, lender: .live(person), waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }
 
     init(
-        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, fronts: FrontSwitch = .none, waking: any WindowWaking = NoWaking(),
-        pauseInputMethod: @escaping Typist<Desktop>.PauseInputMethod, sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
+        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, fronts: FrontSwitch = .none, lender: LoanMac = .none,
+        waking: any WindowWaking = NoWaking(), pauseInputMethod: @escaping Typist<Desktop>.PauseInputMethod, sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
     ) {
         probe = ScreenProbe(desktop: desktop, sleep: sleep)
         findNode = node
         self.apps = apps
-        self.fronts = fronts
+        loan = FrontLoan(probe: probe, fronts: fronts, mac: lender)
         self.waking = waking
         self.pauseInputMethod = pauseInputMethod
     }
@@ -67,7 +67,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     public func giveFront(to app: FrontApp) async {
-        if let pid = app.pid { await fronts.give(to: pid) }
+        if let pid = app.pid { await loan.fronts.give(to: pid) }
     }
 
     func node(_ id: ElementID) async throws -> Desktop.Node {
@@ -83,14 +83,23 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there.
         if sight == .inFront {
             let isFree = command.usesKeys ? try await probe.isKeyboardFree() : true
-            if isFree { return try await carryOut(command, step) }
+            if isFree { return try await loan.inPlace(step.gate) { try await pausing($0).carryOut(command, step) } }
         }
         do {
             try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, node: { try await node($0) }).carryOut(command)
-        } catch is NeedsHands where [.elsewhere, .hidden].contains(sight) {
+        } catch is NeedsHands {
             // Bringing it up would move the person's whole screen to another desktop.
-            throw HandsFailure.onlyInFront
+            if [.elsewhere, .hidden].contains(sight) { throw HandsFailure.onlyInFront }
+            guard sight == .behind, step.mayTakeFront, try await !probe.answer(probe.desktop.isKeyboardTaken) else { throw NeedsHands() }
+            try await loan.run(step.gate) { try await pausing($0).carryOut(command, step) }
         }
+    }
+
+    /// The same hands, whose pauses are those of a loan.
+    private func pausing(_ sleep: @escaping InputRunner.Sleep) -> MacHands {
+        var hands = self
+        hands.probe = probe.with(sleep)
+        return hands
     }
 
     /// In front.

@@ -39,6 +39,16 @@ enum WindowOrder {
         }
     }
 
+    /// The ordinary windows of others that lie over the one with that number, from front to back.
+    static func covers(of number: Int, in windows: [Window], without own: pid_t) -> [Window] {
+        guard let index = windows.firstIndex(where: { $0.number == number }) else { return [] }
+        return windows[..<index].filter { $0.layer == 0 && $0.opacity > 0 && $0.app != own && $0.frame.intersects(windows[index].frame) }
+    }
+
+    static func isMenuOpen(in windows: [Window], without own: pid_t) -> Bool {
+        windows.contains { $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) && $0.opacity > 0 && $0.app != own }
+    }
+
     /// The process that shows them for all apps. Its windows belong to no app that accessibility could be asked about.
     static let filePanels = "com.apple.appkit.xpc.openAndSavePanelService"
 

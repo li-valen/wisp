@@ -201,6 +201,16 @@ public enum HandsTiming {
     public static let field: Duration = .milliseconds(1500)
     /// How long before a step something that the person did can still be what brings another app up.
     public static let before: Duration = .milliseconds(500)
+    /// How long the person has to have touched nothing before Wisp borrows their mouse, keyboard or front.
+    public static let rest: Duration = .seconds(1)
+    /// How long a step waits for that, and a task for somebody who uses its window.
+    public static let patience: Duration = .seconds(60)
+    /// Until Wisp says that it waits.
+    public static let waitNote: Duration = .seconds(3)
+    /// How long the window of a task may take to come to the front when it is borrowed.
+    public static let front: Duration = .milliseconds(500)
+    /// How long an app gets to take in the last event before the front is given back.
+    public static let afterLoan: Duration = .milliseconds(50)
     /// One call to an app through accessibility.
     public static let accessCall: Duration = .milliseconds(250)
 

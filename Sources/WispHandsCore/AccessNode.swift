@@ -81,6 +81,13 @@ public protocol AccessDesktop: Sendable {
     /// Brings up to date what the app says about a page that is not in front. Afterwards its frames are right, also after it has scrolled.
     func refresh() throws
 
+    // For a step that borrows the front.
+
+    /// What the person has in front now, to be put back when the window of the task has been there.
+    func arrangement() throws -> Arrangement
+    /// Brings the window of the task to the front. The person's app is not active any more then.
+    func comeForward() throws
+
     /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
     func defaultButton() throws -> Node?
     /// Whether a window of Wisp's own has the keyboard, although another app is in front. What is typed would land in it.
@@ -117,6 +124,8 @@ extension AccessDesktop {
     public func hasFilePanel() -> Bool { false }
     public func coveredWindow() throws -> Int? { nil }
     public func refresh() throws {}
+    public func arrangement() throws -> Arrangement { Arrangement(app: nil) {} }
+    public func comeForward() throws { throw AccessError.unsupported }
     public func defaultButton() throws -> Node? { nil }
     public func isKeyboardTaken() throws -> Bool { false }
     public func windowOwners() -> WindowOwners? { nil }
@@ -124,6 +133,16 @@ extension AccessDesktop {
     public func screens() -> [CGRect] { [] }
     public func controls(in page: Node) throws -> [Node] { [] }
     public func label(of node: Node) throws -> Node? { nil }
+}
+
+/// What lay in front at one moment.
+public struct Arrangement: Sendable {
+    /// The person's app.
+    public let app: Int32?
+    /// Puts their windows back over the one of the task, in their old order. Their app has to be in front again.
+    public let putBack: @Sendable () -> Void
+
+    public init(app: Int32?, putBack: @escaping @Sendable () -> Void) { (self.app, self.putBack) = (app, putBack) }
 }
 
 /// The windows at one moment, as far as a click has to know them: which process gets it.

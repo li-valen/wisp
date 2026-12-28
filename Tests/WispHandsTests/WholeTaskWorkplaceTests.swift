@@ -167,7 +167,7 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         desk.opens { _ in }
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("It is open.") }
-            write("@do click \(message.id(of: "button \"Open\""))\n@do type \"Hello\"\n")
+            write("@do click \(message.id(of: "button \"Open\""))\n")
         })
         kit.stage.onApproach = { aim in if aim.point != nil { mac.personGoes(to: "Pages") } }
         _ = try await kit.run("Open it")

@@ -23,6 +23,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     private var current: Place?
     /// When its app last stopped being in front.
     private var leftAt: ContinuousClock.Instant?
+    /// When Wisp has borrowed the front for it last.
+    private var lentAt: ContinuousClock.Instant?
     private var changes: (any NSObjectProtocol)?
 
     /// Nil without a task.
@@ -36,6 +38,9 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
             watch(isOn: place != nil)
         }
     }
+
+    /// It comes to the front for a moment now. That is no visit of the person's.
+    func comesForward() { lock.withLock { lentAt = .now } }
 
     /// The app has named a window by now. Not if the task has moved on in the meantime.
     func found(_ window: AXHandle, for place: Place) -> Place {
@@ -61,7 +66,12 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
         }
     }
 
-    private func wentBehind(_ app: pid_t?) {
-        lock.withLock { if let app, app == current?.pid { leftAt = .now } }
+    func wentBehind(_ app: pid_t?, at now: ContinuousClock.Instant = .now) {
+        lock.withLock {
+            guard let app, app == current?.pid else { return }
+            // macOS tells of it a moment after the loan.
+            if let lentAt, lentAt + KeyHold.limit + HandsTiming.front > now { return }
+            leftAt = now
+        }
     }
 }

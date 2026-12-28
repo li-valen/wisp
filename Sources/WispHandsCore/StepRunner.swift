@@ -17,10 +17,10 @@ final class StepRunner {
     private(set) var isActing = false
     let parts: HandsParts
     let now: @Sendable () -> ContinuousClock.Instant
+    let limits: HandsLimits
+    let stop: TaskStop
+    let clock: TaskClock
     private let settings: HandsSettings
-    private let answerTime: Duration
-    private let stop: TaskStop
-    private let clock: TaskClock
     /// Every screen, as in the pictures Claude is looking at.
     private var screens: [ScreenFrame] = []
     /// The numbers of those that Claude got a picture of this time.
@@ -55,12 +55,12 @@ final class StepRunner {
     }
 
     init(
-        parts: HandsParts, settings: HandsSettings, answerTime: Duration, stop: TaskStop, clock: TaskClock,
+        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, stop: TaskStop, clock: TaskClock,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.parts = parts
         self.now = now
-        self.answerTime = answerTime
+        self.limits = limits
         self.settings = settings
         self.stop = stop
         self.clock = clock
@@ -122,9 +122,8 @@ final class StepRunner {
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
             let last = try await ready(part, first, risk: risk, isFirst: all == step)
-            await noteBegun(before: part.command)
-            try await act(part.command, at: last)
-            if let risk { memory.allowed(risk, in: last.context) }
+            let done = try await act(part, last, risk: risk)
+            if let risk { memory.allowed(risk, in: done.context) }
             left = rest
             guard rest != nil else { return }
             // An app reacts to Return as to a key, and to letters more quickly.
@@ -210,12 +209,36 @@ final class StepRunner {
         if let seconds { try await Task.sleep(for: .seconds(seconds)) }
     }
 
-    private func act(_ command: HandCommand, at aim: Aim) async throws {
+    /// Returns where that was in the end: a step that needs the person's hands waits for them, and meanwhile things move.
+    private func act(_ step: HandStep, _ first: Aim, risk: Risk?) async throws -> Aim {
+        let begin = now()
+        var aim = first
+        while true {
+            do {
+                try await perform(step.command, at: aim)
+                return aim
+            } catch is NeedsHands { try await waitForHands(since: begin) }
+            aim = try await self.aim(step.command)
+            // As after a yes: it may have taken a minute.
+            guard isStillRight(step, first.context, aim.context, risk) else { throw HandsFailure.gone }
+            lastPlace = aim.end ?? aim.point ?? lastPlace
+        }
+    }
+
+    private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
+        let before = (memory, hasActed, begun)
+        await noteBegun(before: command)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(command, in: aim.context)
-        let effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: true, through: stop.gate)
+        let effect: HandsEffect
+        do {
+            effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront(for: command), through: stop.gate)
+        } catch let error as NeedsHands {
+            (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
+            throw error
+        }
         memory.hasDone(command)
         await moveOn(to: effect, of: command)
     }
@@ -297,7 +320,7 @@ final class StepRunner {
         defer { isAsking = false }
         clock.pause()
         let stage = parts.stage
-        let answer = await outcome(within: answerTime) { await stage.confirm(question) }
+        let answer = await outcome(within: limits.answer) { await stage.confirm(question) }
         guard answer == true else {
             let reason: StopReason = answer == nil ? .unanswered : .declined
             // If the task was stopped in the meantime, that reason stays.

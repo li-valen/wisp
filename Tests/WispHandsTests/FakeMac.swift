@@ -80,6 +80,16 @@ final class FakeMac: @unchecked Sendable {
     var shownPages: [String] = []
     /// The apps that Wisp has put in front again, by name.
     var gaveBack: [String] = []
+    /// The person's pointer.
+    var pointer = CGPoint(x: 1500, y: 950)
+    /// Gets their keys and clicks while Wisp holds them back.
+    var holding: KeyHold.Keeps?
+    /// What was borrowed and given back, in order.
+    var loans: [String] = []
+    /// Whether a menu of another app is open, and whether macOS lets Wisp hold back keys.
+    var isMenuOpen = false, letsHold = true
+    /// Runs when the window of the task has just come to the front for a step.
+    var onLoan: Action?
     var links: [URL] = []
     var drops: [String] = []
     /// Whether a window of Wisp's own has the keyboard, as its panel does.
@@ -202,6 +212,10 @@ final class FakeMac: @unchecked Sendable {
 
     /// To what the real ones do: a click goes to what is on top there, a key to the app in front.
     func react(to event: InputEvent) {
+        switch event {
+        case let .move(place), let .buttonDown(_, place, _), let .buttonUp(_, place, _), let .drag(_, place): pointer = place
+        case .keyDown, .keyUp, .text, .scroll: break
+        }
         switch event {
         case let .buttonDown(.left, place, _): pressed = (hit(place), place)
         case let .buttonUp(.left, place, _):

@@ -157,16 +157,6 @@ extension FakeMac: WindowWaking {
     }
 
     func rest() async { lock.withLock { awake = [] } }
-
-    /// How Wisp gives the front back. That is no change that the person has made.
-    var fronts: FrontSwitch {
-        FrontSwitch(front: { [self] in lock.withLock { front.flatMap { apps[$0]?.pid } } }, activate: { _ in }, push: { [self] pid in
-            lock.withLock {
-                gaveBack += apps.values.filter { $0.pid == pid }.map(\.name)
-                if let name = gaveBack.last { bringForward(name) }
-            }
-        }, sleep: { _ in })
-    }
 }
 
 extension FakeMac: AppOpening {

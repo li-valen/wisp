@@ -24,6 +24,8 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
     let desktop: Desktop
     let sleep: InputRunner.Sleep
 
+    func with(_ sleep: @escaping InputRunner.Sleep) -> ScreenProbe { ScreenProbe(desktop: desktop, sleep: sleep) }
+
     /// Only for reading. What acts, such as a press, must not be done a second time.
     func answer<Value>(_ question: () throws -> Value) async throws -> Value {
         for _ in 0..<Self.questions {

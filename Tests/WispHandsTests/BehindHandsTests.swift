@@ -40,7 +40,7 @@ final class BehindHandsTests: XCTestCase {
             }
         )
         let aim = try await reader.aim(command, on: [FakeMac.screen])
-        return try await hands.perform(command, aim: aim, mayTakeFront: true, through: InputGate(poster: mac))
+        return try await hands.perform(command, aim: aim, mayTakeFront: false, through: InputGate(poster: mac))
     }
 
     private func assertNeedsHands(

@@ -90,7 +90,7 @@ final class HandsPlaceTests: XCTestCase {
             watcher: kit.watcher, stage: kit.stage, poster: kit.poster, person: scene.person
         )
         let runner = StepRunner(
-            parts: parts, settings: HandsSettings(), answerTime: .seconds(1), stop: stop, clock: TaskClock(limit: .seconds(60), stop: stop),
+            parts: parts, settings: HandsSettings(), limits: HandsLimits(answer: .seconds(1)), stop: stop, clock: TaskClock(limit: .seconds(60), stop: stop),
             now: { scene.now }
         )
         await scene.work(in: mail)

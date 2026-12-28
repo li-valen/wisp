@@ -4,33 +4,43 @@ import WispHandsCore
 
 /// Puts an app back in front. Closures, so that tests change nothing.
 struct FrontSwitch: Sendable {
-    /// How long macOS gets for the ordinary way. It may ignore it, because Wisp is not the active app.
-    static let wait: Duration = .milliseconds(100)
+    /// How long macOS gets for it, and how often to look.
+    private static let wait: Duration = .milliseconds(100), look: Duration = .milliseconds(10)
 
     let front: @Sendable () -> pid_t?
-    let activate: @Sendable (pid_t) -> Void
-    /// The same through accessibility.
+    /// Through accessibility.
     let push: @Sendable (pid_t) throws -> Void
+    /// The ordinary way. macOS may ignore it, because Wisp is not the active app.
+    let activate: @Sendable (pid_t) -> Void
     var sleep = InputRunner.exactSleep
 
-    static let none = FrontSwitch(front: { nil }, activate: { _ in }, push: { _ in })
+    static let none = FrontSwitch(front: { nil }, push: { _ in }, activate: { _ in })
     static let live = FrontSwitch(
         front: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
-        activate: { NSRunningApplication(processIdentifier: $0)?.activate() },
-        push: { try MacDesktop.root(of: $0).set(kAXFrontmostAttribute, to: kCFBooleanTrue) }
+        push: { try MacDesktop.root(of: $0).set(kAXFrontmostAttribute, to: kCFBooleanTrue) },
+        activate: { NSRunningApplication(processIdentifier: $0)?.activate() }
     )
 
-    /// Not if the person has gone to a third app meanwhile.
+    /// Returns once it is there. The ordinary way comes second: in a test it said yes and did nothing. Not if the person has gone to a third
+    /// app meanwhile.
     func give(to app: pid_t) async {
         let before = front()
         guard before != app else { return }
-        activate(app)
-        do { try await sleep(Self.wait) } catch {
-            // The task was stopped. They get their app back all the same.
-        }
-        guard front() == before else { return }
         do { try push(app) } catch {
-            // It has quit, or does not answer. Then what is in front stays there, for them to see.
+            // It has quit, or does not answer. macOS may still bring it up.
         }
+        if await isGone(before) { return }
+        activate(app)
+        _ = await isGone(before)
+    }
+
+    private func isGone(_ before: pid_t?) async -> Bool {
+        for _ in 0..<Int(Self.wait / Self.look) {
+            if front() != before { return true }
+            do { try await sleep(Self.look) } catch {
+                // The task was stopped. They get their app back all the same.
+            }
+        }
+        return front() != before
     }
 }

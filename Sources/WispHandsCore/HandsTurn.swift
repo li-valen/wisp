@@ -156,10 +156,12 @@ public struct HandsLimits: Equatable, Sendable {
     public let lookAge: Duration
     /// How long the question before a risky step waits for an answer.
     public let answer: Duration
+    /// How long a step waits until the person's hands rest.
+    public let patience: Duration
 
     public init(
         turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
-        lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm
+        lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm, patience: Duration = HandsTiming.patience
     ) {
         self.turns = turns
         self.time = time
@@ -167,5 +169,6 @@ public struct HandsLimits: Equatable, Sendable {
         self.failedTurnsInARow = failedTurnsInARow
         self.lookAge = lookAge
         self.answer = answer
+        self.patience = patience
     }
 }
