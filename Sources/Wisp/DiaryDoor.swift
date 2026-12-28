@@ -23,8 +23,8 @@ final class DiaryDoor {
         let closesShelf = state.drawings.closesShelf
         state.drawings.closesShelf = { [weak self] in self?.model?.handle(.close) ?? closesShelf() }
         state.$phase.sink { [weak self] in if $0 == .listening { self?.close() } }.store(in: &watches)
-        // What Wisp types would land in the search field.
-        state.$isActing.sink { [weak self] in if $0 { self?.close() } }.store(in: &watches)
+        // What Wisp types would land in the search field, for a task and for a short command.
+        state.drawings.$isActing.sink { [weak self] in if $0 { self?.close() } }.store(in: &watches)
         state.diary.$isOn.sink { [weak self] in if !$0 { self?.close() } }.store(in: &watches)
     }
 
