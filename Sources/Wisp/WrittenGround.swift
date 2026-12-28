@@ -1,5 +1,6 @@
 import Combine
 import CoreGraphics
+import WispCanvas
 
 /// What else of Wisp's is on the screens while a slip stands beside the ember. Everything is in AppKit global coordinates.
 struct WrittenGround: Equatable {
@@ -13,9 +14,24 @@ struct WrittenGround: Equatable {
     var controls: [CGRect] = []
     /// Something is drawn with these words in a moment. They come up beside that, and nowhere else before.
     var isBeforeMark = false
+    /// Where there is something to read on the screens, as far as their pictures were looked at.
+    var pages: [Page] = []
+
+    struct Page: Equatable {
+        let frame: CGRect
+        let texture: ScreenTexture
+
+        /// How much of an area is letters, in square points.
+        func words(in area: CGRect) -> CGFloat {
+            texture.edges(in: CGRect(x: area.minX - frame.minX, y: frame.maxY - area.maxY, width: area.width, height: area.height)) * Self.pointsPerEdge
+        }
+        private static let pointsPerEdge: CGFloat = 4
+    }
 
     func with(circled: [CGRect]) -> WrittenGround {
-        WrittenGround(marks: marks + circled, papers: papers, cleared: cleared, controls: controls, isBeforeMark: isBeforeMark)
+        var next = self
+        next.marks = marks + circled
+        return next
     }
 
     /// Where the ember stands beside the pointer. Off a board or the panel it goes to a side where the largest slip has room as well.
@@ -39,7 +55,8 @@ extension Drawings {
                 let marks = marked.map(\.seenOnly).flatMap(\.markedAreas) + [self?.answer.rest].compactMap { $0 }
                 return (slip, WrittenGround(
                     marks: marks + controls, papers: papers, cleared: slip.isQuestion ? [] : papers, controls: controls,
-                    isBeforeMark: !slip.isQuestion && self?.isBeforeMark == true
+                    isBeforeMark: !slip.isQuestion && self?.isBeforeMark == true,
+                    pages: marked.compactMap { screen in screen.texture.map { WrittenGround.Page(frame: screen.displayFrame, texture: $0) } }
                 ))
             }
             .removeDuplicates { $0 == $1 }

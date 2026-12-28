@@ -38,6 +38,7 @@ struct WrittenPlace {
     /// What should stay in sight most of all, and then the rest.
     private let spared: [CGRect]
     private let papers: [CGRect]
+    private let pages: [WrittenGround.Page]
     /// Whether the slip hangs down from the ember, away from what that is about.
     private let hangs: Bool
     private let isPointing: Bool
@@ -55,7 +56,7 @@ struct WrittenPlace {
         // What was drawn is on the ground already, with its real size.
         let target = perch.isAfterDrawing ? [] : [Self.box(Layout.target, around: perch.target)]
         spared = target + [Self.box(Layout.pointer, around: pointer)] + ground.marks
-        papers = ground.papers
+        (papers, pages) = (ground.papers, ground.pages)
         hangs = perch.target.y >= perch.center.y
     }
 
@@ -68,7 +69,7 @@ struct WrittenPlace {
         labels = [words].compactMap { $0 }.map { SlipPlacement.label($0, at: placement, beside: center) }
         labelSide = labels.isEmpty ? nil : placement.side == .right ? .right : .left
         spared = [Self.box(Layout.pointer, around: pointer)] + ground.marks
-        papers = ground.papers
+        (papers, pages) = (ground.papers, ground.pages)
         hangs = pointer.y >= center.y
     }
 
@@ -150,7 +151,9 @@ struct WrittenPlace {
         let isInside = screen.insetBy(dx: Layout.margin, dy: Layout.margin).contains(frame)
         let isOnLabel = labels.contains { $0.intersects(frame) }
         let (marks, papers) = (hidden(spared), hidden(papers))
-        return (isInside ? 0 : 1, isOnLabel ? 1 : 0, marks * Self.weightOfMarks + papers, marks + papers)
+        // What the page says counts after all that is Wisp's own, and only so much that a slip rather stands on blank paper.
+        let words = pages.reduce(0) { $0 + min($1.words(in: frame), frame.area) }
+        return (isInside ? 0 : 1, isOnLabel ? 1 : 0, marks * Self.weightOfMarks + papers + words, marks + papers)
     }
 
     private static func box(_ size: CGSize, around middle: CGPoint) -> CGRect {

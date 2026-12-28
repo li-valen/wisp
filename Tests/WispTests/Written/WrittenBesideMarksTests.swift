@@ -72,6 +72,28 @@ final class WrittenBesideMarksTests: XCTestCase {
         }
     }
 
+    /// "Also fill in emissions" stood on the red words under the field, with free room to the right of it.
+    func testItRatherStandsOnBlankPaperThanOnWords() throws {
+        let screen = TwoDisplays.laptop.frame, away = CGPoint(x: -9000, y: -9000), text = try XCTUnwrap(SlipText.pieces(of: Self.texts[1]).first)
+        let (_, ground, job) = try drawn("@circle 700 460 160 24 \"this one\""), motion = CompanionMotion.resting(at: away).departing(toDraw: job, isMotionReduced: false).motion
+        func place(_ pages: [WrittenGround.Page]) -> CGRect {
+            var ground = ground
+            ground.pages = pages
+            return frame(of: motion.look(of: .init(text: text), saying: nil, home: away, in: screen, on: ground, after: nil, pointer: away), beside: job.rest)
+        }
+        let first = place([]), inPicture = CGRect(x: first.minX, y: screen.maxY - first.maxY, width: first.width, height: first.height)
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: Int(screen.width), height: Int(screen.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(.white)
+        context.fill(screen)
+        context.setFillColor(.black)
+        for x in stride(from: first.minX, to: first.maxX, by: 5) { context.fill(CGRect(x: x, y: first.minY, width: 2, height: first.height)) }
+        let page = WrittenGround.Page(frame: screen, texture: try XCTUnwrap(ScreenTexture(try XCTUnwrap(context.makeImage()), size: screen.size)))
+        XCTAssertGreaterThan(page.texture.edges(in: inPicture), 100)
+        XCTAssertLessThan(place([page]).intersection(first).area, first.area * 0.1)
+    }
+
     /// It does not hop when the pen begins, or when the ember has come to rest.
     func testItHasOnePlaceForTheWholeWay() throws {
         let (_, ground, job) = try drawn(Self.marks[7]), home = CGPoint(x: 1000, y: 200), text = SlipText.pieces(of: Self.texts[1])[0]
