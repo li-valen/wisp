@@ -21,14 +21,16 @@ struct DoorRow: View {
             HStack(spacing: 8) {
                 Text(note).panelCaption()
                 Spacer(minLength: 0)
-                if door.isOn, door.problem == nil {
+                if hasButton {
                     Button(copied ? "Copied" : "Copy", action: copy).buttonStyle(PillStyle(seed: "Copy command"))
                         .help(Self.command()).accessibilityLabel(copied ? "Copied" : "Copy the command for Terminal")
                 }
             }
-            .frame(minHeight: Self.lineHeight)
+            .frame(minHeight: Self.lineHeight, alignment: hasButton ? .center : .top)
         }
     }
+
+    private var hasButton: Bool { door.isOn && door.problem == nil }
 
     private var note: String {
         guard door.isOn else { return "It then sees your screens, clicks and types." + (asksBeforeRisky ? " Risky steps still ask you." : "") }
