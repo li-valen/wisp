@@ -47,7 +47,7 @@ final class PlayerSpeed: XCTestCase {
     func testMeasure() async throws {
         guard ProcessInfo.processInfo.environment["WISP_SPEED"] != nil else { throw XCTSkip("Set WISP_SPEED=1") }
         guard NSScreen.main != nil else { throw XCTSkip("No display") }
-        print("board      opens  frames  between frames: middle, 95%, worst   one core while it plays, at rest   energy of a play, power, at rest")
+        print("board      opens  frames  between frames: middle, 95%, worst (after so many frames), later than 25 ms   one core while it plays, at rest   energy of a play, power, at rest")
         for (name, answer) in Self.answers {
             let desk = MotionDesk(), stand = Stand()
             (desk.setting, desk.reducesMotion) = ({ .automatic }, { false })
@@ -65,13 +65,16 @@ final class PlayerSpeed: XCTestCase {
             try await rest(2)
             let restTime = CACurrentMediaTime() - restStart
             let idle = (work() - restWork) / restTime, idlePower = (try energy() - restFull) / restTime
-            let gaps = zip(stand.shownAt, stand.shownAt.dropFirst()).map { $1 - $0 }.sorted()
+            let steps = zip(stand.shownAt, stand.shownAt.dropFirst()).map { $1 - $0 }, gaps = steps.sorted()
+            let worst = steps.indices.max { steps[$0] < steps[$1] } ?? 0, lost = steps.filter { $0 > 0.025 }.count
             func ms(_ value: Double) -> String { String(format: "%5.1f", value * 1000) }
             let first = try XCTUnwrap(stand.shownAt.first) - start
             print("\(name.padding(toLength: 10, withPad: " ", startingAt: 0)) \(ms(first)) ms  \(stand.shownAt.count) in \(String(format: "%.2f", end - start)) s  "
-                + "\(ms(gaps[gaps.count / 2])) \(ms(gaps[gaps.count * 95 / 100])) \(ms(gaps[gaps.count - 1])) ms   "
+                + "\(ms(gaps[gaps.count / 2])) \(ms(gaps[gaps.count * 95 / 100])) \(ms(gaps[gaps.count - 1])) ms (\(worst + 1))  \(lost)   "
                 + String(format: "%.1f %%  %.2f %%   %.2f J  %.0f mW  %.1f mW", busy / (end - start) * 100, idle * 100, used, used / (end - start) * 1000, idlePower * 1000))
             XCTAssertLessThan(first, 0.1)
+            // Two of a hundred frames may come late, and nobody sees that.
+            XCTAssertLessThanOrEqual(lost, max(1, stand.shownAt.count / 50), "\(name) loses frames")
         }
     }
 
@@ -80,7 +83,8 @@ final class PlayerSpeed: XCTestCase {
         let visual = (splitter.feed(answer) + splitter.finish()).reduce(LiveVisual()) { $0.applying($1) }.finished()
         let reel = Reel(try XCTUnwrap(visual.stage))
         XCTAssertEqual(reel.problems, [])
-        return StageScene(reel, painters: [WrittenPainter(), SketchPainter(reel), PlotPainter(), LinearPainter()])
+        let written = WrittenPainter(reel)
+        return StageScene(reel, painters: [written, SketchPainter(reel, drawn: { written.frame(of: $0, in: $1) }), PlotPainter(reel), LinearPainter()])
     }
 
     private static let answers = [
@@ -118,6 +122,16 @@ final class PlayerSpeed: XCTestCase {
         @put b bars f 0..2 n left
         @put S sum(k,0,n-1,f(2k/n)*2/n) "their area"
         @move run n 4 slow
+        """),
+        ("equations", """
+        @board plot "Four that stay and a number that runs" -3..3 -2..2 offer
+        @put a x^2/4+y^2=0.25 "1/4"
+        @put b x^2/4+y^2=1 "one"
+        @put c x*y=0.5 "xy"
+        @put d y^2=x^3-x "cubic"
+        @put h 0.5 "h"
+        @put P h,h^2 "P"
+        @move run h 2
         """),
         ("server", """
         @board sketch "How a request finds its server" 0..13 0..8 offer
