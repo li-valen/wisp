@@ -98,6 +98,17 @@ final class ScreenNotesTests: XCTestCase {
         XCTAssertFalse(note.contains("@box"), note)
     }
 
+    /// A dimmed screen that stays for hours is nothing that anybody means by "keep that". A bracket is.
+    func testABracketCanBeKeptAndASpotlightGoes() async throws {
+        _ = answer("@spotlight 800 520 160 52 \"This one\"\nHere.", on: try pictures())
+        _ = try await laidOut()
+        XCTAssertFalse(drawings.keepMarks(), "so Claude hears of it")
+        _ = answer("@spotlight 800 520 160 52 \"This one\"\n@bracket 400 520 160 152 \"These\"\nHere.", on: try pictures())
+        _ = try await laidOut()
+        XCTAssertTrue(drawings.keepMarks())
+        XCTAssertEqual(drawings.keeper.kept.flatMap { kept in kept.screen.left.map { kept.screen.notes[$0]?.note.kind } }, [.bracket])
+    }
+
     private actor Taken {
         var areas: [CGRect] = []
         func add(_ area: CGRect) { areas.append(area) }

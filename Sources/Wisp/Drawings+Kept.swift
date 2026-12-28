@@ -15,10 +15,11 @@ extension Drawings {
     /// What the last answer shows stays until the person takes it away. What was only pointed at is marked for that. Returns false if there is
     /// nothing, and true again if it was kept a moment ago.
     func keepMarks() -> Bool {
-        guard hasNewMarks || isOnlyPointing else { return keeper.hasJustKept }
+        let staying = screens.map(\.seenOnly.withoutSpotlights)
+        guard hasNewMarks ? staying.hasMarks : isOnlyPointing else { return keeper.hasJustKept }
         hiding?.cancel()
         handover.takeAway()
-        keeper.keep(screens.map(\.seenOnly) + [markForPoint()].compactMap { $0 })
+        keeper.keep(staying + [markForPoint()].compactMap { $0 })
         keeper.stopPointing()
         screens = screens.map { $0.cleared() }
         letGoOfPictures()
