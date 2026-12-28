@@ -24,6 +24,15 @@ final class LinearPainterTests: XCTestCase {
         XCTAssertNil(LinearPainter().ground(scene.reel.still, scene.brush))
     }
 
+    /// It stands in front of painters that draw every shape and every stamp, so it must take nothing of theirs.
+    func testTheWrittenPainterTakesOnlyItsOwn() throws {
+        let scene = try scene(board + "\n@put h stamp house 0,0 1\n@put d stamp d4 1,1 2\n@put P 1,1\n@put b blob 0,0 1,0 1,1")
+        let taken = scene.reel.still.figures.filter { WrittenPainter().marks($0, scene.brush) != nil }.map(\.id)
+        XCTAssertEqual(taken, ["d"])
+        let flat = try WispLinearTests.scene(board.replacingOccurrences(of: "1,1 0,1\n@move", with: "1,0 0,0\n@move"))
+        XCTAssertEqual(flat.reel.still.figures.filter { WrittenPainter().marks($0, flat.brush) != nil }.map(\.id), ["s"])
+    }
+
     func testDrawsTheGroundOfAGridOnce() throws {
         let scene = try scene(board)
         let ground = try XCTUnwrap(LinearPainter().ground(scene.reel.still, scene.brush))
