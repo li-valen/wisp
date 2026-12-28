@@ -25,7 +25,7 @@ extension InstantHands {
     func mayTake(_ soFar: String) -> Bool { InstantWords.mayBecomeWish(soFar, among: names, language: language) && !changesText(soFar) }
 
     /// "Make it softer" with a text there that Wisp has just written. That one is for Claude, who may begin with it early.
-    func changesText(_ sentence: String) -> Bool { VolumeWords.isAboutIt(sentence) && state?.hasWrittenAnswer == true && VolumeWords.wish(in: sentence) != nil }
+    func changesText(_ sentence: String) -> Bool { VolumeWords.isAboutIt(sentence) && state?.mayMeanText == true && VolumeWords.wish(in: sentence) != nil }
 
     /// With a formula on a board, "copy your answer" may go on with "as LaTeX", and what is for Claude may always go on.
     func needsNoMore(_ words: String) -> Bool {
@@ -65,6 +65,8 @@ extension InstantHands {
     /// All of it is there.
     func noteAnswer() { answered = state.map { (now(), $0.clipboard.changes()) } }
     var hasJustAnswered: Bool { answered.map { $0.at.duration(to: now()) <= Self.answerTime } ?? false }
+    /// Whether something was copied since. "Paste it here" is about that.
+    var hasNewerCopy: Bool { answered.map { $0.change != state?.clipboard.changes() } ?? false }
 
     // MARK: - At the cursor
 
@@ -73,16 +75,16 @@ extension InstantHands {
     private static let paste = KeyChord(.character("v"), .command)
 
     /// Puts a text where the cursor is, as if they had typed or pasted it. Nothing is pressed after it, so nothing is sent.
-    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant) async throws -> News? {
+    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping () -> Void = {}) async throws -> News? {
         guard let state else { return nil }
         guard state.permissions.accessibility else { throw AccessError.notAllowed }
         state.onAct?()
         let listing = state.hands.plainTools.listing
         switch CursorWay(for: text.whole, code: text.code, at: try await place(in: listing), in: await listing.inFront()) {
-        case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: askedAt)
+        case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: askedAt, onChange: onChange)
         case let .pastes(text):
             guard state.clipboard.write(text) else { return .says(LaTeXCopy.notWritten.words) }
-            return Self.newsAfterCopying(try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt))
+            return Self.newsAfterCopying(try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt, onChange: onChange))
         case let .copies(text): return .says(state.clipboard.write(text) ? Self.onlyCopied : LaTeXCopy.notWritten.words)
         case .password: return .says(HandsFailure.passwordField.inFewWords(for: .type("")))
         case .nowhere: return .says(Self.withoutCursor)
@@ -99,10 +101,10 @@ extension InstantHands {
     }
 
     /// "Paste it here": what is on the clipboard, if that came after the answer, and otherwise the text.
-    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant) async throws -> News? {
-        guard let state, let answered, state.clipboard.changes() != answered.change else { return try await insert(text, askedAt: askedAt) }
+    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping () -> Void = {}) async throws -> News? {
+        guard let state, hasNewerCopy else { return try await insert(text, askedAt: askedAt, onChange: onChange) }
         if state.clipboard.hasOwnLines, await state.hands.plainTools.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
-        return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt)
+        return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt, onChange: onChange)
     }
 
     private func place(in listing: any ElementListing) async throws -> CursorPlace {

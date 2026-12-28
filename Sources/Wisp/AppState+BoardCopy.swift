@@ -55,9 +55,17 @@ extension AppState {
     private func copy(_ text: String, from sheets: [some TextSheet]) -> String? {
         guard clipboard.write(text) else { return LaTeXCopy.notWritten.words }
         sheets.forEach { shelf.hold($0.id) }
-        if sheets.contains(where: { drawings.that.cutOff.contains($0.id) }) { return "Copied what is there. The rest did not come." }
+        guard let missing = wordsForMissing(on: sheets) else { return nil }
+        return isCutOff(sheets) ? "Copied what is there. \(missing)" : "\(missing) The rest is copied."
+    }
+
+    private func isCutOff(_ sheets: [some TextSheet]) -> Bool { sheets.contains { drawings.that.cutOff.contains($0.id) } }
+
+    /// Nil if all of the text is there.
+    func wordsForMissing(on sheets: [some TextSheet]) -> String? {
+        if isCutOff(sheets) { return "The rest did not come." }
         let lost = sheets.reduce(0) { $0 + $1.lostLines }
-        return lost == 0 ? nil : "\(lost == 1 ? "One line" : "\(lost) lines") did not come through. The rest is copied."
+        return lost == 0 ? nil : "\(lost == 1 ? "One line" : "\(lost) lines") did not come through."
     }
 
     /// Drawing it takes a tenth of a second, which would stop everything that moves.

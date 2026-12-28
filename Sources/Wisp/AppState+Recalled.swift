@@ -19,11 +19,21 @@ extension AppState {
     /// Whether this was drawn in the conversation, and is closed because Wisp was quit.
     func isFromRecalledTalk(_ entry: ShelfEntry) -> Bool { recalled.map { entry.date >= $0.began } ?? false }
 
-    /// The first sheet of the text that the last answer wrote.
-    var recalledText: ShelfEntry? {
-        guard let last = recalled?.last, drawings.boards.isEmpty, let text = shelf.entries.first(where: { $0.isText && $0.date >= last }) else { return nil }
+    /// The first sheet of the text that the last answer wrote, as long as it is closed.
+    var recalledText: ShelfEntry? { drawings.boards.isEmpty ? textFromBefore : nil }
+
+    private var textFromBefore: ShelfEntry? {
+        guard let last = recalled?.last, let text = shelf.entries.first(where: { $0.isText && $0.date >= last }) else { return nil }
         return ContinuedText.sheets(of: text, among: shelf.entries).first
     }
+
+    /// The text that the last answer wrote, if it is open. After a restart that is the one from before, once it was opened.
+    var writtenText: OpenBoard? {
+        drawings.newText ?? textFromBefore.flatMap { text in drawings.boards.first { $0.id == text.id } }
+    }
+
+    /// Whether "it" can be a text of Wisp's.
+    var mayMeanText: Bool { drawings.shownText != nil || recalledText != nil }
 
     /// The closed text as draw lines. A long one only goes along when the question seems to be about it: nobody can point at it.
     func recalledNote(for question: String) -> String? {
