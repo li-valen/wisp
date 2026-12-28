@@ -93,10 +93,12 @@ public struct MathBoard: Equatable, Sendable {
     public let focusedID: String?
     /// The matrix of a plane, and its vectors.
     public let plane: PlaneFigure
+    /// What is written on a board of text.
+    public let page: TextPage
 
     public init(
         kind: MathBoardKind? = nil, title: String = "", lines: [Line] = [], objects: [Object] = [], maps: [Map] = [],
-        faces: [Face] = [], focusedID: String? = nil, plane: PlaneFigure = PlaneFigure()
+        faces: [Face] = [], focusedID: String? = nil, plane: PlaneFigure = PlaneFigure(), page: TextPage = TextPage()
     ) {
         self.kind = kind
         self.title = title
@@ -106,6 +108,7 @@ public struct MathBoard: Equatable, Sendable {
         self.faces = faces
         self.focusedID = focusedID
         self.plane = plane
+        self.page = page
     }
 
     /// The maps whose two ends are both on the board.
@@ -151,24 +154,28 @@ public extension MathBoard {
             return with(plane: plane.with(matrix)).focusing(nil)
         case let .vector(vector):
             return with(plane: plane.adding(vector))
+        case let .text(lines, number):
+            return writing(page.applying(lines, number: number))
         }
     }
 
+    internal func writing(_ page: TextPage) -> MathBoard { with(page: page).focusing(nil) }
+
     func focusing(_ id: String?) -> MathBoard {
-        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: id, plane: plane)
+        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: id, plane: plane, page: page)
     }
 
     /// The same board under another title.
     internal func titled(_ title: String) -> MathBoard {
-        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: focusedID, plane: plane)
+        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: focusedID, plane: plane, page: page)
     }
 
     private func with(
-        lines: [Line]? = nil, objects: [Object]? = nil, maps: [Map]? = nil, faces: [Face]? = nil, plane: PlaneFigure? = nil
+        lines: [Line]? = nil, objects: [Object]? = nil, maps: [Map]? = nil, faces: [Face]? = nil, plane: PlaneFigure? = nil, page: TextPage? = nil
     ) -> MathBoard {
         MathBoard(
             kind: kind, title: title, lines: lines ?? self.lines, objects: objects ?? self.objects, maps: maps ?? self.maps,
-            faces: faces ?? self.faces, focusedID: focusedID, plane: plane ?? self.plane
+            faces: faces ?? self.faces, focusedID: focusedID, plane: plane ?? self.plane, page: page ?? self.page
         )
     }
 }

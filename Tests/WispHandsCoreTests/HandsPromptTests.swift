@@ -84,7 +84,7 @@ final class HandsPromptTests: XCTestCase {
             let instructions = HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain)
             for rule in [
                 "To see something first, end the reply after a step", "send @do wait. A reply without a step ends the task.", "10 seconds are the most",
-                "Your earlier answers are shown without their steps. Still send steps in this one.", "carry on lists, numbers and indents after Return",
+                "Your earlier answers are shown without their @ lines. Still write them in this one.", "carry on lists, numbers and indents after Return",
             ] {
                 XCTAssertTrue(instructions.contains(rule), rule)
             }

@@ -14,7 +14,8 @@ extension OpenBoard {
         // A board that the user moved half off the screen is still as large as it is.
         let limit = CGSize(width: max(most.width, paper.width), height: max(most.height, paper.height))
         guard let sheet = laidOut.continued(with: board, as: fresh, upTo: limit) else { return nil }
-        let paper = CGSize(width: max(paper.width, sheet.size.width), height: max(paper.height, sheet.size.height))
+        let height = min(self.room.height(sheet.size.height, for: board), limit.height)
+        let paper = CGSize(width: max(paper.width, sheet.size.width), height: max(paper.height, height))
         let size = BoardCard.size(for: paper)
         return showing(board, sheet, paper: paper, in: CGRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height))
     }

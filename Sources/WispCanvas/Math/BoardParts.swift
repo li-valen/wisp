@@ -34,6 +34,7 @@ public extension LaidOutSheet {
         case let .lines(board): return board.parts
         case let .diagram(board): return board.parts
         case let .plane(board): return board.parts
+        case let .text(board): return board.parts
         }
     }
 }

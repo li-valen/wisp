@@ -27,11 +27,11 @@ public struct MathBoardLaTeX: Equatable, Sendable {
 }
 
 extension LiveBoard {
-    /// Which kind of math the board shows. Nil for a board that shows none that LaTeX has a form for, such as a plane, and `latex` is
+    /// Which kind of math the board shows. Nil for a board that shows none that LaTeX has a form for, such as a plane or a text, and `latex` is
     /// nil for the same boards.
     public var latexKind: MathBoardKind? {
         switch content {
-        case .ink, .plane: return nil
+        case .ink, .plane, .text: return nil
         case .lines: return .math
         case .diagram: return .diagram
         }
@@ -42,7 +42,7 @@ extension LiveBoard {
     /// Without the reasons, only the formulas of the lines are written.
     public func latex(hasReasons: Bool) -> MathBoardLaTeX? {
         switch content {
-        case .ink, .plane: return nil
+        case .ink, .plane, .text: return nil
         case .lines: return LinesLaTeX(math.lines, hasReasons: hasReasons).written()
         case .diagram: return DiagramLaTeX(math).written()
         }

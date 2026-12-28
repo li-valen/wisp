@@ -34,6 +34,11 @@ struct LabelText: Sendable {
         self.init(.formula(layout, em: em), size: drawing.size, rowHeight: drawing.size.height, middle: drawing.axis)
     }
 
+    /// Text that is broken into lines already, for a board of text.
+    init(_ block: MathTextBlock) {
+        self.init(.mixed(block, scale: 1, isCentered: false), size: block.size, rowHeight: block.rowHeights.last ?? 0, middle: block.size.height / 2)
+    }
+
     /// LaTeX that cannot be read, as plain text in the letters of the formulas around it, which are `em` points large.
     init(unreadable latex: String, em: CGFloat, width: CGFloat) {
         let block = MathText.plain(latex, em: em, width: width)

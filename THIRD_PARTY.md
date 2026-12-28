@@ -101,6 +101,12 @@ apps' controls are adapted from it, reduced and changed:
 | `Wisp/WrittenVoice.swift` | `FreefallClient/UI/BuddyViews.swift`, `BuddyModel.swift` (words beside the companion, four lines at most, how long they stay after the last one) |
 | `Wisp/AppState+Writing.swift`, `SilencingEsc.swift` | `FreefallClient/ClientSession.swift` (one Esc silences and wipes), `FreefallApp/SettingsView.swift` (one line in a voice that was just chosen) |
 
+Boards of text take one thing from it:
+
+| Here | From `app/Sources` |
+| --- | --- |
+| `WispCanvas/Math/Text/TextLine.swift` | `FreefallCore/DrawGeometry.swift` (`AnswerBlock`: how a line becomes a heading, a step or a point) |
+
 The head start follows its approach, written anew in Swift:
 
 | Here | From `src/freefall` |

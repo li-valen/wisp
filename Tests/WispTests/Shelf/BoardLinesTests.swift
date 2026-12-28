@@ -42,7 +42,8 @@ final class BoardLinesTests: XCTestCase {
             "@board flow \"Mixed\"\n@node a \"One\"\n@node b \"Two\"\n@edge a b\n@math \"x = 1\"\n@focus b\n",
             "@board flow \"Only math\"\n@math \"x = 1\" \"so\"\n", "@board math \"Odd\"\n@node a \"One\"\n@math \"x = 1\"\n@math \"y = 2\"\n@focus 1\n",
             "@board math \"No math\"\n@node a \"One\"\n", "@board flow \"Plane\"\n@node a \"One\"\n@matrix 1 1 0 1\n@focus a\n",
-            "@board plane \"Both\"\n@node a \"One\"\n@matrix 1 1 0 1\n@focus area\n",
+            "@board plane \"Both\"\n@node a \"One\"\n@matrix 1 1 0 1\n@focus area\n", "@board text \"Odd\"\n@node a \"One\"\n@text \"a\"\n",
+            "@board flow \"Only text\"\n@text \"1. a\"\n@code \"b\"\n@focus 2\n",
         ] {
             let board = ShelfFixture.board(text)
             let again = ShelfFixture.entry(text).board
@@ -53,7 +54,7 @@ final class BoardLinesTests: XCTestCase {
 
     func testTheTitleIsReadableAndTheKindIsWhatIsSeen() {
         XCTAssertEqual(ShelfFixture.entry(ShelfFixture.diagram).title, "Kill the kernel K first")
-        XCTAssertEqual(ShelfFixture.all.map { ShelfFixture.entry($0.1).kind }, ["flow", "chart", "math", "diagram", "plane"])
+        XCTAssertEqual(ShelfFixture.all.map { ShelfFixture.entry($0.1).kind }, ["flow", "chart", "math", "diagram", "plane", "text"])
     }
 
     func testLinesThatAreNoBoardGiveNothing() {

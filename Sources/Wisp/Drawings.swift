@@ -174,8 +174,8 @@ final class Drawings: ObservableObject {
         let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
         let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveBoard() : last.board)
         answer = Answer(
-            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, before: boards,
-            isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
+            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, linked: last.linked,
+            before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
             lostLines: open == nil ? last.lostLines : 0
         )
     }
@@ -207,7 +207,7 @@ final class Drawings: ObservableObject {
                 switch piece {
                 case let .speech(text): words += text
                 case let .draw(command): draw(command.onWholeScreen(parts()))
-                case .math: drawOnBoard(piece)
+                case let .math(command): draw(command)
                 }
             }
             if line.isLostMath { answer.lostLines += 1 }
@@ -233,10 +233,11 @@ final class Drawings: ObservableObject {
         if let screen = command.screen { mark(command, onScreen: screen) } else { drawOnBoard(.draw(command)) }
     }
 
-    /// A line for a board, with or without math.
-    private func drawOnBoard(_ piece: ReplyPiece) {
+    /// A line for a board, with or without math. Text comes through `draw(_: MathCommand)`, because one board may not hold it.
+    func drawOnBoard(_ piece: ReplyPiece) {
         guard answer.isDrawing else { return }
         if piece == .draw(.clear) { return wipe() }
+        guard findPlace(for: piece) else { return answer.hasDrawn = true }
         let title = piece.newTitle
         if title != nil, answer.closed == .subject { answer.closed = nil }
         guard answer.closed != .subject else { return answer.hasDrawn = true }
@@ -267,15 +268,16 @@ final class Drawings: ObservableObject {
         settleBoard()
         let same = boards.last { $0.board.title == title && !mustStay($0) }
         (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveBoard() : LiveBoard(), same?.id)
+        answer.linked = Linked(continues: same?.continues)
     }
 
     private func wipe() {
         removeMarks()
         boards = boards.filter(\.isPinned)
-        (answer.board, answer.boardID, answer.hasUnsettledBoard) = (LiveBoard(), nil, false)
+        (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveBoard(), nil, false, Linked())
     }
 
-    private func settleBoard() {
+    func settleBoard() {
         guard answer.hasUnsettledBoard, answer.board.hasContent else { return }
         show(answer.board, isDone: true)
     }
@@ -288,11 +290,11 @@ extension Drawings {
     /// The open board as it was before this answer.
     private var original: OpenBoard? { answer.before?.first { $0.id == answer.boardID } }
     /// How many lines of math the open board lost in this answer and before.
-    private var lostLines: Int { answer.lostLines + (answer.newBoards == 0 ? original?.lostLines ?? 0 : 0) }
+    var lostLines: Int { answer.lostLines + (answer.newBoards == 0 ? original?.lostLines ?? 0 : 0) }
 
     /// Lays the board out anew and puts it where it covers nothing that is being talked about. A board from before a held rung only gets
     /// longer, if there is room for that.
-    private func show(_ board: LiveBoard, isDone: Bool, isPinned: Bool = false) {
+    func show(_ board: LiveBoard, isDone: Bool, isPinned: Bool = false) {
         let open = openBoard
         let placement = placement()
         guard let display = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
@@ -306,11 +308,11 @@ extension Drawings {
             let changed = (longer ?? anew).missing(lostLines)
             replace(changed)
             keep(changed)
-        } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.usual)) {
+        } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.reserve(for: board))) {
             // One from the shelf keeps its id, and so does one that had to make room while it was drawn.
             let new = OpenBoard(
                 id: answer.boardID ?? UUID(), board: board, laidOut: sheet, paper: paper, room: room, frame: frame, isPinned: isPinned,
-                lostLines: lostLines
+                lostLines: lostLines, continues: answer.linked.continues
             )
             answer.boardID = new.id
             boards += [new]
@@ -362,10 +364,10 @@ extension Drawings {
     /// Puts a board from the shelf back on the screen, in a free place. From then on it is like any other. An answer that is
     /// being drawn goes on with its own board. Returns false when that changes nothing, because the board is open already.
     @discardableResult
-    func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool, lostLines: Int = 0) -> Bool {
+    func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool, lostLines: Int = 0, continues: OpenBoard.ID? = nil) -> Bool {
         guard !boards.contains(where: { $0.id == id }) else { return false }
         let running = answer
-        answer = Answer(pointer: pointer(), boardID: id, isRunning: true, lostLines: lostLines)
+        answer = Answer(pointer: pointer(), boardID: id, linked: Linked(continues: continues), isRunning: true, lostLines: lostLines)
         show(board, isDone: true, isPinned: isPinned)
         answer = running
         guard let opened = boards.first(where: { $0.id == id }) else { return false }

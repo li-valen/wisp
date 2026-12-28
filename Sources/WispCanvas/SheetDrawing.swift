@@ -21,6 +21,7 @@ public extension LaidOutSheet {
             MathSheet.paper(title: board.board.title, size: board.size, room: board.room).elements(theme) + board.elements(theme)
         case let .diagram(board): MathSheet.paper(title: board.title, size: board.size, room: board.room).elements(theme) + board.elements(theme)
         case let .plane(board): MathSheet.paper(title: board.title, size: board.size, room: board.room).elements(theme) + PlaneInk(board, theme).atRest
+        case let .text(board): MathSheet.paper(title: board.title, size: board.size, room: board.room).elements(theme) + board.elements(theme)
         }
     }
 

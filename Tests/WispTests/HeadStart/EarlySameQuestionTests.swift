@@ -55,6 +55,10 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertSameQuestion("add a second step after this", board: Self.flow, says: "The board that is open now")
     }
 
+    func testAQuestionAboutAText() async throws {
+        try await assertSameQuestion("make this sound more formal", board: "@board text \"To Anna\"\n@text \"Hi Anna,\"\nThere.", says: "@text 1 \"Hi Anna,\"")
+    }
+
     func testAProblemWithHintsFirst() async throws {
         try await assertSameQuestion("how do I do exercise seven", says: "Tutor mode is on.") { $0.defaults.set(true, forKey: Switch.hintsFirst.rawValue) }
     }

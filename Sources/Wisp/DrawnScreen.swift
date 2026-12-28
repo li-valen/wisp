@@ -74,31 +74,39 @@ struct OpenBoard: Equatable, Identifiable {
     var isHandPlaced = false
     /// Lines of math that Claude sent for it and that could not be read.
     var lostLines = 0
+    /// The board whose text goes on on this one, see `ContinuedText`.
+    var continues: UUID?
 
     func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines
+            lostLines: lostLines, continues: continues
         )
     }
 
     func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
-            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines
+            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues
         )
     }
 
     func pinned(_ isPinned: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines
+            lostLines: lostLines, continues: continues
         )
     }
 
     func missing(_ lines: Int) -> OpenBoard {
         var board = self
         board.lostLines = lines
+        return board
+    }
+
+    func continuing(_ other: UUID?) -> OpenBoard {
+        var board = self
+        board.continues = other
         return board
     }
 }
@@ -109,7 +117,8 @@ extension Board {
 }
 
 extension LiveBoard {
-    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty && math.plane.matrix == nil) }
+    /// Whether there is something on it that a `MathBoard` holds, which can also be text.
+    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty && math.plane.matrix == nil && math.page.isEmpty) }
     var hasContent: Bool { ink.hasContent || hasMath }
 }
 

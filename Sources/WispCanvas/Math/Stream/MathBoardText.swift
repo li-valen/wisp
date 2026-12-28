@@ -4,13 +4,13 @@ import WispMath
 public extension MathBoard {
     /// The lines of the stream that make this board, in an order in which everything a line names is there already.
     var drawLines: [String] {
-        let kind = kind ?? (!lines.isEmpty ? .math : plane.isEmpty ? .diagram : .plane)
+        let kind = kind ?? (!lines.isEmpty ? .math : !plane.isEmpty ? .plane : page.isEmpty ? .diagram : .text)
         return ["@board \(kind.rawValue) \(ReplySplitter.quoted(title))"]
             + lines.map { "@math \(ReplySplitter.quoted($0.latex))" + ($0.note.isEmpty ? "" : " " + ReplySplitter.quoted($0.note)) }
             + objects.map { "@obj \($0.id) \($0.row) \($0.col) \(ReplySplitter.quoted($0.latex))" }
             + drawableMaps.map(Self.line)
             + drawableFaces.map { "@commute " + $0.ids.joined(separator: " ") }
-            + plane.drawLines
+            + plane.drawLines + page.drawLines
             + (focusedID.map { ["@focus " + ($0.contains { $0 == " " || $0 == "\"" } ? ReplySplitter.quoted($0) : $0)] } ?? [])
     }
 
@@ -23,7 +23,7 @@ public extension MathBoard {
     /// Everything on the board that has a name, as it is read aloud.
     var spokenNames: [String] {
         ([title] + lines.map(\.note)).map(MathText.spoken) + (lines.map(\.latex) + objects.map(\.latex) + maps.map(\.latex)).map(MathRenderer.readable)
-            + plane.spokenNames
+            + plane.spokenNames + page.spokenHeadings
     }
 }
 

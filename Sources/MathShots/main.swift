@@ -49,6 +49,7 @@ struct MathShots {
         case let .lines(board): return String(format: "formulas at %.0f pt", board.em)
         case let .diagram(board): return String(format: "labels on maps at %.1f pt", board.scale * LaidOutDiagram.labelSize)
         case .plane: return "a plane"
+        case let .text(board): return String(format: "words at %.1f pt", board.em)
         }
     }
 

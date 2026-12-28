@@ -40,6 +40,7 @@ public extension LaidOutSheet {
         case let .lines(board): board.elements(.light)
         case let .diagram(board): board.elements(.light)
         case .plane: [InkElement]()  // never continued
+        case let .text(board): board.elements(.light)
         }
         return elements.filter { element in
             switch element.key {

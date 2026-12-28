@@ -16,11 +16,13 @@ struct AnswerSplitter {
     static let commands: Set<String> = [
         "point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "focus", "clear",
         "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute", "matrix", "vector",
+        "text", "code",
     ]
 
     private var splitter = ReplySplitter()
     private var name = CommandName()
     private var line = Line()
+    private var string = StringOverLines()
     /// The end of the text so far, if it could still become a command, such as "@poi".
     private var held = ""
 
@@ -33,7 +35,7 @@ struct AnswerSplitter {
     /// Hands over what is left. The start of a command that never came is dropped, like a draw line that was cut off.
     mutating func lastLines() -> [AnswerLine] {
         let isWhole = Self.commands.contains(held.dropFirst().lowercased())
-        let last = isWhole ? read("\n" + held) : []
+        let last = read(string.end() + (isWhole ? "\n" + held : ""))
         let rest = ended(splitter.finish())
         self = AnswerSplitter()
         return last + [rest]
@@ -88,19 +90,21 @@ struct AnswerSplitter {
         held = ""
         var output = String.UnicodeScalarView()
         for (index, scalar) in text.enumerated() {
-            if scalar == "@", line.canStartCommand {
+            if scalar == "@", line.canStartCommand, !string.isGoingOn {
                 switch Self.finding(after: text[(index + 1)...]) {
                 case .unfinished:
                     held.unicodeScalars.append(contentsOf: text[index...])
                     return String(output)
+                case .command where string.isBetweenLines:
+                    output.append(contentsOf: (string.end() + "\n").unicodeScalars)
                 case .command where !line.isBlank:
                     output.append("\n")
-                    line = Line()
+                    (line, string) = (Line(), StringOverLines())
                 case .command, .words:
                     break
                 }
             }
-            output.append(scalar)
+            string.read(scalar, into: &output)
             line.read(scalar)
         }
         return String(output)
@@ -110,6 +114,8 @@ struct AnswerSplitter {
         let letters = rest.prefix { $0.properties.isAlphabetic }
         let word = String(String.UnicodeScalarView(letters)).lowercased()
         if letters.count == rest.count { return commands.contains { $0.hasPrefix(word) } ? .unfinished : .words }
-        return commands.contains(word) ? .command : .words
+        guard commands.contains(word) else { return .words }
+        guard let isString = WrittenCommand.isFollowedByString(word, rest.dropFirst(letters.count)) else { return .unfinished }
+        return isString ? .command : .words
     }
 }

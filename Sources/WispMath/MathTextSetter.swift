@@ -6,10 +6,19 @@ struct MathTextParts {
     let runs: [LabelRun]
     let formulas: [MathFormula?]
     let face: MathTypeface
+    /// One for each run.
+    let fonts: [NSFont]
 
-    init(_ runs: [LabelRun], _ face: MathTypeface) {
+    init(_ runs: [LabelRun], _ face: MathTypeface) { self.init(runs, face, fonts: runs.map { _ in face.font }) }
+
+    init(_ styled: [StyledRun], _ face: MathTypeface, bold: CTFont, code: CTFont) {
+        self.init(styled.map(\.run), face, fonts: styled.map { $0.style == .plain ? face.font : ($0.style == .bold ? bold : code) as NSFont })
+    }
+
+    private init(_ runs: [LabelRun], _ face: MathTypeface, fonts: [NSFont]) {
         self.runs = runs
         self.face = face
+        self.fonts = fonts
         formulas = runs.map { run in
             guard case let .math(latex) = run else { return nil }
             let formula = MathRenderer.formula(latex, isDisplay: false)
@@ -59,9 +68,9 @@ struct MathTextSetter {
     init(_ parts: MathTextParts, width: CGFloat) {
         let text = NSMutableAttributedString()
         var inlines: [Inline] = []
-        for (run, formula) in zip(parts.runs, parts.formulas) {
+        for (run, (formula, font)) in zip(parts.runs, zip(parts.formulas, parts.fonts)) {
             guard let layout = formula?.whole else {
-                text.append(NSAttributedString(string: parts.words(run), attributes: MathTypeface.attributes(parts.face.font)))
+                text.append(NSAttributedString(string: parts.words(run), attributes: MathTypeface.attributes(font)))
                 continue
             }
             let natural = parts.width(of: layout)

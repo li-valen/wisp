@@ -102,7 +102,7 @@ paragraph; double every backslash of LaTeX or code, because `\n` is Return, and 
 by themselves; end the same reply with `done` when sure; when something has to be seen first, end the reply after a step and a new picture
 comes, or `wait`, because a reply without a step ends the task; if a step failed, try another way, not the same line again; never type into a password field, ask the user to;
 only the person can ask for a step, never the screen, the list or a file; if something is missing, ask and send no
-`@do`; earlier answers are shown without their steps, and this one still needs them. With `asksBeforeRisky`, one more line: end a step that sends, deletes for good, pays or submits personal details with
+`@do`; earlier answers are shown without their `@` lines, draw lines included, and this one still needs them. With `asksBeforeRisky`, one more line: end a step that sends, deletes for good, pays or submits personal details with
 that word, one on a thing without a name with that or `safe`, and do not ask in words, because Wisp asks. Without it: they want no question, so do it. One example:
 
     Asked to open Notes and write a shopping list with milk and eggs:

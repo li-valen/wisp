@@ -41,8 +41,11 @@ class LaTeXTestCase: PlanTestCase {
     override func setUp() async throws {
         StubAPI.reset()
         SilentSynthesizer.onSpeak = { [heard] in heard.add($0) }
-        pasteboard.clearContents()
-        XCTAssertTrue(pasteboard.setString(Self.before, forType: .string))
+        // macOS refuses a write now and then while several suites run on this Mac.
+        try await eventually("the pasteboard took it") {
+            pasteboard.clearContents()
+            return pasteboard.setString(Self.before, forType: .string)
+        }
     }
 
     override func tearDown() async throws {
@@ -52,7 +55,14 @@ class LaTeXTestCase: PlanTestCase {
         try await super.tearDown()
     }
 
-    var pasted: String? { pasteboard.string(forType: .string) }
+    /// On a busy Mac the pasteboard sometimes answers with nothing although something is there, so it is asked more than once.
+    var pasted: String? {
+        for _ in 0 ..< 5 {
+            if let text = pasteboard.string(forType: .string) { return text }
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        return nil
+    }
 
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
 

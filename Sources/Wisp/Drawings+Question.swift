@@ -7,11 +7,11 @@ extension Drawings {
         var board: OpenBoard?
         /// The boards that stay once the answer begins. With drawing off, nobody could clear the others.
         var staying: [OpenBoard]
+        /// Whether anything says that it is about this board, and it is not only the newest one.
+        var isAbout = true
 
         /// The board as text, and the names of the others.
-        var note: String? {
-            board.map { board in BoardText.note(for: board.board, besides: staying.filter { $0.id != board.id }.map(\.board.title)) }
-        }
+        var note: String? { board.map { TextNote.note(for: $0, among: staying, isAbout: isAbout) } }
     }
 
     /// - Parameter circled: The boards that were circled while asking. The last one is what the question is about.
@@ -21,7 +21,9 @@ extension Drawings {
             of: question, among: boards.map(\.board), underPointer: boards.lastIndex { $0.frame.contains(pointer) }
         )
         let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
-        let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == asked?.id || circled.contains($0.id) }
-        return Subject(board: asked ?? staying.last, staying: staying)
+        let sheets = asked.map { ContinuedText.sheets(of: $0, among: boards).map(\.id) } ?? []
+        let staying = isDrawing ? boards : boards.filter { $0.isPinned || sheets.contains($0.id) || circled.contains($0.id) }
+        let isAbout = asked != nil || staying.last.map { wasJustWritten($0) || $0.frame.contains(pointer) } ?? false
+        return Subject(board: asked ?? staying.last, staying: staying, isAbout: isAbout)
     }
 }

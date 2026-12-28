@@ -42,6 +42,7 @@ struct LaTeXCopy: Equatable {
         guard board.math.plane.matrix == nil else {
             return LaTeXCopy(isDone: false, words: "A moving plane has no LaTeX form. Ask for the matrix on a board of its own first.")
         }
+        if board.page?.hasMath == true { return LaTeXCopy(isDone: false, words: "The formulas on this board sit among words, and that has no LaTeX form.") }
         let texts = board.ink.nodes.map(\.text) + board.ink.edges.map(\.label) + board.ink.columns.flatMap(\.items)
         let hasFormulas = texts.contains(where: MathText.hasMath)
         return LaTeXCopy(

@@ -37,6 +37,8 @@ extension AppState {
             KnownSentences(answer: shelfAnswer) { [shelf] in ShelfPhrase.mayBecome($0, in: shelf.entries) },
             // "Copy that as LaTeX".
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
+            // "Copy that board", "copy the reply". LaTeX comes first, because it has more words.
+            KnownSentences(answer: boardCopyAnswer) { [drawings] in !drawings.boards.isEmpty && CopyWords.mayBecomeWish($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".

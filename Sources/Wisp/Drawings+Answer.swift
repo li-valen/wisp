@@ -43,6 +43,8 @@ extension Drawings {
         var boardID: OpenBoard.ID?
         /// The board that it drew on last.
         var drawnID: OpenBoard.ID?
+        /// The boards that belong to that one, see Drawings+Text.swift.
+        var linked = Linked()
         /// That board if the user closed it. `board` still has all that it held, and gets the rest of the answer.
         var closedID: OpenBoard.ID?
         var closed: Closed?
@@ -67,7 +69,7 @@ extension Drawings {
         var newBoards = 0, lostLines = 0
 
         /// What `resume(isDrawing:)` needs to go on with it.
-        var stopped: Answer { Answer(board: board, boardID: boardID, drawnID: drawnID, closedID: closedID, lostLines: lostLines) }
+        var stopped: Answer { Answer(board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, lostLines: lostLines) }
     }
 }
 

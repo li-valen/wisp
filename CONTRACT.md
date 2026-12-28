@@ -64,6 +64,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - Nothing may act on, show, say, count or remember an answer before `EarlyReply.take(for:)` has handed it out. Until then it is
   text that nobody has read. The one thing done early on the Mac is `EarlyMac.bringForward`, for an app that the person named.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
+- What somebody wants to read or copy goes on a board of text (`@board text`), and Wisp says one sentence about it. No other place shows long text.
+  A text can be on several boards. Whoever does something with one asks `ContinuedText.sheets(of:among:)` for all of it, and never goes by the title.
+- A board shows one kind of thing. A line that does not suit the board at hand goes on another one beside it (`Drawings.findPlace`), so nothing is there that nobody can see.
 - A new kind of board: `ShelfFixture` in the tests has one of each, and the compiler names every `switch`. It needs its draw lines for
   the shelf (`BoardLines`), its ink for files (`SheetDrawing`), its `parts` for a circle, its word in `ShelfPhrase`, and LaTeX or words that say it has none.
   For held hints it also says whether it can go on in place (`ContinuedSheet`) and what is on it already (`RepeatedLines`).
@@ -208,7 +211,7 @@ BreathGroups.swift, SpeechTrim.swift, SpeechLevel.swift
   enum SpeechTrim { static func pause(after:) -> Double; static func trimmed(_:sampleRate:pause:) -> [Float] }  // both ends are zero, so nothing clicks
   enum SpeechLevel { static func raised(_:sampleRate:) -> [Float] }  // 9 dB louder with soft peaks, because Kokoro is that much quieter than the macOS voices
 ShelfEntry.swift, ShelfSearch.swift, ShelfPhrase.swift, ShelfFile.swift
-  struct ShelfEntry: Equatable, Identifiable { id, title, kind, date, isPinned, lines, lostLines; init(json:id:) throws; func json() throws -> Data; func matches(_ search: String) -> Bool; static func excess(in:over:sparing:) -> [UUID] }
+  struct ShelfEntry: Equatable, Identifiable { id, title, kind, date, isPinned, lines, lostLines, continues; init(json:id:) throws; func json() throws -> Data; func matches(_ search: String) -> Bool; static func excess(in:over:sparing:) -> [UUID] }
   // A board on the shelf. The file has a version, and its name is the id. Never a question, an answer, a picture or marks.
   enum ShelfSearch { static func best(for:in:) -> [ShelfEntry]; static func titled(_:in:), worded(_:in:) -> [ShelfEntry]; static func last(kind:in:open:closed:) -> ShelfEntry? }
   // best: same title, then title, then all words, and whole words before parts of words; several when equally good. Everything it
@@ -220,6 +223,10 @@ ShelfEntry.swift, ShelfSearch.swift, ShelfPhrase.swift, ShelfFile.swift
   // screen, so only a title counts. bringBackAnything does not say that it is a board ("reopen the tab"), so only whole words count. bringBackLast is
   // the board that was closed last, of a kind when the sentence names one. bringBackClosed is "reopen it", and only means a board that was closed since Wisp started.
   enum ShelfFile { static func name(title:date:type:number:timeZone:) -> String }  // "2026-12-23 Rank and nullity 2.png"
+CopyWords.swift
+  enum CopyWords { enum Wish { that, board, text, code(Code) }; enum Code { all, one, last, lastLine }; static func wish(in: String) -> Wish?; static func mayBecomeWish(_:) -> Bool }  // "copy that board", "copy the reply", "copy the last command". Whole sentences in English, and never LaTeX
+ShelfTextKind.swift
+  enum ShelfPhrase.TextKind { any, list, steps; init?(_ name: String) }  // "bring back the reply": what people call a text besides its title
 LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
   struct LaTeXWish: Equatable { place: Place (board, screen), kinds: [Kind] (lines, diagram), isAll, isPointedAt, isOneFormula, hasReasons, mayBeNew }
   enum LaTeXWords { static func wish(in question: String) -> LaTeXWish?; static func isUnclearCopy(_ question: String) -> Bool; static func wantsNewWork(_ question: String) -> Bool }
@@ -328,6 +335,9 @@ Wisp's own files among them, to keep when a newer copy goes in: WispMath/PaperLa
 arrows that have an object in their way), Tests/WispMathTests/PaperLaTeXTests.swift and Tests/MathBoardTests/LaTeX.
 WispCanvas/Math/Plane (what a 2 by 2 matrix does to the plane), MathShots/PlaneShots.swift and the plane's tests came later than that
 copy. A newer one without them needs them again, with the cases for `plane` in Math/Stream, SheetLayout and SheetView.
+WispCanvas/Math/Text (boards of text), WispMath/StyledText.swift, Tests/MathBoardTests/Text and the chapter "Text" of MATH.md are Wisp's own as well, with the cases for
+`text` in Math/Stream, SheetLayout, SheetView, SheetDrawing, BoardParts and ContinuedSheet. Three small things in the copied files belong to them: `fonts` in MathTextSetter,
+`LabelText(_: MathTextBlock)`, and `clean` and `isReordering` in LiteralText, which are not private.
 Math/ContinuedSheet.swift and Math/Lines/ContinuedMathLines.swift are Wisp's own: LaidOutSheet { continued(with:as:upTo:) -> LaidOutSheet?, leavingRoom(on:) }.
 More on a board that somebody is reading: what is there keeps its place and size, and nil means that the board has to be laid out anew.
 Math/BoardParts.swift is Wisp's own: struct BoardPart { kind, id, text, frame, middles }; extension LaidOutSheet { var parts: [BoardPart] }  // what is where on a board
@@ -412,6 +422,8 @@ CompanionHome.swift   CompanionMotion.home(beside:in:clearOf:)  // next to the p
 Traced.swift, TraceNote.swift, CloseUp.swift, AppState+Trace.swift   struct Traced { init(_ marks:, on boards:); closeUps; boards; isOnScreen; reading: String?; func note(on: [CapturedScreen]) -> String? }  // what the marks stand for. On a screen: pixels, and a close-up at full sharpness after the pictures, never among them. On a board, or around one: the names of what is inside or underlined, and never a place, because pictures do not show Wisp's windows. The last board that was circled is the one to change, and `reading` holds the draw lines of the others. Without a mark the request is what it was
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. AppState.system adds HandsPrompt. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings, and neither is the rule of MathPrompt.rules to hint before answering: hints are only for TutorNote, or a problem would take two questions with "Hints first" off
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; lines(in:), lastLines() -> [AnswerLine]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
+StringOverLines.swift struct StringOverLines { read(_:into:), end(), isBetweenLines, isGoingOn }  // a string of @text or @code that Claude wrote over several lines. AnswerSplitter sends every character through it, and it makes whole draw lines of it, so that a letter is never read aloud
+WrittenCommand.swift  enum WrittenCommand { isFollowedByString(_:_:) -> Bool? }  // behind other words, @text and @code only count with the string that belongs to them, because people say "the @text block"
 CommandName.swift     struct CommandName  // AnswerSplitter.lines(in:) uses it to notice a line of math that the math package drops: OpenBoard.lostLines
 Drawings.swift, Drawings+Answer.swift, Drawings+Question.swift (subject(of:isDrawing:circled:), which changes nothing), Drawings+Marks.swift, Drawings+Places.swift, Drawings+Hands.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published var screens: [DrawnScreen], boards: [OpenBoard], marksTakeEscape (set only by Drawings and its extensions); onPoint, onMark, panelFrame, handover; begin(question:on:isDrawing:circled:marksStay:isGrowing:isReading:) -> String?, words(in:) -> String, endReply() -> String, lookAnew(at:), screenChanges(), finish() -> String, voiceEnded(), stop(keepsLastingMarks:), resume(isDrawing:), withdraw(), forget(); hasLastingMarks, removeMarks(), scrolled(at:), appActivated(_:), hasLostBoard; move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:lostLines:) -> Bool, discard(_:); closedIDs, newBoard, boardAtPointer, shownPlane; onKeep, onExport, closesShelf, room; isPanelTyping, isActing; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // An answer that acts has several replies, which draw on the same boards. A step takes the marks away, because they would sit on the wrong
@@ -429,13 +441,18 @@ Drawings.swift, Drawings+Answer.swift, Drawings+Question.swift (subject(of:isDra
   // answer reports no drawing. resume(isDrawing:) goes on with the answer that was stopped, for a held rung: no marks and no points, because
   // the screen may have changed. It moves nothing on a board if there is room. Without room the board is laid out anew in its place, never
   // beside it. A board of that answer that was closed opens again as the same board. begin keeps the answer before until the first text
-  // of the new one, so that a question that comes to nothing changes nothing. open(_:id:isPinned:lostLines:) puts a board from the shelf in a free place and leaves a running answer alone.
+  // of the new one, so that a question that comes to nothing changes nothing. open(_:id:isPinned:lostLines:continues:) puts a board from the shelf in a free place and leaves a running answer alone.
   // A title that is open already draws that board again, but never a pinned one, and never with isReading, for the LaTeX of something on a
   // screen: then the new one goes beside it. forget() leaves pinned boards open.
   // closedIDs has the ids of all boards that left the screen, the last one at the end, until Wisp quits.
-BoardRoom.swift       struct BoardRoom: Equatable { usual, most, isGrowing; init(on:isGrowing:), fitted(to:), paper(for:) }  // the sizes a board is laid out for, and whether its reasons leave room for longer lines. It keeps them from when it opened, so another display or a later question does not arrange it anew
+Drawings+Text.swift, ContinuedText.swift   extension Drawings { draw(_: MathCommand), sheetsAtHand, turn(to:); struct Linked { continues, spare, other } }; protocol TextSheet { continues, isText, page, lostLines }; enum ContinuedText { sheets(of:among:), page(of:), whole(_:), title(after:besides:) }
+  // Every line of math and text comes through draw. A text that has no room any more goes on on another board, "Title (2)", and no line is cut or left out. OpenBoard.continues and ShelfEntry.continues say which sheets
+  // belong together, and only turnToNextSheet sets that. Lines are counted through all sheets, so a number means one line. A text that is written again takes its later sheets away with the first line, and gets them back, in their places, when it is long enough.
+Drawings+Beside.swift  extension Drawings { findPlace(for: ReplyPiece) -> Bool, placeAfterSheets(for:) }  // a command under a chart gets a board of its own, and so does a chart after a text. The next sheet stands to the right of the one before, which makes room for it unless a person moved it or points at it
+TextNote.swift        enum TextNote { note(for:among:isAbout:) }  // Claude gets a text as one, however many sheets it is on. An older long one only with its beginning, when nothing says that the question is about it
+BoardRoom.swift       struct BoardRoom: Equatable { usual, most, isGrowing; init(on:isGrowing:), fitted(to:), paper(for:), height(_:for:), reserve(for:) }  // the sizes a board is laid out for, and whether its reasons leave room for longer lines. It keeps them from when it opened, so another display or a later question does not arrange it anew. A sheet of text grows in a few large steps, and opens where it can get as long as the screen
 ContinuedBoard.swift, RepeatedLines.swift   extension OpenBoard { continued(with:as:in:) -> OpenBoard? }; struct RepeatedLines { adding(_:to:), isRepeating }  // a held rung makes its board longer without moving it, and what it writes once more is not drawn twice
-BoardText.swift       enum BoardText { note(for:besides:), lines(of:) }; enum BoardQuestion { subject(of:among:underPointer:) -> Int? }  // Pictures never show Wisp's windows. The draw lines of one open board go in front of the question, so Claude can change it by id: the board that the question names, by its title or else by what is on it, or the one under the pointer, or the newest. The titles of the others follow, and what the buttons above a board do, because only the person can click them. @board with the title of an open board draws that one again
+BoardText.swift       enum BoardText { note(for:besides:), lines(of:) }; enum BoardQuestion { subject(of:among:underPointer:) -> Int? }  // Pictures never show Wisp's windows. The draw lines of one open board go in front of the question, so Claude can change it by id: the board that the question names, by its title or else by what is on it (of a text only its headings, because a mail has every ordinary word), or the one under the pointer, or the newest. The titles of the others follow, and what the buttons above a board do, because only the person can click them. @board with the title of an open board draws that one again
 PlayAgain.swift       enum PlayAgain { isAsked(in:) }; extension AppState { replayAnswer(to:) }; extension Drawings { lookAway(), look(at:), playAgain(_:) }
   // A plane moves once when its matrix arrives or when it comes back from the shelf. "Play it again" moves the one that is circled or under
   // the pointer, or else the one that Wisp showed last, as a click on its paper and the button above it do, without asking Claude. Once Wisp
@@ -455,7 +472,11 @@ AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBo
 AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { latexAnswer(to:), copyAnswer(to:), copyLaTeX(of:for:) }; [OpenBoard].meant(by:pointingAt:), .withMath; enum LaTeXNote { text(for:isMarked:) }; struct LaTeXCopy { isDone, isWhole, words }; struct Clipboard { write(_:), write(png:pdf:) }
   // "Copy that as LaTeX" copies a board without Claude: the one under the pointer for "this" and "that", or else the newest of the
   // kind that was named. "This" on a board without math copies nothing, and never the board beside it. A circled board counts like one under the pointer, and with a circle on a screen "this" is a question. "The LaTeX for this" sends a note along, and copies the board that the answer started once it is complete.
-  // Drawings.newBoard tells which that is. An answer that lost a line is not copied. Wisp never reads the clipboard.
+  // Drawings.newMath tells which that is. An answer that lost a line is not copied. Wisp never reads the clipboard.
+AppState+BoardCopy.swift, AppState+ClosedText.swift   extension AppState { boardCopyAnswer(to:), copyText(of: [TextSheet]) -> String?, closedText(called:), openRest(of:) }; extension Drawings { newText }
+  // "Copy that board" does what the copy button does: the text of a board of text, all of it when it is on several, and a picture of any other. "Copy that", "copy the reply" and "copy my email" can be on the
+  // screen as well, so they need a text that the last answer wrote, or the pointer on a board, and then only that one counts. "Copy the command" takes only the code, the last one if there are several, and says so. LaTeX is asked first.
+  // "Bring back the reply" looks for the word first and then takes the last text that was closed since Wisp started. A text comes back with all its sheets.
 ProofDesk.swift, ProofNote.swift, SelectedText.swift, PanelProof.swift   final class ProofDesk: ObservableObject { init(readSelection:, frontApp:, now:); static var live; prepare(_ question:, on:, via: ConnectionKind, model:, isDrawing:, isAboutBoard:) async throws -> (note: String?, screens: [CapturedScreen]); answered(_:), close(); hasCheckedWithFast; preview(...), following(_:) (the same without starting or ending a check) }
   // Every question passes through prepare once, and only one that asks for a check is changed: it gets a note of at most 150 words, the
   // selected text (Accessibility, at most 100 ms and 6,000 characters, never a password field), and the sharp picture in place of
@@ -541,7 +562,7 @@ Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CF
 WispCoreTests: the logic. WispCanvasTests: the drawing engine's own. WispMathTests, MathBoardTests: the math's own. WispTests/Drawing: scripted streams, cut anywhere, with two
 displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them over a made-up app, without a window. WispTests/Shelf: the
 shelf in the test's own folder with a clipboard of its own, and `ShelfShots` with its pictures, the panel's and those of the buttons above a board. WispTests/LaTeX: whole
-questions about LaTeX. `LATEX_SHOTS=<folder> swift test --filter LaTeXShots` sets each kind of board with tectonic, if that is there. WispTests/Shortcut: a made-up keyboard. WispTests/Trace: whole questions asked while a scripted
+questions about LaTeX. WispTests/Text: boards of text, from the answer to the clipboard; `--filter TextShots` renders them. `LATEX_SHOTS=<folder> swift test --filter LaTeXShots` sets each kind of board with tectonic, if that is there. WispTests/Shortcut: a made-up keyboard. WispTests/Trace: whole questions asked while a scripted
 pointer circles something; `--filter TraceShots` renders that. WispTests/Proof: checks of a proof, and Trials/proofs with six proofs whose requests
 scripts/proof-trials.sh prints. WispTests/Tutor: hints that wait. `--filter ProofShots` and `--filter TutorShots` render both. How the features get
 along with each other is in OwnAnswerTests and in the SeamTests of each: Trace, Plane, Proof, Tutor and Hands. WispHandsCoreTests and WispHandsTests: the hands' own, with

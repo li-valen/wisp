@@ -63,6 +63,17 @@ final class HalfSentenceTests: XCTestCase {
         }
     }
 
+    func testEveryBeginningOfARequestToCopyABoardIsNoticed() {
+        for sentence in [
+            "Copy that board", "Hey Wisp, can you copy the board to my clipboard, please?", "Okay, copy it", "Great, now copy all of it", "Copy the whole reply for me",
+            "I want to copy your answer", "Copy the last line of code", "Grab that command, thanks", "Copy that",
+        ] {
+            XCTAssertNotNil(CopyWords.wish(in: sentence), sentence)
+            for soFar in beginnings(of: sentence) { XCTAssertTrue(CopyWords.mayBecomeWish(soFar), soFar) }
+        }
+        for sentence in ordinary { XCTAssertFalse(CopyWords.mayBecomeWish(sentence), sentence) }
+    }
+
     // MARK: - Everything else
 
     private let ordinary = [
