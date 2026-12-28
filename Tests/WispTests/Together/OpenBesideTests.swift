@@ -54,6 +54,37 @@ final class OpenBesideTests: TogetherTestCase {
 
     // MARK: - The volume
 
+    /// It is mostly said while Wisp talks. Nothing on the screen has moved, so what is marked stays right.
+    func testTheVolumeIsTurnedBesideAnAnswer() async throws {
+        let app = try await app(hearing: "A bit louder")
+        try await talking(app, Self.mark)
+        try await hold(app)
+        try await eventually("it is louder") { self.device.level.volume == 0.56 }
+        try await goesOn(app)
+        XCTAssertEqual(marks(app), ["Share"])
+        XCTAssertFalse(app.hasMovedPage)
+        XCTAssertEqual(app.notice, "Volume 56%")
+        app.ask("volume 40")
+        try await eventually("it was typed") { self.device.level.volume == 0.4 }
+        try await goesOn(app)
+        XCTAssertEqual(marks(app), ["Share"])
+        XCTAssertFalse(heard.all.contains { $0.hasPrefix("Volume") })
+        XCTAssertEqual([StubAPI.questions.count, app.record.looks.count, hands.performed.count], [1, 1, 0])
+        app.cancel()
+        await app.shutdown()
+    }
+
+    /// Then nobody hears the rest, so it is written.
+    func testAfterMuteTheRestOfTheAnswerIsWritten() async throws {
+        let app = try await app(hearing: "Mute")
+        try await talking(app)
+        try await hold(app)
+        try await eventually("the rest is written") { self.written.contains { $0.contains("Then that.") } }
+        XCTAssertEqual(app.diary.book.entries.count, 0)
+        app.cancel()
+        await app.shutdown()
+    }
+
     /// The words are for the sound only as long as nothing is written that could be softer.
     func testMakeItSofterIsAboutTheTextThatIsWritten() async throws {
         let app = try await app(hearing: "Make it softer")
@@ -66,7 +97,40 @@ final class OpenBesideTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// While the companion is hidden Wisp says what it would show. How loud it is they hear, in the middle of an answer.
+    func testHiddenItIsSaidOnceAndNotInTheMiddleOfAnAnswer() async throws {
+        let app = try await app()
+        app.isHidden = true
+        try await talking(app)
+        app.ask("volume 40")
+        try await eventually("it was turned") { self.device.level.volume == 0.4 }
+        try await goesOn(app)
+        XCTAssertFalse(heard.all.contains("Volume 40%"))
+        app.cancel()
+        app.ask("volume 30")
+        try await eventually("it is said") { self.heard.all.last == "Volume 30%" }
+        XCTAssertEqual(heard.all.filter { $0 == "Volume 30%" }.count, 1)
+        app.cancel()
+        await app.shutdown()
+    }
+
     // MARK: - Copying
+
+    /// Half of it is nothing that anybody wants, and there is no text on a board that "copy that" would wait for.
+    func testCopyYourAnswerWaitsForAllOfIt() async throws {
+        let app = try await app(hearing: "Copy your answer")
+        (StubAPI.answer, StubAPI.pace) = (["It is ", "in the ", "File menu, ", "and also ", "at the top ", "of the ", "window, ", "on the right."], 0.25)
+        app.ask("Where is Save?")
+        try await eventually("it arrives") { app.draft != nil }
+        try await hold(app)
+        try await eventually("it says that it waits") { app.notice == AppState.wordsForLater }
+        try await finish(app)
+        XCTAssertEqual(copied, ["It is in the File menu, and also at the top of the window, on the right."])
+        XCTAssertEqual(heard.all.last, "Copied.")
+        XCTAssertEqual(app.lastReply, copied.first)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Undo that", pointer: pointer)), "No key takes back a copy")
+        await app.shutdown()
+    }
 
     /// The panel still shows the answer before. Whoever clicks there now wants the one that they are waiting for.
     func testTheButtonInThePanelWaitsAsWell() async throws {
@@ -82,6 +146,18 @@ final class OpenBesideTests: TogetherTestCase {
     }
 
     // MARK: - What ends it
+
+    func testOpeningAndTypingEndTheAnswer() async throws {
+        for (words, done) in [("open github.com", "\(HandCommand.open("https://github.com"))"), ("type see you at five", "\(HandCommand.type(text: "see you at five", into: nil))")] {
+            let app = try await app(hearing: words)
+            try await talking(app)
+            try await hold(app)
+            try await eventually("\(words) was done") { self.hands.performed.last == done && app.phase == .idle }
+            XCTAssertEqual(app.diary.book.entries.last?.ending, .interrupted, words)
+            await app.shutdown()
+            StubAPI.reset()
+        }
+    }
 
     /// What is there of it goes to the cursor, and nobody has to find out later that it is only a part of the text.
     func testTypeItHereWhileItIsWrittenTellsThatTheRestIsMissing() async throws {
@@ -125,3 +201,25 @@ final class OpenBesideTests: TogetherTestCase {
     }
 }
 
+/// The same with a head start: what opens comes forward while the keys are still down.
+@MainActor
+final class OpenEarlyBesideTests: EarlyTestCase {
+    /// The answer waits until the last word, because "open" could go on with anything, and Claude is not asked about it early.
+    func testARunningAppComesForwardInTheMiddleOfAnAnswer() async throws {
+        (mac.apps, mac.front) = ([AppName(name: "Notes", isRunning: true)], "Mail")
+        let app = try app("open Notes")
+        (StubAPI.answer, StubAPI.pace) = (["First this. "] + Array(repeating: "Then that. ", count: 100), 0.3)
+        app.ask("How does it work?")
+        try await eventually("it talks") { app.phase == .speaking }
+        try await hold(app) {
+            XCTAssertEqual(mac.opened, ["Notes"])
+            XCTAssertNotNil(app.paused)
+        }
+        try await eventually("it was opened") { !self.hands.performed.isEmpty }
+        XCTAssertEqual(hands.performed, ["\(HandCommand.open("Notes.app"))"])
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        XCTAssertNil(app.paused)
+        XCTAssertNil(app.draft)
+        await app.shutdown()
+    }
+}
