@@ -93,6 +93,28 @@ final class WholeTaskFrontTests: XCTestCase {
         XCTAssertEqual(kit.stage.wentBack, [])
     }
 
+    /// Return in Spotlight, and the app needs a moment. The letters before it were its name.
+    func testAnAppThatTheyHaveStartedThemselvesMayCome() async throws {
+        let mac = mac
+        _ = text("Note", in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
+        mac.addApp("Pages", "com.apple.iWork.Pages", window: "Essay")
+        mac.addApp("Zoom", "us.zoom.xos", window: "Meeting")
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("There.") }
+            mac.personGoes(to: "Pages")
+            write("@do type \"Milk\"\n")
+            try await Task.sleep(for: .milliseconds(600))
+            mac.personTypes("zoom")
+            mac.personPresses(KeyChord(.named(.enter)))
+            try await Task.sleep(for: .milliseconds(1_200))
+            mac.switchTo("Zoom")
+            try await Task.sleep(for: .milliseconds(400))
+        })
+        _ = try await kit.run("Add milk")
+        XCTAssertEqual(mac.frontName, "Zoom")
+        XCTAssertEqual(kit.stage.wentBack, [])
+    }
+
     /// Opened behind for them, and it needs longer than anybody has watched so far.
     func testAnAppThatStartsForAVeryLongTimeStaysBehindToo() async throws {
         let late = LateFront(mac.fronts, sinceSwitch: mac.person.sinceSwitch, sinceTyping: mac.person.sinceTyping), mac = mac

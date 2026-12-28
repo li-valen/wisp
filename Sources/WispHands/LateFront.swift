@@ -66,7 +66,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
                     seen = .now
                 } else {
                     // Whoever has gone there themselves stays there.
-                    guard !isWanted(), !isLate || sinceTyping() < HandsTiming.typing, await hasComeByItself(since: max(seen - HandsTiming.before, used), toldWithin: time), !Task.isCancelled else { return }
+                    guard !isWanted(), !isLate || LoanMac.isWriting(sinceTyping: sinceTyping(), sinceSwitch: sinceSwitch()), await hasComeByItself(since: max(seen - HandsTiming.before, used), toldWithin: time), !Task.isCancelled else { return }
                     await fronts.give(to: theirs)
                     after()
                     hasCome = true

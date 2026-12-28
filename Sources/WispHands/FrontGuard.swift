@@ -93,7 +93,7 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
 
     private func isTyping(since moment: ContinuousClock.Instant) -> Bool {
         let time = mac.sinceTyping()
-        return time < HandsTiming.typing && time < moment.duration(to: .now)
+        return time < moment.duration(to: .now) && LoanMac.isWriting(sinceTyping: time, sinceSwitch: mac.sinceSwitch())
     }
 
     /// macOS tells of a swipe a moment later.

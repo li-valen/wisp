@@ -23,6 +23,12 @@ struct LoanMac: Sendable {
     /// Whether the person would hardly notice it now.
     var canLend: Bool { quiet() >= HandsTiming.rest && !keys.isProtected() && !isMenuOpen() && !isKeyboardElsewhere() }
 
+    /// Whether they are in the middle of a text: a letter within the last seconds, and nothing since that can change apps. Whoever has just pressed Return in
+    /// Spotlight waits for an app.
+    static func isWriting(sinceTyping: Duration, sinceSwitch: Duration) -> Bool {
+        sinceTyping < HandsTiming.typing && sinceTyping + PersonWatch.margin < sinceSwitch
+    }
+
     /// Lends nothing.
     static let none = LoanMac(
         quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, sinceSwitch: { .seconds(60) }, sinceUse: { .seconds(60) }, sinceTyping: { .seconds(60) },
