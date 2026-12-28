@@ -149,6 +149,26 @@ final class GuestDrawingTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// A board of the person's goes on, whatever a guest asks for, and is not wound back to words that were said long ago.
+    func testThePersonsBoardGoesOnBesideAGuest() async throws {
+        let app = try await moving()
+        answer(Self.slope, "Nothing to see here.", Self.flow + "There.")
+        try await ask(app, "What is a slope?")
+        let player = try await player(app, "Closing in")
+        player.replay()
+        XCTAssertTrue(player.show.isRunning)
+        try await guest(app, "What is on the screen?")
+        XCTAssertTrue(player.show.isRunning, "Nobody has asked for anything else")
+        XCTAssertEqual(app.drawings.motion.voice, .end)
+        XCTAssertNotNil(app.drawings.shownMotion, "\"Again\" is still about it")
+        try await guest(app, "Draw the login")
+        XCTAssertTrue(player.show.isRunning)
+        app.beginListening()
+        try await eventually("their own question ends it, as ever") { !player.isOpen }
+        app.cancel()
+        await app.shutdown()
+    }
+
     // MARK: - Words
 
     /// Nothing is said, so nothing is written along, and the slip says who uses the Mac.

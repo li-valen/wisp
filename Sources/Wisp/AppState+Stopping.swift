@@ -27,7 +27,7 @@ extension AppState {
         keepInterruptedReply()
         record.waitIsOver()
         speaker.stop()
-        drawings.stop(keepsMarks: keepsMarks)
+        drawings.stop(keepsMarks: keepsMarks, isForGuest: door.isBeginning)
         trail.fade()
         overlay?.returnHome()
     }

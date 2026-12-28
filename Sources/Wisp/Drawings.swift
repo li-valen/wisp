@@ -220,14 +220,16 @@ final class Drawings: ObservableObject {
     }
 
     /// The answer was stopped. What is on a board stays, because it was said until then.
-    /// - Parameter keepsMarks: The person may be about to say "keep that there" or to ask about a mark, so marks stay in view until the words are
-    ///   known, and as long as ever if this was no question.
-    func stop(keepsMarks: Bool = false) {
+    /// - Parameters:
+    ///   - keepsMarks: The person may be about to say "keep that there" or to ask about a mark, so marks stay in view until the words are
+    ///     known, and as long as ever if this was no question.
+    ///   - isForGuest: Somebody else has a question, and what moves on the person's boards is none of their business.
+    func stop(keepsMarks: Bool = false, isForGuest: Bool = false) {
         hiding?.cancel()
         if outline != nil { outline = nil }
         isPaused = false
         forgetTheRest()
-        motion.quiet()
+        if !isForGuest { motion.quiet() }
         settleBoard()
         forgetsComing()
         boardsAreTold()
