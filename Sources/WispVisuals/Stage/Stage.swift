@@ -21,6 +21,8 @@ public struct Stage: Equatable, Sendable {
     private(set) var round = 0
     /// In which of them each thing arrived.
     private var rounds: [String: Int] = [:]
+    /// Whether something on it has a shape that everybody knows, so that one step up is as long as one across. Settled with the frame, once and for all.
+    public private(set) var hasTrueUnits = false
     /// The steps belong to an earlier answer, and the next one starts a new list.
     private var hasOldSteps = false
 
@@ -76,7 +78,22 @@ public struct Stage: Equatable, Sendable {
     /// The same stage once its picture is complete: with a view, which it keeps from then on, and with the names of all that is there.
     public func framed() -> Stage {
         guard !isComplete, !things.isEmpty else { return self }
-        return showing(view ?? Reel(self).fittingView())
+        return trueToShape().showing(view ?? Reel(self).fittingView())
+    }
+
+    /// Whether what comes before the first words can still change its units. Nobody should see that.
+    public var isFrameOpen: Bool {
+        guard round == 0, kind == .plot, let view, view.below == nil else { return false }
+        let paper = StageRoom.paper(for: kind), rooms = [true, false].map { StageRoom(with(trueUnits: $0), view: view, paper: paper) }
+        return rooms[0].scale != rooms[1].scale
+    }
+
+    private func trueToShape() -> Stage { round == 0 ? with(trueUnits: things.contains(where: \.shape.isGeometry)) : self }
+
+    private func with(trueUnits: Bool) -> Stage {
+        var next = self
+        next.hasTrueUnits = trueUnits
+        return next
     }
 
     public func showing(_ view: StageView) -> Stage {
@@ -144,7 +161,7 @@ public struct Stage: Equatable, Sendable {
     }
 
     /// Two that say the same can still look different, while the names of one of them are not placed yet.
-    func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds }
+    func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds && hasTrueUnits == other.hasTrueUnits }
 }
 
 /// The boards that are stages. Raw values are the words of the stream, next to those of `BoardKind` and `MathBoardKind`.

@@ -20,8 +20,9 @@ public struct StageRoom: Equatable, Sendable {
     /// Points beside the y axis and under the x axis that their numbers need.
     private static let gutter = CGSize(width: 34, height: 20)
     /// Units on a plot that differ by less than this become the same, and a circle is round. The second one is for views that look like geometry:
-    /// as high as wide, or with as much below zero as above.
-    private static let alike = 1.2, alikeInGeometry = 2.0
+    /// as high as wide, or with as much below zero as above. The third is for a plot with a circle, a triangle or an angle on it. Beyond that, the
+    /// numbers have nothing to do with each other, and the picture would be a thin strip.
+    private static let alike = 1.2, alikeInGeometry = 2.0, alikeWithShapes = 3.0
 
     /// Between the numbers of one plot and the top of the next.
     private static let gap: CGFloat = 22
@@ -39,7 +40,8 @@ public struct StageRoom: Equatable, Sendable {
         func size(_ range: ClosedRange<Double>) -> Double { max(range.upperBound - range.lowerBound, .leastNormalMagnitude) }
         let (across, up) = (area.width / size(view.x), area.height / size(view.y))
         let isGeometry = abs(size(view.x) - size(view.y)) < 1e-6 * size(view.x) || abs(view.y.lowerBound + view.y.upperBound) < 1e-6 * size(view.y)
-        let isAlike = stage.kind.isTrueToScale || !isPair && max(across, up) < min(across, up) * (isGeometry ? Self.alikeInGeometry : Self.alike)
+        let limit = stage.hasTrueUnits ? Self.alikeWithShapes : isGeometry ? Self.alikeInGeometry : Self.alike
+        let isAlike = stage.kind.isTrueToScale || !isPair && max(across, up) < min(across, up) * limit
         scale = isAlike ? CGSize(width: min(across, up), height: min(across, up)) : CGSize(width: across, height: up)
         func widened(_ range: ClosedRange<Double>, _ points: CGFloat, _ scale: CGFloat) -> ClosedRange<Double> {
             let (middle, half) = ((range.lowerBound + range.upperBound) / 2, points / scale / 2)

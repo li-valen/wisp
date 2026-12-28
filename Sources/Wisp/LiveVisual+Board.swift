@@ -16,8 +16,8 @@ extension LiveVisual {
     var latexKind: MathBoardKind? { sheet.latexKind }
     var isEmpty: Bool { stage == nil && sheet.isEmpty }
     var hasMath: Bool { sheet.hasMath }
-    /// Whether there is more than a title. The view of a stage is settled before anybody sees it, or its picture would jump.
-    var hasContent: Bool { stage.map { $0.view != nil && !$0.things.isEmpty } ?? sheet.hasContent }
+    /// Whether there is more than a title. The view of a stage and its units are settled before anybody sees it, or its picture would jump.
+    var hasContent: Bool { stage.map { $0.view != nil && !$0.things.isEmpty && !$0.isFrameOpen } ?? sheet.hasContent }
 
     func latex(hasReasons: Bool) -> MathBoardLaTeX? { sheet.latex(hasReasons: hasReasons) }
     func writing(_ page: TextPage) -> LiveVisual { LiveVisual(sheet: sheet.writing(page)) }

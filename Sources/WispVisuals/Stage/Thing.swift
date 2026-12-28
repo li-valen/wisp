@@ -42,6 +42,8 @@ public struct Place: Equatable, Sendable {
 
     public let source: String
     let value: Value
+    /// As two numbers, and not by the name of something.
+    var isWritten: Bool { if case .pair = value { true } else { false } }
 
     var names: Set<String> {
         switch value {
@@ -104,6 +106,17 @@ public enum ThingShape: Equatable, Sendable {
     }
 
     private static func names(of places: [Place]) -> Set<String> { places.reduce(into: []) { $0.formUnion($1.names) } }
+
+    /// Whether it would be wrong with other units across than up: a wheel would be an egg, and three, four, five no such triangle.
+    var isGeometry: Bool {
+        switch self {
+        case .polygon, .blob, .angle, .circle: return true
+        case let .path(places), let .line(places): return places.count > 3 && places.first?.source == places.last?.source
+        case let .equation(formula): return formula.names.isSuperset(of: [FormulaWords.across, FormulaWords.up])
+        case let .pair(across, up, _): return across.names.contains(FormulaWords.along) && up.names.contains(FormulaWords.along)
+        case .formula, .arrow, .area, .bars, .text, .matrix, .span, .stamp: return false
+        }
+    }
 
     /// Whether it gets a marker color of its own. Points, lines and words are in the pen's ink unless a color is given.
     var takesTint: Bool {
