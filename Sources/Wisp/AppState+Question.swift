@@ -66,7 +66,7 @@ extension AppState {
             // "Play it again", while a board that moves was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasMotion && PlayAgain.mayBeAsked(in: $0) },
             // "Animate it", "pause", "make a video".
-            KnownSentences(answer: motionAnswer) { [drawings] in drawings.hasMotion && MotionRequest.mayBecome($0) },
+            KnownSentences(answer: motionAnswer) { [drawings] in (drawings.hasMotion || drawings.isFilming) && MotionRequest.mayBecome($0) },
             // "Hide yourself", "come back".
             KnownSentences(answer: presenceAnswer) { [self] in PresenceWords.mayBecomeWish($0, isHidden: isHidden) },
             // "Undo that", after an answer has changed a board. The short commands know these words, too.

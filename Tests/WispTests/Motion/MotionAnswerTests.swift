@@ -164,10 +164,26 @@ final class MotionAnswerTests: LaTeXTestCase {
         app.defaults.set(false, forKey: Switch.speakAnswers.rawValue)
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Make a video")), .done)
         XCTAssertTrue(films.isMaking(board.id))
+        app.drawings.close(board.id)
+        XCTAssertTrue(app.mayAnswerItself("stop the vid"), "also without its board")
         films.cancel(board.id)
         XCTAssertEqual(films.films, [:])
         open("@clear\n" + Self.still, on: app)
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Make a video")), .says("Nothing moves on this board."))
+        await app.shutdown()
+    }
+
+    /// The slip is beside the board, so without that one nobody would know.
+    func testWhoeverHasClosedTheBoardHearsThatItsFilmIsThere() async throws {
+        let app = try motionApp()
+        open(Self.slope, on: app)
+        let end = try XCTUnwrap(app.drawings.films.onEnd), film = VideoProgress.done(folder.appending(path: "Closing in.mp4"))
+        end(app.drawings.boards[0].id, film)
+        XCTAssertNil(app.notice)
+        end(UUID(), film)
+        XCTAssertEqual(app.notice, "The video is saved.")
+        end(UUID(), .failed("The disk is full."))
+        XCTAssertEqual(app.notice, "The disk is full.")
         await app.shutdown()
     }
 

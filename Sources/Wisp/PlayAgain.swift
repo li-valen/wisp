@@ -74,7 +74,7 @@ extension AppState {
 
     /// Nil when none is being made.
     private func stopFilm() -> OwnAnswer? {
-        let making = drawings.films.films.keys.filter(drawings.films.isMaking)
+        let making = drawings.filming
         guard !making.isEmpty else { return nil }
         making.forEach(drawings.films.cancel)
         return .done
@@ -84,6 +84,10 @@ extension AppState {
 extension Drawings {
     /// Wisp shows or does something else now, so "again" does not mean a movement any more. Whatever Wisp learns to do has to call this.
     func lookAway() { shownMotion = nil }
+
+    /// The boards of which a film is being made, also those that were closed since.
+    var filming: [OpenBoard.ID] { films.films.keys.filter(films.isMaking) }
+    var isFilming: Bool { !filming.isEmpty }
 
     /// Whether a board is open on which something could move.
     var hasMotion: Bool { boards.contains(where: \.canMove) }

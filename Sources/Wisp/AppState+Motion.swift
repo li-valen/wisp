@@ -10,13 +10,18 @@ extension AppState {
         drawings.motion.setting = { [defaults] in MotionSetting(saved: defaults.string(forKey: MotionSetting.key)) }
         drawings.motion.onWantsSteps = { [weak self] in self?.fetchSteps(of: $0) ?? false }
         drawings.onFilm = { [weak self] in self?.film($0, isSilent: $1) }
-        drawings.films.onEnd = { _, end in
+        drawings.films.onEnd = { [weak self] id, end in
             switch end {
-            case .done: Announcer.announce("Video saved")
-            case let .failed(reason): Announcer.announce(reason)
+            case .done: self?.filmEnded(of: id, "The video is saved.")
+            case let .failed(reason): self?.filmEnded(of: id, reason)
             case .waiting, .making, .cancelled: break
             }
         }
+    }
+
+    /// It stands on a slip beside the board. Whoever has closed that sees it beside the ember.
+    private func filmEnded(of board: OpenBoard.ID, _ words: String) {
+        if drawings.boards.contains(where: { $0.id == board }) { Announcer.announce(words) } else { showNews(words) }
     }
 
     /// In the background, into the folder for pictures. With the voice if the answer was spoken.
@@ -33,7 +38,7 @@ extension AppState {
     private func fetchSteps(of id: OpenBoard.ID) -> Bool {
         guard draft == nil, let stage = drawings.boards.first(where: { $0.id == id })?.board.stage else { return false }
         if let problem = setupProblem(for: .typing) {
-            notice = problem.message
+            showNews(problem.message)
             return false
         }
         stepsTask?.cancel()
@@ -46,7 +51,7 @@ extension AppState {
                 // Another question or Escape has ended this one, and nothing went wrong.
                 guard !Task.isCancelled else { return }
                 drawings.motion.stepsFailed(id)
-                notice = connector.failure(from: error).localizedDescription
+                showNews(connector.failure(from: error).localizedDescription)
             }
         }
         return true
