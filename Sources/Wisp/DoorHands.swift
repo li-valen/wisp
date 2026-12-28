@@ -64,15 +64,16 @@ extension Door {
 
     private func work(on steps: [HandStep], _ task: DoorTask, for visitor: DoorVisitor) async throws {
         guard let state else { return }
+        // Whatever happens, the numbers and pixels are not right any more afterwards.
+        let seen = visitor.look
+        visitor.look = nil
         if let refusal = sight.refusal(for: await state.hands.plainTools.listing.inFront()) {
             task.finish(refusal)
             return state.cancel()
         }
-        let end = try await hands.run(steps, seen: visitor.look)
+        let end = try await hands.run(steps, seen: seen)
         state.isActing = false
         var report = DoorWords.steps(end, of: steps.count)
-        // Numbers and pixels from before are not right any more, whatever happened.
-        visitor.look = nil
         if case let .success(.stopped(reason)) = end.outcome {
             task.finish(report)
             state.cancel()
