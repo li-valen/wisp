@@ -53,4 +53,7 @@ public enum VoiceWords {
         let words = words(of: soFar)
         return known.keys.contains { $0.hasPrefix(words) }
     }
+
+    /// Whether so much of one was said that the rest may come: "stop speaking" goes on with "your answers". A bare "stop" waits for nothing.
+    public static func isBegun(_ soFar: String) -> Bool { words(of: soFar).contains(" ") && mayBecomeWish(soFar) }
 }

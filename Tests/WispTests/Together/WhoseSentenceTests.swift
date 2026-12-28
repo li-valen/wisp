@@ -1,0 +1,118 @@
+import WispCore
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// Who gets "copy that", "again", "stop", "write" and "read back", now that several features know such words. `CONTRACT.md` says who comes first.
+@MainActor
+final class WhoseSentenceTests: InstantTestCase {
+    private static let reply = "@board text \"To Anna\"\n@text \"Friday works.\"\nIt says yes to Friday."
+    private static let plane = "@board plane \"Shear\"\n@matrix 1 1 0 1\nIt leans over."
+
+    private var pasted: [String] = []
+
+    private func app(after answers: String..., hearing words: String? = nil) async throws -> AppState {
+        for answer in answers { self.answer(answer) }
+        let app = try app(hearing: words, clipboard: Clipboard(write: { [weak self] item in
+            self?.pasted += [item.string(forType: .string) ?? ""]
+            return true
+        }))
+        app.drawings.handover.place = { WorkPlace(app: "Notes", process: 100, window: 7) }
+        for number in answers.indices { try await ask(app, "Question \(number)") }
+        return app
+    }
+
+    private func isSpeaking(_ app: AppState) -> Bool { Switch.speakAnswers.isOn(in: app.defaults) }
+
+    /// A copy is no command that "again" could repeat, and it does not make it forget the last one either.
+    func testCopyThatBelongsToTheTextAndAgainToTheScroll() async throws {
+        let app = try await app(after: Self.reply)
+        try await say("scroll down", to: app)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Copy that", pointer: pointer)), .says("Copied."))
+        XCTAssertEqual(pasted, ["Friday works."])
+        XCTAssertEqual(window.performed.count, 1)
+        try await say("again", to: app)
+        XCTAssertEqual(window.performed.map(\.withoutPlace), [.scroll(.down, steps: 5), .scroll(.down, steps: 5)])
+        XCTAssertEqual(pasted.count, 1)
+        await app.shutdown()
+    }
+
+    /// With both open, the plane was shown last, so "again" moves it, and "copy that" does not reach back to the reply.
+    func testAPlaneAfterATextHasAgainAndNobodyHasCopyThat() async throws {
+        let app = try await app(after: Self.reply, Self.plane)
+        XCTAssertEqual(app.drawings.boards.count, 2)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "again", pointer: pointer)), .done)
+        XCTAssertEqual(window.performed, [])
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Copy that", pointer: pointer)))
+        XCTAssertEqual(pasted, [])
+        await app.shutdown()
+    }
+
+    /// "Stop speaking" is for now, and "stop speaking your answers" for good.
+    func testStopStopsAndOnlyTheWholeSentenceTurnsTheVoiceOff() async throws {
+        let app = try await app()
+        for sentence in ["Stop", "Stop speaking", "Stop reading", "Be quiet"] {
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence)), .done, sentence)
+            XCTAssertTrue(isSpeaking(app), sentence)
+        }
+        XCTAssertNotEqual(app.ownAnswer(to: Sentence(text: "Stop speaking your answers")), .done)
+        XCTAssertFalse(isSpeaking(app))
+        XCTAssertNotNil(app.ownAnswer(to: Sentence(text: "Talk to me again")))
+        XCTAssertTrue(isSpeaking(app), "and that is not the \u{201C}again\u{201D} of a scroll")
+        await app.shutdown()
+    }
+
+    /// The recognizer may write "stop speaking" a moment before "your answers". What is complete is heard after 0.4 seconds, so this must not be.
+    func testStopSpeakingWaitsForYourAnswers() async throws {
+        let app = try await app()
+        for sentence in ["stop", "scroll down", "be quiet", "that's enough", "stop talking"] { XCTAssertTrue(app.instant.isComplete(sentence), sentence) }
+        for sentence in ["stop speaking", "stop reading", "Stop reading."] { XCTAssertFalse(app.instant.isComplete(sentence), sentence) }
+        await app.shutdown()
+    }
+
+    /// Writing and reading aloud are work for Claude, but for the one sentence about the voice.
+    func testWriteAndReadBackAreForClaude() async throws {
+        let app = try await app(after: Self.reply)
+        try await say("scroll down", to: app)
+        for sentence in [
+            "Write", "Write it", "Write that down", "Write it again", "Write the answers", "Read it back", "Read that back to me", "Read back what you typed",
+            "Read this page", "Copy that into Notes", "Undo what you wrote", "Type it here",
+        ] {
+            XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence)
+        }
+        XCTAssertEqual(window.performed.count, 1)
+        XCTAssertEqual(pasted, [])
+        XCTAssertNotNil(app.ownAnswer(to: Sentence(text: "Write your answers", pointer: pointer)))
+        XCTAssertFalse(isSpeaking(app))
+        await app.shutdown()
+    }
+
+    /// What Wisp says by itself is written like an answer when nobody could hear it.
+    func testWhatACommandHasToSayIsWritten() async throws {
+        let app = try await app()
+        app.defaults.set(false, forKey: Switch.speakAnswers.rawValue)
+        var slips: [String] = []
+        let watch = app.speaker.paper.$slip.sink { slip in slips += slip.map { [$0.text.lines.joined(separator: " ")] } ?? [] }
+        try await ask(app, "click")
+        XCTAssertEqual(slips, [AppState.wordsWithoutPointer])
+        XCTAssertEqual(heard.all, [])
+        watch.cancel()
+        await app.shutdown()
+    }
+
+    /// Whole and spoken: the words of a command never stand on paper as a question does, and Claude is not asked.
+    func testASpokenCommandIsNotShownAsAQuestion() async throws {
+        let app = try await app(hearing: "scroll down")
+        var slips = 0
+        let watch = app.speaker.paper.$slip.sink { if $0 != nil { slips += 1 } }
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(700))
+        app.finishListening()
+        try await eventually("it scrolled") { self.window.performed.count == 1 && app.phase == .idle }
+        XCTAssertEqual(slips, 0)
+        XCTAssertEqual(app.lastQuestion, "")
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        watch.cancel()
+        await app.shutdown()
+    }
+}

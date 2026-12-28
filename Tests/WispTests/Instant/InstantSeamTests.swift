@@ -144,6 +144,7 @@ final class InstantSeamTests: InstantTestCase {
             let others: [Any?] = [
                 ShelfPhrase(sentence), LaTeXWords.wish(in: sentence), TutorWords.wish(in: sentence), PlayAgain.isAsked(in: sentence) ? true : nil,
                 HandoverWords.scope(of: sentence, after: .offered), ProofWords.request(in: sentence, isOpen: true),
+                CopyWords.wish(in: sentence), VoiceWords.wish(in: sentence),
             ]
             XCTAssertEqual(others.compactMap { $0 }.count, 0, sentence)
         }
@@ -153,7 +154,10 @@ final class InstantSeamTests: InstantTestCase {
     /// The other way round, they are not taken from anybody.
     func testTheSentencesOfTheOthersStayTheirs() async throws {
         let app = try app()
-        for sentence in ["Another hint", "Show me", "Show my boards", "Copy that as LaTeX", "Do it for me", "Do the next step", "Go on", "Check my proof", "Yes", "Go ahead", "Play it again"] {
+        for sentence in [
+            "Another hint", "Show me", "Show my boards", "Copy that as LaTeX", "Do it for me", "Do the next step", "Go on", "Check my proof", "Yes", "Go ahead", "Play it again",
+            "Copy that", "Copy the last command", "Bring back the reply", "Write your answers", "Talk to me again", "Stop speaking your answers", "Speak again",
+        ] {
             XCTAssertNil(app.instant.command(in: sentence), sentence)
         }
         await app.shutdown()

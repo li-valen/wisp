@@ -51,7 +51,7 @@ final class InstantHands {
     }
 
     /// Whether these words need no more, so that nobody has to wait for them.
-    func isComplete(_ words: String) -> Bool { InstantWords.isComplete(words) && command(in: words) != nil }
+    func isComplete(_ words: String) -> Bool { InstantWords.isComplete(words) && !VoiceWords.isBegun(words) && command(in: words) != nil }
 
     func remember(_ command: Command) { last = (command.again, now()) }
     func forget() { last = nil }
