@@ -60,6 +60,7 @@ enum PenHold {
     private static let reach = 13.0
 
     static func center(for nib: CGPoint) -> CGPoint { CGPoint(x: nib.x - sin(rotation) * reach, y: nib.y - cos(rotation) * reach) }
+    static func nib(for center: CGPoint) -> CGPoint { CGPoint(x: center.x + sin(rotation) * reach, y: center.y + cos(rotation) * reach) }
 }
 
 /// Where the companion is and what carries it on. Every step returns a new value and touches no windows.

@@ -1,47 +1,61 @@
 import CoreGraphics
+import Foundation
 import ImageIO
 import os
 import WispCanvas
 import WispSketch
 import WispVisuals
 
-/// Notes over a screen that are more than a line: a spotlight, a bracket, a part of it larger. They come and go with the marks.
+/// A mark that is more than a line: a spotlight, a bracket, or a part of the screen larger. For everybody who asks where the marks are it is the
+/// frame around its area, so it comes with its words, makes room and goes like every other one. Its ink is on a sheet of its own.
+struct DrawnNote: Equatable {
+    /// An enlarged part needs a picture first. Whatever takes longer than this is left out, because the voice does not wait.
+    static let patience: TimeInterval = 0.6
+
+    let note: ScreenNote
+    let sent: Date
+    /// Nil while it is worked out.
+    var sheet: ScreenSheet?
+}
+
+/// One that can be seen, or can be in a moment.
+struct SeenNote: Equatable {
+    let index: Int
+    let sheet: ScreenSheet
+    /// When the companion is there. Nil for at once.
+    let start: Date?
+}
+
 extension Drawings {
     private nonisolated static let log = Logger(subsystem: "com.valen.wisp", category: "notes")
 
     func note(_ note: ScreenNote) {
-        guard answer.isDrawing, let screen = screens.first(where: { $0.id == note.screen }),
-              displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: note.frame) else { return }
-        let noted = screen.adding(note)
-        screens = screens.map { $0.id == note.screen ? noted : $0 }
-        answer.hasDrawn = true
-        handover.show(note.frame, at: area)
-        lookAway()
-        makeWay()
-        onMark?(CGPoint(x: area.midX, y: area.midY))
-        let owner = answer.id, picture = answer.pictures.indices.contains(note.screen - 1) ? answer.pictures[note.screen - 1] : nil
+        guard answer.isDrawing else { return }
+        mark(note.frame, onScreen: note.screen, as: note)
+    }
+
+    /// Works out its sheet while its words wait.
+    func workOut(_ index: Int, on id: Int) {
+        guard let screen = screens.first(where: { $0.id == id }), let note = screen.notes[index]?.note else { return }
+        let picture = answer.pictures.indices.contains(id - 1) ? answer.pictures[id - 1] : nil
         Task { [weak self] in
-            let sheet = await Self.sheet(for: noted, picture)
-            // A note after this one brings a sheet with both.
-            guard let self, self.answer.id == owner, self.screens.first(where: { $0.id == noted.id })?.notes == noted.notes else { return }
-            self.screens = self.screens.map { $0.id == noted.id ? $0.with(noteSheet: sheet) : $0 }
+            let sheet = await Self.sheet(for: note, clearOf: screen.beside(index), on: screen, picture)
+            // It may have gone meanwhile, and then its layer is another one.
+            guard let self, self.screens.contains(where: { $0.layer == screen.layer && $0.left.contains(index) }) else { return }
+            self.screens = self.screens.map { $0.layer == screen.layer ? $0.noting(index, on: sheet) : $0 }
             self.makeWay()
         }
     }
 
     /// Off the main thread. What a zoom shows is taken anew, because the picture for Claude has too few pixels for that.
-    private nonisolated static func sheet(for screen: DrawnScreen, _ picture: CapturedScreen?) async -> ScreenSheet {
-        let size = screen.displayFrame.size, taken = screen.marks.compactMap(screen.area).map { screen.onScreen($0) }
+    private nonisolated static func sheet(for note: ScreenNote, clearOf taken: [CGRect], on screen: DrawnScreen, _ picture: CapturedScreen?) async -> ScreenSheet {
+        let size = screen.displayFrame.size
         let ground = ScreenGround(
             size: size, screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), taken: taken, busy: { screen.texture?.reading(in: $0) ?? 0 }
         )
-        let plain = ScreenSheet(screen.notes, on: ground, screen: screen.id)
-        guard let picture else { return plain }
-        var parts: [(area: CGRect, image: CGImage)] = []
-        for area in plain.unseen.compactMap({ ScreenSheet.enlarged(by: $0, on: ground) }) {
-            if let image = await part(area, of: picture, size) { parts.append((area, image)) }
-        }
-        return parts.isEmpty ? plain : ScreenSheet(screen.notes, on: ground, screen: screen.id) { _, area in parts.first { $0.area == area }?.image }
+        guard let picture, let area = ScreenSheet.enlarged(by: note, on: ground) else { return ScreenSheet([note], on: ground, screen: screen.id) }
+        let image = await part(area, of: picture, size)
+        return ScreenSheet([note], on: ground, screen: screen.id) { _, _ in image }
     }
 
     private nonisolated static func part(_ area: CGRect, of picture: CapturedScreen, _ size: CGSize) async -> CGImage? {
@@ -62,9 +76,36 @@ extension ScreenNote {
     var frame: DrawCommand { .box(around: area, label: label, screen: screen) }
 }
 
-private extension DrawnScreen {
-    /// From the desktop to points of this screen, from its top left corner.
-    func onScreen(_ area: CGRect) -> CGRect {
+extension DrawnScreen {
+    var seenNotes: [SeenNote] {
+        seen.intersection(notes.keys).sorted().compactMap { index in
+            notes[index]?.sheet.map { SeenNote(index: index, sheet: $0, start: cues.indices.contains(index) ? cues[index].pen?.start : nil) }
+        }
+    }
+
+    /// The same marks with the ink of this one. One without a place is left out.
+    func noting(_ index: Int, on sheet: ScreenSheet) -> DrawnScreen {
+        guard !sheet.isEmpty else { return erasing([index]) }
+        var next = self
+        next.notes[index]?.sheet = sheet
+        return next
+    }
+
+    /// A screen that stays dark for hours is nothing that anybody means by "keep that there".
+    var withoutSpotlights: DrawnScreen { erasing(Set(notes.filter { $0.value.note.kind == .spotlight }.keys)) }
+
+    /// How the companion draws the mark at this place. For a note it only flies to the label, and then all of it is there.
+    @MainActor func staging(of index: Int) -> MarkStaging? {
+        notes[index] == nil ? MarksLayer(screen: self).marks.staging(of: index) : notes[index]?.sheet?.staging
+    }
+
+    /// The marks that are there at the same time as this one, and those that are kept, in points from the top left corner.
+    fileprivate func beside(_ index: Int) -> [CGRect] {
+        let others = left.subtracting([index]).filter { !cues.indices.contains($0) || cues[$0].sentence == cues[index].sentence }
+        return taken + others.compactMap { area(of: marks[$0]).map(fromTopLeft) } + others.compactMap { notes[$0]?.sheet }.flatMap(\.zones)
+    }
+
+    private func fromTopLeft(_ area: CGRect) -> CGRect {
         CGRect(x: area.minX - displayFrame.minX, y: displayFrame.maxY - area.maxY, width: area.width, height: area.height)
     }
 }

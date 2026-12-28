@@ -25,7 +25,7 @@ final class ScreenNotesTests: XCTestCase {
     /// Until every note is on its sheet.
     private func laidOut(_ screen: Int = 0) async throws -> [CGRect] {
         for _ in 0 ..< 400 {
-            if let sheet = drawings.screens[screen].noteSheet { return sheet.zones }
+            if let sheet = drawings.screens[screen].notes.values.first?.sheet { return sheet.zones }
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTFail("no sheet")
@@ -48,9 +48,9 @@ final class ScreenNotesTests: XCTestCase {
         XCTAssertTrue(drawings.screens.hasMarks)
         drawings.removeMarks()
         XCTAssertFalse(drawings.screens.hasMarks)
-        XCTAssertNil(drawings.screens[0].noteSheet)
+        XCTAssertEqual(drawings.screens[0].notes, [:])
         try await Task.sleep(for: .milliseconds(80))
-        XCTAssertNil(drawings.screens[0].noteSheet, "a sheet that comes late is not shown")
+        XCTAssertEqual(drawings.screens[0].notes, [:], "a sheet that comes late is not shown")
     }
 
     /// A zoom takes a sharp picture of its part, and makes do with the one that Claude got when that fails.
@@ -66,6 +66,10 @@ final class ScreenNotesTests: XCTestCase {
             _ = answer("@zoom 800 520 60 32 \"Small print\"\nHere.", on: try pictures(part))
             let zones = try await laidOut()
             XCTAssertEqual(zones.count, 3, "the place, its picture and its name")
+            let screen = drawings.screens[0], covered = screen.markedAreas
+            for zone in zones { XCTAssertTrue(covered.contains { $0.contains(CGPoint(x: zone.midX, y: 982 - zone.midY)) }, "boards keep off all of it") }
+            XCTAssertEqual(MarksLayer(screen: screen).marks.room, [], "the frame that stands for it is never drawn")
+            XCTAssertEqual(screen.room, zones, "and new marks keep off it once it is kept")
             drawings.removeMarks()
         }
         let areas = await taken.areas
@@ -76,7 +80,7 @@ final class ScreenNotesTests: XCTestCase {
         drawings.parts = { [3: PartOrigin(screen: 1, x: 200, y: 100)] }
         _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
         _ = drawings.words(in: "@spotlight 10 20 30 40 s3\n@zoom 10 20 30 40 s7\n@spotlight 10 20\n")
-        XCTAssertEqual(drawings.screens[0].notes, [ScreenNote(.spotlight, CGRect(x: 210, y: 120, width: 30, height: 40))])
+        XCTAssertEqual(drawings.screens[0].notes.values.map(\.note), [ScreenNote(.spotlight, CGRect(x: 210, y: 120, width: 30, height: 40))])
     }
 
     func testClaudeIsToldOfThem() {

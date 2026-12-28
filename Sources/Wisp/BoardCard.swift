@@ -83,17 +83,21 @@ struct MarksLayer: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Under the marks, because a spotlight dims what is around it.
-            if let sheet = screen.noteSheet { ScreenNotesView(sheet, isStill: progress != nil) }
+            ForEach(screen.seenNotes, id: \.index) { ScreenNotesView($0.sheet, isStill: progress != nil, from: $0.start).transition(.opacity) }
             marks
         }
+        .animation(progress == nil ? .easeOut(duration: Self.leaving) : nil, value: screen.seenNotes.map(\.index))
         .ignoresSafeArea()
     }
+
+    /// In seconds.
+    private static let leaving = 0.18
 
     var marks: MarksView {
         MarksView(
             marks: screen.marks, size: screen.displayFrame.size,
             screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), screen: screen.id,
-            texture: screen.texture, taken: screen.taken, erased: screen.erased, cues: screen.cues, controls: screen.controls,
+            texture: screen.texture, taken: screen.taken, erased: screen.erased.union(screen.notes.keys), cues: screen.cues, controls: screen.controls,
             progress: progress
         )
     }

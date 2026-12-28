@@ -1,16 +1,19 @@
 import Foundation
 import WispCanvas
+import WispVisuals
 
 /// The marks on the screens. They belong to the pictures that they were measured in, so they go soon after the voice. Only those of
 /// a check of a proof stay longer, while the person thinks about them.
 extension Drawings {
     /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
-    /// - Parameter isControl: It is right on a button or a row, see `fitted(to:on:)`.
-    func mark(_ command: DrawCommand, onScreen number: Int, isControl: Bool = false) {
+    /// - Parameters:
+    ///   - isControl: It is right on a button or a row, see `fitted(to:on:)`.
+    ///   - note: What it is, if it is more than a line.
+    func mark(_ command: DrawCommand, onScreen number: Int, isControl: Bool = false, as note: ScreenNote? = nil) {
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
               !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
-        put(command, on: screen, isControl: isControl)
+        put(command, on: screen, isControl: isControl, as: note)
         answer.hasDrawn = true
         handover.show(command, at: area)
         lookAway()
@@ -25,14 +28,16 @@ extension Drawings {
 
     /// Adds it to the marks of this answer, clear of those that are kept.
     /// - Parameter sentence: What it belongs to, if that is not what is said next.
-    func put(_ command: DrawCommand, on screen: DrawnScreen, isControl: Bool = false, with sentence: Int? = nil) {
+    func put(_ command: DrawCommand, on screen: DrawnScreen, isControl: Bool = false, with sentence: Int? = nil, as note: ScreenNote? = nil) {
         if !isTold { willShow() }
         answer.layers.insert(screen.layer)
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
         let cue = isTold ? MarkCue(sentence: sentence ?? answer.queue.letters) : nil
-        screens = screens.map { $0.id == screen.id ? $0.adding(command, isFixed: isFixed, isControl: isControl, cue: cue).avoiding(taken) : $0 }
+        let drawn = note.map { DrawnNote(note: $0, sent: now()) }
+        screens = screens.map { $0.id == screen.id ? $0.adding(command, isFixed: isFixed, isControl: isControl, cue: cue, note: drawn).avoiding(taken) : $0 }
         keeper.drew(on: screens, isTold: !answer.marksStay)
+        if note != nil { workOut(screen.marks.count, on: screen.id) }
     }
 
     // MARK: - How long they stay

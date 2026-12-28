@@ -81,6 +81,7 @@ extension Drawings {
         case let .mark(layer, index):
             guard let screen = screens.first(where: { $0.layer == layer }) else { return false }
             if reading.unseen.contains(screen.id), age < Reading.patience.picture { return true }
+            if let drawn = screen.notes[index] { return drawn.sheet == nil && now().timeIntervalSince(drawn.sent) < DrawnNote.patience }
             guard screen.marks.indices.contains(index), !screen.controls.contains(index) else { return false }
             if case let .point(at, _, _) = screen.marks[index] { return isOnMenuBar(at, of: screen.id) && lacksWords(on: screen.id) }
             return screen.marks[index].mayBeAimed && lacksWords(on: screen.id)
@@ -91,7 +92,7 @@ extension Drawings {
 
     /// Moves a mark that nobody has seen yet to the words that are said with it. One on a known button is right already.
     func aim(_ index: Int, on screen: DrawnScreen, at place: Int) -> DrawnScreen {
-        guard !screen.controls.contains(index), let page = answer.reading.pages[screen.id], let words = answer.queue.words(at: place),
+        guard !screen.controls.contains(index), screen.notes[index] == nil, let page = answer.reading.pages[screen.id], let words = answer.queue.words(at: place),
               let better = screen.marks[index].aimed(at: page, saying: words) else { return screen }
         let aimed = screen.replacing(index, with: better)
         screens = screens.map { $0.layer == screen.layer ? aimed : $0 }

@@ -97,13 +97,7 @@ struct MarkSheet: InkSource {
     func staging(of index: Int) -> MarkStaging? {
         guard let item = placed(upTo: index + 1).last, item.shape.index == index else { return nil }
         let (rest, anchor) = (item.tag.ember, item.shape.anchor)
-        let near = anchor.nearestPoint(to: rest)
-        let toward = atan2(near.x - rest.x, rest.y - near.y)
-        // Upright under its mark and leaning over to one beside it. It never stands on its head.
-        let lean = abs(toward) > 2 ? 0 : max(-Self.mostLean, min(Self.mostLean, toward))
         let covers = CGRect(center: rest, size: MarkLabels.ember).union(item.tag.frame)
-        return MarkStaging(pen: item.pen, rest: rest, lean: Double(lean), covers: covers, label: item.tag.text == nil ? nil : item.tag.frame)
+        return MarkStaging(pen: item.pen, rest: rest, lean: Double(MarkStaging.lean(from: rest, to: anchor)), covers: covers, label: item.tag.text == nil ? nil : item.tag.frame)
     }
-
-    private static let mostLean: CGFloat = 0.7
 }

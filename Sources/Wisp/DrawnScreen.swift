@@ -1,7 +1,6 @@
 import Foundation
 import WispCanvas
 import WispCore
-import WispSketch
 import WispVisuals
 
 /// The marks on one screen, in the pixels of the picture Claude got of it.
@@ -11,9 +10,6 @@ struct DrawnScreen: Equatable, Identifiable {
     let displayFrame: CGRect
     let picture: PixelSize
     var marks: [DrawCommand] = []
-    /// Spotlights, brackets and enlarged parts, and the sheet with their ink once it is worked out. See Drawings+Notes.swift.
-    var notes: [ScreenNote] = []
-    var noteSheet: ScreenSheet?
     /// Where there is something to read, so that labels stay off it. Nil until the picture was looked at.
     var texture: ScreenTexture?
     /// The marks of one answer on this screen, whoever holds them and for however long.
@@ -30,20 +26,23 @@ struct DrawnScreen: Equatable, Identifiable {
     private(set) var controls: Set<Int> = []
     /// When each of the marks comes and goes, in the same order. Empty while nobody talks along: then all of them are simply there.
     private(set) var cues: [MarkCue] = []
+    /// Marks that are more than a line, by their place in `marks`: spotlights, brackets and enlarged parts. See Drawings+Notes.swift.
+    var notes: [Int: DrawnNote] = [:]
 
     /// Whether there is anything to see.
-    var hasMarks: Bool { erased.count < marks.count || !notes.isEmpty }
+    var hasMarks: Bool { erased.count < marks.count }
     /// Those that are not erased, by their place in `marks`.
     var left: Set<Int> { Set(marks.indices).subtracting(erased) }
     var shown: [DrawCommand] { marks.indices.filter(left.contains).map { marks[$0] } }
     /// Whether scrolling or another page in the window moves nothing of it.
     var isFixed: Bool { left.isSubset(of: fixed) }
 
-    func adding(_ mark: DrawCommand, isFixed: Bool = false, isControl: Bool = false, cue: MarkCue? = nil) -> DrawnScreen {
+    func adding(_ mark: DrawCommand, isFixed: Bool = false, isControl: Bool = false, cue: MarkCue? = nil, note: DrawnNote? = nil) -> DrawnScreen {
         var next = with(marks: marks + [mark], texture: texture)
         if isFixed { next.fixed.insert(marks.count) }
         if isControl { next.controls.insert(marks.count) }
         if let cue { next.cues += [cue] }
+        next.notes[marks.count] = note
         return next
     }
     /// Another mark at this place in the list. Only before anybody has seen the one that is there.
@@ -75,10 +74,9 @@ struct DrawnScreen: Equatable, Identifiable {
     func with(texture: ScreenTexture?) -> DrawnScreen { with(marks: marks, texture: texture) }
     /// What is marked on it from then on is a layer of its own.
     func cleared() -> DrawnScreen {
-        guard !marks.isEmpty || !notes.isEmpty else { return self }
+        guard !marks.isEmpty else { return self }
         var next = with(marks: [], texture: texture)
-        (next.layer, next.taken, next.erased, next.fixed, next.controls, next.cues) = (UUID(), [], [], [], [], [])
-        (next.notes, next.noteSheet) = ([], nil)
+        (next.layer, next.taken, next.erased, next.fixed, next.controls, next.cues, next.notes) = (UUID(), [], [], [], [], [], [:])
         return next
     }
 
@@ -87,19 +85,9 @@ struct DrawnScreen: Equatable, Identifiable {
         (next.marks, next.texture) = (marks, texture)
         return next
     }
-    func adding(_ note: ScreenNote) -> DrawnScreen {
-        var next = self
-        next.notes += [note]
-        return next
-    }
-    func with(noteSheet: ScreenSheet) -> DrawnScreen {
-        var next = self
-        next.noteSheet = noteSheet
-        return next
-    }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { (shown + notes.map(\.frame)).compactMap(area) + (noteSheet?.zones.map(fromCorner) ?? []) }
+    var markedAreas: [CGRect] { shown.compactMap(area) + left.compactMap { notes[$0]?.sheet }.flatMap(\.zones).map(fromCorner) }
 
     /// From points of the screen, whose origin is at its top left corner.
     private func fromCorner(_ zone: CGRect) -> CGRect {

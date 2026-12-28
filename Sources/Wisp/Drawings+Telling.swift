@@ -155,7 +155,7 @@ extension Drawings {
             guard let sent = screens.first(where: { $0.layer == layer }), sent.left.contains(index) else { return answer.queue.skips(job) }  // it was taken away meanwhile
             let screen = aim(index, on: sent, at: job.place)
             // A highlighter without any words under it is left out, and the companion stays where it is.
-            guard let area = screen.area(of: screen.marks[index]), let staging = MarksLayer(screen: screen).marks.staging(of: index) else {
+            guard let area = screen.area(of: screen.marks[index]), let staging = screen.staging(of: index) else {
                 screens = screens.map { $0.layer == layer ? $0.erasing([index]) : $0 }
                 return answer.queue.skips(job)
             }
@@ -192,7 +192,8 @@ extension Drawings {
         let frame = screen.displayFrame
         func place(_ point: CGPoint) -> CGPoint { CGPoint(x: frame.minX + point.x, y: frame.maxY - point.y) }
         func area(_ rect: CGRect) -> CGRect { CGRect(origin: place(CGPoint(x: rect.minX, y: rect.maxY)), size: rect.size) }
-        let pen = staging.pen.mapped(place).within(haste.stroke)
+        // A pen that only stands there has the companion where it rests.
+        let way = staging.pen.mapped(place).within(haste.stroke), pen = staging.isStill ? way.mapped(PenHold.nib) : way
         answer.rest = area(staging.covers)
         makeWay()
         let job = PenJob(pen: pen, rest: place(staging.rest), lean: staging.lean, limit: haste.flight, label: staging.label.map(area))

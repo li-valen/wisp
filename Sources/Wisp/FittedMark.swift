@@ -97,7 +97,7 @@ extension DrawnScreen {
     var middles: [CGPoint] { marks.compactMap(area).map { CGPoint(x: $0.midX, y: $0.midY) } }
 
     /// What its marks and their labels cover, in points from the top left corner of the display.
-    @MainActor var room: [CGRect] { MarksLayer(screen: self).marks.room }
+    @MainActor var room: [CGRect] { MarksLayer(screen: self).marks.room + seenNotes.flatMap(\.sheet.zones) }
 
     /// Another layer on this screen, to keep what the companion points at: a ring around its button, or a mark at the very place if no list
     /// knows a button there. Nil for anything else.

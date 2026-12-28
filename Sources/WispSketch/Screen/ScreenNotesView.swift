@@ -8,10 +8,13 @@ public struct ScreenNotesView: View {
 
     private let sheet: ScreenSheet
     private let isStill: Bool
+    private let start: Date?
     @State private var hasArrived = false
 
-    /// `isStill` shows it at once, for a picture.
-    public init(_ sheet: ScreenSheet, isStill: Bool = false) { (self.sheet, self.isStill) = (sheet, isStill) }
+    /// - Parameters:
+    ///   - isStill: Shows it at once, for a picture.
+    ///   - start: When it is to come, if that is not now.
+    public init(_ sheet: ScreenSheet, isStill: Bool = false, from start: Date? = nil) { (self.sheet, self.isStill, self.start) = (sheet, isStill, start) }
 
     public var body: some View {
         ZStack(alignment: .topLeading) {
@@ -23,7 +26,7 @@ public struct ScreenNotesView: View {
         }
         .frame(width: sheet.ground.size.width, height: sheet.ground.size.height, alignment: .topLeading)
         .opacity(hasArrived || isStill ? 1 : 0)
-        .onAppear { withAnimation(.easeOut(duration: Self.arrival)) { hasArrived = true } }
+        .onAppear { withAnimation(.easeOut(duration: Self.arrival).delay(max(0, start?.timeIntervalSinceNow ?? 0))) { hasArrived = true } }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(sheet.words)
