@@ -45,6 +45,7 @@ struct MoreSection: View {
         HearingSection(ears: state.ears)
         Text(Self.sentences).panelCaption()
         Text(Self.commands).panelCaption()
+        PresenceSection(state: state)
         PictureFolderRow(state: state)
         DiaryRow(diary: state.diary)
         if let voice = state.speaker.natural { VoiceSection(voice: voice, onChoice: state.playSample) }
@@ -52,8 +53,8 @@ struct MoreSection: View {
 
     /// What Wisp understands by itself, which nobody would guess.
     static let sentences = """
-    You can say “summarize this page”, “check my proof”, “copy that as LaTeX”, “play it again” or “bring back the kernel board”. Go around something with the \
-    pointer while you talk, and “this” means that.
+    You can say “summarize this page”, “check my proof”, “copy that as LaTeX”, “play it again”, “bring back the kernel board” or “hide yourself”. \
+    Circle something while you talk, and “this” means that.
     """
 
     /// How to open the panel without its icon. The double tap only works while the shortcut does.

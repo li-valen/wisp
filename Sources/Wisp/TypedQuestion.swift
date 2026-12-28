@@ -12,6 +12,8 @@ final class TypedQuestion: ObservableObject {
     @Published var text = "" {
         didSet { changedAt = .now }
     }
+    /// How often the cursor was called into the field.
+    @Published private(set) var calls = 0
     private var changedAt = ContinuousClock.now
     /// Asked, and nothing of an answer is here yet.
     private var asked: String?
@@ -24,6 +26,9 @@ final class TypedQuestion: ObservableObject {
 
     /// Whether something is in it that was changed a moment ago.
     var isBeingTyped: Bool { !isBlank && changedAt.duration(to: .now) < Self.pause }
+
+    /// Puts the cursor there, or as soon as something can be typed in it.
+    func callCursor() { calls += 1 }
 
     /// Empties the field for the next question. Nil when there is nothing in it.
     func take() -> String? {

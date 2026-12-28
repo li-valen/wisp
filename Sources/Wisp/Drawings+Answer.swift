@@ -8,6 +8,8 @@ extension Drawings {
         static let linger: Duration = .seconds(20)
         /// How much longer the marks of a proof check stay. Wisp cannot see what is typed, and that moves what they mark, too.
         static let thinkingTime: Duration = .seconds(280)
+        /// From the press of the keys until a short sentence is known.
+        static let askingTime: Duration = .seconds(8)
         /// So many always stay open. Beyond that the oldest one goes when no display has a free place for a new one.
         static let boardsThatStay = 3
         /// What the user asks about is around the pointer.

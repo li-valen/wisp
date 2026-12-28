@@ -3,8 +3,8 @@ extension AppState {
     func connectShortcut() {
         gate.hotkey.onPress = { [weak self] in self?.beginListening() }
         gate.hotkey.onRelease = { [weak self] in self?.finishListening() }
-        gate.hotkey.onInterrupt = { [weak self] in self?.abandonListening() }
-        gate.hotkey.onTap = { [weak self] in self?.noteTap(from: $0.lowerBound, to: $0.upperBound) }
+        gate.hotkey.onInterrupt = { [weak self] in if self?.isTalking == false { self?.abandonListening() } }
+        gate.hotkey.onTap = { [weak self] in if self?.endTalk() == false { self?.noteTap(from: $0.lowerBound, to: $0.upperBound) } }
         gate.onLock = { [weak self] in
             self?.shortcuts.cancel()
             self?.macWasLocked()

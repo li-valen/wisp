@@ -126,17 +126,23 @@ private struct StatusSection: View {
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let action { Button(action, action: state.cancel).buttonStyle(PillStyle(seed: action)) }
+            if let action {
+                Button(action, action: isAway ? { state.showCompanion() } : state.cancel).buttonStyle(PillStyle(seed: action)).frame(height: SteadyStatus.line)
+            }
         }
+        .modifier(SteadyStatus(isTalking: state.isTalking))
     }
+
+    /// Hidden, and nothing is going on.
+    private var isAway: Bool { state.isHidden && state.phase == .idle }
 
     private var message: String {
         switch state.phase {
         case .idle:
-            return state.notice ?? IdleMessage.text(
+            return state.notice ?? (state.isHidden && state.canAsk ? "Wisp is hidden." : nil) ?? IdleMessage.text(
                 permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
             )
-        case .listening: return "Listening"
+        case .listening: return state.isTalking ? "Listening. Click the microphone again to ask." : "Listening"
         case .thinking where state.isActing, .speaking where state.isActing:
             return "Working. Press Esc twice or click to stop."
         case .thinking: return "Looking at your screen"
@@ -147,7 +153,8 @@ private struct StatusSection: View {
 
     private var action: String? {
         switch state.phase {
-        case .idle: return nil
+        case .idle: return isAway ? "Come back" : nil
+        case .listening where state.isTalking: return "Cancel"
         case .listening, .thinking, .speaking: return "Stop"
         case .failed: return "Dismiss"
         }
@@ -173,10 +180,11 @@ private struct AskSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                InkTextField(hint: "Type a question instead", text: $typed.text, seed: "question", onSubmit: ask)
+                InkTextField(hint: "Type a question instead", text: $typed.text, seed: "question", calls: typed.calls, onSubmit: ask)
+                TalkButton(isOn: state.isTalking, onPress: state.clickMicrophone)
                 Button("Ask", action: ask)
-                    .buttonStyle(PillStyle(isProminent: true, seed: "Ask"))
-                    .disabled(typed.isBlank)
+                    .buttonStyle(PillStyle(isProminent: !state.isTalking, seed: "Ask"))  // the microphone is coral then
+                    .disabled(typed.isBlank && !state.isTalking)
             }
             .disabled(!isEnabled)
             PutAsideRow(typed: typed)
@@ -186,6 +194,7 @@ private struct AskSection: View {
     }
 
     private func ask() {
+        if state.endTalk() { return }
         if let question = typed.take() { state.ask(question) }
     }
 }

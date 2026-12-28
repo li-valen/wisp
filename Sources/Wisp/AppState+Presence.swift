@@ -1,0 +1,60 @@
+import CoreGraphics
+import WispCore
+import WispHandsCore
+
+/// "Hide yourself" and "come back". Only the companion goes, with its slips: marks, boards and the voice stay as they are. It is there
+/// again the next time Wisp starts.
+extension AppState {
+    private enum Reply {
+        static let hidden = "Okay. Say come back when you want me."
+        static let back = "Here I am."
+    }
+
+    /// Returns nil for a question to Claude.
+    func presenceAnswer(to sentence: Sentence) -> OwnAnswer? {
+        // Asking takes the marks away, so a mark that was in the way may be gone by now.
+        let isAlone = drawings.boards.isEmpty && !drawings.hadMarks
+        switch PresenceWords.wish(in: sentence.text, isAlone: isAlone) {
+        case .hide:
+            isHidden = true
+            return .says(Reply.hidden)
+        case .comeBack where isHidden:
+            isHidden = false
+            return .says(Reply.back)
+        case .comeBack, nil: return nil
+        }
+    }
+
+    /// The button in the panel, and the switch under More. What Wisp said when it went or came back is not true any more then.
+    func showCompanion(_ isShown: Bool = true) {
+        isHidden = !isShown
+        if notice == Reply.hidden || notice == Reply.back { notice = nil }
+    }
+
+    func companionWentOrCame() {
+        drawings.marksPlaces = isHidden
+        if isHidden { overlay?.hide() } else { overlay?.show() }
+    }
+
+    // MARK: - What the companion would have done
+
+    /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed.
+    func sayIfHidden(_ message: String) {
+        if isHidden { speaker.enqueue(message) }
+    }
+
+    /// Why a task has stopped.
+    func showStop(by reason: StopReason) {
+        let words = hands.log.words(forStopBy: reason)
+        notice = words
+        sayIfHidden(words)
+    }
+
+    /// Sends the companion to the lower edge of a board, where its label hides nothing. The board may be on another display, and it
+    /// stays where the user is used to seeing it.
+    func pointOut(_ open: OpenBoard) {
+        let edge = CGPoint(x: open.frame.midX, y: open.frame.minY), label = "Here it is"
+        onPoint?(edge)
+        if isHidden { drawings.pointOut(open, label) } else { overlay?.visit(edge, label: label) }
+    }
+}

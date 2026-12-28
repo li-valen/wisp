@@ -7,6 +7,8 @@ import WispHandsCore
 @MainActor
 struct Senses {
     var permissions = Permissions()
+    /// "Open at login", made up here, so that no test ever adds anything to the Mac that it runs on.
+    var loginItem = LoginItem()
     var dictation = Dictation()
     /// The microphones and languages to choose from. None, so that no test depends on the Mac that it runs on.
     var earParts = EarParts.nothing
@@ -45,6 +47,7 @@ struct Senses {
     /// Several features add to this call. The line above is out of their way, because nobody would notice at once if it got lost.
     private static var liveWithoutEarParts: Senses {
         Senses(
+            loginItem: LoginItem(.mac),
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             diary: Diary(folder: Diary.standardFolder),
             hearing: Hearing { SoundOutput.isSilent() },

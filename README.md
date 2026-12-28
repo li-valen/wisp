@@ -35,7 +35,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    | Permission | What Wisp uses it for |
    | --- | --- |
    | Screen Recording | taking the picture that goes with each question, and following the screen while Wisp does something for you |
-   | Microphone | hearing you while you hold the keys |
+   | Microphone | hearing you while you hold the keys, or after you click the microphone in the panel |
    | Speech Recognition | turning what you said into text |
    | Accessibility | noticing your shortcut while you are in another app, clicking and typing for you, reading the web page in front when your question needs it, and reading the text you selected while Wisp checks a proof. A shortcut with an ordinary key, such as Control+Space, works without it: Wisp then cannot do things for you, and reads a proof from the picture alone |
 
@@ -198,8 +198,13 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
   panel, and "talk to me again" turns the voice back on. With the voice on, nothing is written beside the ember but your own question.
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
-- **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
-- **Type instead:** use the question field in the panel. This needs only Screen Recording and
+- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
+  with drawing off. What goes wrong and why a task stopped is said aloud. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
+- **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel. It comes up on the display with the pointer.
+- **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once, and the panel then leads you there.
+- **Talk without the keys:** click the microphone in the panel, talk as long as you like, and click it again or press Return. The panel stays open meanwhile, also when you
+  click into another app. On the panel the pointer means nothing: to ask "what is this?", leave it on the thing and press Return, or circle it. Esc in the panel or Cancel drops what you said, and so do closing the panel and locking the Mac. Tapping your shortcut asks as well. This also works while VoiceOver is on.
+- **Type instead:** open the panel and type, because the cursor is in the question field already. This needs only Screen Recording and
   a connection. To do things for you, Wisp also needs Accessibility. If you are typing the next question when Wisp begins to act, it waits until you pause, and what you wrote stays there. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
   copy, for when the sound is off.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
@@ -226,7 +231,7 @@ for the natural one three times in a row, the macOS voice takes over for ten min
 in the panel, and it says one line, so that you hear the difference. With "macOS voice", nothing is fetched. No voice can be copied or added.
 
 **VoiceOver** uses Control+Option for its own commands, so a shortcut with both of these keys is off while VoiceOver is on. Choose
-another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything
+another one, such as right Option, or click the microphone in the panel, or type. Wisp still speaks the answers, and VoiceOver reads out anything
 that goes wrong. With "Speak answers" off, VoiceOver reads out the answers.
 
 ### Web pages: what works where
@@ -282,7 +287,7 @@ pictures when you have held the keys for a third of a second and pause, and send
 rested for a moment, at most twice while you hold the keys. If you then say something else, let go without wanting an answer, or press
 another app's shortcut, Wisp drops that answer and shows you nothing of it. But Anthropic has received what you said until then, the
 pictures and everything else that goes with a question in the table below. So the time to hide something is before you
-hold the keys. A sentence that Wisp answers by itself, such as "show my boards" or "scroll down", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
+hold the keys. After a click on the microphone in the panel all of this is the same until the click that ends it. A sentence that Wisp answers by itself, such as "show my boards" or "scroll down", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
 you let go.** The pictures are then taken the moment you let go of the keys, and if Wisp hears no question, it drops them and sends nothing.
 
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
@@ -313,7 +318,7 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
   nothing you say or hear. Speech is made on this Mac.
 - Apart from that download, with an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
   question does not wait for it. That alone sends neither your key nor anything you say or see. Wisp has no analytics, no
-  auto-updater and no login item.
+  auto-updater, and no login item unless you turn on "Open at login". macOS keeps that setting, and you can also change it in System Settings.
 - With the Claude plan, Wisp itself connects to nothing else. It hands each question to Claude Code, which picks the Anthropic
   servers it talks to. Wisp starts it without tools, without your Claude Code settings and memory files, without
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
@@ -360,7 +365,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
 buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step and the panel after a task, and `HandoverShots` the slip
-"Do it for me".
+"Do it for me". `PanelReadyShots` renders the panel with the cursor in its field, while somebody talks, hidden, and with everything under More, and `HiddenShots` what is marked while the ember is hidden.
 `WISP_PAGE_PID=<process id of a browser> WISP_PAGE_OUT=<file> swift test --filter PageTrials` reads the page of a real browser as Wisp would, and shows how long that takes. It asks for the text only.
 `scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
 sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
@@ -399,7 +404,7 @@ To time real questions, ask some and then run this. It shows when each step was 
 
 ## Uninstall
 
-If you saved an API key, click Remove next to it in the panel. Quit Wisp, and delete it from Applications. To sign out of the
+If you saved an API key, click Remove next to it in the panel. If "Open at login" is on under More, turn it off. Quit Wisp, and delete it from Applications. To sign out of the
 Claude plan and clear Wisp's permissions, settings, boards and questions as well (pictures you saved stay in `~/Pictures/Wisp`):
 
 ```sh

@@ -34,7 +34,7 @@ enum IdleMessage {
         }
         if shortcut == .voiceOver {
             return "The shortcut is off while VoiceOver is on, because both use Control and Option. "
-                + "Type your question, or change the shortcut."
+                + "Click the microphone, type, or change the shortcut."
         }
         if shortcut == .refused {
             return "\(shortcutName) is not available right now. Change the shortcut, or type your question."

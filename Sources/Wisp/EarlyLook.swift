@@ -27,7 +27,7 @@ extension EarlyWork {
     func look() async throws -> Look {
         guard let state else { throw CancellationError() }
         let list = state.hands.peek(), page = state.hands.pageAhead(seenIn: list)
-        let screens = try await camera.capture(found: displays).map(\.withOneSharpPicture)
+        let screens = try await camera.capture(found: displays, isPointing: !state.drawings.isPointerOnPanel).map(\.withOneSharpPicture)
         list.screens = Hands.frames(of: screens)
         return Look(screens: screens, list: list, pointedAt: state.drawings.boardAtPointer, covered: covered, page: page)
     }

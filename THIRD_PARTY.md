@@ -104,6 +104,9 @@ apps' controls are adapted from it, reduced and changed:
 | `Wisp/AppState+Writing.swift`, `SilencingEsc.swift` | `FreefallClient/ClientSession.swift` (one Esc silences and wipes), `FreefallApp/SettingsView.swift` (one line in a voice that was just chosen) |
 | `WispCore/DiaryEntry.swift`, `WispCore/TypedText.swift`, `Wisp/DiaryEntryView.swift` | `FreefallApp/HistoryView.swift`, `AppState.swift` (a list of requests with their steps, a log to copy, a typed text only as its length) |
 | `WispCore/DiaryBook.swift` | `FreefallCore/Memory.swift` (the last requests are still known after a restart) |
+| `Wisp/InkTextField.swift`, `TypedQuestion.swift` | `FreefallApp/CommandBoxFocus.swift` (the cursor goes into the question field, and not into the first one) |
+| `Wisp/PanelTalk.swift`, `AppState+Talk.swift` | `FreefallApp/PopoverView.swift` (a microphone beside the field that starts and ends a talk) |
+| `Wisp/LoginItem.swift` | `FreefallClient/Companion.swift` (the login item, its states, and macOS as the only one who remembers it) |
 
 Boards of text take one thing from it:
 

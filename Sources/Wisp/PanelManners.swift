@@ -1,0 +1,36 @@
+import AppKit
+
+/// What `StatusItem` does with the opening, a key, a click and the pointer. It is decided here, because no test may put an icon into the menu bar
+/// or show the panel.
+extension AppState {
+    /// - Parameter show: Brings the window up. The cursor comes after that, because AppKit may pick the first field that it finds.
+    func openPanel(_ show: () -> Void) {
+        isPanelOpen = true
+        show()
+        typed.callCursor()
+    }
+
+    /// Escape, or Command and W. Whoever talks drops that first, and the panel stays.
+    func leavePanel(_ close: () -> Void) {
+        if !dropTalk() { close() }
+    }
+
+    /// Whether a click outside of the panel closes it. Not while somebody talks who has clicked the microphone in it, and not during setup, which
+    /// sends the user to System Settings and back. A click on the icon belongs to the icon, which would open the panel again if it closed here.
+    func closesPanel(clickAt place: CGPoint, icon: CGRect?) -> Bool {
+        canAsk && !isWaitingForUser && !isTalking && icon?.contains(place) != true
+    }
+}
+
+extension PanelPlace {
+    /// Under the icon, or without one on the display that had the pointer when the panel opened. Nil only without any display.
+    /// - Parameter displays: The one with the menu bar first.
+    init?(on displays: [Display], icon: CGRect?, openedAt pointer: CGPoint) {
+        let isMeant = { (display: Display) in
+            // At the very top the pointer still counts, because that is where the menu bar is.
+            icon.map { display.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? NSMouseInRect(pointer, display.frame, false)
+        }
+        guard let display = displays.first(where: isMeant) ?? displays.first else { return nil }
+        self.init(area: display.visibleFrame, icon: icon)
+    }
+}

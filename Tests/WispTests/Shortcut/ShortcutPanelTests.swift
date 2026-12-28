@@ -67,7 +67,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         let window = panel(app)
         var texts = texts(in: window)
         XCTAssertTrue(texts.contains {
-            $0 == "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question, or change the shortcut."
+            $0 == "The shortcut is off while VoiceOver is on, because both use Control and Option. Click the microphone, type, or change the shortcut."
         })
         XCTAssertTrue(texts.contains("Use Right Option"))
         app.shortcuts.choose(.rightOption)

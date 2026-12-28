@@ -17,7 +17,9 @@ class ShortcutAppCase: PlanTestCase {
 
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
 
-    func app(_ script: SpokenScript = SpokenScript(), permissions: PermissionReader = .allGranted, key: String? = "sk-ant-test") throws -> AppState {
+    func app(
+        _ script: SpokenScript = SpokenScript(), permissions: PermissionReader = .allGranted, key: String? = "sk-ant-test", login: LoginItem? = nil
+    ) throws -> AppState {
         let defaults = try settings()
         defaults.set(true, forKey: "hasTakenPicture")  // or the panel would first ask for that
         let connector = Connector(
@@ -30,7 +32,7 @@ class ShortcutAppCase: PlanTestCase {
         let frame = CGRect(x: 0, y: 0, width: 100, height: 80)
         ears = ScriptedEars(script)
         let app = AppState(connector: connector, senses: Senses(
-            permissions: Permissions(defaults: defaults, reader: permissions),
+            permissions: Permissions(defaults: defaults, reader: permissions), loginItem: login ?? LoginItem(),
             dictation: Dictation(ears: ears), speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: Camera(
                 find: { [Shot(displayFrame: frame, hidesWisp: true) { picture }] }, displayFrames: { [frame] }, pointer: { .zero }
@@ -65,6 +67,13 @@ class ShortcutAppCase: PlanTestCase {
             window.contentView?.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
         }
+    }
+
+    /// Also lets the main queue run, which an async test holds up otherwise.
+    func rest(_ window: NSWindow) async throws {
+        settle(window)
+        try await Task.sleep(for: .milliseconds(50))
+        settle(window)
     }
 
     func bitmap(of window: NSWindow) throws -> NSBitmapImageRep {

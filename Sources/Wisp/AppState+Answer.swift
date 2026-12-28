@@ -6,7 +6,7 @@ import WispHandsCore
 extension AppState {
     func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
         do {
-            let screens = try await camera.capture(found: displays)
+            let screens = try await camera.capture(found: displays, isPointing: !drawings.isPointerOnPanel)
             mark(.pictures)
             hands.pictured(screens)
             permissions.pictureAttempted(isAllowed: true)
@@ -158,7 +158,8 @@ extension AppState {
         guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
         drawings.lookAway()
         onPoint?(destination)
-        speaker.paper.flies(for: overlay?.fly(to: destination, label: target.label) ?? 0)
+        if isHidden { return drawings.markPlace(target.label, at: destination) }
+        speaker.paper.flies(for: overlay?.fly(to: destination, label: target.label, within: .infinity) ?? 0)
     }
 }
 

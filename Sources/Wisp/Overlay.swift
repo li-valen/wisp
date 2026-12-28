@@ -11,7 +11,9 @@ import WispCore
 final class Overlay {
     private let model = CompanionModel()
     private var motion: CompanionMotion
-    private var stages: [OverlayStage] = []
+    private var stages: [any CompanionStage] = []
+    private let screens: () -> [CGRect]
+    private let makeStage: MakeStage
     private var isShown = false
     private var mouseMonitors: [Any] = []
     private var subscriptions: Set<AnyCancellable> = []
@@ -33,7 +35,11 @@ final class Overlay {
     private var ground = WrittenGround()
     private lazy var ticker = FrameTicker { [weak self] elapsed in self?.advance(by: elapsed) ?? false }
 
-    init(state: AppState) {
+    typealias MakeStage = (CGRect, CompanionModel) -> any CompanionStage
+
+    /// A test has made-up screens and stages, because none may open these windows.
+    init(state: AppState, screens: @escaping () -> [CGRect] = { NSScreen.screens.map(\.frame) }, makeStage: MakeStage? = nil) {
+        (self.screens, self.makeStage) = (screens, makeStage ?? { OverlayStage(frame: $0, model: $1) })
         motion = .resting(at: NSEvent.mouseLocation)
         model.isMotionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         observe(state)
@@ -54,11 +60,10 @@ final class Overlay {
         guard isShown else { return }
         isShown = false
         ticker.stop()
-        noteTimeout?.cancel()
         homeward?.cancel()
         mouseMonitors.forEach(NSEvent.removeMonitor)
         mouseMonitors = []
-        model.bubble = nil
+        clearBubble()
         clearStages()
     }
 
@@ -272,7 +277,7 @@ final class Overlay {
     // MARK: - Screens
 
     private func screensChanged() {
-        guard isShown, NSScreen.screens.map(\.frame) != stages.map(\.frame) else { return }
+        guard isShown, screens() != stages.map(\.frame) else { return }
         // The display link may belong to a display that is gone, and so may the element being pointed at.
         ticker.stop()
         clearBubble()
@@ -281,7 +286,7 @@ final class Overlay {
     }
 
     private func buildStages() {
-        stages = NSScreen.screens.map { OverlayStage(frame: $0.frame, model: model) }
+        stages = screens().map { makeStage($0, model) }
         motion = .resting(at: home() ?? motion.position)
         render()
         stages.forEach { $0.show() }
@@ -315,7 +320,7 @@ private extension CGRect {
 
 /// One screen's transparent, click-through window. The small companion view moves around inside it.
 @MainActor
-private final class OverlayStage {
+private final class OverlayStage: CompanionStage {
     let frame: CGRect
     private let panel: NSPanel
     private let canvas: NSView
@@ -342,8 +347,6 @@ private final class OverlayStage {
         panel.close()
     }
 
-    /// Centers the companion on a global point, or takes it out of a window it does not reach, which also ends its
-    /// animations there. While it crosses from one screen to the next, both show their part of it.
     func place(at center: CGPoint, opacity: Double) {
         let reach = CompanionMetrics.auraRadius
         guard frame.insetBy(dx: -reach, dy: -reach).contains(center) else {

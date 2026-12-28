@@ -13,7 +13,7 @@ extension AppState {
 
     /// Call it when everything else about a new hold is on its way.
     func beginHeadStart(found displays: Task<[Shot], Error>?) {
-        early.begin(found: displays)
+        early.begin(found: displays, isByClick: isTalking)
         headStart.isOn = isHeadStartOn
         if !headStart.isOn { connector.endEarly() }
         followLanguage()

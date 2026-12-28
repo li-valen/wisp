@@ -21,6 +21,8 @@ final class StatusItem: NSObject {
     private var mostHeight = CGFloat.infinity
     /// Where the panel went to make way while it was being typed in. Nil under the icon.
     private var leftEdge: CGFloat?
+    /// Where the pointer was when the panel opened. Without an icon, that is the display it opens on.
+    private var openedAt = CGPoint.zero
     private var outsideClicks: Any?
 
     init(state: AppState) {
@@ -54,9 +56,9 @@ final class StatusItem: NSObject {
     private func openUnlessSettled() async {
         // Whether the plan is signed in takes a moment to find out.
         await state.connector.finishPlanCheck()
-        guard !state.isSetUp, !panel.isVisible else { return }
-        let isSettled = state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey)
-        if !isSettled { showPanel() }
+        guard !panel.isVisible else { return }
+        let isSettled = state.isSetUp || (state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey))
+        if isSettled { PanelView.warmUp(for: state) } else { showPanel() }
     }
 
     // MARK: - Showing and hiding
@@ -66,11 +68,12 @@ final class StatusItem: NSObject {
     }
 
     func showPanel() {
-        state.isPanelOpen = true
-        leftEdge = nil
-        fitToScreen()
-        if let content = panel.contentView { place(contentSize: content.fittingSize) }
-        panel.makeKeyAndOrderFront(nil)
+        state.openPanel {
+            (leftEdge, openedAt) = (nil, NSEvent.mouseLocation)
+            fitToScreen()
+            if let content = panel.contentView { place(contentSize: content.fittingSize) }
+            panel.makeKeyAndOrderFront(nil)
+        }
         watchOutsideClicks()
     }
 
@@ -99,13 +102,11 @@ final class StatusItem: NSObject {
         self.place(contentSize: panel.frame.size)
     }
 
-    /// Closes the panel on a click elsewhere, but not during setup, which sends the user to System Settings and back.
+    /// Closes the panel on a click elsewhere, unless `closesPanel` knows better.
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, self.state.canAsk, !self.state.isWaitingForUser else { return }
-            // A click on the icon belongs to togglePanel, which would open the panel again if it closed here.
-            if let icon = self.iconFrame, icon.contains(NSEvent.mouseLocation) { return }
+            guard let self, self.state.closesPanel(clickAt: NSEvent.mouseLocation, icon: self.iconFrame) else { return }
             self.dismissPanel()
         }
     }
@@ -125,8 +126,9 @@ final class StatusItem: NSObject {
         panel.hasShadow = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
+        panel.allowsToolTipsWhenApplicationIsInactive = true  // Wisp never is the active app
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.onCancel = { [weak self] in self?.dismissPanel() }
+        panel.onCancel = { [weak self] in self?.state.leavePanel { self?.dismissPanel() } }
         panel.onKeyChange = { [weak self] isKey in self?.state.drawings.isPanelTyping = isKey }
         return panel
     }
@@ -142,9 +144,7 @@ final class StatusItem: NSObject {
         )
     }
 
-    private var place: PanelPlace? {
-        (item.button?.window?.screen ?? NSScreen.main).map { PanelPlace(area: $0.visibleFrame, icon: iconFrame) }
-    }
+    private var place: PanelPlace? { PanelPlace(on: Display.all(), icon: iconFrame, openedAt: openedAt) }
 
     /// Tells the panel how high it may be on the screen that it opens on.
     private func fitToScreen() {
