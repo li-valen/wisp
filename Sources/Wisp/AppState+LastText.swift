@@ -46,9 +46,9 @@ extension AppState {
         return clipboard.write(lastReply) ? nil : LaTeXCopy.notWritten.words
     }
 
-    /// The button in the panel. While an answer arrives, that one is meant, and all of it.
+    /// The button in the panel. While an answer arrives, that one is meant, and all of it, unless it is for a guest.
     func copyFromPanel() -> String? {
-        guard draft == nil else {
+        guard draft == nil || door.guest != nil else {
             copyWhenDone = Sentence(text: Self.wordsForCopying)
             return Self.wordsForLater
         }
