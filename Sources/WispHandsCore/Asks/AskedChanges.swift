@@ -4,16 +4,24 @@ import WispCore
 public struct AskedChanges: Equatable, Sendable {
     private let words: String
     private let last: Exchange?
+    /// The commands on the boards that are open. They were shown and never spoken, so `last` has nothing of them.
+    private let shown: [String]
     private let isTheirOwnDoing: Bool
 
     /// They do it themselves, as with "click" while they point at the button.
-    public static let everything = AskedChanges(words: "", last: nil, isTheirOwnDoing: true)
+    public static let everything = AskedChanges(words: "", last: nil, shown: [], isTheirOwnDoing: true)
     public static let nothing = AskedChanges(in: "")
 
-    private init(words: String, last: Exchange?, isTheirOwnDoing: Bool) { (self.words, self.last, self.isTheirOwnDoing) = (words, last, isTheirOwnDoing) }
+    private init(words: String, last: Exchange?, shown: [String], isTheirOwnDoing: Bool) {
+        (self.words, self.last, self.shown, self.isTheirOwnDoing) = (words, last, shown, isTheirOwnDoing)
+    }
 
-    /// - Parameter last: What was said before. "Yes" and "go on" are about that: Claude may have asked whether it shall restart the Mac.
-    public init(in words: String, after last: Exchange? = nil) { self.init(words: words, last: last, isTheirOwnDoing: false) }
+    /// - Parameters:
+    ///   - last: What was said before. "Yes" and "go on" are about that: Claude may have asked whether it shall restart the Mac.
+    ///   - shown: The commands that stand on a board while they say it.
+    public init(in words: String, after last: Exchange? = nil, onBoards shown: [String] = []) {
+        self.init(words: words, last: last, shown: shown, isTheirOwnDoing: false)
+    }
 
     /// - Parameter thing: What the step is about: the commands, or the name of the switch.
     func includes(_ change: MacChange, for thing: String) -> Bool {
@@ -25,6 +33,14 @@ public struct AskedChanges: Equatable, Sendable {
         if isYes, question?.orders(change, thing) == true || answer?.offers(change, thing, about: question) == true { return true }
         // "Do it for me" is about all that was shown, unless Claude has asked something: then it is about that.
         let isHandingOver = HandoverWords.scope(of: words, after: .howTo) != nil
-        return isHandingOver && offer == nil && answer?.speaks(of: change, thing) == true
+        if isHandingOver, offer == nil, answer?.speaks(of: change, thing) == true { return true }
+        let isAboutTheBoard = isHandingOver || now.runsWhatIsThere || isYes && offer?.isOnlyGoingAhead == true
+        return isAboutTheBoard && shown.contains { Self.does(change, $0, like: thing) }
+    }
+
+    /// Whether the command does the same. A script has to come from the same place.
+    private static func does(_ change: MacChange, _ command: String, like thing: String) -> Bool {
+        guard ShellCommands.changes(of: command).contains(change) else { return false }
+        return change != .script || !WebHosts.addresses(in: command).isDisjoint(with: WebHosts.addresses(in: thing))
     }
 }

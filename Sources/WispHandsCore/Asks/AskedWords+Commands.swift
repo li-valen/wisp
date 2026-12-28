@@ -39,6 +39,7 @@ extension AskedWords {
     the|their|its)\\b|\(inTerminal)|\
     \\b(?:diesen|cette|este|ese) (?:befehl|commande|comando)\\b|(?:运行|執行|执行|输入|輸入|粘贴|貼上).*(?:命令)
     """)
+    static let runsIt = WordPattern("^\(run) (?:it|that|this|them)\\b(?! (?:later|tomorrow|tonight))")
     /// The command itself is in their words.
     static let fetches = WordPattern("(?:^|\\b(?:\(run)|use|using|with|via) )(?:curl|wget)\\b(?! (?:is|fails?|failed|doesnt|does|says?|gives?|wont|isnt|cant|returns?|shows?|and|or)\\b)")
     static let running = WordPattern("\\b(?:run|execute|paste|use|using|install\\w*|reinstall|set ?up|get|fetch|download)\\b")

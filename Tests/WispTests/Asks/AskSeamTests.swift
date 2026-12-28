@@ -5,7 +5,7 @@ import XCTest
 /// From the person's words to the question, or to none.
 @MainActor
 final class AskSeamTests: HandsTestCase {
-    /// Every item of a menu is there under its own title, and every click lands on a question of macOS.
+    /// Every item of a menu is there under its own title, text goes into a terminal, and every pixel lies on a question of macOS.
     private struct Listing: ElementListing {
         let hands: NotedHands
 
@@ -16,11 +16,14 @@ final class AskSeamTests: HandsTestCase {
             case let .menu(titles):
                 let name = titles.last ?? ""
                 return Aim(point: CGPoint(x: 20, y: 10), label: name, context: ActionContext(app: NotedHands.mail, kind: .item, name: name))
-            case .click: throw HandsFailure.permissionQuestion
+            case .click(.pixel, _): throw HandsFailure.permissionQuestion
+            case .type: return Aim(context: ActionContext(app: AskSeamTests.terminal, kind: .area))
             default: return hands.aim(command, on: screens)
             }
         }
     }
+
+    private nonisolated static let terminal = WispHandsCore.FrontApp(name: "Terminal", bundleID: "com.apple.Terminal")
 
     private func app(_ hands: NotedHands) throws -> AppState {
         try app(hands, tools: { HandsTools(listing: Listing(hands: hands), hands: hands, settling: hands, watcher: hands.watcher, poster: hands) })
@@ -61,6 +64,31 @@ final class AskSeamTests: HandsTestCase {
         XCTAssertEqual(hands.performed.count, 1)
         try await ask(app, "Thanks. What else can I do?")
         XCTAssertEqual(questions.count, 1, "that yes is over")
+        await app.shutdown()
+    }
+
+    /// The command stands on a board of text and is never spoken. Whoever says "do it for me" has seen it.
+    func testACommandOnABoardNeedsNoSecondQuestion() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        hands.front = { Self.terminal }
+        let step = "Sure.\n@do type \"sudo dscacheutil -flushcache\\n\"\n@do done \"It is empty.\""
+        answer("@board text \"DNS cache\"\n@code \"sudo dscacheutil -flushcache\"\nPaste this line into Terminal and press Return. It asks for your password.\n", step)
+        try await ask(app, "How do I clear my DNS cache?")
+        XCTAssertEqual(app.drawings.boards.count, 1)
+        try await ask(app, "Do it for me")
+        XCTAssertEqual(questions, [])
+        XCTAssertEqual(hands.performed.count, 1)
+        await app.shutdown()
+    }
+
+    func testTheSameCommandAsksIfNobodySawIt() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        hands.front = { Self.terminal }
+        answer("Sure.\n@do type \"sudo dscacheutil -flushcache\\n\"\n@do done \"It is empty.\"")
+        try await ask(app, "Clear my DNS cache")
+        XCTAssertEqual(questions, ["“sudo dscacheutil -flushcache” in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?"])
         await app.shutdown()
     }
 

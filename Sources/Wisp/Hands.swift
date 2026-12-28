@@ -126,7 +126,7 @@ final class Hands {
     ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
         loop.settings.looksAhead = looksAhead
-        loop.settings.asked = AskedChanges(in: page.words, after: link.state?.conversation.exchanges.last)
+        loop.settings.asked = AskedChanges(in: page.words, after: link.state?.conversation.exchanges.last, onBoards: link.state?.drawings.commands ?? [])
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         let answer = watch?.begin(remembersTurns: remembersTurns)
         // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.

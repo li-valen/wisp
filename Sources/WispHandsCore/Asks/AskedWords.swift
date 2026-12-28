@@ -49,6 +49,9 @@ struct AskedWords {
         return offer.words.map { AskedWords($0).orders(change, thing, after: [question, AskedWords(offer.before)].compactMap { $0 }) } ?? false
     }
 
+    /// "Run it", "paste that line": whatever stands there.
+    var runsWhatIsThere: Bool { parts.contains { !$0.isQuestion && (Self.runsIt.matches($0.core) || Self.runsThis.matches($0.core)) } }
+
     // MARK: - One part
 
     private static func isOrder(_ part: Part, _ change: MacChange, _ thing: String, after before: [Part]) -> Bool {
