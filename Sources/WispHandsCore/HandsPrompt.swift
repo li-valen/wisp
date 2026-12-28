@@ -180,7 +180,8 @@ public enum HandsPrompt {
 
     /// The switch is off to have no question at all, also none from Claude.
     private static let notAsking = """
-    - They want no question before you send, delete or pay. When they ask for it, do it.
+    - They want no question before you send, delete or pay. When they ask for it, do it. What else would be lost for good, such as \
+    a text that isn't saved, leave alone and tell them.
     """
 
     private static let example = """

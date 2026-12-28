@@ -63,6 +63,7 @@ final class HandsPromptTests: XCTestCase {
     func testClaudeNeverAsksInWordsBeforeARiskyStep() {
         XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true).contains("Don't ask in words. Wisp asks."))
         XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: false).contains("They want no question before you send, delete or pay."))
+        XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: false).contains("such as a text that isn't saved, leave alone and tell them."))
     }
 
     /// On a board a backslash is written once. In a step "\\n" is Return, so there it has to be doubled, or \\nabla would press Return.
@@ -276,6 +277,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [10621664450257004658, 16618812663025486555])
+        XCTAssertEqual(sums, [10621664450257004658, 14551028783932598538])
     }
 }
