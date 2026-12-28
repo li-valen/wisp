@@ -49,6 +49,8 @@ extension AppState {
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
+            // "Captions off", "turn on the captions".
+            KnownSentences(answer: captionsAnswer, mayTake: CaptionWords.mayBecomeWish),
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
             // "Scroll down", "next tab", "press command T", "click", "again", "stop". Last, so that "again" can belong to a plane.

@@ -33,6 +33,7 @@ extension AppState {
         // because the first sentence shall not wait for that.
         $phase.map { $0 == .speaking }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
         drawings.onSilence = { [weak self] in self?.silence() ?? false }
+        connectCaptions()
     }
 
     /// `phase` waits a moment longer than the voice, for a sentence that may still come. Nobody can hear that, so an Esc is for the boards then.

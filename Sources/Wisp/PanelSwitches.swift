@@ -37,6 +37,8 @@ extension Switch {
         case .headStart: Self.headStartTip(in: defaults)
         case .speakAnswers:
             "With this off, or while the sound of your Mac is, every sentence stands beside the ember instead. You can also say “write your answers” or “talk to me again”."
+        case .captions:
+            "What Wisp says stands beside the ember while it says it, unless the answer shows you something. You can also say “captions off” or “captions on”."
         case .askBeforeRisky:
             "Wisp asks before it sends something, deletes it for good, pays, or hands in your details. Everything else it just does. Esc twice stops it."
         case .sounds, .drawings, .boards, .hintsFirst: nil
