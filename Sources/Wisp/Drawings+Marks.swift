@@ -8,6 +8,7 @@ extension Drawings {
     func mark(_ command: DrawCommand, onScreen number: Int) {
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
+        onDraw()
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
         answer.hasDrawn = true
         handover.show(command, at: area)

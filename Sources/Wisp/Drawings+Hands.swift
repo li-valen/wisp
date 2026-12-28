@@ -22,6 +22,7 @@ extension Drawings {
     func screenChanges() {
         lookAway()
         removeMarks()
+        answer.isPointing = false
         (screens, answer.pictures, onPoint, onMark) = ([], [], nil, nil)
     }
 }

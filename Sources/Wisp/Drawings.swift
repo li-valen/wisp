@@ -31,6 +31,8 @@ final class Drawings: ObservableObject {
     var onPoint: ((PointTarget) -> Void)?
     /// Called with the middle of every mark, on the desktop.
     var onMark: ((CGPoint) -> Void)?
+    /// Called right before something of an answer comes onto a screen.
+    var onDraw: () -> Void = {}
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
     /// The parts of screens that Claude can name in the reply that is arriving, by number. None as long as it only gets whole screens.
@@ -249,7 +251,10 @@ final class Drawings: ObservableObject {
         guard answer.closed == nil else { return answer.hasDrawn = true }
         guard answer.board.hasContent else { return }
         let wasOpen = openBoard != nil
-        if !answer.repeated.isLookedFor || answer.board != known { show(answer.board, isDone: false) }
+        if !answer.repeated.isLookedFor || answer.board != known {
+            onDraw()
+            show(answer.board, isDone: false)
+        }
         guard let id = answer.boardID, !answer.repeated.isRepeating else { return }
         drew(piece, on: id, wasOpen: wasOpen)
         if case .math(.matrix) = piece { answer.hasDrawn = true }  // the same one moves the plane once more

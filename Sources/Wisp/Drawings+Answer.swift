@@ -65,6 +65,8 @@ extension Drawings {
         var changed: [OpenBoard] = []
         var isRunning = false
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
+        /// The ember points at something for it right now.
+        var isPointing = false
         /// How many boards it started, and how many lines of math the last one lost.
         var newBoards = 0, lostLines = 0
 
