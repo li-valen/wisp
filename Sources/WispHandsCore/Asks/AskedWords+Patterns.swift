@@ -9,6 +9,9 @@ extension AskedWords {
     static let ends = WordPattern("[.!;。！；]+(?=\\s|$)|[。！；]")
     static let offAndOn = WordPattern("\\boff and (?:then )?(?:back )?on\\b(?: again)?")
 
+    static let everythingBut = WordPattern("(?<=\\b(?:everything|anything|all|nothing)) but ")
+    static let dontAside = WordPattern("\\b(dont|do not|never),[^,.]*,")
+
     // MARK: - Where another wish can begin
 
     private static let linkingWords = " (?:and|then|but|und|dann|danach|aber|et|puis|mais|y|luego|despues|pero)(?= )|然后|然後"
@@ -24,6 +27,8 @@ extension AskedWords {
     ^(?:please |can you |could you )*(?:write|type|tell|text|email|mail|reply|say|send|message|post|draft|translate|explain|summari[sz]e|ask|remind|note|add|put|make (?:me )?an? (?:note|\
     list|reminder)|set (?:me )?a reminder|search|google|look up)\\b
     """)
+    /// "It says: restart your computer."
+    static let reports = WordPattern("\\b(?:says?|said|reads|told me|tells me|asks me) ?[,:]")
     static let tellsToDo = WordPattern("^(?:please |can you |could you )*(?:tell|ask|remind|text|message|email|let|get) (?!me\\b|it\\b)\\w+(?: \\w+)? to\\b|^(?:please |can you |could you )*remind me\\b")
 
     static let question = WordPattern("""

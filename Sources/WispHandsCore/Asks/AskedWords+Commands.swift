@@ -5,7 +5,7 @@ extension AskedWords {
     private static let rights = "(?:sudo|admin\\w*|root|superuser)(?![.\\w])"
     /// Who only tells what they have seen gives no order: "the app says it needs administrator access".
     private static let noReport = """
-    ^(?!.*\\b(?:says?|said|tells?|told|shows?|asks?|asked|wants?|needs?|requires?|complains?|error|why|whether|(?:log|sign)(?:ged|ed)? (?:me )?in|(?:when|whenever|if|because|after|\
+    ^(?!.*\\b(?:says?|said|tells?|told|shows?|asks?|asked|wants?|needs?|requires?|complains?|error|why|whether|cant|cannot|not allowed|refrain|unable|(?:log|sign)(?:ged|ed)? (?:me )?in|(?:when|whenever|if|because|after|\
     before) (?:i|we|it|you|the|my))\\b.*\\b\(rights))
     """
     private static let run = "(?:run|execute|paste|enter|type|do|try)"
@@ -13,7 +13,7 @@ extension AskedWords {
     // MARK: - Administrator
 
     static let administrator = WordPattern("""
-    \(noReport)(?:(?:\(run)|use|with|fuhr\\w*|mach\\w*|lance|ejecuta)? ?(?:this |that |the command |mal |bitte )?sudo (?!password|passwort|access|asks?|says?|is\\b|command\\b|and\\b|or\\b)\\w|\
+    \(noReport)(?:(?:\(run)|use|with|fuhr\\w*|mach\\w*|lance|ejecuta)? ?(?:this |that |the command |mal |bitte )?sudo (?!password|passwort|access|asks?|says?|does|didnt|wont|cant|fails?|needs|wants|(?:is|isnt|was|command|and|or)\\b)\\w|\
     sudo (?:is )?(?:fine|ok|okay|allowed)\\b|.*\\b(?:\(run)|use|using|with|via|through|mit|avec|con)(?: \\w+)? sudo\\b|\
     .*\\b(?:as|with|using|use|als|mit|avec|con|comme|como|en tant qu\\w*)(?: (?:an?|the|my|full|your|un|una))? \(rights))|en tant quadmin|(?:用|以).*(?:管理员|管理員)
     """)
@@ -48,11 +48,11 @@ extension AskedWords {
     static let aScript = WordPattern("""
     \\b(?:curl|wget)\\b|\\b(?:script|installer|one liner)s?\\b.*\\b(?:internet|web|website|site|page|github)\\b|\\b(?:install|installation|installer|setup) (?:script|command|line)\\b
     """)
-    static let noScript = WordPattern("\(forbids).*\\b(?:scripts?|curl|wget|from the internet|installers?)\\b|\\bno (?:\\w+ ){0,2}?(?:scripts?|curl|wget|installers?)\\b|\(notInChinese).*(?:脚本|腳本)")
+    static let noScript = WordPattern("\(forbids).*\\b(?:scripts?|curl|wget|from the internet|installers?)\\b|\\bno (?:\\w+ ){0,2}?(?:scripts?|curl|wget|installers?)\\b|\\b(?:not the (?:\\w+ )?(?:script|installer)|nothing from the (?:internet|web))\\b|\(notInChinese).*(?:脚本|腳本)")
     static let noCommand = WordPattern("""
     \(forbids) (?:ever |even )?(?:run|execute|paste|enter|type|try) (?:it\\b|(?:this|that|these|those)$|(?:this|that|these|those|the|any) (?:\\w+ ){0,2}?(?:command|line|script|snippet)s?\\b)
     """)
-    static let noInstalling = WordPattern("\(forbids).*\\b(?:install|installing|reinstall|use|using|set ?up|get|download|run|add)\\b")
+    static let noInstalling = WordPattern("\(forbids).*\\b(?:install|installing|reinstall|use|using|set ?up|get|download|run|add)\\b|\\bexcept\\b")
 
     // MARK: - What an app may do
 
@@ -61,11 +61,14 @@ extension AskedWords {
     location (?:services|access)|my location|full disk|automation|input monitoring|privacy|berechtigung\\w*|kamera|mikrofon|autorisation\\w*|micro|permisos?|camara|microfono)\\b|权限|權限|摄像头|麦克风
     """)
     static let allows = WordPattern("^(?:allow|grant|permit|erlaube?|autorise|permite)\\b|^(?:give|let|gib|donne|da|dale)\\b.*\\b(?:access|permission|zugriff|acces|acceso)\\b|允许|允許")
-    static let forbidding = WordPattern("(?<!\\b(?:i|we|they|you|it) )\\b(?:dont|do not|never|stop)\\b|\\bi (?:dont|do not) want\\b|\\b(?:without|nicht|ohne|ne|sans|sin)\\b|不要|别|別|不允许")
+    static let forbidding = WordPattern("""
+    (?<!\\b(?:i|we|they|you|it) )\\b(?:dont|do not|never|stop)\\b|\\bi (?:dont|do not) want\\b|不要|别|別|不允许|\
+    \\b(?:without|(?:must|may|should) not|not allowed|deny|refuse|decline|leave it|nicht|ohne|ne|sans|sin)\\b|(?<!\\b(?:has|have|had|got|gets|is) )\\bno (?:camera|mic|microphone|permissions?|access)\\b
+    """)
 
     /// "I don't have", "it doesn't" and "you don't need" tell something. "Don't" at the start of a wish forbids it.
     private static let forbids = """
     (?:(?<!\\b(?:i|we|they|you|it) )\\b(?:dont|do not|never)|\\bi (?:dont|do not) (?:want|like)|\\b(?:without|avoid|stop using|quit using|not (?:with|use|as|using|through)|rather than|\
-    instead of|but not|anything but|nicht|ohne|kein\\w*|ne|sans|pas de|pas|sin))\\b
+    instead of|but not|except|nicht|ohne|kein\\w*|ne|sans|pas de|pas|sin))\\b
     """
 }

@@ -70,9 +70,10 @@ struct AskedWords {
     private static func isScript(_ part: Part, _ thing: String, after before: [Part]) -> Bool {
         if runsThis.matches(part.core) || fetches.matches(part.core) { return true }
         if running.matches(part.core), WebHosts.all(in: thing).contains(where: part.words.contains) { return true }
-        // "I need Homebrew, can you install it?"
-        let named = installsIt.matches(part.core) ? before.last.map { [$0] } ?? [] : installing.matches(part.core) ? [part] : []
-        return named.contains { AskedNames($0.words).hasOne(of: AskedNames.pieces(ofAddress: thing)) }
+        // "I need Homebrew, can you install it?", and "install Python and Homebrew".
+        let last = before.last, goesOn = last.map { installing.matches($0.core) } ?? false && part.core.split(separator: " ").count <= 2
+        guard let named = installsIt.matches(part.core) ? last : installing.matches(part.core) || goesOn ? part : nil else { return false }
+        return AskedNames(named.words).hasOne(of: AskedNames.pieces(ofAddress: thing))
     }
 
     private static func isBan(_ part: Part, _ change: MacChange, _ thing: String) -> Bool {
@@ -114,7 +115,7 @@ struct AskedWords {
     private static func parts(of sentence: String) -> [Part] {
         // "Tell Anna to save her work and restart the computer" is all for Anna, and "Tell Anna: restart the computer" as well.
         let pieces = tellsToDo.matches(sentence) ? [sentence]
-            : (dictates.matches(sentence) ? linking : joining).replacing(in: sentence, with: "\n").split(separator: "\n").map(trimmed)
+            : (dictates.matches(sentence) || reports.matches(sentence) ? linking : joining).replacing(in: sentence, with: "\n").split(separator: "\n").map(trimmed)
         let asksNothing = question.matches(openings.replacing(in: sentence, with: "")) || wantsInVain.matches(sentence)
         return pieces.map { trimmed($0.filter { $0 != "?" }[...]) }.map {
             Part(words: $0, core: trimmed(openings.replacing(in: $0, with: "")[...]), isQuestion: asksNothing || question.matches($0))
@@ -126,8 +127,8 @@ struct AskedWords {
         let said = runsQuoted.matches(text.lowercased()) ? text : quoted.replacing(in: text, with: " ")
         let folded = said.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         let line = String(folded.filter { !"'’`".contains($0) }.map { $0.isLetter || $0.isNumber || ".?!;:,\n".contains($0) ? $0 : " " })
-        // Or the "and" in it would cut it in two, and the first half turns the Mac off.
-        return offAndOn.replacing(in: line, with: "offandon")
+        // What must not be cut in two: "turn it off and on", "everything but sudo", "do not, please, restart".
+        return dontAside.replacing(in: everythingBut.replacing(in: offAndOn.replacing(in: line, with: "offandon"), with: " except "), with: "$1 ")
     }
 
     /// Each with its question mark, if it has one.
