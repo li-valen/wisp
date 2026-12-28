@@ -16,6 +16,7 @@ final class AxisTicksTests: XCTestCase {
 
     func testWritesLargeAndSmallNumbersShort() {
         XCTAssertEqual(texts(0 ... 40000).last, "40,000")
+        XCTAssertEqual(texts(1990 ... 2030)[2], "2000")
         XCTAssertTrue(texts(-1e6 ... 1e6).contains("$5\\cdot 10^{5}$"))
         XCTAssertTrue(texts(-1e6 ... 1e6).contains("$-10^{6}$"))
         XCTAssertTrue(texts(0 ... 1e-4).contains("$2\\cdot 10^{-5}$"))

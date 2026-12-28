@@ -95,6 +95,8 @@ struct TickStep {
     // MARK: - As text
 
     private static let largestPlain = 1e6, smallestPlain = 1e-3
+    /// With four digits there is no comma, or a year would get one.
+    private static let leastGrouped = 1e4
 
     /// `most` is the largest number on the axis.
     func text(_ count: Double, most: Double) -> String {
@@ -102,11 +104,12 @@ struct TickStep {
         if let quarters { return inPi(Int(count) * digit, over: quarters) }
         let isLarge = most >= Self.largestPlain && size >= most * 1e-3
         let isSmall = most < Self.smallestPlain * 10 && size < Self.smallestPlain
-        return isLarge || isSmall ? withPower(Int(count) * digit) : plain(value(count))
+        return isLarge || isSmall ? withPower(Int(count) * digit) : plain(value(count), isGrouped: most >= Self.leastGrouped)
     }
 
-    private func plain(_ value: Double) -> String {
-        let style = FloatingPointFormatStyle<Double>.number.locale(Locale(identifier: "en_US")).grouping(.automatic).precision(.fractionLength(0 ... max(0, -power)))
+    private func plain(_ value: Double, isGrouped: Bool) -> String {
+        let style = FloatingPointFormatStyle<Double>.number.locale(Locale(identifier: "en_US"))
+            .grouping(isGrouped ? .automatic : .never).precision(.fractionLength(0 ... max(0, -power)))
         return abs(value).formatted(style).withMinus(value < 0)
     }
 
