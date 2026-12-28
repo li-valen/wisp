@@ -63,6 +63,8 @@ final class TaskInBetweenTests: HandsTestCase {
         try await eventually("a click on nothing") { app.notice == AppState.wordsWithoutPointer }
         app.ask("volume 40")
         try await eventually("that is done") { app.notice == "Volume 40%" }
+        app.ask("press return")
+        try await eventually("that would ask as well") { app.notice == "Okay, I left it." }
         XCTAssertEqual(questions.count, 1)
         XCTAssertTrue(app.isActing)
         isOpen = false

@@ -138,7 +138,7 @@ final class WholeTaskKit {
             listing = TrackedListing(listing: reader, sent: FakeSentPictures([]), frames: FakeFeed())
             settler = LiveSettler(events: settler, changes: FakeChanges()) { await reader.lastSight() == .inFront }
         }
-        tools = HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person, didForThem: { [mac] in mac.didForThem($0) })
+        tools = HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person, didForThem: { [mac] in mac.didForThem($0) }, letsStay: { hands.mayStay() })
         loop = HandsLoop(
             brain: model, pictures: camera, stage: stage, tools: tools,
             settings: HandsSettings(), limits: limits, mark: .plain

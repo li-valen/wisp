@@ -15,10 +15,10 @@ final class BesideTaskTests: DiaryTestCase {
     /// - Parameters:
     ///   - words: What is heard when the keys are held.
     ///   - lines: What the answer before has drawn.
-    private func working(hearing words: String = "", after lines: String = "") async throws -> AppState {
+    private func working(hearing words: String = "", isHeardLate: Bool = false, after lines: String = "") async throws -> AppState {
         StubAPI.reset()
         hands = NotedHands()
-        var heard = EarlyTestCase.script(words)
+        var heard = EarlyTestCase.script(isHeardLate ? "" : words)
         heard.finalText = words
         let app = try await app(hands, keeps: true, hearing: heard)
         app.defaults.set(true, forKey: AppState.stopHintKey)
@@ -124,6 +124,7 @@ final class BesideTaskTests: DiaryTestCase {
                 XCTAssertTrue(app.isActing, words)
                 XCTAssertFalse(heard.all.contains { $0.hasPrefix(news.prefix(6)) }, "It is shown, and nobody speaks in the middle")
                 if words == "Copy your answer" { XCTAssertEqual(copied.dropFirst(before), ["The blue one."], "The last one, and not half of this") }
+                XCTAssertEqual(hands.doneForThem, words == "Copy your answer" ? [.copy] : [], "Only the clipboard is anybody's business")
                 try await goesOnToItsEnd(app, words)
             }
         }
@@ -187,6 +188,44 @@ final class BesideTaskTests: DiaryTestCase {
             await app.shutdown()
             try FileManager.default.removeItem(at: questionsFolder)
         }
+    }
+
+    /// The word only comes once the keys are up.
+    func testStopThatIsHeardLateSaysHowFarItGot() async throws {
+        let app = try await working(hearing: "Stop.", isHeardLate: true)
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertTrue(app.isActing)
+        app.finishListening()
+        try await eventually("it says so") { app.phase == .idle && app.notice == "Stopped. Part of it is done." }
+        XCTAssertFalse(app.isActing)
+        await app.shutdown()
+    }
+
+    /// On a busy Mac the timer that has the task wait comes later than the release.
+    func testAHoldCountsAlsoIfItsTimerIsLate() async throws {
+        let app = try await working(hearing: "Volume 40")
+        app.beginListening()
+        app.press?.takeover?.cancel()
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertNil(app.paused)
+        app.finishListening()
+        try await eventually("that was done") { app.notice == "Volume 40%" }
+        try await goesOnToItsEnd(app)
+    }
+
+    /// Two hands on one keyboard would mix what they type.
+    func testACommandWaitsForTheStepThatIsUnderWay() async throws {
+        let app = try await working(), hands = hands
+        hands.slows = { if case .type = $0 { .milliseconds(900) } else { .zero } }
+        let before = written
+        try await eventually("the next line is being written") { self.written > before }
+        let begin = ContinuousClock.now
+        app.ask("Press command T")
+        try await eventually("it was pressed") { hands.performed.contains { $0.hasPrefix("key") } }
+        XCTAssertGreaterThan(begin.duration(to: .now), .milliseconds(600))
+        app.cancel()
+        await app.shutdown()
     }
 
     /// The recognizer changes its mind while more is heard.

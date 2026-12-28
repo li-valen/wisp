@@ -23,7 +23,9 @@ final class WholeTaskCallTests: XCTestCase {
 
     /// They write in Pages. Wisp does the step, and `comes` says what comes up how much later.
     /// - Returns: What is in front half a second after that, while they still write.
-    private func front(after step: String, _ comes: @escaping @Sendable (FakeMac) async throws -> Void) async throws -> (name: String?, wentBack: Int) {
+    private func front(
+        after step: String, isAskedFor: Bool = false, _ comes: @escaping @Sendable (FakeMac) async throws -> Void
+    ) async throws -> (name: String?, wentBack: Int) {
         let mac = mac, hasGone = Flag(), kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("There.") }
             mac.personGoes(to: "Pages")
@@ -35,6 +37,12 @@ final class WholeTaskCallTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(500))
             mac.lock.withLock { mac.seenAtLast = mac.front }
         })
+        let asking = Task {
+            // They say "open Notes" in the meantime.
+            while !hasGone.isOver { try await Task.sleep(for: .milliseconds(5)) }
+            try await Task.sleep(for: .milliseconds(900))
+            if isAskedFor { kit.tools.letsStay() }
+        }
         let writer = Task {
             while !Task.isCancelled {
                 // Later they would only keep the task waiting.
@@ -43,7 +51,7 @@ final class WholeTaskCallTests: XCTestCase {
             }
         }
         _ = try await kit.run("Add milk")
-        writer.cancel()
+        [asking, writer].forEach { $0.cancel() }
         return (mac.lock.withLock { mac.seenAtLast }, kit.stage.wentBack.count)
     }
 
@@ -108,6 +116,14 @@ final class WholeTaskCallTests: XCTestCase {
         mac.lock.withLock { mac.apps["Photoshop"]?.launched = .now + .milliseconds(100) }
         let (front, _) = try await front(after: "@do click SHARE\n@do wait 2", Self.comes("Photoshop", after: 300))
         XCTAssertEqual(front, "Photoshop")
+    }
+
+    /// The very app of the task, and they have asked for it. Nobody has touched a key for that.
+    func testTheAppOfTheTaskStaysIfTheyHaveNamedIt() async throws {
+        desk()
+        let (front, wentBack) = try await front(after: "@do type \"Milk\"", isAskedFor: true, Self.comes("Notes", after: 400))
+        XCTAssertEqual(front, "Notes")
+        XCTAssertEqual(wentBack, 0)
     }
 
     // MARK: - What goes back
