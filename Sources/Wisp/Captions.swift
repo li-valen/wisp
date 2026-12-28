@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import WispCore
+import WispVisuals
 
 /// The sentence that is being said, on the slip beside the ember, while there is nothing else of the answer to see. `Speaker` owns it and tells
 /// it how far the voice is, and `WrittenVoice` is the one place where words stand, whether they are heard or read.
@@ -221,8 +222,8 @@ final class Captions {
 }
 
 extension String {
-    /// Letters and digits. These stay the same however a sentence is cut, and blanks and commas do not.
-    var letterCount: Int { reduce(0) { $0 + ($1.isLetter || $1.isNumber ? 1 : 0) } }
+    /// Letters and digits, as the steps of a board count them. These stay the same however a sentence is cut, and blanks and commas do not.
+    var letterCount: Int { VoicePlace.start.after(self).letters }
 
     /// Whether these words are in here, one after the other, whatever blanks are between them.
     func hasWords(of other: String) -> Bool {

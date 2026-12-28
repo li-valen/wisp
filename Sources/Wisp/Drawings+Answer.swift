@@ -1,5 +1,6 @@
 import Foundation
 import WispCanvas
+import WispVisuals
 
 /// What `Drawings` remembers while an answer arrives.
 extension Drawings {
@@ -46,7 +47,9 @@ extension Drawings {
         var pointedAt: [CGRect] = []
         /// Where the companion rests beside the last mark, with its label.
         var rest: CGRect?
-        var board = LiveBoard()
+        var board = LiveVisual()
+        /// All that it has said so far. A step of a stage waits for the words before it.
+        var words = ""
         /// The open board that this answer draws on, or would change.
         var boardID: OpenBoard.ID?
         /// The board that it drew on last.
@@ -104,19 +107,21 @@ extension Drawings {
         let open = boards.first { $0.id == id }
         // The question was about a board that is gone now, and the answer never drew on it.
         let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
-        let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveBoard() : last.board)
+        let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveVisual() : last.board)
         answer = Answer(
-            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, linked: last.linked,
+            isDrawing: isDrawing, pointer: pointer(), board: board.expectingAnswer(), boardID: isGone ? nil : id, drawnID: last.drawnID, linked: last.linked,
             before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
             lostLines: open == nil ? last.lostLines : 0
         )
         answer.voiceStart = given?() ?? 0
+        motion.answerBegins()
     }
 
     /// The answer was taken back, and with it everything it drew, cleared or moved.
     func withdraw() {
         let isUnanswered = earlier != nil
         if let before = answer.before { boards = before }
+        showStagesAgain()
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
         (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
@@ -135,11 +140,11 @@ extension Drawings {
         keeper.forget()
         // A text is one thing, whichever of its sheets was pinned.
         let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
-        (screens, boards, answer, that) = ([], pinned, Answer(), WhatIsMeant())
+        (screens, boards, answer, that) = ([], pinned.map { $0.saying("") }, Answer(), WhatIsMeant())
     }
 }
 
-extension ReplyPiece {
+extension VisualPiece {
     /// Whether it is said and not drawn. Nil for nothing but blanks.
     var isWords: Bool? {
         guard case let .speech(text) = self else { return false }
@@ -150,7 +155,8 @@ extension ReplyPiece {
     var newTitle: String? {
         switch self {
         case let .draw(.board(_, title)), let .math(.board(_, title)): return title
-        case .speech, .draw, .math: return nil
+        case let .stage(.board(_, title, _, _, _)): return title
+        case .speech, .draw, .math, .stage, .note, .unread: return nil
         }
     }
 }

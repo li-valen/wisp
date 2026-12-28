@@ -1,5 +1,6 @@
 import AppKit
 import WispCanvas
+import WispVisuals
 
 /// What "that" can be about once an answer is over: what was brought back, what was changed, and what is not whole.
 struct WhatIsMeant {
@@ -60,7 +61,7 @@ extension Drawings {
     func openClosedText(for command: MathCommand) {
         guard let text = that.closed, answer.isDrawing else { return }
         let isMeant = switch command {
-        case .text: answer.boardID == nil && answer.board == LiveBoard()
+        case .text: answer.boardID == nil && answer.board == LiveVisual()
         case let .board(kind, title): kind == .text && title == text.title
         default: false
         }

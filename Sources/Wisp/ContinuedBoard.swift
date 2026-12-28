@@ -1,5 +1,5 @@
 import CoreGraphics
-import WispCanvas
+import WispVisuals
 
 /// A board that somebody is reading while more is added to it.
 extension OpenBoard {
@@ -9,7 +9,7 @@ extension OpenBoard {
     ///   - fresh: How the longer board would be laid out from nothing.
     ///   - room: What the board may cover of its screen.
     /// - Returns: Nil when there is no room for that.
-    func continued(with board: LiveBoard, as fresh: LaidOutSheet, in room: CGRect) -> OpenBoard? {
+    func continued(with board: LiveVisual, as fresh: LaidOutVisual, in room: CGRect) -> OpenBoard? {
         let most = BoardCard.paper(in: CGSize(width: room.maxX - frame.minX, height: frame.maxY - room.minY))
         // A board that the user moved half off the screen is still as large as it is.
         let limit = CGSize(width: max(most.width, paper.width), height: max(most.height, paper.height))

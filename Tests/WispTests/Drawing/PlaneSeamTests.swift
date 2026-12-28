@@ -1,12 +1,13 @@
 import WispCanvas
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
 /// A plane beside the other things that Wisp does by itself: the shelf, LaTeX, and what "again" means after them.
 @MainActor
 final class PlaneSeamTests: LaTeXTestCase {
-    private func plane(on app: AppState) throws -> LaidOutSheet { try XCTUnwrap(app.drawings.boards.first { $0.laidOut.replayed != nil }).laidOut }
+    private func plane(on app: AppState) throws -> LaidOutVisual { try XCTUnwrap(app.drawings.boards.first { $0.laidOut.replayed != nil }).laidOut }
 
     func testItIsPlayedAgainWithoutAWordToClaude() async throws {
         let app = try app()
@@ -41,13 +42,13 @@ final class PlaneSeamTests: LaTeXTestCase {
         open(ShelfFixture.plane, on: app)
         open("@board plane \"A turn\"\n@matrix 0 -1 1 0", on: app)
         let (shear, turn) = (app.drawings.boards[0], app.drawings.boards[1])
-        XCTAssertEqual(app.drawings.shownPlane, turn.id)
+        XCTAssertEqual(app.drawings.shownMotion, turn.id)
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Play that again", board: shear)), .done)
         XCTAssertEqual(app.drawings.boards.map(\.laidOut), [shear.laidOut.replayed, turn.laidOut])
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Again")), .done)
         XCTAssertEqual(app.drawings.boards[0].laidOut, shear.laidOut.replayed?.replayed, "That one is meant from then on")
         app.drawings.playAgain(turn.id)  // a click on its paper
-        XCTAssertEqual(app.drawings.shownPlane, turn.id)
+        XCTAssertEqual(app.drawings.shownMotion, turn.id)
         // After a question that Wisp only answered with words, the pointer still says which one.
         app.drawings.lookAway()
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Play it again")))
@@ -83,9 +84,9 @@ final class PlaneSeamTests: LaTeXTestCase {
         app.drawings.togglePin(app.drawings.boards[0].id)
         for sentence in ["Show my boards", "Copy the proof as LaTeX", "Bring back the kernel board"] {
             open("@clear\n" + ShelfFixture.plane, on: app)
-            XCTAssertNotNil(app.drawings.shownPlane, sentence)
+            XCTAssertNotNil(app.drawings.shownMotion, sentence)
             app.ask(sentence)
-            try await eventually("\(sentence): done") { app.phase == .idle && app.drawings.shownPlane == nil }
+            try await eventually("\(sentence): done") { app.phase == .idle && app.drawings.shownMotion == nil }
             XCTAssertNil(app.ownAnswer(to: Sentence(text: "Again")), sentence)
         }
         XCTAssertEqual(StubAPI.questions.count, 0)

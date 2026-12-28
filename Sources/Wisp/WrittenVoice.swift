@@ -40,6 +40,8 @@ final class WrittenVoice: ObservableObject {
     @Published private(set) var slip: Slip?
     /// Called when everything was read.
     var onRead: (() -> Void)?
+    /// Called when the next slip is there.
+    var onTurn: (() -> Void)?
     /// Called with each sentence, for VoiceOver.
     var onWrite: ((String) -> Void)?
     var clock: any Clock<Duration> = ContinuousClock() { didSet { time = clock.stopwatch() } }
@@ -157,6 +159,7 @@ final class WrittenVoice: ObservableObject {
         let isThere = slip?.isCaption == true && slip?.text == next
         slip = Slip(id: isThere ? slip?.id ?? UUID() : UUID(), text: next)
         begin(next)
+        onTurn?()
     }
 
     private func begin(_ text: SlipText) {

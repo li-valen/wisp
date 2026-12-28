@@ -1,0 +1,54 @@
+import WispCore
+
+/// How an answer, a hold or a task ends before its time, and what is shown when something fails.
+extension AppState {
+    func stopEverything(keepsMarks: Bool = false) {
+        endPress()
+        dropHeadStart()
+        dictation.cancel()
+        stopReply(keepsMarks: keepsMarks)
+    }
+
+    func stopReply(keepsMarks: Bool = false) {
+        [replyTask, paused?.work, stepsTask].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
+        (replyTask, paused) = (nil, nil)
+        headStart.stopAnswer()
+        windDown(keepsMarks: keepsMarks)
+    }
+
+    /// Takes away what an answer that was stopped has left.
+    func windDown(keepsMarks: Bool) {
+        (isActing, copyWhenDone) = (false, nil)
+        if notice != nil { notice = nil }
+        keepInterruptedReply()
+        record.waitIsOver()
+        speaker.stop()
+        drawings.stop(keepsMarks: keepsMarks)
+        trail.fade()
+        overlay?.returnHome()
+    }
+
+    func fail(_ message: String) {
+        fail(Problem(message))
+    }
+
+    func dismissFailure() {
+        if case .failed = phase { phase = .idle }
+    }
+
+    func fail(_ problem: Problem) {
+        record.failed(problem.troubleName)
+        headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
+        paused?.work.cancel()
+        paused = nil
+        speaker.stop()
+        isActing = false
+        drawings.stop()
+        overlay?.returnHome()
+        shownProblem = problem
+        typed.failed()
+        phase = .failed(problem.message)
+        Announcer.announce(problem.message)
+        sayIfHidden(problem.message)
+    }
+}

@@ -11,10 +11,16 @@ import WispCore
 @MainActor
 final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false {
-        didSet { if !isSpeaking { captions.voiceEnded() } }
+        didSet {
+            guard !isSpeaking else { return }
+            captions.voiceEnded()
+            onMove?()
+        }
     }
     /// Called when the first sound of an answer is about to be heard, which can be long after its sentence was handed over.
     var onFirstSound: (() -> Void)?
+    /// Called when `place` may have moved on: another piece or slip is there, or all of it was said.
+    var onMove: (() -> Void)?
     /// The one that was chosen to talk to Wisp in, for answers that do not say theirs. Nil to go by the Mac.
     var language: Locale?
 
@@ -66,6 +72,7 @@ final class Speaker: NSObject, ObservableObject {
         }
         natural?.onTurn = { [weak self] in self?.voiceMoved() }
         paper.onRead = { [weak self] in self?.isSpeaking = false }
+        paper.onTurn = { [weak self] in self?.onMove?() }
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -140,7 +147,9 @@ final class Speaker: NSObject, ObservableObject {
 
     /// The voice begins another piece, or another word of this one.
     private func voiceMoved(past part: String = "") {
-        if isTalking { captions.hears(at: passed + part.letterCount, breath: natural?.breath ?? BreathGroups.longest) }
+        guard isTalking else { return }
+        captions.hears(at: passed + part.letterCount, breath: natural?.breath ?? BreathGroups.longest)
+        onMove?()
     }
 
     /// Falls silent at once but keeps its place, for a key press that may turn out not to be a question.
@@ -262,8 +271,8 @@ final class Speaker: NSObject, ObservableObject {
 
     // MARK: - The macOS voice
 
-    private var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
-    private var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
+    var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
+    var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
 
     private func sayWithMac(_ text: String, in language: Locale) {
         staysWithMac = true
@@ -292,7 +301,7 @@ final class Speaker: NSObject, ObservableObject {
         isSpeaking = !queue.isEmpty
     }
 
-    private func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
+    func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
         if let known = voices[locale.identifier] { return known }
         let best = VoicePicker.best(for: locale)
         voices = voices.merging([locale.identifier: best]) { _, new in new }
@@ -316,7 +325,7 @@ final class Speaker: NSObject, ObservableObject {
     private func ended(_ utterance: AVSpeechUtterance) {
         guard queue.contains(where: { $0 === utterance }) else { return }
         queue = queue.filter { $0 !== utterance }
-        if queue.isEmpty { isSpeaking = false }
+        if queue.isEmpty { isSpeaking = false } else { onMove?() }
     }
 }
 

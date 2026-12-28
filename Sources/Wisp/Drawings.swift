@@ -2,6 +2,9 @@ import AppKit
 import LiveWatchCore
 import WispCanvas
 import WispCore
+import WispPlayer
+import WispVideo
+import WispVisuals
 
 /// Draws while Wisp talks. It takes the draw lines out of an answer as it streams in, hands back the words, and keeps the marks
 /// and boards that are on the screens. `DrawingWindows` shows them.
@@ -23,7 +26,9 @@ final class Drawings: ObservableObject {
     @Published var boards: [OpenBoard] = [] {
         didSet {
             let gone = oldValue.map(\.id).filter { id in !boards.contains { $0.id == id } }
-            if !gone.isEmpty { closedIDs = closedIDs.filter { !gone.contains($0) } + gone }
+            guard !gone.isEmpty else { return }
+            closedIDs = closedIDs.filter { !gone.contains($0) } + gone
+            motion.keep(boards.map(\.id))
         }
     }
     /// The boards that left the screen, whoever closed them, the last one at the end. Some may be open again.
@@ -72,10 +77,15 @@ final class Drawings: ObservableObject {
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.
     var onExport: ((OpenBoard, BoardExport.Way) async -> String?)?
+    /// Makes a film of what moves on a board, in the background. The second value is whether it is to be silent.
+    var onFilm: ((OpenBoard, Bool) -> Void)?
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
     var closesShelf: () -> Bool = { false }
-    /// The plane that "again" means now, see PlayAgain.swift. Nothing else sets it.
-    var shownPlane: OpenBoard.ID?
+    /// The board that moved or can move, and that "again" means now, see PlayAgain.swift. Nothing else sets it.
+    var shownMotion: OpenBoard.ID?
+    /// Plays what moves on the boards, one at a time.
+    let motion = MotionDesk()
+    let films = FilmDesk()
     /// How long marks stay is counted on this one.
     var clock: any Clock<Duration> = ContinuousClock()
     var frontApp: () -> pid_t? = { FrontApp.process() }
@@ -143,12 +153,13 @@ final class Drawings: ObservableObject {
         }
         answer = Answer(
             isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
-            board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: boards, unrelated: Set(boards.map(\.id)).subtracting(staying.map(\.id)),
+            board: subject?.board.expectingAnswer() ?? LiveVisual(), boardID: subject?.id, before: boards, unrelated: Set(boards.map(\.id)).subtracting(staying.map(\.id)),
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
         marksTakeEscape = marksStay
         keeper.begins(with: pictures)
         answer.voiceStart = given?() ?? 0
+        motion.answerBegins()
         readPictures()
         return about.note
     }
@@ -172,8 +183,11 @@ final class Drawings: ObservableObject {
     func finish() -> String {
         let rest = spoken(answer.splitter.lastLines())
         wordsEnded()
+        endStage()
         settleBoard()
         noteEnd(isWhole: true)
+        keepWords()
+        motion.answerEnded()
         answer.pictures = []
         answer.isRunning = false
         letGoOfPictures()
@@ -189,6 +203,7 @@ final class Drawings: ObservableObject {
         if outline != nil { outline = nil }
         isPaused = false
         forgetTheRest()
+        motion.quiet()
         settleBoard()
         noteEnd(isWhole: false)
         answer.isRunning = false
@@ -210,9 +225,14 @@ final class Drawings: ObservableObject {
                 answer.hasGoneOn = piece.isWords ?? answer.hasGoneOn
                 tells(piece)
                 switch piece {
-                case let .speech(text): words += text
+                case let .speech(text):
+                    words += text
+                    said(text)
                 case let .draw(command): draw(command.onWholeScreen(parts()))
                 case let .math(command): draw(command)
+                case .stage: drawOnBoard(piece)
+                case let .note(note): self.note(note.onWholeScreen(parts()))
+                case .unread: answer.board = answer.board.applying(piece)
                 }
             }
             if line.isLostMath { answer.lostLines += 1 }
@@ -244,7 +264,7 @@ final class Drawings: ObservableObject {
     }
 
     /// A line for a board, with or without math. Text comes through `draw(_: MathCommand)`, because one board may not hold it.
-    func drawOnBoard(_ piece: ReplyPiece) {
+    func drawOnBoard(_ piece: VisualPiece) {
         guard answer.isDrawing else { return }
         if piece == .draw(.clear) { return wipe() }
         guard findPlace(for: piece) else { return answer.hasDrawn = true }
@@ -280,7 +300,8 @@ final class Drawings: ObservableObject {
         guard answer.closed == nil else { return answer.closedID = nil }  // it is not the board any more that was closed
         settleBoard()
         let same = boards.last { $0.board.title == title && !mustStay($0) }
-        (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveBoard() : LiveBoard(), same?.id)
+        (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveVisual() : LiveVisual(), same?.id)
+        answer.board = answer.board.after(answer.words)
         answer.linked = Linked(continues: same?.continues)
     }
 
@@ -288,7 +309,7 @@ final class Drawings: ObservableObject {
         // What belongs to words that are still to be said is not taken away before anybody has seen it.
         if isTold, !answer.queue.isEmpty { queue(.wipe) } else { removeMarks() }
         boards = boards.filter(\.isPinned)
-        (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveBoard(), nil, false, Linked())
+        (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveVisual(), nil, false, Linked())
     }
 
     func settleBoard() {
@@ -308,7 +329,7 @@ extension Drawings {
 
     /// Lays the board out anew and puts it where it covers nothing that is being talked about. A board from before a held rung only gets
     /// longer, if there is room for that.
-    func show(_ board: LiveBoard, isDone: Bool, isPinned: Bool = false) {
+    func show(_ board: LiveVisual, isDone: Bool, isPinned: Bool = false, isBack: Bool = false) {
         let open = openBoard
         let placement = placement()
         guard let display = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
@@ -333,6 +354,7 @@ extension Drawings {
             keep(new)
         }
         (answer.hasDrawn, answer.hasUnsettledBoard, answer.drawnID) = (true, !isDone, answer.boardID)
+        if let id = answer.boardID { present(id, after: open, isBack: isBack) }
     }
 
     /// Tells the shelf about boards that changed. What an answer draws waits for its end, because a refused one takes it back.

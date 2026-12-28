@@ -1,4 +1,5 @@
 import WispCanvas
+import WispVisuals
 
 /// Finds what a later rung repeats of the board that it goes on with. Claude may name that board again and write its first lines
 /// once more. They are there already, so none of them is drawn twice, and the board does not start over.
@@ -6,20 +7,20 @@ struct RepeatedLines {
     /// False for an answer that comes from Claude now. There, naming a board means to draw it anew.
     let isLookedFor: Bool
     /// What was repeated until now. Nil until the board is named again, and from the first line on that is new.
-    private let again: LiveBoard?
+    private let again: LiveVisual?
     /// Whether the last line was one that is there already.
     var isRepeating: Bool { again != nil }
 
     init(isLookedFor: Bool) { self.init(isLookedFor: isLookedFor, again: nil) }
 
-    private init(isLookedFor: Bool, again: LiveBoard?) { (self.isLookedFor, self.again) = (isLookedFor, again) }
+    private init(isLookedFor: Bool, again: LiveVisual?) { (self.isLookedFor, self.again) = (isLookedFor, again) }
 
     /// The board with the line on it, which is the same board if the line was there already.
-    func adding(_ piece: ReplyPiece, to board: LiveBoard) -> (RepeatedLines, LiveBoard) {
+    func adding(_ piece: VisualPiece, to board: LiveVisual) -> (RepeatedLines, LiveVisual) {
         // A highlight is no line of the board, and may be somewhere else now.
         if case .draw(.focus) = piece { return (self, board.applying(piece)) }
         let isBoard = piece.newTitle.map { !board.isEmpty && $0 == board.title } ?? false
-        let longer = isBoard ? LiveBoard().applying(piece) : again?.applying(piece)
+        let longer = isBoard ? LiveVisual().applying(piece) : again?.applying(piece)
         guard isLookedFor, let longer, board.starts(with: longer) else {
             return (RepeatedLines(isLookedFor: isLookedFor), board.applying(piece))
         }
@@ -27,9 +28,12 @@ struct RepeatedLines {
     }
 }
 
-private extension LiveBoard {
+private extension LiveVisual {
     /// Whether everything on the other board is on this one, too.
-    func starts(with other: LiveBoard) -> Bool { ink.starts(with: other.ink) && math.starts(with: other.math) }
+    func starts(with other: LiveVisual) -> Bool {
+        guard let stage, let others = other.stage else { return stage == nil && other.stage == nil && ink.starts(with: other.ink) && math.starts(with: other.math) }
+        return stage.kind == others.kind && stage.things.starts(with: others.things) && stage.steps.map(\.motion).starts(with: others.steps.map(\.motion))
+    }
 }
 
 private extension Board {

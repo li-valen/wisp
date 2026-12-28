@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A plane on its sheet of paper. It moves once when its matrix arrives, and again when it is asked to.
+/// A plane on its sheet of paper. It moves once when its matrix arrives, and again when it is asked to. Shown at a fixed moment first, it goes on from
+/// that one when the moment is taken away.
 struct PlaneView: View {
     let plane: LaidOutPlane
     /// A fixed moment of the motion, for a still picture. Nil for a live one.
@@ -28,6 +29,11 @@ struct PlaneStage: View {
         let displayScale: CGFloat
     }
 
+    private struct Order: Equatable {
+        let plane: LaidOutPlane
+        let isLive: Bool
+    }
+
     let plane: LaidOutPlane
     let progress: Double?
     let isMotionReduced: Bool
@@ -40,6 +46,8 @@ struct PlaneStage: View {
     @State private var picture: InkPicture?
     /// Stops the clock, also in the odd case that there is no picture to take over.
     @State private var isResting = false
+    /// The fixed moment that was on the paper last.
+    @State private var fixed: Double?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -52,10 +60,11 @@ struct PlaneStage: View {
                 moving(show)
             }
         }
-        .onChange(of: plane, initial: true) { _, plane in
-            guard progress == nil else { return }
-            show = PlaneShow(plane, after: show, resting: picture, displayScale: displayScale, isStill: isMotionReduced, at: .now)
-            (picture, isResting) = (nil, false)
+        .onChange(of: Order(plane: plane, isLive: progress == nil), initial: true) { _, order in
+            guard order.isLive else { return fixed = progress }
+            let resting = picture ?? fixed.flatMap { PlaneInk(order.plane, .light).picture(at: $0, displayScale: displayScale) }
+            show = PlaneShow(order.plane, after: show, resting: resting, displayScale: displayScale, isStill: isMotionReduced, at: .now)
+            (picture, isResting, fixed) = (nil, false, nil)
         }
         .task(id: show.map { Rest(version: $0.version, displayScale: displayScale) }) { await rest() }
     }

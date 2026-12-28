@@ -11,7 +11,7 @@ final class TextOverLinesTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .math(command): result.1 += [command]
-            case .draw: result.2 += 1
+            case .draw, .stage, .note, .unread: result.2 += 1
             }
         }
     }

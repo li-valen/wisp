@@ -10,8 +10,11 @@ struct PlanePaper {
         static let dotGap: CGFloat = 9.5
         /// How wide the highlighter is on a line that the voice is at.
         static let band: CGFloat = 17
-        static let haloRadius: CGFloat = 5
-        static let halo = 0.84
+        /// The highlighter along a whole line is laid down by hand: it begins and ends inside of the squares, a little rounder than it is wide.
+        static let marker = StageStroke.Grip(weight: 15, wobble: 1.4, entry: 0.72, exit: 0.66, taper: 12)
+        static let markerAir: CGFloat = 9, markerInk = 0.42
+        /// Bare paper around the letters of a label.
+        static let halo: CGFloat = 2.5
         static let quietHead: CGFloat = 9
         /// How much ink there is in the hairlines of the start.
         static let startInk = 0.15
@@ -55,13 +58,18 @@ struct PlanePaper {
         let facts = plane.facts
         let isFlat = facts.rank == 1
         let washes = facts.eigenlines.filter { plane.focus == .eigen || (plane.focus == .kernel && isFlat && $0.factor.value == 0) }.map { line in
-            let ends = frame.ends(of: line.direction)
-            return InkElement.Part.fill(Self.band(from: ends.0, to: ends.1, within: frame.frame), theme.accent.opacity(0.3))
+            InkElement.Part.fill(marker(along: line.direction), theme.lilac.tint.opacity(Metrics.markerInk))
         }
         let solid = isFlat ? [facts.image].compactMap { $0 } : facts.eigenlines.map(\.direction)
         let dotted = isFlat ? [facts.kernel].compactMap { $0 } : []
         let strokes = solid.enumerated().map { index, direction in InkElement.Part.fill(across(direction, seed: "line\(index)"), theme.lilac.ink) }
         return [element(washes + strokes + dotted.map { .fill(dots($0), theme.lilac.ink) })] + plane.board.plane.vectors.map(before)
+    }
+
+    /// In the color of the line that it belongs to.
+    private func marker(along direction: SIMD2<Double>) -> CGPath {
+        let ends = frame.ends(of: direction), air = Metrics.markerAir / max(ends.0.distance(to: ends.1), 1)
+        return StageStroke.line([ends.0.moved(toward: ends.1, by: air), ends.1.moved(toward: ends.0, by: air)], Metrics.marker, seed: "marker").path()
     }
 
     private func across(_ direction: SIMD2<Double>, seed: String) -> CGPath {
@@ -119,10 +127,12 @@ struct PlanePaper {
         return InkElement(key: .plot, frame: label.frame, parts: [.text(label.text, at: corner, scale: 1, color(label.tint))])
     }
 
-    /// The scrap of paper under a label, which keeps the grid off the letters. Arrows and other lines run over it.
+    /// The bare paper around the letters of a label, which keeps the grid off them. Arrows and other lines run over it.
     func scrap(_ label: LaidOutPlane.Label) -> InkElement {
-        let scrap = CGPath(roundedRect: label.frame, cornerWidth: Metrics.haloRadius, cornerHeight: Metrics.haloRadius, transform: nil)
-        return InkElement(key: .plot, frame: label.frame, parts: [.fill(scrap, theme.paper.opacity(Metrics.halo))])
+        let corner = CGPoint(x: label.frame.midX - label.text.size.width / 2, y: label.frame.midY - label.text.size.height / 2)
+        var move = CGAffineTransform(translationX: corner.x, y: corner.y)
+        let halo = LetterHalo.path(around: label.text, scale: 1, named: "plane " + label.source, Metrics.halo).copy(using: &move) ?? CGMutablePath()
+        return InkElement(key: .plot, frame: label.frame, parts: [.fill(halo, theme.paper)])
     }
 
     /// What Wisp worked out. The line that belongs to what the voice is at has the ring of a focused line of math.

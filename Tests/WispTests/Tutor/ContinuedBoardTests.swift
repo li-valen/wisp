@@ -37,7 +37,7 @@ final class ContinuedBoardTests: XCTestCase {
     }
 
     private func rows(_ board: OpenBoard) throws -> [LaidOutMathBoard.Row] {
-        guard case let .lines(lines) = board.laidOut else { throw XCTSkip("No lines") }
+        guard case let .sheet(.lines(lines)) = board.laidOut else { throw XCTSkip("No lines") }
         return lines.rows
     }
 
@@ -76,7 +76,7 @@ final class ContinuedBoardTests: XCTestCase {
         XCTAssertEqual(board.frame.maxY, first.frame.maxY, what)
         XCTAssertTrue(TwoDisplays.laptop.visibleFrame.contains(board.frame), what)
         let paper = CGRect(origin: .zero, size: board.paper)
-        guard case let .lines(lines) = board.laidOut else { return }
+        guard case let .sheet(.lines(lines)) = board.laidOut else { return }
         for row in lines.rows {
             XCTAssertTrue(paper.contains(row.math), "\(what): \(row.math) on \(paper)")
             guard let note = row.note else { continue }

@@ -2,6 +2,7 @@ import Foundation
 import WispCanvas
 import WispCore
 import WispMath
+import WispVisuals
 
 /// Boards as entries on the shelf, and back.
 extension ShelfEntry {
@@ -13,9 +14,9 @@ extension ShelfEntry {
     }
 
     /// Reads the lines the way an answer is read. The board has nothing on it when they were tampered with.
-    var board: LiveBoard {
+    var board: LiveVisual {
         var splitter = AnswerSplitter()
-        return (splitter.feed(lines.joined(separator: "\n") + "\n") + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+        return (splitter.feed(lines.joined(separator: "\n") + "\n") + splitter.finish()).reduce(LiveVisual()) { $0.applying($1) }.finished()
     }
 
     /// The same drawing, whatever happened to it otherwise.
@@ -35,7 +36,8 @@ extension ShelfEntry {
 /// `BoardText` writes them for Claude, who does not need to know in what order things arrived. The layout does: the label of a map
 /// goes to the side that was free when the map came. So here each map follows the objects that were there before it.
 enum BoardLines {
-    static func lines(of board: LiveBoard) -> [String] {
+    static func lines(of board: LiveVisual) -> [String] {
+        if let stage = board.stage { return StageText.lines(of: stage) }
         let ink = BoardText.lines(of: board.ink)
         guard board.hasMath || board.math.kind != nil else { return ink }
         let math = MathParts(board.math)
@@ -47,7 +49,8 @@ enum BoardLines {
     }
 
     /// What it is called on the shelf.
-    static func kind(of board: LiveBoard) -> String {
+    static func kind(of board: LiveVisual) -> String {
+        if let stage = board.stage { return stage.kind.rawValue }
         if let kind = board.math.kind { return kind.rawValue }
         guard board.hasMath, !board.ink.hasContent else { return board.ink.kind.rawValue }
         if !board.math.lines.isEmpty { return MathBoardKind.math.rawValue }

@@ -1,6 +1,8 @@
 import Foundation
 import WispCanvas
 import WispCore
+import WispSketch
+import WispVisuals
 
 /// The marks on one screen, in the pixels of the picture Claude got of it.
 struct DrawnScreen: Equatable, Identifiable {
@@ -9,6 +11,9 @@ struct DrawnScreen: Equatable, Identifiable {
     let displayFrame: CGRect
     let picture: PixelSize
     var marks: [DrawCommand] = []
+    /// Spotlights, brackets and enlarged parts, and the sheet with their ink once it is worked out. See Drawings+Notes.swift.
+    var notes: [ScreenNote] = []
+    var noteSheet: ScreenSheet?
     /// Where there is something to read, so that labels stay off it. Nil until the picture was looked at.
     var texture: ScreenTexture?
     /// The marks of one answer on this screen, whoever holds them and for however long.
@@ -27,7 +32,7 @@ struct DrawnScreen: Equatable, Identifiable {
     private(set) var cues: [MarkCue] = []
 
     /// Whether there is anything to see.
-    var hasMarks: Bool { erased.count < marks.count }
+    var hasMarks: Bool { erased.count < marks.count || !notes.isEmpty }
     /// Those that are not erased, by their place in `marks`.
     var left: Set<Int> { Set(marks.indices).subtracting(erased) }
     var shown: [DrawCommand] { marks.indices.filter(left.contains).map { marks[$0] } }
@@ -70,9 +75,10 @@ struct DrawnScreen: Equatable, Identifiable {
     func with(texture: ScreenTexture?) -> DrawnScreen { with(marks: marks, texture: texture) }
     /// What is marked on it from then on is a layer of its own.
     func cleared() -> DrawnScreen {
-        guard !marks.isEmpty else { return self }
+        guard !marks.isEmpty || !notes.isEmpty else { return self }
         var next = with(marks: [], texture: texture)
         (next.layer, next.taken, next.erased, next.fixed, next.controls, next.cues) = (UUID(), [], [], [], [], [])
+        (next.notes, next.noteSheet) = ([], nil)
         return next
     }
 
@@ -81,9 +87,24 @@ struct DrawnScreen: Equatable, Identifiable {
         (next.marks, next.texture) = (marks, texture)
         return next
     }
+    func adding(_ note: ScreenNote) -> DrawnScreen {
+        var next = self
+        next.notes += [note]
+        return next
+    }
+    func with(noteSheet: ScreenSheet) -> DrawnScreen {
+        var next = self
+        next.noteSheet = noteSheet
+        return next
+    }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { shown.compactMap(area) }
+    var markedAreas: [CGRect] { (shown + notes.map(\.frame)).compactMap(area) + (noteSheet?.zones.map(fromCorner) ?? []) }
+
+    /// From points of the screen, whose origin is at its top left corner.
+    private func fromCorner(_ zone: CGRect) -> CGRect {
+        CGRect(x: displayFrame.minX + zone.minX, y: displayFrame.maxY - zone.maxY, width: zone.width, height: zone.height)
+    }
 
     static let labelRoom: CGFloat = 36
 
@@ -128,8 +149,8 @@ extension [DrawnScreen] {
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
-    let board: LiveBoard
-    let laidOut: LaidOutSheet
+    let board: LiveVisual
+    let laidOut: LaidOutVisual
     /// The size of its sheet. It only ever grows, and only when something new has no room.
     let paper: CGSize
     /// What it is laid out for, for as long as it is open.
@@ -144,34 +165,50 @@ struct OpenBoard: Equatable, Identifiable {
     var lostLines = 0
     /// The board whose text goes on on this one, see `ContinuedText`.
     var continues: UUID?
+    /// A plane that is only seen at its end, because it may not move by itself or was stopped.
+    var isAtRest = false
+    /// What was said when it was drawn or changed last, for a film of it. Never written to a file.
+    var words = ""
 
     /// The part of the window that is paper. The buttons stand above it.
     var sheet: CGRect { CGRect(x: frame.maxX - paper.width, y: frame.minY, width: paper.width, height: paper.height) }
 
-    func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
+    func showing(_ board: LiveVisual, _ laidOut: LaidOutVisual, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues
+            lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
         )
     }
 
     func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
-            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues
+            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
         )
     }
 
     func pinned(_ isPinned: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues
+            lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
         )
     }
 
     func missing(_ lines: Int) -> OpenBoard {
         var board = self
         board.lostLines = lines
+        return board
+    }
+
+    func saying(_ words: String) -> OpenBoard {
+        var board = self
+        board.words = words
+        return board
+    }
+
+    func resting(_ isAtRest: Bool) -> OpenBoard {
+        var board = self
+        board.isAtRest = isAtRest
         return board
     }
 

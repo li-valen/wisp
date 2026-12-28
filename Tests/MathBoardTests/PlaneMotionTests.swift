@@ -31,7 +31,8 @@ final class PlaneMotionTests: XCTestCase {
         var count = 0
         while count < 1_000 {
             let matrix = try random(&source)
-            guard !matrix.facts.eigenlines.isEmpty else { continue }
+            // With two factors below zero the plane turns, see below.
+            guard !matrix.facts.eigenlines.isEmpty, !Self.pointsBack(matrix) else { continue }
             count += 1
             let motion = PlaneMotion(matrix)
             for line in matrix.facts.eigenlines {
@@ -71,6 +72,17 @@ final class PlaneMotionTests: XCTestCase {
         }
         let growing = PlaneMotion(try XCTUnwrap(Matrix2("2 0 0 2"))).map(at: 0.5) * SIMD2(1, 0)
         XCTAssertEqual(growing, [1.5, 0], "and a plane that only grows does not")
+    }
+
+    private static func pointsBack(_ matrix: Matrix2) -> Bool { matrix.map.determinant > 1e-9 && matrix.map[0, 0] + matrix.map[1, 1] < 0 }
+
+    /// Two lines that stay and both point back are half a turn. Going straight, the plane would go flat twice, as if it was turned over.
+    func testTwoFactorsBelowZeroNeverGoFlat() throws {
+        for entries in ["-2 0 0 -1", "-2 1 0 -1", "-1 1 0 -1", "-3 1 1 -2"] {
+            let matrix = try XCTUnwrap(Matrix2(entries)), motion = PlaneMotion(matrix)
+            XCTAssertTrue(Self.pointsBack(matrix), entries)
+            for part in Self.moments { XCTAssertGreaterThan(motion.map(at: part).determinant, 0.5, "\(entries) at \(part)") }
+        }
     }
 
     func testAPlaneThatTurnsNeverGoesFlatOnTheWay() throws {

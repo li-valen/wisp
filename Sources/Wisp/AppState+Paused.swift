@@ -130,8 +130,7 @@ extension AppState {
     }
 
     private func commandBeside(_ sentence: Sentence) -> InstantHands.Command? {
-        guard !sentence.isAboutScreen, !(drawings.hasPlane && PlayAgain.isAsked(in: sentence.text)),
-              let command = instant.command(in: sentence.text) else { return nil }
+        guard !sentence.isAboutScreen, let command = instant.command(in: sentence.text) else { return nil }
         switch command.wish {
         case .scroll: return command
         case .key: return isUndoElsewhere(sentence) ? nil : command

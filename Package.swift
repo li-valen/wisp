@@ -13,6 +13,13 @@ let package = Package(
         .target(name: "WispCore"),
         .target(name: "WispMath", dependencies: [.product(name: "SwiftMath", package: "SwiftMath")]),
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
+        // Boards with numbers on them, which can move: what they are, who draws them, who plays them, and films of them.
+        .target(name: "WispVisuals", dependencies: ["WispCanvas", "WispMath"]),
+        .target(name: "WispPlots", dependencies: ["WispVisuals", "WispCanvas"]),
+        .target(name: "WispLinear", dependencies: ["WispVisuals", "WispCanvas"]),
+        .target(name: "WispSketch", dependencies: ["WispVisuals", "WispCanvas"]),
+        .target(name: "WispPlayer", dependencies: ["WispVisuals", "WispCanvas"]),
+        .target(name: "WispVideo", dependencies: ["WispVisuals", "WispCanvas"]),
         .target(name: "WispHandsCore", dependencies: ["WispCore", "HeadStartCore"]),
         .target(name: "WispHands", dependencies: ["WispHandsCore"]),
         .target(name: "HeadStartCore"),
@@ -25,7 +32,8 @@ let package = Package(
         .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore"], path: "Tests/LiveWatchFakes"),
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
-            "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch",
+            "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch", "WispVisuals", "WispPlots", "WispLinear", "WispSketch", "WispPlayer",
+            "WispVideo",
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
@@ -34,6 +42,12 @@ let package = Package(
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
+        .testTarget(name: "WispVisualsTests", dependencies: ["WispVisuals", "WispCanvas"]),
+        .testTarget(name: "WispPlotsTests", dependencies: ["WispPlots", "WispVisuals"]),
+        .testTarget(name: "WispLinearTests", dependencies: ["WispLinear", "WispVisuals"]),
+        .testTarget(name: "WispSketchTests", dependencies: ["WispSketch", "WispVisuals"]),
+        .testTarget(name: "WispPlayerTests", dependencies: ["WispPlayer", "WispVisuals", "WispPlots", "WispLinear", "WispSketch"]),
+        .testTarget(name: "WispVideoTests", dependencies: ["WispVideo", "WispVisuals"]),
         .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore"]),
         .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
         .testTarget(name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"]),
@@ -41,7 +55,8 @@ let package = Package(
         .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore"]),
         .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes"]),
         .testTarget(name: "WispTests", dependencies: [
-            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes",
+            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes", "WispVisuals",
+            "WispPlayer", "WispVideo",
         ], resources: [.copy("Fixtures")]),
     ]
 )

@@ -1,6 +1,14 @@
 import CoreGraphics
 import LiveWatchCore
 import WispCanvas
+import WispVisuals
+
+extension ScreenNote {
+    func onWholeScreen(_ parts: [Int: PartOrigin]) -> ScreenNote {
+        guard let part = parts[screen] else { return self }
+        return moved(by: CGVector(dx: CGFloat(part.x), dy: CGFloat(part.y)), onto: part.screen)
+    }
+}
 
 extension DrawCommand {
     /// Claude may have got only a part of a screen, which has a number of its own. What it marks there belongs on the whole

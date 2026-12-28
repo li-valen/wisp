@@ -204,6 +204,13 @@ final class NaturalVoice: ObservableObject {
         makeNext()
     }
 
+    /// Makes the sound of a sentence and plays nothing. Nil while the voice is not ready.
+    var speaking: (sampleRate: Double, speak: @Sendable (String) async throws -> [Float])? {
+        guard status == .ready, let voice, let name = style.name else { return nil }
+        let speed = style.speed
+        return (type(of: voice).sampleRate, { try await Self.make($0, with: voice, name: name, speed: speed).get() })
+    }
+
     func pause() { output.pause() }
     func resume() { output.resume() }
 

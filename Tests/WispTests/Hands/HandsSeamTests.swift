@@ -1,6 +1,7 @@
 import WispCanvas
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -68,7 +69,7 @@ final class HandsSeamTests: HandsTestCase {
     /// Whichever window of Wisp's is over the place, it must not take the click or the key.
     func testEscapeIsLeftAloneWhileWispActs() {
         let board = OpenBoard(
-            id: UUID(), board: LiveBoard(), laidOut: SheetLayout.layout(LiveBoard(), in: CGSize(width: 100, height: 100)),
+            id: UUID(), board: LiveVisual(), laidOut: .sheet(SheetLayout.layout(LiveBoard(), in: CGSize(width: 100, height: 100))),
             paper: CGSize(width: 100, height: 100), room: BoardRoom(on: CGSize(width: 800, height: 600), isGrowing: false), frame: .zero
         )
         XCTAssertTrue(DrawingWindows.takesEscape(for: [board], isPointerOnBoard: true, isForMarks: true, isPanelTyping: false))
@@ -94,9 +95,9 @@ final class HandsSeamTests: HandsTestCase {
         let app = try app(NotedHands())
         answer("@board plane \"Shear\"\n@matrix 1 1 0 1\nIt leans over.", "@do key cmd+n\n@do done \"It is there.\"", "Which one do you mean?")
         try await ask(app, "What does this matrix do?")
-        XCTAssertNotNil(app.drawings.shownPlane)
+        XCTAssertNotNil(app.drawings.shownMotion)
         try await ask(app, "Make a new message")
-        XCTAssertNil(app.drawings.shownPlane)
+        XCTAssertNil(app.drawings.shownMotion)
         try await ask(app, "Do it again")
         XCTAssertEqual(StubAPI.questions.count, 3, "Claude knows what was done last")
         await app.shutdown()

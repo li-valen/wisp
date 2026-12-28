@@ -67,7 +67,7 @@ final class BoardExportTests: XCTestCase {
     func testAPictureLooksLikeTheBoardOnTheScreen() throws {
         for (name, text) in ShelfFixture.all {
             let sheet = ShelfFixture.sheet(text)
-            let view = SheetView(laidOut: sheet.laidOut, progress: 1, showsPaper: false)
+            let view = BoardInkView(laidOut: sheet.laidOut, progress: 1)
                 .frame(width: sheet.paper.width, height: sheet.paper.height, alignment: .topLeading).environment(\.colorScheme, .light)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1

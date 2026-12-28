@@ -39,7 +39,7 @@ final class WordAimReport: XCTestCase {
             switch piece {
             case let .draw(command): found.append((command, ""))
             case let .speech(words): for index in found.indices.reversed().prefix(while: { found[$0].words.isEmpty || $0 == found.count - 1 }) { found[index].words += words }
-            case .math: break
+            case .math, .stage, .note, .unread: break
             }
         }
     }

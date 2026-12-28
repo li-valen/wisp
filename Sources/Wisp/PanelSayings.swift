@@ -3,7 +3,7 @@ import SwiftUI
 /// What Wisp understands by itself, which nobody would guess. Each of them has to work.
 struct SayingsSection: View {
     static let asked = [
-        "summarize this page", "check my proof", "copy that as LaTeX", "play it again", "reopen the kernel board", "hide yourself", "captions off",
+        "summarize this page", "check my proof", "copy that as LaTeX", "animate it", "play it again", "reopen the kernel board", "hide yourself", "captions off",
     ]
     /// These need no Claude.
     static let doneAtOnce = ["scroll down a bit", "next tab", "zoom in", "press command T", "click", "again", "stop"]

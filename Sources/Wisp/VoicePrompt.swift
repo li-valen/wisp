@@ -1,5 +1,6 @@
 import WispCanvas
 import WispCore
+import WispVisuals
 
 /// What Claude is told before the first question: how to talk, and how to point and draw while it does. `HandsPrompt` comes after it and
 /// says how to act, see `AppState.system`. Nothing here may name the lines for that.
@@ -47,6 +48,7 @@ enum VoicePrompt {
     @circle x y w h "label" loops around something short, the usual choice: one to four words, a number, a name, a button
     @marker x y w h "label" highlights the three to six words that count in a longer text, on one line
     @box x y w h "label" tints a picture, a chart, a card or a free space as a whole, never text
+    As @box: \(ScreenNote.taught.joined(separator: ", "))
     @point x y "label" shows the middle of what to click
     @arrow x1 y1 x2 y2 "label" goes from one thing to another
     @pen x1 y1 x2 y2 ... "label" draws a line or curve, such as a trend or a way
@@ -71,6 +73,8 @@ enum VoicePrompt {
     nothing.
 
     \(math)
+
+    \(StagePrompt.rules)
 
     Examples
     Asked what is on a page:
@@ -119,5 +123,7 @@ enum VoicePrompt {
     @map q h "\\bar{\\varphi}" mono
     @commute g h q
     What is left goes into H without losing anything.
+
+    \(StagePrompt.examples)
     """
 }

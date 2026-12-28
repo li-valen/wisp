@@ -45,7 +45,17 @@ final class AppPartsTests: XCTestCase {
             "AppState+Answer": ["let flight = overlay?.fly(", "speaker.paper.flies(for: flight)", "drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }"],
             // The tip of the ember and the ink run on clocks of their own, and both begin now.
             "OverlayStage": ["previousFrame = CACurrentMediaTime()"],
-            "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, "],
+            "PanelMore": [
+                "VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, ",
+                "MovementRow(drawings: state.drawings, defaults: state.defaults)",
+            ],
+            "BoardCard": ["ScreenNotesView($0.sheet"],
+            "VoicePrompt": ["StagePrompt.rules", "StagePrompt.examples", "ScreenNote.taught"],
+            "AnswerSplitter": ["StageLineName.all", "ScreenNote.names"],
+            // Groups and space are only taught to whoever asks about them.
+            "AppState+Question": ["StagePrompt.hint(for: question)"],
+            // A plane is there as the finished picture first, and what was paused leaves Escape to the app in front.
+            "Drawings+Motion": ["motion.planeArrives(id"],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
             "DiaryWindow": ["place.opened(panel)", "place.closed()"],
             "ShelfWindow": ["place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }"],

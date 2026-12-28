@@ -9,12 +9,16 @@ struct PlaneLabels {
     private struct Wish {
         let id: String
         let text: LabelText
+        /// What the text says, as it was written.
+        let source: String
         let tint: LaidOutPlane.Tint
         let shown: LaidOutPlane.Shown
         /// The middle of the label.
         let places: [CGPoint]
         /// Left out rather than put where a line runs through it.
         var isOptional = false
+        /// It belongs to an arrow, and in the image of the square it would look like the name of that.
+        var isOutside = false
     }
 
     private enum Metrics {
@@ -33,6 +37,8 @@ struct PlaneLabels {
         static let sample: CGFloat = 4
         /// How much worse a place gets with each of those points on it, next to the one after it.
         static let inkCost = 7.0
+        /// And with standing in the image of the square.
+        static let insideCost = 30.0
     }
 
     private let plane: PlaneFrame
@@ -42,6 +48,8 @@ struct PlaneLabels {
     /// The ink at the start and at the end, as points.
     private let inkBefore: [CGPoint]
     private let inkAfter: [CGPoint]
+    /// The square at the start and at the end.
+    private let squareBefore: CGPath, squareAfter: CGPath
 
     init(plane: PlaneFrame, matrix: Matrix2, facts: MatrixFacts, vectors: [PlaneVector]) {
         (self.plane, self.matrix, self.facts, self.vectors) = (plane, matrix, facts, vectors)
@@ -53,6 +61,7 @@ struct PlaneLabels {
             return corners.indices.map { (corners[$0], corners[($0 + 1) % 4]) }
         }
         let images = vectors.map { (plane.place(.zero), plane.place(map * $0.point)) }
+        (squareBefore, squareAfter) = (PlanePaper.square(matrix_identity_double2x2, plane), PlanePaper.square(map, plane))
         inkBefore = (lines + square(matrix_identity_double2x2)).flatMap { Self.points(from: $0, to: $1, in: plane.frame) }
         inkAfter = (lines + square(map) + images).flatMap { Self.points(from: $0, to: $1, in: plane.frame) }
     }
@@ -75,10 +84,11 @@ struct PlaneLabels {
             let frame = CGRect(center: middle, size: size)
             guard room.contains(frame), !taken.contains(where: frame.intersects) else { return nil }
             let crossings = ink.reduce(0) { $0 + (frame.contains($1) ? 1 : 0) }
-            return wish.isOptional && crossings > 0 ? nil : (frame, Double(crossings) * Metrics.inkCost + Double(index))
+            let isInside = wish.isOutside && (wish.shown == .before ? squareBefore : squareAfter).contains(middle)
+            return wish.isOptional && crossings > 0 ? nil : (frame, Double(crossings) * Metrics.inkCost + Double(index) + (isInside ? Metrics.insideCost : 0))
         }
         return frames.min { $0.cost < $1.cost }.map {
-            LaidOutPlane.Label(id: wish.id, text: wish.text, frame: $0.frame, tint: wish.tint, shown: wish.shown)
+            LaidOutPlane.Label(id: wish.id, text: wish.text, source: wish.source, frame: $0.frame, tint: wish.tint, shown: wish.shown)
         }
     }
 
@@ -138,7 +148,7 @@ struct PlaneLabels {
     private var lineWishes: [Wish] {
         func wish(_ id: String, _ label: String, _ direction: SIMD2<Double>) -> Wish {
             let text = text(label)
-            return Wish(id: id, text: text, tint: .line, shown: .always, places: places(along: direction, size: text.size))
+            return Wish(id: id, text: text, source: label, tint: .line, shown: .always, places: places(along: direction, size: text.size))
         }
         guard facts.rank == 1, let image = facts.image, let kernel = facts.kernel else {
             return facts.eigenlines.enumerated().map { wish("line\($0)", $1.factor.factor, $1.direction) }
@@ -156,34 +166,34 @@ struct PlaneLabels {
         return [(map.columns.0, SIMD2(1.0, -1), LaidOutPlane.Tint.first), (map.columns.1, [-1, 1], .second)].enumerated().map { index, arrow in
             let text = text("$\(ends[index])$")
             let id = "basis\(index)" + (shown == .after ? "" : "-start")
-            return Wish(id: id, text: text, tint: arrow.2, shown: shown, places: places(around: arrow.0, size: text.size, fallback: arrow.1))
+            return Wish(id: id, text: text, source: ends[index], tint: arrow.2, shown: shown, places: places(around: arrow.0, size: text.size, fallback: arrow.1), isOutside: true)
         }
     }
 
     private var vectorWishes: [Wish] {
         vectors.filter { !$0.label.isEmpty }.map { vector in
             let text = text(vector.name)
-            return Wish(id: "vector " + vector.id, text: text, tint: .soft, shown: .always, places: places(around: vector.point, size: text.size, fallback: [1, 1]))
+            return Wish(id: "vector " + vector.id, text: text, source: vector.name, tint: .soft, shown: .always, places: places(around: vector.point, size: text.size, fallback: [1, 1]))
         }
     }
 
     private var imageWishes: [Wish] {
         vectors.filter { $0.basisIndex == nil }.map { vector in
             let ends = matrix.image(of: vector)
-            let text = text("$\(PlaneValue.point(ends[0], ends[1]))$")
+            let source = PlaneValue.point(ends[0], ends[1]), text = text("$\(source)$")
             let places = places(around: matrix.map * vector.point, size: text.size, fallback: [1, 1])
-            return Wish(id: "image " + vector.id, text: text, tint: .ink, shown: .after, places: places)
+            return Wish(id: "image " + vector.id, text: text, source: source, tint: .ink, shown: .after, places: places, isOutside: true)
         }
     }
 
     /// Inside of the square when there is room, or else around its far corner.
     private func areaWish(_ shown: LaidOutPlane.Shown) -> Wish {
         let map = shown == .after ? matrix.map : matrix_identity_double2x2
-        let text = text(shown == .after ? facts.area : "area $1$")
+        let source = shown == .after ? facts.area : "area $1$", text = text(source)
         let inside = [(0.5, 0.5), (0.42, 0.42), (0.58, 0.58), (0.35, 0.6), (0.6, 0.35)].map { plane.place(map * SIMD2($0.0, $0.1)) }
         let corner = map.columns.0 + map.columns.1
         return Wish(
-            id: shown == .after ? "area" : "area-start", text: text, tint: .note, shown: shown,
+            id: shown == .after ? "area" : "area-start", text: text, source: source, tint: .note, shown: shown,
             places: inside + places(around: corner, size: text.size, fallback: [1, 1]) + places(around: corner * 0.5, size: text.size, fallback: [1, 1])
         )
     }
@@ -196,7 +206,7 @@ struct PlaneLabels {
                 let value = Double(line) * plane.step
                 let text = text("$\(Int(value))$")
                 let places = [side, side * -1].map { plane.place(axis * value) + $0 * (Self.support(text.size, $0) + 6) }
-                return Wish(id: axis.x > 0 ? "tick x" : "tick y", text: text, tint: .soft, shown: .always, places: places, isOptional: true)
+                return Wish(id: axis.x > 0 ? "tick x" : "tick y", text: text, source: "\(Int(value))", tint: .soft, shown: .always, places: places, isOptional: true)
             }
         }
     }

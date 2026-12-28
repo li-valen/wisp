@@ -41,6 +41,7 @@ extension Drawings {
     func voiceEnded() {
         hiding?.cancel()
         tellTheRest()
+        motion.voiceEnded()
         offerToDoIt()
         guard screens.hasMarks || keeper.pointed != nil else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in

@@ -1,6 +1,7 @@
 import WispCanvas
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -13,7 +14,7 @@ final class TextAnswerTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .math(command): result.1 += [command]
-            case .draw: XCTFail("a draw line in \(answer)")
+            case .draw, .stage, .note, .unread: XCTFail("a draw line in \(answer)")
             }
         }
     }
@@ -71,7 +72,7 @@ final class TextAnswerTests: XCTestCase {
         let taught = count(rule) + count(prompt[example...].components(separatedBy: "\n\n")[0])
         XCTAssertLessThanOrEqual(taught, 45)
         let whole = count(prompt) + count(HandsPrompt.instructions(asksBeforeRisky: true))
-        XCTAssertLessThanOrEqual(whole, 2_189, "2,187 without boards of text")
+        XCTAssertLessThanOrEqual(whole - StagePrompt.mostWords, 2_189, "2,187 without boards of text, and stages have a share of their own")
         print("Text boards take \(taught) words, all of the instructions \(whole)")
     }
 

@@ -126,6 +126,8 @@ final class AppState: ObservableObject {
     /// See AppState+Recalled.swift.
     var recalled: RecalledTalk?
     var setupTask: Task<Void, Never>?
+    /// Asks Claude how something moves, see AppState+Motion.swift.
+    var stepsTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
@@ -157,6 +159,7 @@ final class AppState: ObservableObject {
         connectShelf()
         connectDiary()
         connectHandover()
+        connectMotion()
         connectVoice(senses.hearing)
         connectMarks()
     }
@@ -341,57 +344,5 @@ final class AppState: ObservableObject {
         if error as? AccessError == .notAllowed { permissions.isWantedForSteps = true }
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil, cause: error))
-    }
-
-    // MARK: - Stopping and failing
-
-    private func stopEverything(keepsMarks: Bool = false) {
-        endPress()
-        dropHeadStart()
-        dictation.cancel()
-        stopReply(keepsMarks: keepsMarks)
-    }
-
-    func stopReply(keepsMarks: Bool = false) {
-        [replyTask, paused?.work].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
-        (replyTask, paused) = (nil, nil)
-        headStart.stopAnswer()
-        windDown(keepsMarks: keepsMarks)
-    }
-
-    /// Takes away what an answer that was stopped has left.
-    func windDown(keepsMarks: Bool) {
-        (isActing, copyWhenDone) = (false, nil)
-        if notice != nil { notice = nil }
-        keepInterruptedReply()
-        record.waitIsOver()
-        speaker.stop()
-        drawings.stop(keepsMarks: keepsMarks)
-        trail.fade()
-        overlay?.returnHome()
-    }
-
-    func fail(_ message: String) {
-        fail(Problem(message))
-    }
-
-    func dismissFailure() {
-        if case .failed = phase { phase = .idle }
-    }
-
-    func fail(_ problem: Problem) {
-        record.failed(problem.troubleName)
-        headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
-        paused?.work.cancel()
-        paused = nil
-        speaker.stop()
-        isActing = false
-        drawings.stop()
-        overlay?.returnHome()
-        shownProblem = problem
-        typed.failed()
-        phase = .failed(problem.message)
-        Announcer.announce(problem.message)
-        sayIfHidden(problem.message)
     }
 }

@@ -162,7 +162,7 @@ final class BoardLifeTests: XCTestCase {
 
     /// Everything on a board but the highlight, which the question asks for.
     private func places(on board: OpenBoard) -> [CGRect] {
-        guard case let .ink(sheet) = board.laidOut else { return [] }
+        guard case let .sheet(.ink(sheet)) = board.laidOut else { return [] }
         return sheet.nodes.map(\.frame) + sheet.columns.map(\.frame) + sheet.bars.map(\.frame) + (sheet.plot?.dots.map { CGRect(origin: $0.center, size: .zero) } ?? [])
     }
 

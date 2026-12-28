@@ -22,7 +22,7 @@ final class AnswerSplitterTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .draw(command): result.1 += [command]
-            case .math: XCTFail("math in an answer without any")
+            case .math, .stage, .note, .unread: XCTFail("math in an answer without any")
             }
         }
     }
@@ -164,6 +164,6 @@ final class AnswerSplitterTests: XCTestCase {
     }
 
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1670)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1890)
     }
 }

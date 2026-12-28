@@ -75,6 +75,8 @@ struct PenQueue {
     private var stretches: [Int: String] = [:]
     /// No more words come for now.
     private var isOver = false
+    /// What was said in between that is not Claude's: after how many letters, and how many.
+    private var asides: [(place: Int, count: Int)] = []
 
     var isEmpty: Bool { waiting.isEmpty }
     /// Whether something was drawn after the last words. If no more come, it belongs to these.
@@ -125,7 +127,11 @@ struct PenQueue {
         (letters, stretch) = (moved(letters), moved(stretch))
         waiting = waiting.map { Job(place: moved($0.place), kind: $0.kind) }
         stretches = Dictionary(uniqueKeysWithValues: stretches.map { (moved($0.key), $0.value) })
+        asides += [(place, count)]
     }
+
+    /// How much of Claude's own words that is, without what was said in between. The steps of a board count only these.
+    func claudes(_ heard: Int) -> Int { heard - asides.reduce(0) { $0 + max(0, min($1.count, heard - $1.place)) } }
 
     /// Nothing waits any more.
     mutating func clears() { (waiting, latest) = ([], nil) }

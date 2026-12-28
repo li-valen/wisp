@@ -16,6 +16,8 @@ struct CapturedScreen: Sendable {
     var app: KnownApp?
     /// Where all windows were when it was taken, the frontmost first. Marks stand on these. Nil when nobody looked.
     var desk: [DeskWindow]?
+    /// Takes one part of it as sharp as the display is, to show it larger. See `Shot.takePart`.
+    var takePart: Shot.Part?
 
     /// Where it is and how large its picture was, for finding places on it later.
     var withoutPicture: CapturedScreen {
@@ -236,7 +238,7 @@ enum ScreenCapture {
         let picture = try await shot.take()
         let size = PixelSize(width: picture.width, height: picture.height)
         let image = ScreenImage(jpeg: try jpeg(from: picture), label: label, size: size)
-        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor, takeSharp: shot.takeSharp)
+        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor, takeSharp: shot.takeSharp, takePart: shot.takePart)
     }
 
     /// The pixel size is not repeated here: `ClaudeRequestBuilder` adds it from `ScreenImage.size`.

@@ -1,14 +1,22 @@
 import SwiftUI
 import WispCanvas
+import WispPlayer
+import WispSketch
+import WispVisuals
 
 /// A board as it is on the screen: the sheet of paper, with a row of small buttons above its corner.
 struct BoardCard: View {
-    let laidOut: LaidOutSheet
+    let laidOut: LaidOutVisual
     /// The sheet, which can be larger than what is on it so far. It does not change while the board fills.
     let paper: CGSize
     let isPinned: Bool
     /// Whether there is math on it that can be copied as LaTeX.
     var hasLaTeX = false
+    /// What plays on a stage. Nil for any other board, and for a still picture of one.
+    var player: StagePlayer?
+    /// A movement is over in a moment, often before anybody looks. So it is offered again, unless nothing is to move at all.
+    var canPlay = true
+    var film: BoardFilm?
     var onReplay: () -> Void = {}
     var onPin: () -> Void = {}
     var onClose: () -> Void = {}
@@ -21,13 +29,15 @@ struct BoardCard: View {
 
     /// Room for the buttons above the paper, where they hide nothing of the board.
     nonisolated static let strip: CGFloat = 34
-    /// The motion of a plane is over in a moment, often before anybody looks. So it is offered again.
-    private var hasMotion: Bool { laidOut.replayed != nil }
-    var buttonsWidth: CGFloat { BoardButtons.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion) }
+    private var hasMotion: Bool { canPlay && laidOut.motion?.isOffered == true }
+    /// How wide the part of the strip is that takes clicks.
+    var buttonsWidth: CGFloat {
+        BoardButtons.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion, hasFilm: film != nil) + (film?.hasSlip == true ? BoardFilm.slipRoom : 0)
+    }
 
     /// The window for a sheet, with room for every button that a board can have. No board has both math for LaTeX and a motion.
     static func size(for paper: CGSize) -> CGSize {
-        CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: true)), height: paper.height + strip)
+        CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: false, hasMotion: true, hasFilm: true)), height: paper.height + strip)
     }
 
     /// The largest sheet that fits into a room.
@@ -36,17 +46,32 @@ struct BoardCard: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             BoardButtons(
-                isPinned: isPinned, hasLaTeX: hasLaTeX, hasMotion: hasMotion, onReplay: onReplay, onPin: onPin, onClose: onClose,
+                isPinned: isPinned, hasLaTeX: hasLaTeX, hasMotion: hasMotion, player: player, onReplay: onReplay, film: film, onPin: onPin, onClose: onClose,
                 onExport: onExport, outcome: exported
             )
             .frame(height: Self.strip, alignment: .top)
             ZStack(alignment: .topLeading) {
                 PaperSheet()
-                SheetView(laidOut: laidOut, progress: progress, showsPaper: false)
+                BoardInkView(laidOut: laidOut, player: player, progress: progress)
             }
             .frame(width: paper.width, height: paper.height, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    }
+}
+
+/// Whatever is on the paper of a board, which lies under it already.
+struct BoardInkView: View {
+    let laidOut: LaidOutVisual
+    var player: StagePlayer?
+    var progress: Double?
+
+    var body: some View {
+        switch laidOut {
+        case let .sheet(sheet): SheetView(laidOut: sheet, progress: progress, showsPaper: false)
+        case let .stage(scene):
+            if let player, progress == nil { StageView(player, showsPaper: false) } else { StillStage(scene, showsPaper: false, progress: progress) }
+        }
     }
 }
 
@@ -55,7 +80,14 @@ struct MarksLayer: View {
     let screen: DrawnScreen
     var progress: Double?
 
-    var body: some View { marks.ignoresSafeArea() }
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Under the marks, because a spotlight dims what is around it.
+            if let sheet = screen.noteSheet { ScreenNotesView(sheet, isStill: progress != nil) }
+            marks
+        }
+        .ignoresSafeArea()
+    }
 
     var marks: MarksView {
         MarksView(
