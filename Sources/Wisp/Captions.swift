@@ -41,9 +41,9 @@ final class Captions {
 
     private let paper: WrittenVoice
     private var sentences: [Sentence] = []
-    /// How many letters of all that were said. Nil while nobody talks. Letters and digits are the same in every form of a sentence, but blanks and
-    /// commas are not.
-    private var place: Int?
+    /// How many letters of all that were said. Letters and digits are the same in every form of a sentence, but blanks and commas are not.
+    private var place = 0
+    private var isTalking = false
     private var breath = BreathGroups.longest
     /// The letters of the slip that stands there, or of the one that the panel makes needless, with its sentence.
     private var shown: (letters: Range<Int>, inPanel: String?)?
@@ -66,14 +66,14 @@ final class Captions {
     ///   - breath: How much it says at once.
     func hears(_ unheard: [String], after part: String, breath: Int) {
         let left = unheard.reduce(0) { $0 + $1.letterCount }
-        (place, self.breath) = (sentences.reduce(0) { $0 + $1.letters } - left + part.letterCount, breath)
+        (place, isTalking, self.breath) = (letters - left + part.letterCount, true, breath)
         look()
     }
 
     /// The voice has nothing more to say, at least for now. The last words stay a moment longer.
     func voiceEnded() {
         stopWaiting()
-        (place, shown) = (nil, nil)
+        (place, isTalking, shown) = (letters, false, nil)
         paper.captionWasHeard()
     }
 
@@ -91,7 +91,8 @@ final class Captions {
     /// The answer is over, or it is written from here on.
     func forget() {
         stopWaiting()
-        (sentences, place, shown, hasGivenWay, isPaused) = ([], nil, nil, false, false)
+        (sentences, place, isTalking, shown) = ([], 0, false, nil)
+        (hasGivenWay, isPaused) = (false, false)
     }
 
     // MARK: - What else there is to see
@@ -105,7 +106,7 @@ final class Captions {
 
     /// The voice has moved on, something was drawn or has gone, or a setting has changed.
     func look() {
-        guard let place, !isPaused else { return }
+        guard isTalking, !isPaused else { return }
         guard let shown else { return comeUp() }
         if !isWanted() || isShowing() { return giveWay() }
         let hasLeftPanel = shown.inPanel.map { !isInPanel($0) } ?? false
@@ -114,15 +115,23 @@ final class Captions {
 
     /// Whether these words stand there, or will once the voice gets to them.
     func has(_ words: String) -> Bool {
-        guard isWanted(), !sentences.isEmpty, !isShowing() else { return false }
-        return sentences.map(\.text).joined(separator: " ").hasWords(of: words)
+        guard isWanted(), !isShowing() else { return false }
+        var end = 0
+        let unheard = sentences.filter { sentence in
+            end += sentence.letters
+            return end > place
+        }
+        return ([standing].compactMap { $0 } + unheard.map(\.text)).joined(separator: " ").hasWords(of: words)
     }
+
+    private var letters: Int { sentences.reduce(0) { $0 + $1.letters } }
+    private var standing: String? { paper.slip.flatMap { $0.isCaption ? $0.text.words : nil } }
 
     // MARK: - Coming and going
 
     /// Nothing stands there yet, or it gave way. The last words of a moment ago only make room for the next ones, so these need not wait.
     private func comeUp() {
-        guard waiting == nil, place != nil, isWanted() else { return }
+        guard waiting == nil, isTalking, isWanted() else { return }
         guard !isShowing() else { return hasGivenWay = true }
         if hasGivenWay { return after(Pace.back) { $0.hasGivenWay = false } }
         if paper.slip?.isCaption != true, looks < Pace.looks[nextLine()] ?? 0 { return after(Pace.look) { $0.looks += 1 } }
@@ -131,7 +140,7 @@ final class Captions {
 
     /// At once, in the place of the slip before.
     private func putUp() {
-        guard let place, let line = line(at: place) else { return }
+        guard let line = line(at: place) else { return }
         let inPanel = isInPanel(line.sentence) ? line.sentence : nil
         (shown, looks) = ((line.letters, inPanel), 0)
         if inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }

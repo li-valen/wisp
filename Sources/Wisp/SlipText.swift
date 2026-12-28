@@ -22,6 +22,8 @@ struct SlipText: Equatable {
         readingTime = Self.readingTime(for: lines.joined(separator: " "))
     }
 
+    var words: String { lines.joined(separator: " ") }
+
     // MARK: - Making them
 
     /// One slip for each part of a sentence, cut where a speaker would take a breath.

@@ -19,17 +19,18 @@ extension AppState {
         captions.nextLine = { [drawings] in drawings.nextLine }
         captions.isInPanel = { [weak self] in self?.isInPanel($0) ?? false }
         drawings.onDraw = { [weak captions] in captions?.giveWay() }
-        // One moment later, because these are announced before they have changed.
+        // One moment later, because these are announced before they have changed. More can take the place of the answer in the panel.
         let settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in }
         drawings.objectWillChange.merge(with: settings, $isShowingMore.map { _ in }).receive(on: DispatchQueue.main)
             .sink { [weak captions] in captions?.look() }
             .store(in: &captions.watching)
     }
 
-    /// What Wisp says by itself stands in the first line of the panel, and an answer at the end, once all of it is here.
+    /// What Wisp says by itself stands in the first line of the panel, but for a task: that line says how to stop it. An answer is there at the
+    /// end, once all of it is here.
     private func isInPanel(_ sentence: String) -> Bool {
         guard isPanelOpen else { return false }
-        return notice?.hasWords(of: sentence) == true || (isReplyInSight && lastReply.hasWords(of: sentence))
+        return (!isActing && notice?.hasWords(of: sentence) == true) || (isReplyInSight && lastReply.hasWords(of: sentence))
     }
 
     /// Not behind More, and not while the panel is as high as the screen, because then its end has to be scrolled to. A long answer scrolls by

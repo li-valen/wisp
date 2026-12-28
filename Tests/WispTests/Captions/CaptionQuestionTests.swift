@@ -268,6 +268,19 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// Its first line says how to stop a task then.
+    func testDuringATaskThePanelDoesNotHaveWhatWispSaysByItself() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        app.notice = "It is there."
+        XCTAssertTrue(app.speaker.captions.isInPanel("It is there."))
+        app.isActing = true
+        XCTAssertFalse(app.speaker.captions.isInPanel("It is there."))
+        app.isActing = false
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     /// Its end is below the edge of the screen then, and the answer is there.
     func testAPanelThatScrollsDoesNotCount() async throws {
         let app = try app(voice: patientVoice(0.4))

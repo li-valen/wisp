@@ -284,4 +284,17 @@ final class CaptionsTests: CaptionsTestCase {
         XCTAssertFalse(captions.has("I saved it."), "Something is drawn, so it will not stand there")
     }
 
+    /// The last word on a task may be the sentence that it began with.
+    func testItDoesNotCountWhatHasGoneLongAgo() async throws {
+        give("Okay, I am saving it.")
+        try voice(at: "Okay, I am saving it.")
+        captions.voiceEnded()
+        XCTAssertTrue(captions.has("Okay, I am saving it."), "It still stands there")
+        try await pass(1500)
+        XCTAssertNil(shown)
+        XCTAssertFalse(captions.has("Okay, I am saving it."))
+        give("It is there now.")
+        XCTAssertTrue(captions.has("It is there now."), "It will stand there")
+        XCTAssertFalse(captions.has("Okay, I am saving it. It is there now."))
+    }
 }
