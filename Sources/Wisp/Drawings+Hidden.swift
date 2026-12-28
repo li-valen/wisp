@@ -40,6 +40,7 @@ extension Drawings {
         let size = PixelSize(width: Int(display.frame.width), height: Int(display.frame.height))
         let blank = DrawnScreen(id: 1, displayFrame: display.frame, picture: size)
         let framed = blank.adding(.box(around: blank.inPicture(sheet), label: label, screen: blank.id))
+        willShow()
         outline = framed
         Task { [weak self, clock] in
             // Nothing cancels this. Whatever was pointed out since then is another one.

@@ -333,16 +333,17 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
-    /// The keys may only be tapped, so the voice waits and its words stay. Once it is a question they go.
+    /// The keys may only be tapped, or a scroll may come, so the voice waits and its words stay. Once it is a question they go.
     func testAHoldTakesItAwayOnceItIsAQuestion() async throws {
-        let app = try app(voice: patientVoice(5))
+        let app = try app(hearing: SpokenScript(timedWords: [.init("Where", 900 ... 1000), .init("is", 1000 ... 1100)]), voice: patientVoice(5))
         StubAPI.answer = ["It is open until nine."]
         app.ask("When does it close?")
         try await eventually("it stands there") { self.shown(app) != nil }
         app.beginListening()
         XCTAssertNotNil(shown(app))
-        try await eventually("it is a question") { app.phase == .listening }
-        XCTAssertNil(shown(app))
+        try await eventually("it listens") { app.phase == .listening }
+        XCTAssertNotNil(shown(app))
+        try await eventually("it is a question") { self.shown(app) == nil }
         app.abandonListening()
         XCTAssertNil(shown(app))
         await app.shutdown()

@@ -7,7 +7,7 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, latex, copy, tutor, voice, memory, marks, plane, presence, instant, handover }
+    private enum Owner: String { case shelf, latex, copy, tutor, voice, captions, memory, marks, plane, presence, instant, handover }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
@@ -15,6 +15,9 @@ final class OneOwnerTests: TogetherTestCase {
         (.copy, ["Copy that", "Copy it", "Copy that board", "Copy the reply"]),
         (.tutor, ["Another hint", "Show me the answer", "Turn hints first on"]),
         (.voice, ["Write your answers", "Talk to me again", "Answer out loud from now on"]),
+        (.captions, [
+            "Captions off", "Captions on", "Turn on your captions", "Show me the captions", "Hide the captions", "Stop showing captions", "Get rid of the captions", "No captions",
+        ]),
         (.memory, [
             "Remember that I use Arc", "Forget that", "Forget it", "Forget that I use Arc", "Forget everything about me", "What do you know about me?", "Call me Sam",
             "Stop answering in French", "Stop calling me Sam", "From now on answer in French", "Never use emojis", "Keep in mind that I'm a beginner",
@@ -36,6 +39,7 @@ final class OneOwnerTests: TogetherTestCase {
         let isTaken: [(Owner, Bool)] = [
             (.shelf, ShelfPhrase(sentence) != nil), (.latex, LaTeXWords.wish(in: sentence) != nil), (.copy, CopyWords.wish(in: sentence) != nil),
             (.tutor, TutorWords.wish(in: sentence) != nil), (.voice, VoiceWords.wish(in: sentence) != nil),
+            (.captions, CaptionWords.wish(in: sentence) != nil),
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
             (.plane, PlayAgain.isAsked(in: sentence)), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
             (.instant, InstantWords.wish(in: sentence) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
@@ -80,6 +84,21 @@ final class OneOwnerTests: TogetherTestCase {
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Clear that", pointer: pointer)), "Nothing is marked any more, so it can be the board or a field")
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Forget that", pointer: pointer)), .says("Okay, “Anna works at Google” is off the list."))
         XCTAssertEqual([app.drawings.boards.count, app.memory.kept.places.count], [1, 1])
+        await app.shutdown()
+    }
+
+    /// A setting comes before what only counts while it is there, such as a mark with that name.
+    func testCaptionsOffIsAboutNothingElse() async throws {
+        let app = try await wispWithAll()
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Captions off", pointer: pointer)), .says("Okay, no captions."))
+        XCTAssertEqual([app.drawings.boards.count, app.memory.kept.places.count], [1, 1])
+        app.defaults.removeObject(forKey: Switch.captions.rawValue)
+        StubAPI.script([["@circle 100 100 80 40 \"Captions\"\nThere.\n"]])
+        try await ask(app, "Where are the captions of this video?")
+        try await askWisp(app, "Keep that there")
+        try await askWisp(app, "Hide the captions")
+        XCTAssertFalse(Switch.captions.isOn(in: app.defaults))
+        XCTAssertEqual(marks(app), ["Captions"])
         await app.shutdown()
     }
 

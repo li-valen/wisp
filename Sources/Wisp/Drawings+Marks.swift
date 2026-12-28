@@ -27,6 +27,7 @@ extension Drawings {
     /// - Parameter sentence: What it belongs to, if that is not what is said next.
     func put(_ command: DrawCommand, on screen: DrawnScreen, isControl: Bool = false, with sentence: Int? = nil) {
         if !isTold { willShow() }
+        answer.layers.insert(screen.layer)
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
         let cue = isTold ? MarkCue(sentence: sentence ?? answer.queue.letters) : nil

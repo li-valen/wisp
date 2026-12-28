@@ -215,9 +215,9 @@ numbers, and for how much was kept from before, which costs less. An answer that
   to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
   panel, and "talk to me again" turns the voice back on.
 - **Captions:** while Wisp talks and has nothing to show you, its words stand beside the ember, sentence by sentence. As soon as it marks something, points at it or
-  draws a board, they make way. Say "captions off" or turn off "Captions" in the panel if you only want to listen.
+  draws a board, they make way. Say "captions off" or turn off "Captions" under More if you only want to listen.
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
-- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
+- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes, and so do captions. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
   with drawing off. What goes wrong, why a task stopped and notes such as "I'll copy it when it is all there." are said aloud. With the sound off, answers are still written, on slips without the ember. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel. It comes up on the display with the pointer.
 - **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once, and the panel then leads you there.

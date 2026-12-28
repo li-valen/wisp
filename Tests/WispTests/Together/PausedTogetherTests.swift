@@ -188,6 +188,18 @@ final class PausedTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// The first one is still at it when the second one is typed. The answer that waits for both must not get lost.
+    func testTwoCommandsRightAfterEachOtherLeaveTheAnswerAlone() async throws {
+        let app = try await wisp(hands)
+        try await talking(app)
+        hands.slows = { if case .key = $0 { .milliseconds(400) } else { .zero } }
+        try await press("Press command B", "Next tab", in: app)
+        try await goesOn(app)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        app.cancel()
+        await app.shutdown()
+    }
+
     /// In the middle of an answer the key goes back. Once that has written something, this is what came last.
     func testUndoThatAfterAKeyBesideAnAnswer() async throws {
         let app = try await wisp(hands)

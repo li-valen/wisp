@@ -33,14 +33,16 @@ final class AppPartsTests: XCTestCase {
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
             ],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks",
+                        // What stands on a slip must not hang in the bubble as well.
+                        "noticeChanged(to: words.flatMap { speaker.shows($0) ? nil : $0 })"],
             "WispApp": ["statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)"],
             "AppState+HeadStart": ["speaker.paper.show(heard: sentence.text)"],
             // The panel goes for a hold and for a task, and nothing is put under it.
             "StatusItem": ["state.onHold = { [weak self] in self?.hidePanel() }", "state.onAct = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {"],
             // A slip flies along with the ember, and nobody reads on the way.
             "AppState+Hands": ["speaker.paper.flies(for: flight)"],
-            "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly(", "drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }"],
+            "AppState+Answer": ["let flight = overlay?.fly(", "speaker.paper.flies(for: flight)", "drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }"],
             // The tip of the ember and the ink run on clocks of their own, and both begin now.
             "OverlayStage": ["previousFrame = CACurrentMediaTime()"],
             "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, "],

@@ -75,8 +75,10 @@ extension Drawings {
         /// Words came after the last line that was drawn, so what is on the board is all of it.
         var hasGoneOn = false
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
-        /// The ember points at something for it right now.
-        var isPointing = false
+        /// The layers of its marks, also of those that are kept by now.
+        var layers: Set<UUID> = []
+        /// The ember points at something for it right now, and when it is there.
+        var isPointing = false, arrival = Date.distantPast
         /// How many boards it started, and how many lines of math the last one lost.
         var newBoards = 0, lostLines = 0
 

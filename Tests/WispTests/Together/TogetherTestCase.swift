@@ -95,6 +95,13 @@ class TogetherTestCase: HandsTestCase {
         }
     }
 
+    /// The same for what Wisp answers by itself, which begins a moment after it was asked.
+    func askWisp(_ app: AppState, _ sentence: String) async throws {
+        app.ask(sentence)
+        try await eventually("it answers") { app.phase != .idle }
+        try await finish(app)
+    }
+
     /// Holds the keys for a moment. What is said then was given to `wisp(hearing:)`.
     func talk(_ app: AppState) async throws {
         app.beginListening()

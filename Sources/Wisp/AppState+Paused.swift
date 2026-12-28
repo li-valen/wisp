@@ -29,6 +29,7 @@ extension AppState {
         } else if canPause {
             pauseAnswer()
             overlay?.returnHome()
+            drawings.answer.isPointing = false  // and it does not fly back if this was no question
         } else {
             stopReply(keepsMarks: true)
         }
@@ -121,7 +122,7 @@ extension AppState {
     /// The same for a typed one. Nobody has held the keys, so nothing waits yet.
     func doBesideAnswer(typed sentence: Sentence) -> Bool {
         guard canPause, !isHeld, isLater(sentence) || commandBeside(sentence) != nil else { return false }
-        pauseAnswer()
+        if paused == nil { pauseAnswer() } else { replyTask?.cancel() }  // the command before this one
         typed.answered()
         run { [self] in _ = try await doBesideAnswer(sentence) }
         return true

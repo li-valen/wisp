@@ -1,3 +1,4 @@
+import WispCore
 import XCTest
 @testable import Wisp
 
@@ -19,6 +20,13 @@ final class CaptionWishTests: WrittenTestCase {
         let order = Switch.allCases
         XCTAssertEqual(order.firstIndex(of: .captions), order.firstIndex(of: .speakAnswers).map { $0 + 1 }, "right below")
         XCTAssertEqual(Switch.captions.title, "Captions")
+    }
+
+    /// The pointer on the line in the panel says which words turn them off.
+    func testTheTooltipNamesWordsThatWork() throws {
+        let tip = try XCTUnwrap(Switch.captions.tip(in: try app().defaults))
+        let sayings = tip.split(separator: "“").dropFirst().compactMap { $0.split(separator: "”").first.map(String.init) }
+        XCTAssertEqual(sayings.map(CaptionWords.wish), [false, true])
     }
 
     func testCaptionsOffAndOnAgain() async throws {

@@ -49,7 +49,7 @@ final class Captions {
     var nextLine: () -> NextLine = { .end }
     /// Whether the open panel has these words already.
     var isInPanel: (String) -> Bool = { _ in false }
-    /// A sentence that hangs in the bubble, so it gets no slip. Until `forget()`.
+    /// Words that hang in the bubble, so no sentence of them gets a slip. Until `forget()`.
     var inBubble: String?
     /// Ends the watch on what the answer shows, and on the switch, see `AppState.connectCaptions`.
     var watching: Set<AnyCancellable> = []
@@ -132,7 +132,7 @@ final class Captions {
         var end = 0
         let unheard = sentences.filter { sentence in
             end += sentence.letters
-            return end > place && sentence.text != inBubble
+            return end > place && !hangsInBubble(sentence.text)
         }
         return ([standing].compactMap { $0 } + unheard.map(\.text)).joined(separator: " ").hasWords(of: words)
     }
@@ -148,6 +148,7 @@ final class Captions {
         }
     }
 
+    private func hangsInBubble(_ words: String) -> Bool { inBubble?.hasWords(of: words) == true }
     private var letters: Int { sentences.reduce(0) { $0 + $1.letters } }
     private var standing: String? { paper.slip.flatMap { $0.isCaption ? $0.text.words : nil } }
 
@@ -165,9 +166,9 @@ final class Captions {
     /// At once, in the place of the slip before.
     private func putUp() {
         guard let (sentence, start) = join(), let line = lines(of: sentence, from: start).first(where: { place < $0.letters.upperBound }) else { return }
-        let (hangsInBubble, inPanel) = (sentence.text == inBubble, isInPanel(sentence.text) ? sentence.text : nil)
-        (shown, looks) = ((line.letters, hangsInBubble ? nil : inPanel), 0)
-        if hangsInBubble || inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
+        let (isInBubble, inPanel) = (hangsInBubble(sentence.text), isInPanel(sentence.text) ? sentence.text : nil)
+        (shown, looks) = ((line.letters, isInBubble ? nil : inPanel), 0)
+        if isInBubble || inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
     }
 
     /// The sentence that the voice is at, and how many letters come before it. Nil after the last one. A part of a sentence, or a word, stands
