@@ -14,7 +14,7 @@ enum PrivacyPane {
 
     /// Whether the step turns a switch there.
     static func isTurned(in context: ActionContext) -> Bool {
-        guard [.switch, .checkbox].contains(context.kind), context.host == SystemItems.settings, let window = context.app?.window else { return false }
+        guard [.switch, .checkbox].contains(context.kind), context.isShown(by: [SystemItems.settings]), let window = context.app?.window else { return false }
         return RiskText(window).isAny(of: names)
     }
 }

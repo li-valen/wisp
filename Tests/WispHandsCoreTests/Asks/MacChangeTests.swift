@@ -76,6 +76,9 @@ final class MacChangeTests: XCTestCase {
         }
         for window in ["Microphone", "Camera", "Accessibility", "Full Disk Access", "Files & Folders", "Screen & System Audio Recording", "Kamera"] { XCTAssertEqual(turn(window), [.access], window) }
         for window in ["Bluetooth", "Wi-Fi", "Focus", "Notifications", "Sound", "VoiceOver", "General", "Displays", "", "Privacy & Security"] { XCTAssertEqual(turn(window), [], window) }
+        var page = ActionContext(app: AskKit.app("System Settings", AskKit.settings, window: "Microphone"), kind: .switch, name: "zoom.us")
+        page.extras.host = "com.apple.settings.PrivacySecurity.extension"
+        XCTAssertEqual(changes(.click(AskKit.target), page), [.access], "the page has a process of its own")
         XCTAssertEqual(turn("Microphone", .button), [])
         XCTAssertEqual(turn("Camera", .switch, "com.example.app"), [])
     }

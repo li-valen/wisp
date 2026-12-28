@@ -13,13 +13,13 @@ enum SystemItems {
     /// What the step sets off about the Mac itself, if anything.
     static func change(pressing context: ActionContext) -> MacChange? {
         guard RiskJudge.pressable.contains(context.kind), let change = change(named: context.name) else { return nil }
-        let isOfMacOS = context.extras.isInAppleMenu || hosts.contains(context.host) || change != .logOut && speaksOfTheMac(context.dialog)
+        let isOfMacOS = context.extras.isInAppleMenu || context.isShown(by: hosts) || change != .logOut && speaksOfTheMac(context.dialog)
         return isOfMacOS ? change : nil
     }
 
     /// Only these make it worth asking what stands around a button. A page shows no dialog of macOS.
     static func needsDialog(_ context: ActionContext) -> Bool {
-        guard !hosts.contains(context.host), !RiskJudge.isBrowser(context) else { return false }
+        guard !context.isShown(by: hosts), !RiskJudge.isBrowser(context) else { return false }
         return [.restart, .shutDown].contains(change(named: context.name))
     }
 
@@ -59,4 +59,6 @@ enum SystemItems {
 extension ActionContext {
     /// The bundle id of the app that it really belongs to. macOS shows some windows from processes of its own, over whatever is in front.
     var host: String { extras.host ?? app?.bundleID ?? "" }
+    /// System Settings has a process for each of its pages.
+    func isShown(by bundleIDs: Set<String>) -> Bool { bundleIDs.contains(host) || bundleIDs.contains(app?.bundleID ?? "") }
 }
