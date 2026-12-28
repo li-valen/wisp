@@ -62,6 +62,40 @@ final class FormulaTests: XCTestCase {
         for source in ["|x", "x|", "||", "|)x(|"] { XCTAssertThrowsError(try value(source), source) }
     }
 
+    private func slope(_ source: String, order: Int = 1) throws -> Program {
+        let scope = FormulaScope(meanings: ["f": .curve(try Formula(source).node, over: "x")])
+        return try FormulaCompiler.number(.derivative("f", order: order, .name("x")), over: ["x"], in: scope)
+    }
+
+    func testThereIsNoSlopeAtACornerOrAJump() throws {
+        let sources = [
+            "abs(x)", "|x|+x", "max(x,0)", "min(x,0)", "max(x,-x)", "abs(sin(x))", "abs(x)+abs(-x)", "sqrt(x^2)", "floor(x)", "ceil(x)", "sign(x)", "round(x+0.5)", "mod(x,2)", "x^(2/3)", "cbrt(x)",
+        ]
+        for source in sources { XCTAssertFalse(try slope(source).value(at: 0, slots: []).isFinite, source) }
+        for (source, left, right) in [("abs(x)", -1.0, 1.0), ("max(x,0)", 0, 1), ("floor(x)", 0, 0), ("abs(x^2-1)", 0, 0)] {
+            XCTAssertEqual(try slope(source).value(at: -1e-9, slots: []), left, accuracy: 1e-6, source)
+            XCTAssertEqual(try slope(source).value(at: 1e-9, slots: []), right, accuracy: 1e-6, source)
+        }
+    }
+
+    /// A corner that is smoothed away by what stands around it is none.
+    func testKnowsASlopeThatIsThereAllTheSame() throws {
+        for (source, value) in [("x*abs(x)", 0.0), ("abs(x)^2", 0), ("max(x^2,0)", 0), ("abs(x)*x+3x", 3), ("abs(x+1)", 1), ("floor(x+0.5)", 0)] {
+            XCTAssertEqual(try slope(source).value(at: 0, slots: []), value, accuracy: 1e-6, source)
+        }
+        XCTAssertTrue(try slope("x*abs(x)", order: 2).value(at: 0, slots: []).isNaN)
+        XCTAssertEqual(try slope("x^2*abs(x)", order: 2).value(at: 0, slots: []), 0, accuracy: 1e-6)
+    }
+
+    /// The third derivative of forty factors is refused, and quickly.
+    func testALongDerivativeIsRefusedAtOnce() throws {
+        let source = (1 ... 40).map { "(x-\($0))" }.joined()
+        let start = ContinuousClock.now
+        XCTAssertThrowsError(try slope(source, order: 3))
+        XCTAssertLessThan(start.duration(to: .now), .milliseconds(150))
+        XCTAssertNoThrow(try slope((1 ... 15).map { "(x-\($0))" }.joined()))
+    }
+
     /// A line that is cut, doubled or mixed up must never bring Wisp down.
     func testSurvivesAnything() {
         var random = SeededRandom(seed: 7)

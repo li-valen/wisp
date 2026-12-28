@@ -133,8 +133,7 @@ struct FormulaCompiler {
         case let .call(name, arguments): try emitCall(name, arguments, names)
         case let .derivative(name, order, argument):
             guard case let .curve(body, variable)? = scope.meanings[name] else { throw FormulaError.noDerivative(name) }
-            let slope = try (0 ..< order).reduce(body) { node, _ in try node.derivative(by: variable) }
-            try emitBody(slope, of: name, at: argument, over: variable, names)
+            try emitBody(try body.derivative(by: variable, order: order), of: name, at: argument, over: variable, names)
         }
     }
 
@@ -198,7 +197,16 @@ struct FormulaCompiler {
         try emit(argument, names)
         let local = try newLocal()
         try add(.store(local))
-        try emit(body, Names(locals: [variable: local], calls: names.calls + [name]))
+        let inside = Names(locals: [variable: local], calls: names.calls + [name])
+        guard body.freeNames.contains(FormulaWords.hair) else { return try emit(body, inside) }
+        // A slope with corners in it: once with a look a hair further to the right, and once to the left.
+        let hair = try newLocal()
+        try [.local(local), .one(.abs), .push(1e-7), .multiply, .push(1e-9), .add, .store(hair)].forEach { try add($0) }
+        let sides = Names(locals: [variable: local, FormulaWords.hair: hair], calls: inside.calls)
+        try emit(body, sides)
+        try [.local(hair), .negate, .store(hair)].forEach { try add($0) }
+        try emit(body, sides)
+        try add(.two(.agreed))
     }
 
     private mutating func emitSum(_ index: String, _ from: FormulaNode, _ to: FormulaNode, _ body: FormulaNode, _ names: Names) throws {
@@ -279,7 +287,7 @@ struct FormulaCompiler {
             try emit(arguments[0], part: part, names)
             try add(.multiply)
         case let .path(across, up):
-            let body = try (0 ..< order).reduce(part == 0 ? across : up) { node, _ in try node.derivative(by: FormulaWords.along) }
+            let body = try (part == 0 ? across : up).derivative(by: FormulaWords.along, order: order)
             try emitBody(body, of: name, at: arguments[0], over: FormulaWords.along, names)
         default: throw FormulaError.notAPlace(name)
         }

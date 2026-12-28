@@ -151,7 +151,7 @@ extension Function {
         case .floor: return x.rounded(.down)
         case .ceil: return x.rounded(.up)
         case .round: return x.rounded()
-        case .atan2, .min, .max, .mod: return .nan
+        case .atan2, .min, .max, .mod, .side, .agreed: return .nan
         }
     }
 
@@ -162,6 +162,8 @@ extension Function {
         case .min: return Swift.min(x, y)
         case .max: return Swift.max(x, y)
         case .mod: return x - y * (x / y).rounded(.down)
+        case .side: return x == 0 ? Function.sign.value(y) : Function.sign.value(x)
+        case .agreed: return x == y ? x : Swift.abs(x - y) <= 1e-9 * Swift.max(1, Swift.abs(x), Swift.abs(y)) ? (x + y) / 2 : .nan
         default: return .nan
         }
     }

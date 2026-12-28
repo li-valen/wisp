@@ -60,6 +60,8 @@ enum FormulaWords {
     static let epsilon = "e"
     static let variables: Set<String> = [across, up, along]
     static let sum = "sum"
+    /// The way from a place to one right beside it, in derivatives.
+    static let hair = "@hair"
     /// Functions of vectors: `dot(u,v)`, `det(u,v)` or `det(T)`, `len(u)`.
     static let measures: Set<String> = ["dot", "det", "len"]
 
@@ -74,10 +76,15 @@ enum FormulaWords {
 }
 
 /// The functions of numbers.
-enum Function: String, CaseIterable, Sendable {
+enum Function: String, Sendable {
     case sin, cos, tan, sec, csc, cot, asin, acos, atan, sinh, cosh, tanh, exp, ln, log2, log10
     case sqrt, cbrt, abs, sign, floor, ceil, round
     case atan2, min, max, mod
+    // Only made by derivatives. Nobody can write these names.
+    /// The sign of a number. Where that is zero, the sign it has a hair further along.
+    case side = "@side"
+    /// The slope from the right and the one from the left, when they are the same. No value at a corner.
+    case agreed = "@agreed"
 
     /// Other ways to write the same. In mathematics `log` is the natural one.
     private static let others: [String: Function] = ["log": .ln, "arcsin": .asin, "arccos": .acos, "arctan": .atan, "sgn": .sign]
@@ -86,7 +93,7 @@ enum Function: String, CaseIterable, Sendable {
 
     var takesTwo: Bool {
         switch self {
-        case .atan2, .min, .max, .mod: return true
+        case .atan2, .min, .max, .mod, .side, .agreed: return true
         default: return false
         }
     }
