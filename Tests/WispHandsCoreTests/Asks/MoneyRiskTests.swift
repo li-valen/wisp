@@ -36,7 +36,8 @@ final class MoneyRiskTests: XCTestCase {
             "Get $20 off", "Get $5 credit", "Save $5", "Continue shopping", "Add to cart $24.99", "Checkout $45.20", "Start for $0", "From $25", "Rent", "Get", "Get started",
             "Install", "Transfer", "Join", "View 3 offers from $12", "Up to $500", "Under $25", "Filter: $10 to $50",
         ])
-        assert(nil, ["Get Shorty (DVD) $9.99", "Join the Dots: a puzzle book £4.99"], kind: .link)
+        assert(nil, ["Get Shorty (DVD) $9.99", "Join the Dots: a puzzle book £4.99"])
+        assert(nil, ["Join for $5/month", "Get Premium for $9.99", "Rent $1,200"], kind: .link)
     }
 
     // MARK: - Trials, upgrades and bids
@@ -77,7 +78,7 @@ final class MoneyRiskTests: XCTestCase {
 
     // MARK: - A dialog that says what it costs
 
-    private let goingOn = ["Continue", "OK", "Confirm", "Agree & Continue", "Accept and continue", "Yes, continue", "I agree", "Weiter", "Continuer", "继续"]
+    private let goingOn = ["Continue", "OK", "Confirm", "Agree & Continue", "Accept and continue", "Yes, continue", "I agree", "Weiter", "Continuer", "Sí", "继续"]
 
     func testGoingOnWhereItSaysThatMoneyIsTaken() {
         for dialog in [

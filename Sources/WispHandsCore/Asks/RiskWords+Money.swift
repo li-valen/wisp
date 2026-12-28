@@ -52,7 +52,7 @@ extension RiskWords {
         "accepter", "continuer", "confirmer", "oui", "et", "aceptar", "continuar", "confirmar", "si", "y", "同意", "继续", "繼續", "确认", "確認",
     ]
     /// Not enough alone.
-    static let onlyJoins: Set<String> = ["i", "and", "und", "et", "y", "si"]
+    static let onlyJoins: Set<String> = ["i", "and", "und", "et", "y"]
 
     static let charges = texts([
         "be charged", "ll be charged", "card is charged", "account is charged", "you are charged", "charge you", "charge your", "charges your", "be billed", "billed", "be debited", "due today", "due now",
@@ -65,9 +65,9 @@ extension RiskWords {
         "been charged", "already charged", "were billed", "was billed", "been billed", "wurde belastet", "nicht belastet", "nicht berechnet", "pas debite", "pas debitee",
         "no se te cobrara", "不会扣款", "不會扣款",
     ])
-    /// Leaving a plan names its price as well.
+    /// Leaving a plan names its trial and its price as well.
     static let leaving = texts(["cancel", "kundigen", "resilier", "annuler", "cancelar", "取消", "退订"])
-    static let trial = texts(["free trial", "trial ends", "probeabo", "testphase", "essai gratuit", "prueba gratuita", "prueba gratis", "免费试用", "免費試用"])
+    static let trialTerms = texts(["free trial", "trial ends", "probeabo", "testphase", "essai gratuit", "prueba gratuita", "prueba gratis", "免费试用", "免費試用"])
 
     // MARK: - Signing
 

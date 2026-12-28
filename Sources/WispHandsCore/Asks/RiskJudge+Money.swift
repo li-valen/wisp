@@ -1,6 +1,7 @@
 /// Prices, trials, upgrades, bids and dialogs that say what they cost.
 extension RiskJudge {
-    /// Whether a button with this name spends money although no word like "buy" is on it.
+    /// Whether a button with this name spends money although no word like "buy" is on it. A link mostly leads to a page about it, and the button that
+    /// decides is on that page.
     static func spends(_ text: String, _ name: RiskText, in context: ActionContext) -> Bool {
         if let price = PriceTag(endOf: text) { return isOffer(price, in: context) }
         return mayCost(name, in: context)
@@ -8,11 +9,11 @@ extension RiskJudge {
 
     /// Whether the money is only spent later, or perhaps never: a trial, a bid, or an upgrade whose price comes next.
     static func mayCost(_ name: RiskText, in context: ActionContext) -> Bool {
-        // A link mostly leads to a page about it. The button that decides is on that page.
         (startsTrial(name) || upgrades(name, in: context)) && context.kind != .link || bids(name)
     }
 
     private static func isOffer(_ price: PriceTag, in context: ActionContext) -> Bool {
+        guard context.kind != .link else { return false }
         let words = RiskText(price.before).words
         guard let verb = words.first else {
             // Prices stand in tables, on maps and beside every article. On a button of its own, one with cents is there to be paid.
@@ -60,6 +61,6 @@ extension RiskJudge {
         let sentences = dialog.split { ".!?。！？\n".contains($0) }.map { RiskText(String($0)) }
         if sentences.contains(where: { $0.hasPhrase(of: RiskWords.charges) && !$0.hasPhrase(of: RiskWords.noCharge) }) { return true }
         let text = RiskText(dialog)
-        return text.hasPhrase(of: RiskWords.trial) && !text.hasPhrase(of: RiskWords.leaving)
+        return text.hasPhrase(of: RiskWords.trialTerms) && !text.hasPhrase(of: RiskWords.leaving)
     }
 }
