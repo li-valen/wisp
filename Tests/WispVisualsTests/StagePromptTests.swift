@@ -7,7 +7,7 @@ final class StagePromptTests: XCTestCase {
         XCTAssertEqual(answers.count, 2)
         for answer in answers {
             let reel = try reel(answer.split(separator: "\n").dropFirst().joined(separator: "\n"))
-            XCTAssertEqual(MotionChoice(reel, setting: .automatic, isAnswering: true, reducesMotion: false), .play)
+            XCTAssertEqual(MotionChoice(BoardMotion(reel), .arrived, setting: .automatic, reducesMotion: false), .play)
             XCTAssertGreaterThan(reel.beats[0].step.cue, .start, "the step stands behind the first sentence")
         }
     }

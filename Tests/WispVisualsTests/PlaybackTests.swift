@@ -74,8 +74,11 @@ final class PlaybackTests: XCTestCase {
     }
 
     func testChoosesWhatToDo() throws {
-        func choice(_ mark: String, _ steps: String, _ setting: MotionSetting = .automatic, answering: Bool = true, reduces: Bool = false) throws -> MotionChoice {
-            MotionChoice(try reel("@board plot \"A\" 0..1 0..1 \(mark)\n@put f x\n\(steps)"), setting: setting, isAnswering: answering, reducesMotion: reduces)
+        func choice(
+            _ mark: String, _ steps: String, _ setting: MotionSetting = .automatic, _ occasion: MotionChoice.Occasion = .arrived, reduces: Bool = false
+        ) throws -> MotionChoice {
+            let reel = try reel("@board plot \"A\" 0..1 0..1 \(mark)\n@put f x\n\(steps)")
+            return MotionChoice(BoardMotion(reel), occasion, setting: setting, reducesMotion: reduces)
         }
         let step = "@move trace f"
         XCTAssertEqual(try choice("play", step), .play)
@@ -85,13 +88,51 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(try choice("play", step, .whenAsked), .offer(needsSteps: false))
         XCTAssertEqual(try choice("play", step, .never), .still)
         XCTAssertEqual(try choice("play", step, reduces: true), .offer(needsSteps: false))
-        XCTAssertEqual(try choice("play", step, answering: false), .offer(needsSteps: false))
+        XCTAssertEqual(try choice("play", step, .automatic, .none), .offer(needsSteps: false))
+        XCTAssertEqual(try choice("play", step, .automatic, .reopened), .play, "as a plane does that comes back from the shelf")
+        XCTAssertEqual(try choice("offer", step, .automatic, .reopened), .offer(needsSteps: false))
     }
 
-    func testUnderstandsShortRequests() {
-        for question in ["Animate it.", "Can you animate this, please?", "play it again", "Replay", "Show it moving!"] { XCTAssertEqual(MotionRequest(question), .play, question) }
-        XCTAssertEqual(MotionRequest("Make a video"), .video)
-        XCTAssertEqual(MotionRequest("stop"), .stop)
-        for question in ["animate how a determinant changes", "play some music", "", "why does it stop there", "please"] { XCTAssertNil(MotionRequest(question), question) }
+    /// A later answer that changes a color must not set off the old steps.
+    func testOldStepsDoNotPlayAgainByThemselves() throws {
+        let stage = try stage("@board plot \"A\" 0..1 0..1 play\n@put f x\n@move trace f")
+        let later = stage.expectingAnswer().applying(try StageLine.command(in: "@put f x coral"))
+        XCTAssertEqual(MotionChoice(BoardMotion(Reel(later)), .arrived, setting: .automatic, reducesMotion: false), .offer(needsSteps: false))
     }
+
+    func testAPlaneIsPlayedLikeAStage() {
+        let play = Playback(length: 1.6).playing(at: 10)
+        XCTAssertEqual([play.time(at: 10), play.time(at: 10.8)], [0, 0.8], accuracy: 1e-9)
+        XCTAssertEqual(play.advanced(to: 12, voice: .start).phase, .still, "it waits for no words")
+        XCTAssertEqual(play.paused(at: 11).seeking(to: 0.4).time(at: 99), 0.4)
+    }
+
+    /// What `PlayAgain` in the app knows. No sentence may belong to two.
+    private let playAgain = [
+        "play it again", "play that again", "play again", "play it once more", "play it one more time", "show it again", "show that again", "show me again",
+        "show me that again", "show it to me again", "show it once more", "do it again", "do that again", "run it again", "again", "once more",
+        "one more time", "replay", "replay it", "replay that", "play the motion again", "run the motion again",
+    ]
+
+    func testUnderstandsShortRequests() {
+        for sentence in ["Animate it.", "Can you animate this, please?", "Show it moving!", "Open animation", "Play the animation again"] {
+            XCTAssertEqual(MotionRequest(sentence), .play, sentence)
+        }
+        XCTAssertEqual(MotionRequest("Make a video"), .video)
+        XCTAssertEqual(MotionRequest("Pause."), .stop)
+        for sentence in ["animate how a determinant changes", "play some music", "", "why does it stop there", "please", "stop", "show me"] + playAgain {
+            XCTAssertNil(MotionRequest(sentence), sentence)
+        }
+    }
+
+    /// Asked for every word that is heard, so that such a sentence never goes to Claude early.
+    func testKnowsTheBeginningOfARequest() {
+        for start in ["", "Can you", "ani", "animate", "open the", "make a vid", "play"] { XCTAssertTrue(MotionRequest.mayBecome(start), start) }
+        for start in ["why", "animate how", "play some", "make a list"] { XCTAssertFalse(MotionRequest.mayBecome(start), start) }
+    }
+}
+
+private func XCTAssertEqual(_ first: [Double], _ second: [Double], accuracy: Double, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(first.count, second.count, file: file, line: line)
+    for (a, b) in zip(first, second) { XCTAssertEqual(a, b, accuracy: accuracy, file: file, line: line) }
 }
