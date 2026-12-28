@@ -59,10 +59,12 @@ extension AppState {
         hands.answerBegins()
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await noting {
-            try await hands.run(
-                request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
-                remembersTurns: connection.kind == .plan, page: PageStart(question, given: pageNote, behind: covered?.page, inFront: page)
-            )
+            try await tellingFirst {
+                try await hands.run(
+                    request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
+                    remembersTurns: connection.kind == .plan, page: PageStart(question, given: pageNote, behind: covered?.page, inFront: page)
+                )
+            }
         }
         try Task.checkCancellation()
         let words = lastWords(for: end)
@@ -70,6 +72,17 @@ extension AppState {
         if case .stopped = end, words == nil { return stoppedByThem() }
         if let words { play(words + "\n") }
         try await complete(question, on: screens, showing: words ?? end.result)
+    }
+
+    /// Without the permission no step can be done, and that ends the answer. But talking and pointing need none, so what Claude had said by then is heard and
+    /// seen to its end before anybody reads what is missing.
+    private func tellingFirst(_ work: () async throws -> HandsOutcome) async throws -> HandsOutcome {
+        do { return try await work() } catch AccessError.notAllowed where !isActing && door.guest == nil && speaker.isSpeaking {
+            replyEnded()
+            take(drawings.finish())
+            try await waitForSpeechToEnd()
+            throw AccessError.notAllowed
+        }
     }
 
     /// What a question of the person's puts an end to, and where it is noted. One of a guest leaves all of that as it is.

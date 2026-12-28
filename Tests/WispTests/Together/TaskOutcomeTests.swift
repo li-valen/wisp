@@ -68,6 +68,39 @@ final class TaskOutcomeTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Without the permission
+
+    private final class RefusingWatcher: StopWatching {
+        func start(_ onStop: @escaping @MainActor (StopReason) -> Void) throws { throw AccessError.notAllowed }
+        func stop() {}
+    }
+
+    private final class RefusedHands: NotedHands, @unchecked Sendable {
+        private lazy var refusing = MainActor.assumeIsolated { RefusingWatcher() }
+        @MainActor override var tools: HandsTools {
+            HandsTools(listing: self, hands: self, settling: self, watcher: refusing, poster: self, person: .away)
+        }
+    }
+
+    /// macOS has taken it back. Pointing needs none, and the answer broke off in its first sentence.
+    func testWhatWasSaidUntilThenIsHeardAndSeenFirst() async throws {
+        voice = patient(0.4)
+        let hands = RefusedHands(), app = try await wisp(hands)
+        script(Self.ring + Self.export + "And that is the other one.\n@do type \"Milk\"\n@do done \"It is on your list.\"")
+        app.ask("Where are both buttons? And put milk on my list")
+        var labels: [String] = []
+        try await eventually("it has failed", within: 15) {
+            if let label = self.marks(app).last, labels.last != label { labels += [label] }
+            return if case .failed = app.phase { true } else { false }
+        }
+        XCTAssertEqual(labels, ["Share", "Export"])
+        XCTAssertEqual(heard.all, ["It is up here.", "And that is the other one."])
+        XCTAssertEqual(hands.performed, [])
+        XCTAssertTrue(app.permissions.isWantedForSteps)
+        app.dismissFailure()
+        await app.shutdown()
+    }
+
     // MARK: - The connection is lost
 
     /// "The connection closed" sounds as if nothing had happened, and the question is back in the field.
