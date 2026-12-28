@@ -5,7 +5,7 @@ struct ActionExtras: Equatable, Sendable {
     var isInAppleMenu = false
     /// Whether the person has let Wisp sign this document already. It can have ten places for it.
     var hasSigned = false
-    /// Whether the very same button or key has sent something here before, and nothing was typed since.
+    /// Whether the very same button or key has sent something here before, and nothing new can have come since.
     var hasSent = false
     /// The files that this task has downloaded in a terminal, by name, with the line that did it.
     var downloads: [String: String] = [:]
@@ -37,7 +37,7 @@ struct GivenYes: Equatable {
         return next
     }
 
-    /// A step is about to be done. Afterwards there may be another document to sign.
+    /// A step is about to be done. Afterwards there may be another document to sign, or something new to send.
     /// - Parameter typed: What stands on the line of a terminal before it.
     func doing(_ command: HandCommand, in context: ActionContext, typed: String) -> GivenYes {
         guard !command.onlyLooks else { return self }
@@ -49,6 +49,7 @@ struct GivenYes: Equatable {
         } else if !command.isTyping {
             next.signed = next.signed.map { Signature(app: $0.app, hasMovedOn: true) }
         }
+        next.sent = command.repeats(in: context) ? sent.filter { $0.isSamePlace(as: context) } : []
         if command.pressesReturn, RiskJudge.isTerminal(context) {
             next.downloads = RiskJudge.commands(of: command, in: context, typed: typed).reduce(downloads) { $0.adding(downloadsOf: $1.line) }
         }
@@ -86,6 +87,13 @@ private extension HandCommand {
         case let .key(chord, _): return [.named(.escape), .named(.tab), .named(.pageUp), .named(.pageDown)].contains(chord.key)
         case .click, .type, .open, .drag, .menu, .focus: return false
         }
+    }
+
+    /// Whether it does no more than press something, so that done twice it is the same again. Whatever else is done may put in something new: a paste, a
+    /// file, a smiley, an older message.
+    func repeats(in context: ActionContext) -> Bool {
+        if case let .key(chord, _) = self { return chord.key == .named(.enter) || chord.mayPress && context.kind?.isText != true }
+        return presses || pressesReturn && !typesWords
     }
 
     /// Whether it presses what it is about, and does not only put something there.

@@ -68,6 +68,20 @@ final class AskMemoryTests: XCTestCase {
 
     private let slack = AskKit.app("Slack", window: "Anna - Slack")
 
+    func testANewTextIsNotTheSameAgain() async throws {
+        let things = [("Send", ElementKind.button), ("Paste", .item), ("smile", .cell), ("Open", .button), ("Message to Anna", .area)].map { ActionContext(app: slack, kind: $1, name: $0) }
+        for new in ["key cmd+v", "menu \"Edit > Paste\"", "type \"More\"", "click 2 2", "click 3 3", "click 4 4", "drag 2 2 3 3", "key up"] {
+            let asked = try await questions(["type \"Hi\\n\"", new, "key return"], in: things)
+            XCTAssertEqual(asked.map(\.note.isAgain), [false, false], new)
+        }
+        for same in ["wait 0", "scroll down", "key escape"] {
+            let asked = try await questions(["type \"Hi\\n\"", same, "key return"], in: things)
+            XCTAssertEqual(asked.map(\.note.isAgain), [false, true], same)
+        }
+        let twice = try await questions(["click 1 1", "click 1 1", "click 1 1"], in: things)
+        XCTAssertEqual(twice.map(\.note.isAgain), [false, true, true])
+    }
+
     // MARK: - A script that was saved first
 
     private func commands(_ lines: [String], asked words: String = "") async throws -> [String] {
