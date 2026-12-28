@@ -29,6 +29,11 @@ extension StepRunner {
         return ![.inFront, .closed].contains(await parts.listing.sight())
     }
 
+    /// Whether they have done anything at all since the question. If not, nobody says that they did.
+    var haveTouchedAnything: Bool {
+        min(parts.person.sinceInput(), parts.person.sinceSwitch()) < theirs.askedAt.duration(to: now())
+    }
+
     /// Whether they were in the window of the task since then and pressed or clicked something.
     func haveUsedWindow(since begin: ContinuousClock.Instant) async -> Bool {
         let age = begin.duration(to: now())

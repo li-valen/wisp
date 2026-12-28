@@ -190,9 +190,7 @@ final class HandsTask {
         guard (list.app?.sight ?? .inFront) == .inFront, await listing.sight() == .inFront else { return nil }
         // A guess that was wrong only costs tokens.
         let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
-        var look = ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
-        look.isCursorTheirs = runner.theirs.isCursorTheirs
-        return look
+        return noting(ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt))
     }
 
     /// The person has something else in front. That is none of Claude's business: it gets the window of the task alone, if anybody can see that. The
@@ -205,8 +203,15 @@ final class HandsTask {
         if canBeSeen, let number = screens.number(at: list.app?.frame?.middle), let window = list.app?.windowNumber {
             pictures = try await parts.pictures.pictures(of: number, only: window)
         }
-        var look = ScreenLook(pictures: pictures, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
-        (look.isBlind, look.isCursorTheirs) = (pictures.isEmpty, runner.theirs.isCursorTheirs)
+        var look = noting(ScreenLook(pictures: pictures, screens: screens.updated(from: pictures), list: list, takenAt: takenAt))
+        look.isBlind = pictures.isEmpty
+        return look
+    }
+
+    /// With what the person has done meanwhile.
+    private func noting(_ look: ScreenLook) -> ScreenLook {
+        var look = look
+        (look.isCursorTheirs, look.isTheirDoing) = (runner.theirs.isCursorTheirs, runner.haveTouchedAnything)
         return look
     }
 }

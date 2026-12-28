@@ -37,23 +37,24 @@ public enum HandsPrompt {
     private static func place(of look: ScreenLook) -> String? {
         switch look.list.app?.sight {
         case nil, .inFront: return nil
-        case .behind: return behind + (look.isBlind ? " " + withoutPicture : "")
+        case .behind: return (look.isTheirDoing ? behind : covered) + (look.isBlind ? " " + withoutPicture : "")
         case .elsewhere where look.list.elements.isEmpty: return outOfReach
         case .elsewhere: return elsewhere + (look.isBlind ? " " + withoutPicture : "")
         case .hidden: return hidden
-        case .closed: return closed
+        case .closed: return "Your window was closed\(look.isTheirDoing ? ", perhaps by them" : ""). Open something, or ask them, before you go on."
         }
     }
 
-    private static let behind = """
-    They are working in another window now, and yours is behind it. Steps still reach it. Prefer ids and typing: shortcuts, menus, drags and pixels \
-    have to wait until they pause. To choose in a pop-up, type the choice: type e7 "Blue". Type rather than copy and paste.
+    private static let behind = "They are working in another window now, and yours is behind it. " + fromBehind
+    private static let covered = "Another window has come up over yours. " + fromBehind
+    private static let fromBehind = """
+    Steps still reach it. Prefer ids and typing: shortcuts, menus, drags and pixels have to wait until they pause. To choose in a pop-up, type the \
+    choice: type e7 "Blue". Type rather than copy and paste.
     """
     private static let withoutPicture = "There is no picture of it this time, so go by the list."
     private static let elsewhere = "They are on another desktop now. Ids and typing still reach your window, everything else does not."
     private static let outOfReach = "It is open on another desktop, where you cannot reach it. Ask them to go there. Don't open it again."
     private static let hidden = "Your window is minimized or hidden, so there is no picture. Ids and typing still reach it."
-    private static let closed = "Your window was closed, perhaps by them. Open something, or ask them, before you go on."
     private static let cursorIsTheirs = "They typed or clicked in your window, so the cursor is where they left it. Place it before you type."
 
     /// Goes behind the number of the screen, when the person has something else in front.

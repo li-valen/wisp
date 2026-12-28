@@ -240,6 +240,15 @@ final class HandsPromptTests: XCTestCase {
         ] { XCTAssertTrue(message(look).contains(words), "\(words): \(message(look))") }
     }
 
+    /// A window that has come up by itself, and a splash screen that is over.
+    func testNobodyIsSaidToHaveDoneWhatHappenedByItself() {
+        var (covered, closed) = (look(.behind), look(.closed, isBlind: true, isEmpty: true))
+        (covered.isTheirDoing, closed.isTheirDoing) = (false, false)
+        XCTAssertTrue(message(covered).contains("Another window has come up over yours. Steps still reach it."), message(covered))
+        XCTAssertTrue(message(closed).contains("Your window was closed. Open something"), message(closed))
+        for text in [message(covered), message(closed)] { XCTAssertFalse(text.contains("They are working") || text.contains("perhaps by them"), text) }
+    }
+
     func testTheFirstTurnAndTheHistoryKnowNothingOfIt() {
         let look = look(.behind, isCursorTheirs: true), turn = HandsTurn(number: 2, request: "", look: look, results: [StepResult(number: 1, status: .ok)])
         XCTAssertFalse(message(look, turn: 1).contains("They are"))

@@ -309,6 +309,7 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         mac.personRests()
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
             guard turn == 1 else { return write("You closed it.") }
+            mac.personPresses(KeyChord(.character("w"), .command))
             mac.closeWindow(desk.mail)
             mac.putFocus(on: field)
             write("@do type \"Hello\"\n")

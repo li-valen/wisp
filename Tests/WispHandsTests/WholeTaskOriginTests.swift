@@ -97,6 +97,7 @@ final class WholeTaskOriginTests: XCTestCase {
             let last = try XCTUnwrap(kit.model.messages.last)
             XCTAssertEqual(Self.app(in: last), "Zoom, window \"Meeting\"", "closes \(closes)")
             XCTAssertEqual(kit.model.pictures.last, ["The only screen"])
+            for words in ["They are working", "perhaps by them"] { XCTAssertFalse(last.contains(words), "nobody has done anything: \(last)") }
         }
     }
 

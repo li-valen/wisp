@@ -108,7 +108,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .noSuchMenu: return "no such menu item"
         case .refusedAddress: return "only http, https and mailto addresses open"
         case .notAnswering: return "the app is not answering"
-        case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
+        case .windowClosed: return "your window was closed: don't go on in another one unless you open it"
         case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
         case .mouseMoves: return "they kept moving the mouse, and a click there would disturb them: use an id or a key"
         case .opensMenu: return "its menu would take their keyboard: choose in one step, as in type e7 \"Blue\""
