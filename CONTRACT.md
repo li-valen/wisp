@@ -292,6 +292,8 @@ CopyWords.swift
   enum CopyWords { enum Wish { that, board, text, code(Code) }; enum Code { all, one, last, lastLine }; static func wish(in: String) -> Wish?; static func mayBecomeWish(_:) -> Bool }  // "copy that board", "copy the reply", "copy the last command". Whole sentences in English, and never LaTeX
 ShelfTextKind.swift
   enum ShelfPhrase.TextKind { any, list, steps; init?(_ name: String) }  // "bring back the reply": what people call a text besides its title
+CloseWords.swift
+  enum CloseWords { enum Wish { board, all }; static func wish(in: String) -> Wish?; static func mayBecomeWish(_:) -> Bool }  // "close the board", "close all boards". "Close it" can be a window
 DiaryEntry.swift, DiaryWords.swift, DiaryBook.swift, TypedText.swift
   struct DiaryEntry: Codable, Identifiable { id, date, question, answer?, steps: [Step], ending: Ending, boards; init(..., typed: TypedText); exchange, matches(_:); outcome, visibleEnding, fate(of:), stamp(), log() }  // visibleEnding: done without a word and without a step is no answer
   struct DiaryBook { entries (the newest last, at most 200), talk, note, boards; adding(_:note:keepsNote:), continuing(_:with:), withdrawing(_:), drawing(_:), releasing(_:), removing(_:), restoring(_:note:), withoutNote(), merged(with:), startingAnew(at:), forgettingTalk(at:), resumed(at:), json(), init(json:) }
@@ -577,7 +579,7 @@ Memory.swift, AppState+Memory.swift, PanelMemory.swift   final class Memory: Obs
   // What is crossed off on the list stays there struck through until the list is closed, so nothing moves under the pointer. "What do you know about me" opens the panel with the list above the settings (`PanelRows.showingMemory`), so nothing has to scroll.
   // CapturedScreen.app is what was in front when the pictures of a question were taken. It is looked up only while an app has notes.
 BoardExport.swift     enum BoardExport { enum Way { copy, latex, png, pdf }; png(_:), pdf(_:), image(of:on:scale:), save(_:as:in:) -> URL }  // 3x PNG and PDF, always light paper, drawn off the main thread. Saving never replaces a file
-AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBoards(), shelfAnswer(to:), reopen(_:) (points at a board that is open already), deleteBoard(_:), deleteAllBoards(), export(_:_:) async -> String? }
+AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBoards(), shelfAnswer(to:), closeAnswer(to:), reopen(_:) (points at a board that is open already), deleteBoard(_:), deleteAllBoards(), export(_:_:) async -> String? }
 AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { latexAnswer(to:), copyAnswer(to:), copyLaTeX(of:for:) }; [OpenBoard].meant(by:pointingAt:), .withMath; enum LaTeXNote { text(for:isMarked:) }; struct LaTeXCopy { isDone, isWhole, words }; struct Clipboard { write(_:), write(png:pdf:) }
   // "Copy that as LaTeX" copies a board without Claude: the one under the pointer for "this" and "that", or else the newest of the
   // kind that was named. "This" on a board without math copies nothing, and never the board beside it. A circled board counts like one under the pointer, and with a circle on a screen "this" is a question. "The LaTeX for this" sends a note along, and copies the board that the answer started once it is complete.

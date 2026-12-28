@@ -58,6 +58,8 @@ extension AppState {
         [
             // "Show my boards", "bring back the rank nullity board".
             KnownSentences(answer: shelfAnswer) { [shelf] in ShelfPhrase.mayBecome($0, in: shelf.entries) },
+            // "Close the board".
+            KnownSentences(answer: closeAnswer) { [drawings] in !drawings.boards.isEmpty && CloseWords.mayBecomeWish($0) },
             // "Copy that as LaTeX".
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Copy that board", "copy the reply". LaTeX comes first, because it has more words.

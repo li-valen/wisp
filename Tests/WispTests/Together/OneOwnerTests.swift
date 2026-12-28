@@ -8,10 +8,11 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, latex, copy, tutor, voice, memory, marks, plane, presence, instant, handover }
+    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, memory, marks, plane, presence, instant, handover }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
+        (.close, ["Close the board", "Clear the board", "Close all boards"]),
         (.latex, ["Copy that as LaTeX", "What's the LaTeX for this?"]),
         (.copy, ["Copy that", "Copy it", "Copy that board", "Copy the reply"]),
         (.tutor, ["Another hint", "Show me the answer", "Turn hints first on"]),
@@ -40,7 +41,7 @@ final class OneOwnerTests: TogetherTestCase {
 
     private func owners(of sentence: String) -> Set<Owner> {
         let isTaken: [(Owner, Bool)] = [
-            (.shelf, ShelfPhrase(sentence) != nil), (.latex, LaTeXWords.wish(in: sentence) != nil), (.copy, CopyWords.wish(in: sentence) != nil),
+            (.shelf, ShelfPhrase(sentence) != nil), (.close, CloseWords.wish(in: sentence) != nil), (.latex, LaTeXWords.wish(in: sentence) != nil), (.copy, CopyWords.wish(in: sentence) != nil),
             (.tutor, TutorWords.wish(in: sentence) != nil), (.voice, VoiceWords.wish(in: sentence) != nil),
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
             (.plane, PlayAgain.isAsked(in: sentence)), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
