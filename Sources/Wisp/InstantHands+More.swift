@@ -81,6 +81,7 @@ extension InstantHands {
         guard let state else { return nil }
         guard state.permissions.accessibility else { throw AccessError.notAllowed }
         state.onAct?()
+        state.onCommand?()
         let listing = state.hands.plainTools.listing, place = try await place(in: listing), front = await listing.inFront()
         if let app = sentence.askedIn, let now = front?.pid, now != app { return .says(Self.withoutCursor) }
         switch CursorWay(for: text.whole, code: text.code, at: place, in: front) {

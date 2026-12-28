@@ -74,6 +74,20 @@ final class BesideTogetherTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// A task leaves it open for somebody who is typing in it. But these keys are for the app in front.
+    func testThePanelGoesBeforeAShortCommandAndNotBeforeATask() async throws {
+        let app = try opened()
+        var commands = 0
+        app.onCommand = { [hands] in commands += hands.performed.isEmpty ? 1 : 10 }
+        app.ask("press command N")
+        try await done(1, app)
+        XCTAssertEqual(commands, 1)
+        answer("Sure.\n@do key cmd+n\n@do done \"There.\"")
+        try await ask(app, "Make a new message, and look what is in it")
+        XCTAssertEqual(commands, 1)
+        await app.shutdown()
+    }
+
     func testNobodyIsKeptWaitingForAShortCommandForLong() async throws {
         let app = try opened()
         hands.needsHands(1_000)

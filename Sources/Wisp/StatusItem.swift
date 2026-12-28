@@ -41,6 +41,7 @@ final class StatusItem: NSObject {
         // It has the keyboard, so steps in the app in front would have to do without it. What is being typed in it stays, and Wisp sends its own keys
         // to the app of the task alone then. A question without steps leaves it open.
         state.onAct = { [weak self] in if let self, !self.panel.isBeingTypedIn { self.hidePanel() } }
+        state.onCommand = { [weak self] in self?.hidePanel() }
         state.drawings.$isLending.removeDuplicates().sink { [weak self] in self?.panel.ignoresMouseEvents = $0 }.store(in: &subscriptions)
         state.onPoint = { [weak self] place in self?.uncover(place) }
         // The icon can be hidden, for example behind the notch when the menu bar is full.

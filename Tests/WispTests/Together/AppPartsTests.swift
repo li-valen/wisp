@@ -44,7 +44,7 @@ final class AppPartsTests: XCTestCase {
             "AppState+HeadStart": ["speaker.paper.show(heard: sentence.text)"],
             // The panel goes for a hold and for a task, and nothing is put under it.
             "StatusItem": [
-                "state.onHold = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {",
+                "state.onHold = { [weak self] in self?.hidePanel() }", "state.onCommand = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {",
                 "state.onAct = { [weak self] in if let self, !self.panel.isBeingTypedIn { self.hidePanel() } }", "self?.panel.ignoresMouseEvents = $0", "OutsideClicks.watch {",
             ],
             // A slip flies along with the ember, and nobody reads on the way.

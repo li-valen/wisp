@@ -177,6 +177,7 @@ private final class InstantStage: HandsStage {
     func willAct() async {
         guard let state else { return }
         state.onAct?()
+        state.onCommand?()
         if needsKeyboard { state.drawings.isActing = true }
     }
 

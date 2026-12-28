@@ -90,6 +90,8 @@ final class AppState: ObservableObject {
     var onDoublePress: (() -> Void)?
     /// Called when the shortcut has been down for long enough to be a question.
     var onHold: (() -> Void)?
+    /// Called before a short command. The panel goes then whatever is in it, because the keys are for the app in front.
+    var onCommand: (() -> Void)?
     /// Called before Wisp first clicks or types for an answer. The panel goes then, unless somebody is typing in it.
     var onAct: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
