@@ -38,6 +38,9 @@ public enum InstantWords {
     /// "Cancel this" is about an order or a meeting as well, and "stop it" is not.
     public static func cancelsThat(_ sentence: String) -> Bool { plain(sentence).contains("cancel") && pointsAtSomething(sentence) }
 
+    /// "Undo that", and not "undo" or "press command Z", which name what to do.
+    public static func undoesThat(_ sentence: String) -> Bool { wish(in: sentence) == .key(InstantWish.undo) && pointsAtSomething(sentence) }
+
     // MARK: - Reading
 
     typealias Rule = @Sendable (inout PhraseReader) -> InstantWish?

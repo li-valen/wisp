@@ -44,6 +44,7 @@ extension AppState {
         )
         tutor.begin(isOn: isHinting, for: question)
         diary.begin(question)
+        ownDeed = nil
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)

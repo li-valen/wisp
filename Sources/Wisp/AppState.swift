@@ -103,8 +103,8 @@ final class AppState: ObservableObject {
     var isShutDown = false
     var shownProblem: Problem?
     var replyTask: Task<Void, Never>?
-    /// See `show`.
-    var stopNews: String?
+    /// See AppState+Undo.swift, and `show`.
+    var ownDeed: OwnDeed?, stopNews: String?
     var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 

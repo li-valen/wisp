@@ -191,8 +191,9 @@ final class Drawings: ObservableObject {
         if let before = answer.before { boards = before }
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
-        (answer.hasUnsettledBoard, answer.changed) = (false, restored)
+        (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
         stop()
+        that.rewritten = nil
         if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
@@ -333,6 +334,7 @@ extension Drawings {
     func keep(_ board: OpenBoard? = nil) {
         if let board { answer.changed = answer.changed.filter { $0.id != board.id } + [board] }
         guard !answer.isRunning, !answer.changed.isEmpty else { return }
+        noteRewritten()
         onKeep?(answer.changed)
         answer.changed = []
     }

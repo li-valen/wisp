@@ -5,6 +5,8 @@ import WispCanvas
 struct WhatIsMeant {
     /// The board that the person had brought back last, since the last answer.
     var broughtBack: OpenBoard.ID?
+    /// What "undo that" puts back.
+    var rewritten: Rewritten?
     /// The boards whose answer was stopped in the middle, so there is less on them than Claude meant to write.
     var cutOff: Set<OpenBoard.ID> = []
 

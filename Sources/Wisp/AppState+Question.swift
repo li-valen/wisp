@@ -33,6 +33,8 @@ struct KnownSentences {
     /// Whether it would take what was said so far, or could with more words. Must do nothing, and yes when in doubt: such a sentence
     /// never goes to Claude early.
     let mayTake: (String) -> Bool
+    /// Whether it does something in the app in front. Everything else is no concern of that one, and "undo that" must not end up there.
+    var isInFront = false
 }
 
 /// What happens to every question before Claude gets it, spoken or typed. New features go into the two lists here.
@@ -54,8 +56,10 @@ extension AppState {
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
+            // "Undo that", after an answer has changed a board. The short commands know these words, too.
+            KnownSentences(answer: undoAnswer) { _ in false },
             // "Scroll down", "next tab", "press command T", "click", "again", "stop". Last, so that "again" can belong to a plane.
-            KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish),
+            KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish, isInFront: true),
         ]
     }
 
@@ -64,6 +68,7 @@ extension AppState {
         stopNews = sentence.hasStoppedTask ? hands.log.words(forStopBy: .talkShortcut) : nil
         for feature in knownSentences {
             guard let own = feature.answer(sentence) else { continue }
+            if !feature.isInFront { ownDeed = .elsewhere }
             if own == .done, stopNews != nil { show(nil) }
             return own
         }

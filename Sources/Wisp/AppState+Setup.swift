@@ -55,6 +55,7 @@ extension AppState {
         diary.forgetConversation()
         forgetBoards()
         hands.log.forget()
+        ownDeed = nil
         connector.resetConversation()
     }
 

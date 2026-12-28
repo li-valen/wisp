@@ -20,6 +20,7 @@ extension AppState {
         cancel()
         drawings.lookAway()
         instant.remember(command)
+        if command.again.isUndoneByKey { ownDeed = .inFront }
         run { [self] in
             switch try await instant.carryOut(command.wish, at: sentence.pointer) {
             case let .says(words): try await tell(words, answering: sentence.text)
@@ -41,7 +42,8 @@ extension AppState {
         case .stop:
             let hasStopped = sentence.hasStoppedTask || sentence.hasStoppedAnswer
             return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text) || !hasStopped && InstantWords.cancelsThat(sentence.text)
-        case .scroll, .key, .browserKey, .again: return false
+        case .key: return isUndoElsewhere(sentence)
+        case .scroll, .browserKey, .again: return false
         }
     }
 }

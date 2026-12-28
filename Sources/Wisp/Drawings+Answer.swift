@@ -71,7 +71,9 @@ extension Drawings {
         var newBoards = 0, lostLines = 0
 
         /// What `resume(isDrawing:)` needs to go on with it.
-        var stopped: Answer { Answer(board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, lostLines: lostLines) }
+        var stopped: Answer {
+            Answer(board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, hasDrawn: hasDrawn, lostLines: lostLines)
+        }
     }
 }
 
