@@ -8,6 +8,7 @@ import WispHandsCore
 extension AppState {
     static let wordsForYes = "That takes a click on Go ahead."
     static let wordsForNothingUnderstood = "I didn't catch that."
+    static let wordsForNothingToUndo = "I can't undo that one."
 
     /// What is left to do of a sentence. Throws when it could not be done.
     typealias Beside = @MainActor () async throws -> InstantHands.News?
@@ -74,7 +75,14 @@ extension AppState {
             return { .shows(Self.wordsForLater) }
         }
         if let own = ownAnswerBeside(sentence) { return { if case let .says(words) = own { .shows(words) } else { nil } } }
+        if isAboutDeedBeside(sentence) { return { .shows(Self.wordsForNothingToUndo) } }
         return command.flatMap { isAboutSomethingElse($0.wish, sentence) ? nil : beside($0, sentence) }
+    }
+
+    /// "Undo that", after something small that no key takes back, such as the volume. It was done beside the task, because a new question forgets what was done
+    /// before it, and is no reason to end that.
+    private func isAboutDeedBeside(_ sentence: Sentence) -> Bool {
+        ownDeed == .elsewhere && !sentence.isAboutScreen && sentence.board == nil && InstantWords.undoesThat(sentence.text)
     }
 
     /// A short command that is about the app in front. It is done with other hands than those of the task, see `Hands.besideTools`.

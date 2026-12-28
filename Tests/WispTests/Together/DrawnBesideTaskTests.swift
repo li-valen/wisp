@@ -256,6 +256,22 @@ final class DrawnBesideTaskTests: DoorTogetherCase {
     // MARK: - Undo that
 
     /// What was done last for them is what they mean, and not what Wisp does behind their window.
+    func testUndoThatIsAboutWhatWasDoneBesideIt() async throws {
+        let app = try await working(after: Self.plot, then: [Self.steps, Self.steps, Self.steps]), player = try player(app)
+        app.ask("Type hello there")
+        try await eventually("it was typed") { self.hands.doneForThem == [.letters] && app.paused == nil }
+        app.ask("Undo that")
+        try await eventually("the key was pressed") { self.hands.doneForThem == [.letters, .shortcut] && app.paused == nil }
+        app.ask("Slower")
+        XCTAssertTrue(player.isOpen)
+        try await eventually("the task goes on") { app.paused == nil }
+        app.ask("Undo that")
+        try await eventually("no key takes that back") { app.notice == AppState.wordsForNothingToUndo }
+        try await goesOnToItsEnd(app, "undo that", questions: nil)
+        XCTAssertEqual(hands.doneForThem, [.letters, .shortcut])
+        await app.shutdown()
+    }
+
     // MARK: - What ends it
 
     /// Nobody can tell the two apart, and whoever says it wants quiet. The board stands where it was.
