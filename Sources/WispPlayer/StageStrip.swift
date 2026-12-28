@@ -67,3 +67,8 @@ struct StageStrip: Equatable, Sendable {
 
     static func words(_ text: String) -> InkWords { InkWords(text, .tick) }
 }
+
+public extension StageScene {
+    /// Where its buttons are on the sheet, whichever of them are there right now.
+    var strip: CGRect { StageStrip(on: room.page).frame }
+}

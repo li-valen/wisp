@@ -1,3 +1,4 @@
+import CoreGraphics
 import WispCanvas
 import WispPlayer
 import WispVisuals
@@ -117,6 +118,16 @@ extension Drawings {
     func motionChanged() {
         motion.settingChanged()
         boards = boards  // the cards get their button, or lose it
+    }
+
+    /// Where the line with the buttons is under each picture that can move, on the desktop.
+    func controls(on boards: [OpenBoard]) -> [CGRect] {
+        guard motion.setting() != .never else { return [] }
+        return boards.compactMap { board in
+            guard board.laidOut.motion?.isOffered == true, let strip = board.laidOut.scene?.strip else { return nil }
+            let paper = board.sheet
+            return CGRect(x: paper.minX + strip.minX, y: paper.maxY - strip.maxY, width: strip.width, height: strip.height)
+        }
     }
 
     /// Whoever clicks on what moves means that board from then on.
