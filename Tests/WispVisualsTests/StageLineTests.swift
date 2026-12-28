@@ -160,6 +160,17 @@ final class StageLineTests: XCTestCase {
         XCTAssertEqual(after.things.map(\.tint), [.sage, .lilac])
     }
 
+    /// The shelf keeps the lines, so they have to make the same picture, colors included.
+    func testABoardFromTheShelfHasItsOldColors() throws {
+        let before = try stage("@board grid \"A\" -2..2 -2..2\n@put u arrow 1,0\n@put v arrow 0,1\n@put w arrow 1,1 dashed\n@put s polygon 0,0 1,0 1,1").applying(.remove(id: "u"))
+        let lines = StageText.lines(of: before)
+        let again = try stage(lines.joined(separator: "\n"))
+        XCTAssertEqual(again.things.map(\.tint), before.things.map(\.tint))
+        XCTAssertEqual(again.things.map(\.look.isDashed), before.things.map(\.look.isDashed))
+        XCTAssertEqual(StageText.lines(of: again), lines)
+        XCTAssertFalse(lines[3].contains("lilac") && lines[2].contains("sage") && lines[4].contains("apricot"), "only where it is needed: \(lines)")
+    }
+
     func testALaterAnswerReplacesTheStepsAndNothingElse() throws {
         let first = try stage("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f x\n@move run h 2\n@move trace f")
         let kept = first.expectingAnswer()

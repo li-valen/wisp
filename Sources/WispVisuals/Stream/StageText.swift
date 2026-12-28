@@ -7,7 +7,18 @@ public enum StageText {
         let view = stage.view.map { " " + range($0.x) + " " + range($0.y) } ?? ""
         let mark = stage.mark == .still ? "" : " " + stage.mark.rawValue
         let axes = stage.xName.isEmpty && stage.yName.isEmpty ? [] : ["@axis \(quoted(stage.xName)) \(quoted(stage.yName))"]
-        return ["@board \(stage.kind.rawValue) \(quoted(stage.title))" + view + mark] + axes + stage.things.map(line) + stage.steps.map(line)
+        return ["@board \(stage.kind.rawValue) \(quoted(stage.title))" + view + mark] + axes + colored(stage.things).map(line) + stage.steps.map(line)
+    }
+
+    /// A thing gets its color from what is there when it arrives. Once something has gone, reading the lines would give another one, and a
+    /// board from the shelf would have changed. Then the color is written down.
+    private static func colored(_ things: [Thing]) -> [Thing] {
+        things.reduce(into: Stage(kind: .sketch)) { stage, thing in
+            let read = stage.applying(.put(thing))
+            guard let last = read.things.last, last.tint != thing.tint else { return stage = read }
+            let look = Look(tint: thing.tint, isDashed: thing.look.isDashed, isFaint: thing.look.isFaint)
+            stage = stage.applying(.put(Thing(id: thing.id, shape: thing.shape, label: thing.label, look: look)))
+        }.things
     }
 
     /// What goes in front of a question about a stage. `position` is where the user left the movement, or nil at the end.
