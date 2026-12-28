@@ -34,9 +34,9 @@ extension AppState {
     }
 
     /// Not while an answer still arrives: the connection takes one question at a time. The voice may go on meanwhile, and the next question
-    /// ends this one.
+    /// ends this one. A guest has a connection of its own.
     private func fetchSteps(of id: OpenBoard.ID) -> Bool {
-        guard draft == nil, let stage = drawings.boards.first(where: { $0.id == id })?.board.stage else { return false }
+        guard draft == nil || door.guest != nil, let stage = drawings.boards.first(where: { $0.id == id })?.board.stage else { return false }
         if let problem = setupProblem(for: .typing) {
             showNews(problem.message)
             return false
@@ -59,7 +59,7 @@ extension AppState {
 
     private func steps(for stage: Stage) async throws -> [StageCommand] {
         let question = ScreenQuestion(prompt: StagePrompt.request(for: stage), images: [], history: [], model: model, system: system)
-        record.askedMore(question)
+        ownRecord.askedMore(question)  // whoever clicks there is the person
         var (splitter, pieces) = (VisualSplitter(), [VisualPiece]())
         for try await piece in try await connector.ask(question) { pieces += splitter.feed(piece) }
         connector.answerEnded()

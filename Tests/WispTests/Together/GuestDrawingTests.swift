@@ -170,6 +170,30 @@ final class GuestDrawingTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// They click on "Open animation" while Claude Code is answered, and it asks the next thing while the steps are still being fetched.
+    func testThePersonGetsTheStepsOfTheirBoardMeanwhile() async throws {
+        let app = try await moving()
+        let still = "@board plot \"A parabola\"\n@put f x^2 \"x^2\"\n@put h 0.5 \"h\"\nIt opens upwards.\n"
+        StubAPI.script([[still], Array(repeating: "And so on. ", count: 30), ["@move run h 2\n"], ["Nothing to see here."]])
+        try await ask(app, "What is a parabola?")
+        let player = try await player(app, "A parabola"), cost = app.ownRecord.looks.count
+        StubAPI.pace = 0.1
+        let running = begin(.ask("How does it work?"))
+        try await eventually("it arrives") { app.door.current?.said.isEmpty == false }
+        player.play()
+        XCTAssertNotNil(app.stepsTask)
+        try await eventually("the steps are there, and it moves") { player.isOpen }
+        XCTAssertEqual(app.ownRecord.looks.count, cost, "It is no question of its own")
+        app.cancel()
+        _ = await running.value
+        let steps = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }
+        defer { steps.cancel() }
+        app.stepsTask = steps
+        try await guest(app, "What is on the screen?")
+        XCTAssertFalse(steps.isCancelled)
+        await app.shutdown()
+    }
+
     /// Whoever wants quiet from a board has nothing against what Claude Code has asked.
     func testEscapeEndsThePersonsPlayAndNotTheAnswerOfTheGuest() async throws {
         let app = try await moving()
@@ -181,6 +205,7 @@ final class GuestDrawingTests: DoorTogetherCase {
         let running = begin(.ask("Draw the login"))
         try await eventually("it arrives") { app.door.current?.said.isEmpty == false }
         XCTAssertTrue(player.show.isRunning)
+        XCTAssertEqual(app.drawings.motion.voice, .end, "Its steps wait for no words that were said long ago")
         _ = app.drawings.escape(over: nil, after: SilencingEsc())
         XCTAssertFalse(player.isOpen)
         let end = await running.value
