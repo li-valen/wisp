@@ -170,6 +170,8 @@ final class Door: ObservableObject {
             "The person is typing a question to Wisp right now. Try again in a moment."
         } else if isBusy {
             visitor.task?.isOver == false ? "Your last task still goes on. Ask for its status, or stop it first." : "Wisp is busy with something else. Try again in a moment."
+        } else if state.drawings.isLookedAt {
+            DoorWords.lookedAt
         } else { nil }
         return reason.map { DoorReport($0, hasFailed: true) }
     }

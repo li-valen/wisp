@@ -58,4 +58,9 @@ extension Drawings {
     static func screens(for pictures: [CapturedScreen]) -> [DrawnScreen] {
         pictures.enumerated().map { DrawnScreen(id: $0 + 1, displayFrame: $1.displayFrame, picture: $1.image.size) }
     }
+
+    /// The person has asked for what is marked or offered there, a moment ago. Marks that stay for minutes count as long as Escape is taken for them.
+    var isLookedAt: Bool {
+        ownHandover.slip != nil || screens.hasMarks && !areMarksOfGuest && (!answer.marksStay || marksTakeEscape)
+    }
 }

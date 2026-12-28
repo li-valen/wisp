@@ -26,6 +26,33 @@ final class DoorPersonTests: DoorAppCase {
 
     // MARK: - Marks and "Do it for me"
 
+    func testWhatTheyAreLookingAtIsLeftAloneForAWhile() async throws {
+        answer(Self.howTo, "Owls.")
+        let hands = NotedHands()
+        let app = try opened(hands)
+        try await ask(app, "How do I export this page?")
+        XCTAssertEqual(marks(app), [1, 0])
+        XCTAssertNotNil(app.drawings.handover.slip)
+        for wish in [DoorWish.ask("What is on the screen?"), .ask("scroll down"), .steps(["key cmd+n"])] {
+            let no = await call(wish)
+            XCTAssertTrue(no.hasFailed, "\(wish)")
+            XCTAssertEqual(no.text, "The person is looking at what Wisp has just shown them. That lasts 20 seconds at most, so try again then.")
+        }
+        let look = await call(.look)
+        XCTAssertFalse(look.hasFailed, "It takes nothing away")
+        XCTAssertEqual(marks(app), [1, 0])
+        XCTAssertNotNil(app.drawings.handover.slip)
+        XCTAssertEqual(hands.performed, [])
+
+        try await pass(.seconds(20))
+        try await eventually("the marks have gone") { marks(app) == [0, 0] }
+        let end = await call(.ask("What is on the screen?"))
+        XCTAssertEqual(end.text, "Owls.")
+        try await over(app)
+        XCTAssertNotNil(app.drawings.handover.takes("Do it for me"), "They can still hand it over")
+        await app.shutdown()
+    }
+
     func testDoItForMeIsAboutWhatThePersonWasShown() async throws {
         answer(Self.howTo, "@circle 10 10 40 40 \"Close\"\nThere.", "Sure.\n@do key cmd+e\n@do done \"Exported.\"")
         let app = try opened()
@@ -40,6 +67,28 @@ final class DoorPersonTests: DoorAppCase {
         try await ask(app, "Do it for me")
         XCTAssertTrue(try sent(2).prompt.contains("Click it, and pick PDF."))
         XCTAssertFalse(try sent(2).prompt.contains("Close"))
+        await app.shutdown()
+    }
+
+    /// Those stay for minutes, so nobody has to wait for them. They go once a step changes the screen under them.
+    func testTheMarksOfACheckedProofStayUntilTheScreenChanges() async throws {
+        answer("You show it.\n@underline 100 100 200 \"gap\"\nZero is left out.", "Owls.", "Sure.\n@do key cmd+n\n@do done \"There.\"")
+        let app = try opened()
+        try await ask(app, "Check my proof")
+        let early = await call(.ask("What is on the screen?"))
+        XCTAssertTrue(early.hasFailed)
+        try await pass(.seconds(20))
+        try await eventually("Escape is free again") { !app.drawings.marksTakeEscape }
+        let owls = await call(.ask("What is on the screen?"))
+        XCTAssertEqual(owls.text, "Owls.")
+        try await over(app)
+        XCTAssertEqual(marks(app), [1, 0])
+        XCTAssertTrue(app.drawings.hasLastingMarks)
+        XCTAssertNotNil(app.proofs.following("next gap"), "The check goes on")
+        let there = await call(.ask("Make a new message"))
+        XCTAssertFalse(there.hasFailed, there.text)
+        XCTAssertEqual(marks(app).reduce(0, +), 0, "They would be over something else")
+        try await over(app)
         await app.shutdown()
     }
 
