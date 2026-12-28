@@ -53,7 +53,7 @@ struct SpaceLabelPlan {
         let ink: [CGPoint] = arrows.flatMap { dots(.zero, $0) } + ways.flatMap { dots($0.from, $0.to) }
         let lines: [CGPoint] = (columns + axisEnds).flatMap { dots(.zero, $0) }
         let thin: [CGPoint] = (flats.flatMap { Self.border($0.corners) } + Self.cubeEdges(columns)).flatMap { dots($0.from, $0.to) }
-        let wishes = names(word, tips, ends) + flatNames(image, kernel, hinge) + axisNames(axisEnds) + scaleNames(floor)
+        let wishes = names(word, tips, ends) + flatNames(image, kernel, hinge, awayFrom: tips + ends) + axisNames(axisEnds) + scaleNames(floor)
         return wishes.reduce(into: (labels: [SpaceLabel](), frames: [CGRect]())) { result, wish in
             let (way, frame) = seat(wish, clearOf: [(ink, 70), (lines, 16), (thin, 5)], result.frames)
             result.labels.append(SpaceLabel(words: wish.words, host: wish.host, way: way, tone: wish.tone))
@@ -117,13 +117,19 @@ struct SpaceLabelPlan {
         } + starts
     }
 
-    private func flatNames(_ image: SpaceDrawing.Flat?, _ kernel: SpaceDrawing.Flat?, _ hinge: SpaceDrawing.Flat?) -> [Wish] {
-        /// The upper end of a line, and the corner of a plane that is furthest to the right.
+    private func flatNames(_ image: SpaceDrawing.Flat?, _ kernel: SpaceDrawing.Flat?, _ hinge: SpaceDrawing.Flat?, awayFrom tips: [Place3]) -> [Wish] {
+        /// How good a corner of a plane is for its name: far from every tip, or it would look like the name of a vector, and rather on the right and up.
+        func worth(_ corner: Place3) -> CGFloat {
+            let place = camera.point(corner)
+            let near = tips.map(camera.point).map { hypot($0.x - place.x, $0.y - place.y) }.min() ?? .infinity
+            return min(near, 90) + place.x * 0.12 - place.y * 0.06
+        }
+        /// The upper end of a line, and the best corner of a plane.
         func place(_ flat: SpaceDrawing.Flat) -> Place3 {
             switch flat {
             case let .line(end): return end.z < 0 ? -end : end
             case let .axis(end): return end
-            case .patch: return flat.corners.max { camera.point($0).x < camera.point($1).x } ?? .zero
+            case .patch: return flat.corners.max { worth($0) < worth($1) } ?? .zero
             }
         }
         return [image.map { Wish(words: InkShelf.words("image", .label), host: .end(place($0)), place: place($0), tone: .line) },

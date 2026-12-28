@@ -9,7 +9,7 @@ struct Lookout: Equatable, Sendable {
     static let usual = Lookout(degrees: 27, 23)
     private static let others = [
         Lookout(degrees: 38, 23), Lookout(degrees: 50, 23), Lookout(degrees: 14, 20), Lookout(degrees: 32, 32), Lookout(degrees: 45, 32), Lookout(degrees: 60, 26),
-        Lookout(degrees: 18, 34), Lookout(degrees: -30, 23), Lookout(degrees: 75, 23), Lookout(degrees: -20, 34),
+        Lookout(degrees: 18, 34), Lookout(degrees: -30, 23), Lookout(degrees: 75, 23), Lookout(degrees: -20, 34), Lookout(degrees: 5, 28), Lookout(degrees: 70, 12), Lookout(degrees: -10, 20),
     ]
 
     init(degrees around: Double, _ above: Double) { (self.around, self.above) = (around * .pi / 180, above * .pi / 180) }
@@ -24,7 +24,7 @@ struct Lookout: Equatable, Sendable {
         func flat(_ normals: [Place3], _ place: Lookout) -> Double { normals.map { abs(simd_dot(simd_normalize($0), place.toward)) }.min() ?? 1 }
         func worth(_ place: Lookout) -> Double {
             let long = vectors.map { simd_length(simd_cross(simd_normalize($0), place.toward)) }.min() ?? 1
-            return min(0.36, flat(normals, place)) + min(0.62, long) + 0.6 * min(0.3, flat(faces, place)) + 0.8 * min(0.25, apart(vectors, arrows, place))
+            return min(0.6, flat(normals, place)) + min(0.62, long) + 0.6 * min(0.3, flat(faces, place)) + 0.8 * min(0.25, apart(vectors, arrows, place))
         }
         return ([usual] + others).enumerated().max { worth($0.element) - Double($0.offset) * 0.008 < worth($1.element) - Double($1.offset) * 0.008 }?.element ?? usual
     }

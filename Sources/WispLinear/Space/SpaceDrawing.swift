@@ -91,7 +91,8 @@ struct SpaceDrawing: WrittenDrawing {
         axes = Place3(floor.x.upperBound, floor.y.upperBound, far.z) + Place3(repeating: Metrics.axis)
         self.floor = floor
         let flats: [Flat] = spans + [image, kernel, hinge].compactMap { $0 }
-        lookout = Self.lookout(word, tips + ends, flats)
+        // Where vectors fall onto a plane, the way they fall has to be seen, too.
+        lookout = Self.lookout(word, tips + ends + (image == nil ? [] : zip(tips, ends).map { $0 - $1 }), flats)
         // Everything that will ever be seen, so that nothing has to be cut or moved later.
         let ground: [Place3] = [floor.x.lowerBound, floor.x.upperBound].flatMap { x in [floor.y.lowerBound, floor.y.upperBound].map { Place3(x, $0, 0) } }
         let ends3 = [Place3(axes.x, 0, 0), Place3(0, axes.y, 0), Place3(0, 0, axes.z)]

@@ -43,6 +43,14 @@ struct NameSpots {
         return CGPoint(x: point.x + way.dx * reach, y: point.y + way.dy * reach)
     }
 
+    /// Further away in steps until the line that is named does not bow into its name.
+    private func clear(_ middle: CGPoint, of route: [CGPoint], toward way: CGVector) -> CGPoint {
+        (0 ... 10).lazy.map { CGPoint(x: middle.x + way.dx * CGFloat($0) * 3, y: middle.y + way.dy * CGFloat($0) * 3) }.first { middle in
+            let frame = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height).insetBy(dx: -4, dy: 0)
+            return !route.contains(where: frame.contains)
+        } ?? middle
+    }
+
     /// On both sides of a line, at some parts of its length, close to it and then one and two lines of words further away. `isLeftFirst` begins on its left,
     /// as seen by the pen.
     func along(_ route: [CGPoint], at parts: [Double], isLeftFirst: Bool = false) -> [Spot] {
@@ -59,7 +67,7 @@ struct NameSpots {
             places.flatMap { place -> [CGPoint] in
                 let isLeft = isLeftFirst || place.left.dy < -0.01 || (abs(place.left.dy) <= 0.01 && place.left.dx > 0)
                 let first = isLeft ? place.left : CGVector(dx: -place.left.dx, dy: -place.left.dy)
-                return [beside(place.point, toward: first, air: air), beside(place.point, toward: CGVector(dx: -first.dx, dy: -first.dy), air: air)]
+                return [first, CGVector(dx: -first.dx, dy: -first.dy)].map { clear(beside(place.point, toward: $0, air: air), of: route, toward: $0) }
             }
         })
     }
