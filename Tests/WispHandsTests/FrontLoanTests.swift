@@ -104,18 +104,20 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertEqual(mac.order.first, other.id)
     }
 
-    /// Their window has the keys again afterwards, and its app names that one: nobody else could tell what has come up.
+    /// Their window has the keys again afterwards, and its app names that one: nobody else could tell what has come up. It may take a moment.
     func testAWindowThatComesUpInTheAppThatTheyUseIsTold() async throws {
-        let other = mac.openWindow("Re: Rent", in: "Mail")
-        mac.lock.withLock { mac.apps["Mail"]?.shortcuts[new] = { $0.openWindow("New Message", in: "Mail") } }
-        let bench = try await bench(), pid = try XCTUnwrap(mac.apps["Mail"]?.pid)
+        let other = mac.openWindow("Re: Rent", in: "Mail"), bench = try await bench(), pid = try XCTUnwrap(mac.apps["Mail"]?.pid)
         mac.personClicks(other)
         mac.personRests()
-        let effect = try await bench.perform(.key(new))
-        let message = try XCTUnwrap(mac.apps["Mail"]?.windows.last)
-        XCTAssertEqual(mac.item(MacNode(mac: mac, id: message))?.title, "New Message")
-        XCTAssertEqual(effect, .opened(pid, window: message))
-        XCTAssertEqual(mac.apps["Mail"]?.window, other.id)
+        for delay in [0, 0.12] {
+            let open: FakeMac.Action = { $0.openWindow("New Message", in: "Mail") }, mac = mac
+            mac.lock.withLock {
+                mac.apps["Mail"]?.shortcuts[new] = { delay == 0 ? open($0) : DispatchQueue.global().asyncAfter(deadline: .now() + delay) { open(mac) } }
+            }
+            let effect = try await bench.perform(.key(new)), message = try XCTUnwrap(mac.apps["Mail"]?.windows.last)
+            XCTAssertEqual(mac.item(MacNode(mac: mac, id: message))?.title, "New Message")
+            XCTAssertEqual([effect, .opened(pid, window: other.id)], [.opened(pid, window: message), .opened(pid, window: mac.apps["Mail"]?.window)])
+        }
         let nothing = try await bench.perform(.key(KeyChord(.character("a"), .command)))
         XCTAssertEqual(nothing, .done)
     }

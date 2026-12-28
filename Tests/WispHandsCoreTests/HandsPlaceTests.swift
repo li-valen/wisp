@@ -371,6 +371,20 @@ final class HandsPlaceTests: XCTestCase {
 
     // MARK: - Opening
 
+    /// What lies over the window of the task by itself is no sign that they do something else.
+    func testWhatComesUpByItselfIsNoSignThatTheyHaveGoneOn() async {
+        for isTheirs in [false, true] {
+            _ = await end(front: mail) { scene, runner in
+                scene.at(1)
+                if isTheirs { scene.clicks() }
+                scene.bring(safari)
+                scene.at(2)
+                let hasGoneOn = await runner.hasGoneOn()
+                XCTAssertEqual([hasGoneOn, runner.haveTouchedAnything], [isTheirs, isTheirs])
+            }
+        }
+    }
+
     /// They have gone on before Wisp opened something: it stays the app of the task, and they keep theirs.
     func testWhatWasOpenedIsTheAppOfTheTaskWhoeverIsInFront() async {
         let end = await end(front: mail) { scene, runner in

@@ -102,6 +102,27 @@ final class WholeTaskOriginTests: XCTestCase {
         }
     }
 
+    /// An installer that is done and quits, long after the click. Nobody has touched anything, and Claude must not hear that they did.
+    func testNobodyIsSaidToHaveClosedAWindowThatClosesByItself() async throws {
+        for isTheirs in [false, true] {
+            let mac = FakeMac(), window = mac.addApp("Setup", "com.example.setup", window: "Installing")
+            mac.addApp("Notes", "com.apple.Notes", window: "Shopping")
+            mac.add("AXButton", "Install", at: button, in: window) {
+                $0.act = { mac in
+                    if isTheirs { mac.personPresses(KeyChord(.character("q"), .command)) }
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 2.4) { mac.quit("Setup", front: "Notes") }
+                }
+            }
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+                if turn == 1 { return write("@do click \(message.id(of: "button \"Install\""))\n@do wait 3\n") }
+                write(message.contains("was closed") ? "It is there." : "@do wait 1\n")
+            })
+            _ = try await kit.run("Install it")
+            let last = try XCTUnwrap(kit.model.messages.last)
+            XCTAssertTrue(last.contains(isTheirs ? "Your window was closed, perhaps by them." : "Your window was closed. Open"), last)
+        }
+    }
+
     /// It has not seen that window, so what it wrote for the other one waits.
     func testATextForTheWindowBeforeIsNotTypedIntoTheNewOne() async throws {
         let mac = FakeMac(), area = area, button = button
