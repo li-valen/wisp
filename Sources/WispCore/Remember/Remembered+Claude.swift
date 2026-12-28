@@ -78,9 +78,8 @@ extension KnownApp {
     /// "Mail Anna that I'm late", "write an email to Anna". Without the note, the first steps of it would be written without the signature.
     private func isForMail(in question: [String]) -> Bool {
         guard Self.mailApps.contains(bundleID.lowercased()) else { return false }
-        let mails: Set<String> = ["mail", "email"], writing: Set<String> = [
-            "write", "send", "draft", "compose", "reply", "answer",
-        ], polite: Set<String> = ["please", "can", "could", "you", "and"]
+        let mails: Set<String> = ["mail", "email"], polite: Set<String> = ["please", "can", "could", "you", "and"]
+        let writing: Set<String> = ["write", "send", "draft", "compose", "reply", "answer"]
         let rest = question.drop { polite.contains($0) }, farthest = 4
         if rest.count > 1, mails.contains(rest[rest.startIndex]) { return true }
         return question.indices.contains { writing.contains(question[$0]) && !mails.isDisjoint(with: question[$0...].prefix(farthest)) }

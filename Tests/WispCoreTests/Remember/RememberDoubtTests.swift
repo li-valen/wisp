@@ -61,7 +61,7 @@ final class RememberDoubtTests: XCTestCase {
         let day = try XCTUnwrap(DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 27, hour: 12).date)
         for text in [
             "The exam is on Friday", "My exam is next week", "I take Math 12 this semester", "I'm moving to Paris in two months",
-            "I haven't covered determinants yet", "Anna is back next Monday",
+            "I haven't covered determinants yet", "I'm in Paris for two weeks", "Anna is back next Monday",
         ] {
             XCTAssertEqual(wish("Remember that \(text)"), .keep(text, in: nil), text)
             XCTAssertEqual(try Remembered().keeping(text, in: nil, on: day).facts, ["\(text) (said on December 27, 2026)"])

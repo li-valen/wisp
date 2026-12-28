@@ -31,7 +31,10 @@ final class RememberedForgetTests: XCTestCase {
 
     /// "Never mind, forget about the email" mostly means one that is being written.
     func testAWordInCommonTakesNothingOff() throws {
-        let kept = try filled(["My email is sam@example.com", "Anna is my sister", "I use Slack at work", "I prefer short answers", "My thesis is about elliptic curves"], notes: ["Keep it short"])
+        let facts = [
+            "My email is sam@example.com", "Anna is my sister", "I use Slack at work", "I prefer short answers", "My thesis is about elliptic curves",
+        ]
+        let kept = try filled(facts, notes: ["Keep it short"])
         for sentence in ["Forget about the email", "Forget the email", "Forget about work", "Forget about answers", "Forget about the thesis"] {
             XCTAssertEqual(found(sentence, in: kept), .unclear, sentence)
         }
@@ -44,7 +47,10 @@ final class RememberedForgetTests: XCTestCase {
     }
 
     func testAWholeThingGoes() throws {
-        let kept = try filled(["My email is sam@example.com", "Anna is my sister", "I use Arc", "My thesis is about elliptic curves", "My sister's name is Anna"], notes: ["Keep it short", "Use tabs"])
+        let facts = [
+            "My email is sam@example.com", "Anna is my sister", "I use Arc", "My thesis is about elliptic curves", "My sister's name is Anna",
+        ]
+        let kept = try filled(facts, notes: ["Keep it short", "Use tabs"])
         XCTAssertEqual(found("Forget my email", in: kept), .these([.fact("My email is sam@example.com")]))
         XCTAssertEqual(found("Forget about Anna", in: kept), .these([.fact("Anna is my sister")]))
         XCTAssertEqual(found("Forget about Arc", in: kept), .these([.fact("I use Arc")]))
@@ -70,6 +76,7 @@ final class RememberedForgetTests: XCTestCase {
         XCTAssertEqual(found("Stop using emojis", in: kept), .nothing, "That is what the list says already")
         XCTAssertEqual(found("Stop using Arc", in: kept), .nothing, "That is about the person")
         XCTAssertEqual(found("Stop answering in English", in: kept), .nothing)
+        for sentence in ["Stop saying that", "Stop it", "Don't use that again", "Stop doing that"] { XCTAssertEqual(found(sentence, in: kept), .nothing, sentence) }
     }
 
     func testItIsSaidWhatWent() {

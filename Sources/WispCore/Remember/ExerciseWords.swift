@@ -16,9 +16,9 @@ enum ExerciseWords {
     }
 
     /// "We're in characteristic two."
-    private static let atWork = [["we're"], ["we", "are"]].flatMap { start in [
-        "in", "over", "working", "looking", "doing", "given", "done",
-    ].map { start + [$0] } }
+    private static let atWork = [["we're"], ["we", "are"]].flatMap { start in
+        ["in", "over", "working", "looking", "doing", "given", "done"].map { start + [$0] }
+    }
 
     // MARK: - What it is about
 
@@ -118,9 +118,9 @@ enum ExerciseWords {
     /// "Use the second definition", "V is fixed", "assume the field is finite". "Assume I know calculus" is a wish for good.
     private static func isAboutExercise(wish words: [String]) -> Bool {
         if words.contains(where: isLetter) { return true }
-        if [
-            "assume", "suppose", "let", "define", "fix", "denote",
-        ].contains(words[0]) { return !["i", "i'm", "i've", "that", "me"].contains(words.dropFirst().first ?? "") }
+        if ["assume", "suppose", "let", "define", "fix", "denote"].contains(words[0]) {
+            return !["i", "i'm", "i've", "that", "me"].contains(words.dropFirst().first ?? "")
+        }
         return words.indices.dropFirst().contains { index in
             words[index - 1] == "the" && (ordinals.contains(words[index]) || isOne(words[index], of: math) || ["map", "basis"].contains(words[index]))
         }

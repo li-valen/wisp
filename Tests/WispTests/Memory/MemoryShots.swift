@@ -31,7 +31,10 @@ final class MemoryShots: ShortcutAppCase {
             name: "many", facts: [long] + (1 ... 10).map { "Fact number \($0) of the twelve" } + ["Donaudampfschifffahrtsgesellschaftskapitänswitwenrente"],
             notes: [(mail, ["I sign with Best, Sam", long]), (code, ["I use tabs", "Explain errors before you fix them"])]
         ),
-        Scene(name: "replaced", facts: ["Call me Sam", "I use Arc", "My exam is on Friday", "I'm moving to Paris next month", "Call me Psalm"], crossedOff: [.fact("My exam is on Friday (said on December 27, 2026)")]),
+        Scene(
+            name: "replaced", facts: ["Call me Sam", "I use Arc", "My exam is on Friday", "I'm moving to Paris next month", "Call me Psalm"],
+            crossedOff: [.fact("My exam is on Friday (said on December 27, 2026)")]
+        ),
         Scene(name: "unreadable", file: "no JSON"),
     ]
 

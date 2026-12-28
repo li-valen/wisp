@@ -86,9 +86,9 @@ public extension Remembered {
         return Set(telling(text).map(stem).map { saying.contains($0) ? "answer" : $0 })
     }
 
-    private static func isNo(_ text: String) -> Bool { !SaidWords(text).small.hasNone(of: [
-        "never", "don't", "not", "no", "avoid", "stop", "without", "can't",
-    ]) }
+    private static let no: Set<String> = ["never", "don't", "not", "no", "avoid", "stop", "without", "can't"]
+
+    private static func isNo(_ text: String) -> Bool { !SaidWords(text).small.hasNone(of: no) }
 
     /// "Answer" for "answering", "use" for "using", "skip" for "skipping".
     internal static func stem(_ word: String) -> String {

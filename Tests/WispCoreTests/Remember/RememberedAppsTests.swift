@@ -29,7 +29,9 @@ final class RememberedAppsTests: XCTestCase {
         for question in ["Open Mail and write to Anna", "Write to Anna in mail that I'm late", "Switch to Mail.", "Use the Mail app to write to Anna"] {
             XCTAssertNotNil(kept.note(for: question, inFront: nil), question)
         }
-        for question in ["What does this mail say?", "Who sent the email?", "Open Mailspring", "Is my mailbox full?"] { XCTAssertNil(kept.note(for: question, inFront: nil), question) }
+        for question in ["What does this mail say?", "Who sent the email?", "Open Mailspring", "Is my mailbox full?"] {
+            XCTAssertNil(kept.note(for: question, inFront: nil), question)
+        }
     }
 
     func testTwoAppsAtOnce() throws {
@@ -48,14 +50,29 @@ final class RememberedAppsTests: XCTestCase {
 
     /// Nobody says "Google Chrome", and the note has to be there for the very first step.
     func testAnAppIsKnownByTheNamePeopleUse() throws {
-        try assertNamed(chrome, in: ["Open Chrome and look for flights", "Open Google Chrome and look for flights", "Look for flights in chrome"], notIn: ["Clean the chrome on this picture"])
-        try assertNamed(RememberWordsTests.word, in: ["Open Word and write a letter", "Open Microsoft Word", "Write it in Word"], notIn: ["Say it in one word", "What is in word two?"])
-        try assertNamed(RememberWordsTests.code, in: ["Open VS Code and write a loop", "Open Visual Studio Code", "Open vs code"], notIn: ["Write code", "Open the code"])
-        try assertNamed(KnownApp(name: "Final Cut Pro", bundleID: "com.apple.FinalCut").called("the cutter"), in: ["Open the cutter", "Open Final Cut Pro"], notIn: ["Open Pro Tools"])
+        try assertNamed(
+            chrome, in: ["Open Chrome and look for flights", "Open Google Chrome and look for flights", "Look for flights in chrome"],
+            notIn: ["Clean the chrome on this picture"]
+        )
+        try assertNamed(
+            RememberWordsTests.word, in: ["Open Word and write a letter", "Open Microsoft Word", "Write it in Word"],
+            notIn: ["Say it in one word", "What is in word two?"]
+        )
+        try assertNamed(
+            RememberWordsTests.code, in: ["Open VS Code and write a loop", "Open Visual Studio Code", "Open vs code"],
+            notIn: ["Write code", "Open the code"]
+        )
+        try assertNamed(
+            KnownApp(name: "Final Cut Pro", bundleID: "com.apple.FinalCut").called("the cutter"), in: ["Open the cutter", "Open Final Cut Pro"],
+            notIn: ["Open Pro Tools"]
+        )
     }
 
     func testAnEverydayWordIsNoApp() throws {
-        try assertNamed(notes, in: ["Open Notes", "open notes and write a list", "Put these lines into Notes", "Go to Notes"], notIn: ["Turn these lines into notes", "Explain it with notes", "Take notes"])
+        try assertNamed(
+            notes, in: ["Open Notes", "open notes and write a list", "Put these lines into Notes", "Go to Notes"],
+            notIn: ["Turn these lines into notes", "Explain it with notes", "Take notes"]
+        )
     }
 
     /// The signature is needed for these, and no app is named.

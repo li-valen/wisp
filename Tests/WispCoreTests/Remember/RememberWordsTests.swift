@@ -221,7 +221,9 @@ final class RememberWordsTests: XCTestCase {
     func testNobodyLooksForAppsBecauseOfAQuestion() {
         var lookups: [String] = []
         let apps = AppNames(named: { lookups += [$0]; return nil }, inFront: { lookups += ["front"]; return nil })
-        for sentence in Self.ordinary + ["In Excel how do I freeze the first row?", "In this app, what is the red button for?", "When I'm in Mail the window is too small", "Remember that I use Arc"] {
+        for sentence in Self.ordinary + [
+            "In Excel how do I freeze the first row?", "In this app, what is the red button for?", "When I'm in Mail the window is too small", "Remember that I use Arc",
+        ] {
             _ = (RememberWords.wish(in: sentence, apps: apps), RememberWords.mayBecomeWish(sentence), RememberWords.notKept(sentence))
         }
         XCTAssertEqual(lookups, [])

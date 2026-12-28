@@ -23,8 +23,10 @@ enum ForgetWords {
         return said.after(["stop"]).flatMap { isStyle($0) ? .forget((anymore.lazy.compactMap($0.before).first ?? $0).said, by: .wish) : nil }
     }
 
+    /// "Stop answering in French", but not "stop saying that".
     private static func isStyle(_ said: SaidWords) -> Bool {
-        said.count > 1 && said.words.first.map { StyleWords.goesOn(with: Remembered.stem($0.small)) } ?? false
+        guard let verb = said.words.first?.small, let next = said.dropFirst(1).words.first?.small else { return false }
+        return StyleWords.goesOn(with: Remembered.stem(verb)) && !["this", "that", "it", "these", "those"].contains(next)
     }
 
     // MARK: - Forget

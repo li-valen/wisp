@@ -15,7 +15,10 @@ final class NotKeptTests: XCTestCase {
         ])
         assertReason(.setting, ["From now on speak slower", "From now on don't ask before you send something", "Never ask me for confirmation from now on"])
         assertReason(.onlyForNow, ["Remember that this is my thesis", "Remember that my deadline is tomorrow", "Never use this font again"])
-        assertReason(.reminder, ["Remember to buy milk", "Don't forget to save", "Remember to call Mom tonight", "Remember that I need to leave at five", "Remember to sign the form"])
+        assertReason(.reminder, [
+            "Remember to buy milk", "Don't forget to save", "Remember to call Mom tonight", "Remember that I need to leave at five",
+            "Remember to sign the form",
+        ])
         assertReason(.notOnList, [
             "Forget that I use Safari", "Stop answering in French", "Don't remember that I use Arc", "Forget Arc", "Forget the last fact",
             "Forget the notes for Mail", "Forget that", "Never mind, forget about the email", "Don't answer in French anymore",

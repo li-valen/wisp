@@ -49,7 +49,8 @@ final class RememberReplyTests: XCTestCase {
     func testAFewThingsAreReadOut() throws {
         let kept = try Remembered().keeping("I use Arc", in: nil).keeping("Call me Sam", in: nil).keeping("I sign with Best, Sam", in: RememberWordsTests.mail)
         XCTAssertEqual(RememberReply.list(kept), "You use Arc. I call you Sam. In Mail, you sign with Best, Sam.")
-        XCTAssertEqual(RememberReply.list(try Remembered().keeping("Answer in French", in: nil).keeping("Don't use emojis", in: nil)), "I answer in French. I don't use emojis.")
+        let wishes = try Remembered().keeping("Answer in French", in: nil).keeping("Don't use emojis", in: nil)
+        XCTAssertEqual(RememberReply.list(wishes), "I answer in French. I don't use emojis.")
         XCTAssertEqual(RememberReply.list(try Remembered().keeping("The exam is on January 14", in: nil)), "The exam is on January 14.")
         XCTAssertEqual(RememberReply.list(try Remembered().keeping("Always be brief", in: nil).keeping("Be formal", in: nil)), "I'm always brief. I'm formal.")
     }

@@ -62,7 +62,7 @@ enum TimeWords {
             if near.contains(before), periods.contains(word) || months.contains(word) { return true }
             guard long.contains(word) else { return false }
             let amount = words[..<index].reversed().prefix(while: isNumber).count
-            return amount > 0 && words[..<index].dropLast(amount).last == "in" && !isHabit(words)
+            return amount > 0 && ["in", "for"].contains(words[..<index].dropLast(amount).last) && !isHabit(words)
         }
     }
 
