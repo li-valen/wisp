@@ -22,8 +22,9 @@ final class AnswerRecord: ObservableObject {
     /// How a task ended. Nil for an answer that did nothing on the Mac, and for one that broke.
     private(set) var end: String?
     /// The model that was chosen when another one stepped in.
-    private var chosen: ClaudeModel?
+    private(set) var chosen: ClaudeModel?
     private var shownChosen: ClaudeModel?
+    private var releasedAt: ContinuousClock.Instant?
 
     /// What the answer that is shown took.
     var cost: AnswerCost? {
@@ -33,11 +34,17 @@ final class AnswerRecord: ObservableObject {
 
     // MARK: - While a question is answered
 
-    /// A question that was typed. A spoken one begins with `.released`.
-    func begin(at now: ContinuousClock.Instant = .now) { times = StepTimes(isSpoken: false, at: now) }
+    /// A question, also one that never gets as far as Claude. Nothing of the one before may be left next to it, but the panel still shows
+    /// that answer with its cost. Call it when the answer before is stopped, which settles it.
+    /// - Parameter isSpoken: Then it counts from the last `.released`.
+    func begin(isSpoken: Bool, at now: ContinuousClock.Instant = .now) {
+        times = StepTimes(isSpoken: isSpoken, at: isSpoken ? releasedAt ?? now : now)
+        (looks, chosen, end) = ([], nil, nil)
+    }
 
     func mark(_ milestone: Milestone, at now: ContinuousClock.Instant = .now) {
-        if milestone == .released { times = StepTimes(isSpoken: true, at: now) }
+        // Two taps open the panel, and they are no question. Only `begin` knows which it was.
+        guard milestone != .released else { return releasedAt = now }
         times = times?.reaching(milestone, at: now)
     }
 

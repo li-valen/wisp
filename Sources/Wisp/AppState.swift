@@ -141,8 +141,7 @@ final class AppState: ObservableObject {
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
         trail.window = TrailWindow(trail)
-        // With the plan on, a key that cannot be read is only mentioned next to the key itself.
-        do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
+        loadKey()
         refreshSetup()
         Task {  // once the menu bar icon is there
             getReady()
@@ -192,6 +191,7 @@ final class AppState: ObservableObject {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
         stopEverything()
+        record.begin(isSpoken: false)
         let pointedAt = drawings.boardAtPointer
         switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
         case .done: return
@@ -201,7 +201,6 @@ final class AppState: ObservableObject {
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
-        record.begin()
         hands.lookAhead()
         run { [self] in try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt) }
     }
@@ -267,6 +266,7 @@ final class AppState: ObservableObject {
         typed.answered()
         let marks = trail.finish()
         endPress()
+        record.begin(isSpoken: true)
         if let problem = press.problem { return fail(problem) }
         onHold?()  // the timer can be a moment later than the keys
         cues.play(.heard)

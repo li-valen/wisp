@@ -18,14 +18,33 @@ class CostTestCase: PlanTestCase {
         private let lock = NSLock()
         private var saved: String?
         private var refusal: KeychainError?
+        private let deletion: KeychainError?
+        private var count = 0
+        private var watcher: (@Sendable (Int) -> Void)?
         var key: String? { lock.withLock { saved } }
+        var reads: Int { lock.withLock { count } }
 
-        init(_ key: String?, refusal: KeychainError? = nil) { (saved, self.refusal) = (key, refusal) }
+        /// - Parameters:
+        ///   - refusal: What reading it fails with.
+        ///   - deletion: What removing it fails with.
+        init(_ key: String?, refusal: KeychainError? = nil, deletion: KeychainError? = nil) { (saved, self.refusal, self.deletion) = (key, refusal, deletion) }
+
+        /// Counts from now on, and calls this at every read.
+        func onRead(_ call: @escaping @Sendable (Int) -> Void) { lock.withLock { (count, watcher) = (0, call) } }
+
+        private func read() throws -> String? {
+            let (count, watcher) = lock.withLock {
+                self.count += 1
+                return (self.count, self.watcher)
+            }
+            watcher?(count)
+            return try lock.withLock { if let refusal { throw refusal } else { saved } }
+        }
 
         var store: KeyStore {
             KeyStore(
-                read: { try self.lock.withLock { if let refusal = self.refusal { throw refusal } else { self.saved } } },
-                save: { key in self.lock.withLock { (self.saved, self.refusal) = (key, nil) } }, delete: { self.lock.withLock { self.saved = nil } }
+                read: { try self.read() }, save: { key in self.lock.withLock { (self.saved, self.refusal) = (key, nil) } },
+                delete: { try self.lock.withLock { if let deletion = self.deletion { throw deletion } else { self.saved = nil } } }
             )
         }
     }
@@ -44,6 +63,7 @@ class CostTestCase: PlanTestCase {
     func settings() throws -> UserDefaults {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
         defaults.set(true, forKey: "hasTakenPicture")
+        defaults.set(false, forKey: Switch.askBeforeRisky.rawValue)  // nobody is there to say yes
         return defaults
     }
 
@@ -65,12 +85,19 @@ class CostTestCase: PlanTestCase {
                 copied += [item.string(forType: .string) ?? ""]
                 return true
             },
-            hands: { hands.tools }, confirmRisk: { _ in true }
+            hands: { hands.tools }
         ), defaults: defaults)
     }
 
     /// Claude's own ending of "@do" is only known when Wisp runs.
     static func steps(_ text: String) -> String { text.replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ") }
+
+    /// Holds the keys for this long and lets go.
+    func hold(_ app: AppState, for milliseconds: Int = 600) async throws {
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(milliseconds))
+        app.finishListening()
+    }
 
     func ask(_ app: AppState, _ question: String = "Where is Save?") async throws {
         app.ask(question)

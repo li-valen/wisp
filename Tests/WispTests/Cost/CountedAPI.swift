@@ -13,6 +13,15 @@ final class CountedAPI: URLProtocol, @unchecked Sendable {
         var headers: [String: String] = [:]
         /// The stream ends without its last event, as when the person stops the answer.
         var stays = false
+        /// What comes with a status that is no success.
+        var body = "{}"
+        /// How long the answer takes, in seconds.
+        var after = 0.0
+
+        /// Turned down the way Anthropic writes it.
+        static func refusal(_ status: Int, _ type: String, _ message: String) -> Reply {
+            Reply(status: status, body: #"{"type":"error","error":{"type":"\#(type)","message":"\#(message)"}}"#)
+        }
     }
 
     struct Asked: Equatable {
@@ -53,6 +62,11 @@ final class CountedAPI: URLProtocol, @unchecked Sendable {
             if Self.script.count > 1 { Self.script.removeFirst() }
             return first
         }
+        guard reply.after > 0 else { return answer(reply, to: method, at: url) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + reply.after) { self.answer(reply, to: method, at: url) }
+    }
+
+    private func answer(_ reply: Reply, to method: String, at url: URL) {
         // Without a type, macOS keeps the first bytes back to guess it.
         let headers = reply.headers.merging(["Content-Type": "text/event-stream"]) { given, _ in given }
         if let failure = reply.failure { return client?.urlProtocol(self, didFailWithError: URLError(failure)) ?? () }
@@ -61,7 +75,7 @@ final class CountedAPI: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data((method == "POST" && reply.status == 200 ? Self.stream(reply) : "{}").utf8))
+        client?.urlProtocol(self, didLoad: Data((method == "POST" && reply.status == 200 ? Self.stream(reply) : reply.body).utf8))
         if !reply.stays { client?.urlProtocolDidFinishLoading(self) }
     }
 

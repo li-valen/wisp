@@ -63,6 +63,11 @@ extension AppState {
         connector.choose(kind)
     }
 
+    /// With the plan on, a key that cannot be read is only mentioned next to the key itself.
+    func loadKey() {
+        do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(Problem(error.localizedDescription, cause: error)) } }
+    }
+
     func removeKey() {
         cancel()
         tutor.cut()
