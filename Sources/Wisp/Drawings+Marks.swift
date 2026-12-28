@@ -119,6 +119,12 @@ extension Drawings {
         return area.map { (CGPoint(x: $0.midX, y: $0.midY), screen.displayFrame) }
     }
 
+    /// Whether nobody would find there any more what this place is about.
+    func isLost(_ target: PointTarget) -> Bool {
+        guard let (spot, _) = spot(of: target) else { return false }
+        return keeper.hasLost(spot) || screens.contains { $0.lostGround.contains { $0.contains(spot) } }
+    }
+
     /// Other marks than before, because something has changed under them. The companion does not stay beside something that cannot be seen any more.
     func changesMarks(_ change: ([DrawnScreen]) -> [DrawnScreen]) {
         let (wereSeen, next) = (hasNewMarks, change(screens))

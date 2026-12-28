@@ -179,6 +179,7 @@ extension Drawings {
     }
 
     private func point(at target: PointTarget, for job: PenQueue.Job, _ haste: PenQueue.Haste, at now: Date) {
+        guard !isLost(target) else { return answer.queue.skips(job) }
         answer.rest = nil
         // While the companion is hidden, a mark takes its place and comes next, see `markPlace(_:at:)`.
         answer.queue.begins(job, until: marksPlaces ? now : now.addingTimeInterval(min(Self.pointTime, haste.flight * 2)), hasLabel: !marksPlaces)

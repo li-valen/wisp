@@ -91,6 +91,26 @@ final class ScrolledByHandTests: XCTestCase {
 
     // MARK: - Windows
 
+    func testNobodyPointsAtAWindowThatIsGone() {
+        for windows in [[], [DeskWindow(number: 7, process: 100, frame: Self.page.frame.offsetBy(dx: 200, dy: 0))]] {
+            (pointed, voice) = (0, 0)
+            begin()
+            drawings.looked(at: [Self.page])
+            answer(["Here is the one.\n", "@point 50 50 \"There\"\n", "And here is that.\n"])
+            XCTAssertTrue(drawings.isAhead, "the windows are watched for it")
+            drawings.looked(at: windows)
+            pass(1, voice: 12)
+            XCTAssertEqual(pointed, 0)
+            XCTAssertFalse(drawings.isAhead)
+        }
+        begin()
+        drawings.looked(at: [Self.page])
+        answer(["Here is the one.\n", "@point 50 50 \"There\"\n", "And here is that.\n"])
+        drawings.looked(at: [Self.page])
+        pass(1, voice: 12)
+        XCTAssertEqual(pointed, 1, "it is where it was")
+    }
+
     // MARK: - A check of a proof
 
     func testInACheckTheEmberGoesHomeWithTheMarks() {

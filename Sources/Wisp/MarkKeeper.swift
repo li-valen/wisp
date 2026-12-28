@@ -54,6 +54,8 @@ final class MarkKeeper: ObservableObject {
     private var footings: [UUID: MarkFooting] = [:]
     /// The windows as they were at the last look, the frontmost first.
     private var latest: [DeskWindow] = []
+    /// Whether that was after the pictures.
+    private var hasLooked = false
     private var reading: Task<Void, Never>?
 
     /// Whether Escape and "clear that" have something to take away here.
@@ -72,7 +74,7 @@ final class MarkKeeper: ObservableObject {
     func begins(with pictures: [CapturedScreen]) {
         stopPointing()
         reading?.cancel()
-        (pictured, isNew) = (pictures.lazy.compactMap(\.desk).first, true)
+        (pictured, isNew, hasLooked) = (pictures.lazy.compactMap(\.desk).first, true, false)
         if !hidden.isEmpty { hidden = [] }
         guard pictured == nil, let desk else { return }
         reading = Task { [weak self] in
@@ -181,6 +183,12 @@ final class MarkKeeper: ObservableObject {
         return MarkFooting().standing(on: [spot], in: pictured).isUnder(place, in: latest.isEmpty ? pictured : latest)
     }
 
+    /// Whether the window that was at this spot in the pictures cannot be seen there any more.
+    func hasLost(_ spot: CGPoint) -> Bool {
+        guard hasLooked, let pictured else { return false }
+        return MarkFooting().standing(on: [spot], in: pictured).states(in: latest) != [.inSight]
+    }
+
     // MARK: - What moves under kept marks
 
     /// Something was scrolled in the window at this place, so what is marked there is somewhere else. A button in a toolbar is not.
@@ -226,7 +234,7 @@ final class MarkKeeper: ObservableObject {
     /// Compares the windows with those that the marks were drawn on. Returns the screens of the last answer without the marks that have lost
     /// theirs, and hides what cannot be seen.
     func look(at windows: [DeskWindow], under screens: [DrawnScreen]) -> [DrawnScreen] {
-        latest = windows
+        (latest, hasLooked) = (windows, true)
         if pictured?.isEmpty ?? true { pictured = windows }  // the pictures came without them, and nobody has looked before
         let up = Set((kept.map(\.screen) + screens).map(\.layer))
         footings = footings.filter { up.contains($0.key) }
