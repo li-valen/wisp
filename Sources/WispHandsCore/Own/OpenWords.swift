@@ -106,7 +106,11 @@ struct OpenPhrase {
         ("app|application", .app), ("folder|directory", .folder), ("website|site|page|homepage", .site), ("web site|page", .site),
     ])
     private static let articles: Set<String> = ["the", "my"]
-    private static let things: Set<String> = ["preview", "screenshot", "home", "phone", "journal", "tips", "games", "news", "clock", "siri", "console"]
+    private static let things: Set<String> = [
+        "preview", "screenshot", "home", "phone", "journal", "tips", "games", "news", "clock", "siri", "console",
+        // A panel in an editor, a list in a chat, a link on the page of a course.
+        "terminal", "cursor", "messages", "mail", "photos", "contacts", "passwords", "books", "shortcuts", "notes",
+    ]
 
     let verb: Verb
     /// The words of the name.

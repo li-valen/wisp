@@ -116,6 +116,16 @@ final class OpenWordsTests: XCTestCase {
         XCTAssertEqual(found, [nil, nil, nil, "Preview", "Preview", "Calculator"])
     }
 
+    /// The panel below in Cursor, the messages in Slack, the notes of a lecture on its page.
+    func testAPartOfAWindowIsNoApp() {
+        let apps = ["Terminal", "Messages", "Photos", "Contacts", "Passwords", "Books", "Shortcuts", "Cursor", "Mail", "Notes"]
+        let names = OpenNames(apps: { apps.map { AppName(name: $0, isRunning: true) } }, folders: { [] })
+        for app in apps {
+            let found = ["open the \(app.lowercased())", "open \(app)", "open the \(app) app", "open my \(app)"].map { OpenWords.wish(in: $0, isSpoken: true, among: names)?.name }
+            XCTAssertEqual(found, [nil, app, app, app])
+        }
+    }
+
     /// Two apps that fit are for Claude, who sees which one is meant.
     func testTwoAppsThatFitAreForClaude() {
         let names = OpenNames(apps: { ["Google Meet", "Microsoft Meet"].map { AppName(name: $0, isRunning: false) } }, folders: { [] })
