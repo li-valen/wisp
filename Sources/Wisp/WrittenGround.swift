@@ -36,7 +36,7 @@ struct WrittenGround: Equatable {
 
     /// Where the ember stands beside the pointer. Off a board or the panel it goes to a side where the largest slip has room as well.
     func home(beside pointer: CGPoint, in screen: CGRect, clearOf circled: [CGRect]) -> CGPoint {
-        let slip = CGSize(width: CompanionMetrics.stageSize.width / 2, height: CompanionMetrics.bubbleHalfHeight * 2)
+        let slip = CGSize(width: CompanionMetrics.slipReach, height: CompanionMetrics.bubbleHalfHeight * 2)
         return CompanionMotion.home(beside: pointer, in: screen, clearOf: circled + cleared + controls, leavingRoomFor: cleared.isEmpty ? .zero : slip)
     }
 }

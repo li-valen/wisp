@@ -101,7 +101,14 @@ struct WrittenPlace {
         let sides = [Side.right, .left].sorted { rank($0) < rank($1) }
         let beside = [hangs, !hangs].flatMap { down in sides.map { place($0, size, down: down) } }
         let atLabels = labelSide.map { side in [hangs, !hangs].map { past(labels, on: side, size, down: $0) } } ?? []
-        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) } + beside.map(insideAcross)
+        let beyondLabel = labelSide.map { [beyond(labels, on: $0, size)] } ?? []
+        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) } + beside.map(insideAcross) + atLabels.map(insideAlong) + beyondLabel
+    }
+
+    /// Where the screen ends to the side, as far that way as it can stand there. The label and the ember are above it or below.
+    private func insideAlong(_ place: Place) -> Place {
+        let room = screen.insetBy(dx: Layout.margin, dy: Layout.margin), x = max(room.minX, min(place.frame.minX, room.maxX - place.frame.width))
+        return (place.side, CGRect(origin: CGPoint(x: x, y: place.frame.minY), size: place.frame.size))
     }
 
     /// Where the screen ends above or below, as high as it can stand there: between a mark at the edge and that edge there may be just enough room.
@@ -127,6 +134,13 @@ struct WrittenPlace {
         return (side, CGRect(origin: CGPoint(x: left(side, size, CompanionMetrics.bubbleGap), y: y), size: size))
     }
 
+    /// In one line with the ember and the label, where there are words above and below them.
+    private func beyond(_ labels: [CGRect], on side: Side, _ size: CGSize) -> Place {
+        let all = labels.reduce(CGRect.null) { $0.union($1) }
+        let x = side == .right ? all.maxX + Layout.gap : all.minX - Layout.gap - size.width
+        return (side, CGRect(origin: CGPoint(x: x, y: all.midY - size.height / 2), size: size))
+    }
+
     /// Right under the ember or above it, such as between a board and a mark.
     private func straight(_ size: CGSize, down: Bool) -> Place {
         let y = down ? center.y - Layout.reach - size.height : center.y + Layout.reach
@@ -148,12 +162,18 @@ struct WrittenPlace {
     private func cost(of place: Place) -> Cost {
         let frame = place.frame
         func hidden(_ areas: [CGRect]) -> CGFloat { areas.reduce(0) { $0 + $1.intersection(frame).area } }
-        let isInside = screen.insetBy(dx: Layout.margin, dy: Layout.margin).contains(frame)
+        let isInside = screen.insetBy(dx: Layout.margin, dy: Layout.margin).contains(frame) && isOnStage(frame)
         let isOnLabel = labels.contains { $0.intersects(frame) }
         let (marks, papers) = (hidden(spared), hidden(papers))
         // What the page says counts after all that is Wisp's own, and only so much that a slip rather stands on blank paper.
         let words = pages.reduce(0) { $0 + min($1.words(in: frame), frame.area) }
         return (isInside ? 0 : 1, isOnLabel ? 1 : 0, marks * Self.weightOfMarks + papers + words, marks + papers)
+    }
+
+    /// The view that it is drawn in has an end.
+    private func isOnStage(_ frame: CGRect) -> Bool {
+        let reach = CompanionMetrics.stageSize.width / 2 - Layout.margin
+        return frame.minX >= center.x - reach && frame.maxX <= center.x + reach
     }
 
     private static func box(_ size: CGSize, around middle: CGPoint) -> CGRect {

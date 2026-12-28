@@ -82,16 +82,54 @@ final class WrittenBesideMarksTests: XCTestCase {
             return frame(of: motion.look(of: .init(text: text), saying: nil, home: away, in: screen, on: ground, after: nil, pointer: away), beside: job.rest)
         }
         let first = place([]), inPicture = CGRect(x: first.minX, y: screen.maxY - first.maxY, width: first.width, height: first.height)
+        let page = try page(on: screen, with: stride(from: inPicture.minX, to: inPicture.maxX, by: 5).map { CGRect(x: $0, y: inPicture.minY, width: 2, height: inPicture.height) })
+        XCTAssertGreaterThan(page.texture.edges(in: inPicture), 100)
+        XCTAssertLessThan(place([page]).intersection(first).area, first.area * 0.1)
+    }
+
+    /// Near the edge of the screen its place under the label would be cut off, so it stood on the red words over the field.
+    func testNearTheEdgeItMovesInsideRatherThanOntoWords() throws {
+        let lines = [CGRect(x: 180, y: 350, width: 146, height: 14), CGRect(x: 180, y: 371, width: 234, height: 14), CGRect(x: 180, y: 448, width: 118, height: 14)]
+        try assertHidesLittle(
+            of: lines, "Your registration has spaces,", ember: CGPoint(x: 165, y: 576), label: CGRect(x: 25, y: 562, width: 124, height: 28),
+            ring: CGRect(x: 190, y: 560, width: 100, height: 31)
+        )
+    }
+
+    /// "Also fill in emissions" stood under its label and on the red words there, with free paper to the right of it.
+    func testWithWordsOverAndUnderTheLabelItStandsBeyondIt() throws {
+        let lines = [CGRect(x: 180, y: 528, width: 420, height: 13), CGRect(x: 180, y: 608, width: 338, height: 14), CGRect(x: 288, y: 635, width: 205, height: 14)]
+        try assertHidesLittle(
+            of: lines, "Also fill in emissions, from field V.7 of your registration document.", ember: CGPoint(x: 353, y: 402),
+            label: CGRect(x: 369, y: 388, width: 93, height: 28), ring: CGRect(x: 172, y: 380, width: 166, height: 46)
+        )
+    }
+
+    /// - Parameter lines: What is written on the page, in its picture. Everything else is on the screen.
+    private func assertHidesLittle(of lines: [CGRect], _ words: String, ember: CGPoint, label: CGRect, ring: CGRect, line: UInt = #line) throws {
+        let screen = TwoDisplays.laptop.frame, away = CGPoint(x: -9000, y: -9000), drawn = try drawn("@circle 188 397 86 22 \"this one\"").job
+        let job = PenJob(pen: drawn.pen, rest: ember, lean: drawn.lean, limit: drawn.limit, label: label)
+        let letters = lines.flatMap { line in stride(from: line.minX, to: line.maxX, by: 5).map { CGRect(x: $0, y: line.minY, width: 2, height: line.height) } }
+        let ground = WrittenGround(marks: [ring], pages: [try page(on: screen, with: letters)]), text = try XCTUnwrap(SlipText.pieces(of: words).first)
+        let motion = CompanionMotion.resting(at: away).departing(toDraw: job, isMotionReduced: false).motion
+        let slip = frame(of: motion.look(of: .init(text: text), saying: nil, home: away, in: screen, on: ground, after: nil, pointer: away), beside: ember)
+        XCTAssertTrue(screen.contains(slip), line: line)
+        XCTAssertFalse(slip.intersects(label) || slip.intersects(ring), "\(slip)", line: line)
+        XCTAssertLessThanOrEqual(max(slip.maxX - ember.x, ember.x - slip.minX) + 5, CompanionMetrics.stageSize.width / 2, "nothing beyond that can be seen", line: line)
+        let hidden = lines.reduce(0) { $0 + CGRect(x: $1.minX, y: screen.maxY - $1.maxY, width: $1.width, height: $1.height).intersection(slip).area }
+        XCTAssertLessThan(hidden, slip.area * 0.12, "\(slip)", line: line)
+    }
+
+    /// A white page with these in black, as places in its picture.
+    private func page(on screen: CGRect, with ink: [CGRect]) throws -> WrittenGround.Page {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: Int(screen.width), height: Int(screen.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         context.setFillColor(.white)
-        context.fill(screen)
+        context.fill(CGRect(origin: .zero, size: screen.size))
         context.setFillColor(.black)
-        for x in stride(from: first.minX, to: first.maxX, by: 5) { context.fill(CGRect(x: x, y: first.minY, width: 2, height: first.height)) }
-        let page = WrittenGround.Page(frame: screen, texture: try XCTUnwrap(ScreenTexture(try XCTUnwrap(context.makeImage()), size: screen.size)))
-        XCTAssertGreaterThan(page.texture.edges(in: inPicture), 100)
-        XCTAssertLessThan(place([page]).intersection(first).area, first.area * 0.1)
+        ink.forEach { context.fill(CGRect(x: $0.minX, y: screen.height - $0.maxY, width: $0.width, height: $0.height)) }
+        return WrittenGround.Page(frame: screen, texture: try XCTUnwrap(ScreenTexture(try XCTUnwrap(context.makeImage()), size: screen.size)))
     }
 
     /// It does not hop when the pen begins, or when the ember has come to rest.
