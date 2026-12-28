@@ -137,74 +137,53 @@ extension [DrawnScreen] {
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
-    let board: LiveVisual
-    let laidOut: LaidOutVisual
+    private(set) var board: LiveVisual
+    private(set) var laidOut: LaidOutVisual
     /// The size of its sheet. It only ever grows, and only when something new has no room.
-    let paper: CGSize
+    private(set) var paper: CGSize
     /// What it is laid out for, for as long as it is open.
     let room: BoardRoom
     /// Its window, in AppKit global coordinates.
-    let frame: CGRect
+    private(set) var frame: CGRect
     /// A pinned board stays until it is closed.
-    var isPinned = false
+    private(set) var isPinned = false
     /// The user moved it, so it is not moved out of the way any more.
-    var isHandPlaced = false
+    private(set) var isHandPlaced = false
     /// Lines of math that Claude sent for it and that could not be read.
-    var lostLines = 0
+    private(set) var lostLines = 0
     /// The board whose text goes on on this one, see `ContinuedText`.
-    var continues: UUID?
+    private(set) var continues: UUID?
     /// A plane that is only seen at its end, because it may not move by itself or was stopped.
-    var isAtRest = false
+    private(set) var isAtRest = false
     /// What was said when it was drawn or changed last, for a film of it. Never written to a file.
-    var words = ""
+    private(set) var words = ""
+
+    init(
+        id: UUID, board: LiveVisual, laidOut: LaidOutVisual, paper: CGSize, room: BoardRoom, frame: CGRect, isPinned: Bool = false, isHandPlaced: Bool = false,
+        lostLines: Int = 0, continues: UUID? = nil
+    ) {
+        (self.id, self.board, self.laidOut, self.paper, self.room, self.frame) = (id, board, laidOut, paper, room, frame)
+        (self.isPinned, self.isHandPlaced, self.lostLines, self.continues) = (isPinned, isHandPlaced, lostLines, continues)
+    }
 
     /// The part of the window that is paper. The buttons stand above it.
     var sheet: CGRect { CGRect(x: frame.maxX - paper.width, y: frame.minY, width: paper.width, height: paper.height) }
+    private func with(_ change: (inout OpenBoard) -> Void) -> OpenBoard {
+        var next = self
+        change(&next)
+        return next
+    }
 
     func showing(_ board: LiveVisual, _ laidOut: LaidOutVisual, paper: CGSize, in frame: CGRect) -> OpenBoard {
-        OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
-        )
+        with { ($0.board, $0.laidOut, $0.paper, $0.frame) = (board, laidOut, paper, frame) }
     }
 
-    func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
-        OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
-            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
-        )
-    }
-
-    func pinned(_ isPinned: Bool) -> OpenBoard {
-        OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
-        )
-    }
-
-    func missing(_ lines: Int) -> OpenBoard {
-        var board = self
-        board.lostLines = lines
-        return board
-    }
-
-    func saying(_ words: String) -> OpenBoard {
-        var board = self
-        board.words = words
-        return board
-    }
-
-    func resting(_ isAtRest: Bool) -> OpenBoard {
-        var board = self
-        board.isAtRest = isAtRest
-        return board
-    }
-
-    func continuing(_ other: UUID?) -> OpenBoard {
-        var board = self
-        board.continues = other
-        return board
-    }
+    func at(_ frame: CGRect, byHand: Bool) -> OpenBoard { with { ($0.frame, $0.isHandPlaced) = (frame, isHandPlaced || byHand) } }
+    func pinned(_ isPinned: Bool) -> OpenBoard { with { $0.isPinned = isPinned } }
+    func missing(_ lines: Int) -> OpenBoard { with { $0.lostLines = lines } }
+    func saying(_ words: String) -> OpenBoard { with { $0.words = words } }
+    func resting(_ isAtRest: Bool) -> OpenBoard { with { $0.isAtRest = isAtRest } }
+    func continuing(_ other: UUID?) -> OpenBoard { with { $0.continues = other } }
 }
 
 extension Board {
