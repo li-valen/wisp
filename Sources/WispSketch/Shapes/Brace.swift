@@ -11,17 +11,20 @@ enum Brace {
     ]
 
     static let depth: CGFloat = 16
+    /// A short one is flatter: no deeper than this part of its length.
+    static let share: CGFloat = 0.3
 
     /// `middle` is the middle of its length, and of its depth.
     static func route(at middle: CGPoint, length: CGFloat, way: CGVector, depth: CGFloat = depth) -> [CGPoint] {
-        curl(length, depth: min(depth, length * 0.3)).map { along, out in
+        let depth = min(depth, length * share)
+        return curl(length, depth: depth).map { along, out in
             CGPoint(x: middle.x + way.dx * (out - depth / 2) - way.dy * along, y: middle.y + way.dy * (out - depth / 2) + way.dx * along)
         }
     }
 
     static func tip(at middle: CGPoint, length: CGFloat, way: CGVector) -> CGPoint {
-        let out = min(depth, length * 0.3) - depth / 2
-        return CGPoint(x: middle.x + way.dx * out, y: middle.y + way.dy * out)
+        let reach = min(depth, length * share) / 2
+        return CGPoint(x: middle.x + way.dx * reach, y: middle.y + way.dy * reach)
     }
 
     /// Along its length from the middle, and away from what it holds.

@@ -87,7 +87,7 @@ struct ScreenPlan: Sendable {
 
     private static func hold(_ area: CGRect, toward way: CGVector, _ label: String, _ ground: ScreenGround) -> Hold {
         let (reach, side) = way.dx == 0 ? (area.height / 2, area.width) : (area.width / 2, area.height)
-        let length = max(side, 24), depth = min(braceDepth, length * 0.3)
+        let length = max(side, 24), depth = min(braceDepth, length * Brace.share)
         let middle = CGPoint(x: area.midX + way.dx * (reach + 8 + depth / 2), y: area.midY + way.dy * (reach + 8 + depth / 2))
         let tip = CGPoint(x: middle.x + way.dx * depth / 2, y: middle.y + way.dy * depth / 2)
         return Hold(route: Brace.route(at: middle, length: length, way: way, depth: braceDepth), tag: tag(label, at: tip, toward: way, ground))
