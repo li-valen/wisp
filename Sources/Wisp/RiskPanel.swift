@@ -27,7 +27,7 @@ final class RiskPanel {
     }
 
     private func show(_ question: RiskQuestion) {
-        let window = RiskWindow(RiskQuestionView(text: question.text) { [weak self] in self?.clicked(isYes: $0) })
+        let window = RiskWindow(RiskQuestionView(question) { [weak self] in self?.clicked(isYes: $0) })
         self.window = window
         let pointer = NSEvent.mouseLocation
         let place = Self.place(of: question, pointer: pointer, mainHeight: TaskCamera.mainHeight)
@@ -107,6 +107,7 @@ struct RiskQuestionView: View {
     private static let margin: CGFloat = 18
 
     let text: String
+    var command = ""
     let onAnswer: (Bool) -> Void
 
     var body: some View {
@@ -116,6 +117,7 @@ struct RiskQuestionView: View {
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                 Text(verbatim: text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
+            if !command.isEmpty { CommandCard(command: command) }
             HStack(spacing: 8) {
                 Spacer()
                 Button("No") { onAnswer(false) }.buttonStyle(PillStyle(seed: "No"))

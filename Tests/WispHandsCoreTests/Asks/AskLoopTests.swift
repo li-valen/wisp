@@ -52,6 +52,8 @@ final class AskLoopTests: XCTestCase {
         let reply = "@do type \"ls\\nsudo purge\\n\"\n@do type \"sudo ls\\n\"\n@do done \"Done.\""
         try await run(reply, asked: "Free some memory", in: terminal)
         XCTAssertEqual(questions, ["“sudo purge” in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?"], "once in a task")
+        XCTAssertEqual(kit.stage.questions.map(\.words), ["This command in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?"], "beside the command")
+        XCTAssertEqual(kit.stage.questions.map(\.note.command), ["sudo purge"])
         try await run(reply, asked: "Run sudo purge", in: terminal)
         XCTAssertEqual(questions.count, 1)
         try await run(reply, asked: "Free some memory", in: terminal, asks: false)

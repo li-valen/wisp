@@ -15,21 +15,22 @@ final class AskShots: XCTestCase {
     func testRenderTheQuestions() throws {
         guard let path = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-        let brew = #"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.co…HEAD/install.sh)""#
+        let brew = #"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)""#
+        let long = "sudo cp -R ~/Library/Application Support/Example/very-long-folder/another-long-folder/and-one-more/yet-anoth…older/notes.txt /usr/local/share/example/"
         let questions = [
             question(nil, "Notes", "Restart…", RiskNote(change: .restart)), question(nil, "Notes", "Log Out Anna Bell…", RiskNote(change: .logOut)),
             question(nil, "Terminal", "Return", RiskNote(change: .administrator, command: "sudo dscacheutil -flushcache")),
             question(nil, "Terminal", "Return", RiskNote(change: .script, command: brew)),
-            question(nil, "System Settings", "zoom.us", RiskNote(change: .access)),
+            question(nil, "Terminal", "Return", RiskNote(change: .administrator, command: long)), question(nil, "System Settings", "zoom.us", RiskNote(change: .access)),
             question(.delete, "Terminal", "Return", RiskNote(command: "rm -rf build")),
             question(.submit, "Safari", "Sign here", window: "Lease Agreement 2027 - Docusign", RiskNote(isSigning: true)),
             question(.send, "Mail", "Send", window: "Re: Saturday", RiskNote(isAgain: true)),
             question(.pay, "App Store", "$4.99", RiskNote()), question(.pay, "Google Chrome", "Start free trial", RiskNote()),
         ]
-        let columns = [questions.prefix(5), questions.suffix(5)]
+        let columns = [questions.prefix(5), questions.suffix(6)]
         let sheet = HStack(alignment: .top, spacing: 16) {
             ForEach(0..<2) { column in
-                VStack(spacing: 16) { ForEach(Array(columns[column]), id: \.text) { RiskQuestionView(text: $0.text) { _ in } } }
+                VStack(spacing: 16) { ForEach(Array(columns[column]), id: \.text) { RiskQuestionView($0) { _ in } } }
             }
         }
         .padding(20).background(Color(white: 0.4))

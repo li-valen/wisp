@@ -40,6 +40,12 @@ extension RiskQuestion {
 
     // MARK: - In words
 
+    /// The question without the command, for whoever shows that beside it. `text` has all of it in one sentence.
+    public var words: String {
+        guard !note.command.isEmpty, let ending else { return text }
+        return "This command\(app.isEmpty ? "" : " in \(app)") \(ending). Go ahead?"
+    }
+
     /// What the step is called, and where it is.
     var what: String {
         if !note.command.isEmpty { return "“\(note.command)”" + (app.isEmpty ? "" : " in \(app)") }
