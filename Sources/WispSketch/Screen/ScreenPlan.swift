@@ -1,0 +1,166 @@
+import CoreGraphics
+import WispCanvas
+
+/// Where everything of one note goes. What is there before it decides where, and nothing that comes later moves it.
+struct ScreenPlan: Sendable {
+    /// A slip with a word or two on it.
+    struct Tag: Sendable {
+        let words: InkWords
+        let frame: CGRect
+    }
+
+    enum Shape: Sendable {
+        /// The part that stays light.
+        case spotlight
+        case bracket(route: [CGPoint])
+        /// Another view of the area, on a slip of its own.
+        case zoom(slip: CGRect)
+        case before(slip: CGRect)
+        /// The earlier picture over the left part of the area, for one that leaves no room beside it.
+        case split(x: CGFloat)
+        case after(slip: CGRect, words: InkWords)
+    }
+
+    let note: ScreenNote
+    /// The area with some air around it.
+    let target: CGRect
+    let shape: Shape
+    let tags: [Tag]
+
+    /// What other marks keep clear of.
+    var zones: [CGRect] {
+        let slip: [CGRect] = switch shape {
+        case let .zoom(slip), let .before(slip), let .after(slip, _): [slip]
+        case let .bracket(route): [CGPath.ring(route).boundingBoxOfPath.insetBy(dx: -4, dy: -4)]
+        case .spotlight, .split: []
+        }
+        return [target] + slip + tags.map(\.frame)
+    }
+
+    /// The part of the screen that its picture shows, larger or as it was. Nil for a note without one.
+    var pictured: CGRect? { note.kind == .zoom || note.kind == .before ? target : nil }
+
+    static let pad = CGSize(width: 10, height: 4)
+
+    init?(_ note: ScreenNote, on ground: ScreenGround) {
+        guard let area = ground.points(note.area) else { return nil }
+        switch note.kind {
+        case .spotlight: self.init(spotlight: note, area, ground)
+        case .bracket: self.init(bracket: note, area, ground)
+        case .zoom: self.init(zoom: note, area, ground)
+        case .before: self.init(before: note, area, ground)
+        case .after: self.init(after: note, area, ground)
+        }
+    }
+
+    private init(_ note: ScreenNote, _ target: CGRect, _ shape: Shape, _ tags: [Tag?]) {
+        (self.note, self.target, self.shape, self.tags) = (note, target, shape, tags.compactMap { $0 })
+    }
+
+    // MARK: - Each kind
+
+    private init(spotlight note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
+        let target = area.insetBy(dx: -10, dy: -8).intersection(ground.bounds)
+        self.init(note, target, .spotlight, [Self.tag(note.label, beside: target, ground, gap: 12)])
+    }
+
+    private init(bracket note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
+        // One row is held from below, and everything higher from the side.
+        let isRow = area.height < 44 && area.width > area.height * 1.5
+        let ways = isRow ? [CGVector(dx: 0, dy: 1), CGVector(dx: 0, dy: -1)] : [CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)]
+        let options = ways.map { way -> (way: CGVector, route: [CGPoint], tag: Tag?) in
+            let (reach, length) = isRow ? (area.height / 2, area.width) : (area.width / 2, area.height)
+            let depth = min(Self.braceDepth, max(length, 24) * 0.3)
+            let middle = CGPoint(x: area.midX + way.dx * (reach + 8 + depth / 2), y: area.midY + way.dy * (reach + 8 + depth / 2))
+            let route = Brace.route(at: middle, length: max(length, 24), way: way, depth: Self.braceDepth)
+            let tip = CGPoint(x: middle.x + way.dx * depth / 2, y: middle.y + way.dy * depth / 2)
+            return (way, route, Self.tag(note.label, at: tip, toward: way))
+        }
+        func cost(_ option: (way: CGVector, route: [CGPoint], tag: Tag?)) -> CGFloat {
+            let frame = CGPath.ring(option.route).boundingBoxOfPath.union(option.tag?.frame ?? .null)
+            let shared = ground.taken.map { $0.intersection(frame) }.filter { !$0.isNull }.reduce(0) { $0 + $1.width * $1.height + 200 }
+            return (ground.bounds.contains(frame) ? 0 : 100_000) + shared + ground.busy(frame)
+        }
+        let best = options.enumerated().min { cost($0.element) + CGFloat($0.offset) < cost($1.element) + CGFloat($1.offset) }?.element ?? options[0]
+        self.init(note, area, .bracket(route: best.route), [best.tag])
+    }
+
+    private init?(zoom note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
+        let target = area.insetBy(dx: -6, dy: -5).intersection(ground.bounds)
+        let most = CGSize(width: ground.size.width * 0.42, height: ground.size.height * 0.42)
+        // A small thing is made larger than a line of text, up to a slip that is comfortable to look at.
+        let wanted = max(Self.zoom, 150 / max(target.width, target.height))
+        let factor = min(wanted, Self.mostZoom, most.width / target.width, most.height / target.height)
+        guard factor > 1.25 else { return nil }
+        let size = CGSize(width: (target.width * factor).rounded(), height: (target.height * factor).rounded())
+        guard let slip = ground.best(Self.places(target, size), sparing: target.insetBy(dx: -8, dy: -8)) else { return nil }
+        self.init(note, target, .zoom(slip: slip), [Self.tag(note.label, beside: slip, ground.taking([target]), gap: 9)])
+    }
+
+    private init?(before note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
+        let room = CGSize(width: ground.size.width * 0.44, height: ground.size.height * 0.6)
+        let scale = min(1, room.width / area.width, room.height / area.height)
+        let size = CGSize(width: (area.width * scale).rounded(), height: (area.height * scale).rounded())
+        let word = note.label.isEmpty ? "Before" : note.label
+        guard scale > 0.6, let slip = ground.best(Self.places(area, size, gap: Self.wayGap), sparing: area.insetBy(dx: -10, dy: -26)) else {
+            let middle = area.midX
+            let row = max(area.minY + 10, ground.room.minY)
+            self.init(note, area, .split(x: middle), [
+                Self.tag(word, right: middle - 12, top: row), Self.tag("Now", left: middle + 12, top: row),
+            ])
+            return
+        }
+        self.init(note, area, .before(slip: slip), [Self.tag(word, over: slip, ground), Self.tag("Now", over: area, ground)])
+    }
+
+    private init?(after note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
+        let words = InkWords(note.label, .label, width: max(160, min(area.width, 360)))
+        let size = CGSize(width: words.size.width + 28, height: words.size.height + 22)
+        // Below the words is where a hand would write the better ones.
+        let sides = Self.places(area, size, gap: 40)
+        guard let slip = ground.best([sides[2], sides[3], sides[0], sides[1]], sparing: area.insetBy(dx: -8, dy: -8)) else { return nil }
+        self.init(note, area, .after(slip: slip, words: words), [])
+    }
+
+    // MARK: - Slips
+
+    private static let zoom: CGFloat = 2.4, mostZoom: CGFloat = 6
+    private static let braceDepth: CGFloat = 20
+    private static let gap: CGFloat = 30
+    /// With room for an arrow.
+    private static let wayGap: CGFloat = 64
+
+    private static func places(_ target: CGRect, _ size: CGSize, gap: CGFloat = gap) -> [CGRect] { ScreenGround.around(target, size, gap: gap) }
+
+    private static func words(_ text: String) -> (InkWords, CGSize)? {
+        guard !text.isEmpty else { return nil }
+        let words = InkWords(text, .strong, width: 230, isCentered: true)
+        return (words, CGSize(width: words.size.width + pad.width * 2, height: words.size.height + pad.height * 2))
+    }
+
+    /// Under a frame, or wherever there is room next to it.
+    private static func tag(_ text: String, beside frame: CGRect, _ ground: ScreenGround, gap: CGFloat) -> Tag? {
+        guard let (words, size) = words(text) else { return nil }
+        let sides = ScreenGround.around(frame, size, gap: gap)
+        return Tag(words: words, frame: ground.best([sides[2], sides[3], sides[0], sides[1]], sparing: frame) ?? ground.inside(sides[2]))
+    }
+
+    /// At the tip of a brace.
+    private static func tag(_ text: String, at tip: CGPoint, toward way: CGVector) -> Tag? {
+        guard let (words, size) = words(text) else { return nil }
+        let middle = CGPoint(x: tip.x + way.dx * (size.width / 2 + 9), y: tip.y + way.dy * (size.height / 2 + 9))
+        return Tag(words: words, frame: CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height))
+    }
+
+    /// Like the tab of a folder, on the upper left corner.
+    private static func tag(_ text: String, over frame: CGRect, _ ground: ScreenGround) -> Tag? {
+        guard let (words, size) = words(text) else { return nil }
+        let above = CGRect(x: frame.minX, y: frame.minY - size.height - 9, width: size.width, height: size.height)
+        return Tag(words: words, frame: ground.room.contains(above) ? above : ground.inside(above.offsetBy(dx: 0, dy: frame.height + size.height + 18)))
+    }
+
+    private static func tag(_ text: String, left: CGFloat? = nil, right: CGFloat? = nil, top: CGFloat) -> Tag? {
+        guard let (words, size) = words(text) else { return nil }
+        return Tag(words: words, frame: CGRect(x: left ?? (right ?? 0) - size.width, y: top, width: size.width, height: size.height))
+    }
+}
