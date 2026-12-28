@@ -28,9 +28,15 @@ public enum StageNumber {
     /// The decimals that a number needs to be written in full, or two when it would need too many, and more only for a small one.
     static func decimals(for value: Double) -> Int {
         guard value.isFinite else { return 0 }
-        let exact = (0 ... mostDecimals).first { abs((value * pow(10, Double($0))).rounded() / pow(10, Double($0)) - value) < 1e-9 * max(1, abs(value)) }
+        let exact = (0 ... mostDecimals).first { isExact(value, decimals: $0) }
         guard exact == nil, abs(value) < small else { return exact ?? usualDecimals }
         return min(mostForSmall, Int(-log10(abs(value))) + digitsOfSmall)
+    }
+
+    /// Whether it is written in full with so many decimals. Otherwise it is only about that much.
+    static func isExact(_ value: Double, decimals: Int) -> Bool {
+        let power = pow(10, Double(decimals))
+        return abs((value * power).rounded() / power - value) < 1e-9 * max(1, abs(value))
     }
 
     /// With a real minus sign, and never "-0.00".
