@@ -76,8 +76,8 @@ public struct ScreenSheet: Sendable {
 /// The dark around the spotlights. It gets lighter over a few points, like the edge of a pool of light.
 struct Dimming {
     private static let strength = 0.5
-    private static let steps = 7
-    private static let edge: CGFloat = 2.6
+    private static let steps = 24
+    private static let edge: CGFloat = 0.9
     static let ink = CanvasTheme.brandPlum
 
     let lights: [CGRect]
@@ -113,18 +113,34 @@ struct Dimming {
         drawNear(in: context)
     }
 
-    /// Layers with holes that get larger. Together they are as dark as `full`.
+    /// As dark as everything else, with the light taken out of it in many thin rings. So there is no seam and no step to be seen.
     func drawNear(in context: CGContext) {
-        let one = 1 - pow(1 - Self.strength, 1 / Double(Self.steps))
-        let sheet = CGPath(rect: near, transform: nil)
-        for step in 0 ..< Self.steps {
-            let air = CGFloat(step) * Self.edge
-            let holes = lights.reduce(CGMutablePath() as CGPath) { path, light in
-                path.union(NodeShape.rounded(radius: Self.corner(of: light) + air).path(in: light.insetBy(dx: -air, dy: -air)))
-            }
-            context.addPath(sheet.subtracting(holes))
-            context.setFillColor(Self.ink.opacity(one).cgColor)
+        context.saveGState()
+        context.clip(to: near)
+        context.beginTransparencyLayer(in: near, auxiliaryInfo: nil)
+        context.setFillColor(full.cgColor)
+        context.fill(near)
+        context.setBlendMode(.destinationOut)
+        // What is left after a ring is this part of what was there, so that the dark ends smoothly on both sides.
+        for step in (0 ..< Self.steps).reversed() {
+            let (outer, inner) = (Self.dark(step + 1), Self.dark(step))
+            context.setFillColor(CGColor(gray: 0, alpha: outer > 0 ? 1 - inner / outer : 1))
+            context.addPath(holes(wider: CGFloat(step) * Self.edge))
             context.fillPath()
+        }
+        context.endTransparencyLayer()
+        context.restoreGState()
+    }
+
+    /// From 0 in the light to 1 in the dark.
+    private static func dark(_ step: Int) -> CGFloat {
+        let part = CGFloat(step) / CGFloat(steps)
+        return part * part * (3 - 2 * part)
+    }
+
+    private func holes(wider air: CGFloat) -> CGPath {
+        lights.reduce(CGMutablePath() as CGPath) { path, light in
+            path.union(NodeShape.rounded(radius: Self.corner(of: light) + air).path(in: light.insetBy(dx: -air, dy: -air)))
         }
     }
 
