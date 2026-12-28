@@ -92,6 +92,51 @@ final class WholeTaskChatTests: XCTestCase {
         XCTAssertEqual(chat.sent.all, [Self.draft])
     }
 
+    // MARK: - While Claude is still thinking
+
+    /// Nobody listens before the first step. They click on another chat or begin to write in the box, and go on to something else: one window has all the
+    /// chats and one title for them, so Claude has to look before anything goes out.
+    func testWhatTheyDidInTheChatBeforeTheFirstStepIsSeenFirst() async throws {
+        for asks in [true, false] {
+            for hasClicked in [true, false] {
+                let chat = Chat("WhatsApp", "net.whatsapp.WhatsApp", window: "WhatsApp"), mac = chat.mac
+                let window = MacNode(mac: mac, id: mac.root(of: chat.box.id)), boss = mac.add("AXRow", "Boss", at: CGRect(x: 10, y: 100, width: 80, height: 24), in: window)
+                mac.add("AXTextArea", "Note", at: CGRect(x: 100, y: 100, width: 800, height: 500), in: mac.addApp("Notes", "com.apple.Notes", window: "Mine"))
+                let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+                    guard turn == 1 else { return write("There is something else in it now.") }
+                    if hasClicked { mac.personClicks(boss) } else { mac.personTypes("honestly I think") }
+                    mac.personGoes(to: "Notes")
+                    write("Sure.\n@do type \(message.id(of: "area")) \"I'm late\\n\"\n@do done \"I told Anna.\"\n")
+                })
+                kit.loop.settings = HandsSettings(askBeforeRisky: asks)
+                let outcome = try await kit.run("Tell Anna I'm late")
+                XCTAssertEqual(outcome, .answered)
+                XCTAssertEqual(chat.sent.all, [], "asks \(asks), clicked \(hasClicked)")
+                XCTAssertEqual(mac.value(chat.box), hasClicked ? "" : "honestly I think")
+                XCTAssertEqual(kit.model.messages.count, 2)
+                XCTAssertFalse(kit.stage.heard.contains("I told Anna."))
+            }
+        }
+    }
+
+    /// That costs one look and no more, although they go on writing in their own window all the time.
+    func testItLooksOnceAndThenItIsSent() async throws {
+        let chat = Chat("Slack", "com.tinyspeck.slackmacgap"), mac = chat.mac
+        let note = mac.add("AXTextArea", "Note", at: CGRect(x: 100, y: 100, width: 800, height: 500), in: mac.addApp("Notes", "com.apple.Notes", window: "Mine"))
+        mac.putFocus(on: note)
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            if turn == 1 { mac.personGoes(to: "Notes") }
+            mac.personTypes("a ")
+            write("Sure.\n@do type \(message.id(of: "area")) \"I'm late\\n\"\n@do done \"I told Anna.\"\n")
+        })
+        kit.loop.settings = HandsSettings(askBeforeRisky: false)
+        let outcome = try await kit.run("Tell Anna I'm late")
+        XCTAssertEqual(outcome, .done("I told Anna."))
+        XCTAssertEqual(chat.sent.all, ["I'm late"])
+        XCTAssertEqual(kit.model.messages.count, 2)
+        XCTAssertEqual(mac.value(note), "a a ")
+    }
+
     /// Everywhere else a new line is a Return, as ever.
     func testInANoteEveryLineIsAReturn() async throws {
         let mac = FakeMac(), note = mac.add("AXTextArea", "Note", at: CGRect(x: 100, y: 100, width: 800, height: 600), in: mac.addApp("Notes", "com.apple.Notes", window: "Milk"))

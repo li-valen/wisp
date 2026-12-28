@@ -97,7 +97,13 @@ extension FakeMac: AccessDesktop {
         }
     }
 
-    func showPage() { lock.withLock { shownPages += [place?.app.name ?? front].compactMap { $0 } } }
+    /// The task begins, and only from here on somebody hears what they type.
+    func showPage() {
+        lock.withLock {
+            shownPages += [place?.app.name ?? front].compactMap { $0 }
+            touches.typed = [:]
+        }
+    }
 
     // MARK: - The place of a task
 

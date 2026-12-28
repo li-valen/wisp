@@ -101,6 +101,13 @@ extension StepRunner {
         return true
     }
 
+    /// While Claude was thinking about the first step, nobody listened: they may have clicked on another chat or written half a sentence and gone on to
+    /// something else, and many chats have one title for all of them. So before a message goes there Claude looks once more. That happens once in a task,
+    /// because from then on it is known what they do in that window.
+    func mayBeAnotherChat(for command: HandCommand, in context: ActionContext) -> Bool {
+        hasUnheardInput && canLookAgain && !ShortDoing.isOn && (command.isTyping || command.pressesReturn) && RiskJudge.takesMessages(context)
+    }
+
     /// For a step that they have asked for themselves a moment ago. It goes wherever their cursor and pointer are, so nobody has to look again. But no text comes
     /// into the middle of a word, and no click while they move the mouse.
     /// - Returns: Whether it had to wait for them.

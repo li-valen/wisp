@@ -55,6 +55,7 @@ public final class OwnSteps {
         let clock = TaskClock(limit: limits.time, stop: stop)
         let own = isTask ? parts : parts.with(hands, parts.person.asking(at: askedAt))
         let runner = StepRunner(parts: own, settings: settings, limits: limits, stop: stop, clock: clock)
+        runner.canLookAgain = false
         let work = Task {
             _ = await before?.work.result
             await earlier()

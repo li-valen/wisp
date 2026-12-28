@@ -68,6 +68,10 @@ final class StepRunner {
     var isOftenDisturbed = false
     var memory = StepMemory()
     private var isWatching = false
+    /// Whether they have pressed or clicked something since Claude's picture and before anybody listened, so that nobody knows where that was.
+    private(set) var hasUnheardInput = false
+    /// Whether Claude can look once more and write new steps, or all of them are there from the start.
+    var canLookAgain = true
     /// The last step that chose from a pop-up, as Claude wrote it, and what it came to.
     private var chosen: (command: HandCommand, meaning: HandCommand)?
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
@@ -108,7 +112,7 @@ final class StepRunner {
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         // An app that was busy just then says nothing about itself, and is still the one of the task.
         view = look.list.app ?? view
-        (seen, needsLook, hasActed, movedAt) = (view, false, false, nil)
+        (seen, needsLook, hasActed, movedAt, hasUnheardInput) = (view, false, false, nil, false)
         theirs = theirs.seen(at: look.takenAt)
         beginsWithQuestion(at: look.takenAt)
         memory.saw(look.list)
@@ -160,6 +164,7 @@ final class StepRunner {
         var isAllowed = false, isDoubted = isDoubted && asks
         while let all = left {
             let first = try await aim(all, isFirst: all == step), whole = all.holdingLines(in: first.context)
+            if all == step, mayBeAnotherChat(for: step.command, in: first.context) { throw HasToLook(isTheirDoing: false) }
             // A name in a chat leads on to the message, so what comes behind it is aimed at anew also if nobody is asked.
             let (part, rest) = isAllowed || !asks && !RiskJudge.isRecipient(first.context) ? (whole, nil) : cutter.next(of: whole, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
@@ -252,7 +257,7 @@ final class StepRunner {
 
     private func startWatching() throws {
         try parts.watcher.start { [stop] in stop.halt($0) }
-        isWatching = true
+        (isWatching, hasUnheardInput) = (true, parts.person.sinceInput() < theirs.seenAt.duration(to: now()))
     }
 
     private func stopWatching() {

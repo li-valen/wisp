@@ -195,10 +195,11 @@ final class WholeTaskSightTests: XCTestCase {
             mac.personRests()
         }
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, text, write in
-            guard turn == 1 else { return write("Sent.") }
+            // They were busy before the first step, so Claude looks once more.
+            guard turn == 1 || text.hasPrefix("Steps: 1 not run") else { return write("Sent.") }
             let field = text.id(of: "field \"Type a message\"")
             guard isKey else {
-                goes()
+                if turn == 1 { goes() }
                 return write("@do type \(field) \"See you at 8\\n\"\n")
             }
             write("@do type \(field) \"See you at 8\"\n")

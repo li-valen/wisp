@@ -27,7 +27,8 @@ final class WholeTaskCallTests: XCTestCase {
         after step: String, isAskedFor: Bool = false, _ comes: @escaping @Sendable (FakeMac) async throws -> Void
     ) async throws -> (name: String?, wentBack: Int) {
         let mac = mac, hasGone = Flag(), kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
-            guard turn == 1 else { return write("There.") }
+            // Before a message in a chat Claude looks once more, because they were busy meanwhile.
+            guard turn == 1 || message.hasPrefix("Steps: 1 not run") else { return write("There.") }
             mac.personGoes(to: "Pages")
             hasGone.isOver = true
             // What brings them there is no sign that they start something later.
