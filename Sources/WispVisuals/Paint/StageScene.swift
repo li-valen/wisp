@@ -18,8 +18,8 @@ public struct StageScene: Sendable {
     let painting: Painting
     let names: NameSheet
     private let ground: [InkMark]
-    /// Every id in the order they are drawn in: that of their arrival, but moved squares lie under everything, as they do on Wisp's plane,
-    /// and the marker of an area lies under all lines.
+    /// Every id in the order they are drawn in: the squares of a matrix, areas, filled shapes, drawings, lines, and dots on top. Among equals, that of their
+    /// arrival.
     private let drawn: [String]
     /// Where the first one that moves is among those.
     private let firstMover: Int
@@ -39,7 +39,8 @@ public struct StageScene: Sendable {
         let names = NameSheet(reel, painting, ink: finished, axes: ground)
         (self.reel, self.painting, self.finished, self.names) = (reel, painting, finished, names)
         self.ground = ground.filter { !$0.isWords }
-        drawn = (stage.things.filter(\.isMatrix) + stage.things.filter(\.isArea) + stage.things.filter { !$0.isMatrix && !$0.isArea }).map(\.id)
+        let layers = Dictionary(uniqueKeysWithValues: still.figures.map { ($0.id, $0.form.layer) })
+        drawn = (0 ... StageForm.lastLayer).flatMap { layer in stage.things.map(\.id).filter { layers[$0] == layer } }
         firstMover = drawn.firstIndex(where: reel.movers.contains) ?? drawn.count
     }
 
@@ -116,7 +117,20 @@ extension Figure {
     var isGrid: Bool { if case .grid = form { return true } else { return false } }
 }
 
-private extension Thing {
-    var isMatrix: Bool { if case .matrix = shape { return true } else { return false } }
-    var isArea: Bool { if case .area = shape { return true } else { return false } }
+private extension StageForm {
+    static let lastLayer = 5
+
+    /// What covers much lies under what is thin, or a wash would dull the points that everything is about.
+    var layer: Int {
+        switch self {
+        case .grid: return 0
+        case .area, .bars: return 1
+        case .polygon, .blob, .oval, .outline(_, true), .field: return 2
+        case .stamp: return 3
+        case let .graph(graph): return graph.isCounted ? 5 : 4
+        case let .trail(trail): return trail.isCounted ? 5 : 4
+        case .arrow, .line, .path, .outline(_, false), .angle, .contour, .span: return 4
+        case .dot, .text, .number: return 5
+        }
+    }
 }
