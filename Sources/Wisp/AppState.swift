@@ -266,14 +266,6 @@ final class AppState: ObservableObject {
     /// The keys are down, so an answer that begins to use the Mac now is not wanted any more.
     var isHeld: Bool { press != nil }
 
-    /// While the person still talks. The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is
-    /// stopped for good, Claude Code takes no other question.
-    private func hear(_ soFar: String, isReleased: Bool) {
-        heardWhilePaused(soFar)
-        if press != nil, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
-        headStart.heard(soFar, afterRelease: isReleased)
-    }
-
     func finishListening() {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
@@ -310,16 +302,7 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail(Problem(press.nothingHeard(keys: shortcutName), cause: NothingHeard()))
             }
-            let own = ownAnswer(to: sentence)
-            if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
-            switch own {
-            case .done: return
-            case let .says(words): try await tell(words, answering: question)
-            case nil:
-                tutor.cut()  // now, and not after the pictures: winding it down takes time
-                if !Secrets.isOne(question) { speaker.paper.show(heard: question) }  // others may see the screen
-                try await respond(to: try await opening(for: question, about: look))
-            }
+            try await answer(sentence, about: look)
         }
     }
 

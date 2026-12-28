@@ -32,6 +32,14 @@ extension AppState {
         if isHeadStartOn, headStart.record.mayGuess { connector.renewEarly(model: model, system: system) }
     }
 
+    /// The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is stopped for good, Claude Code takes no
+    /// other question.
+    func hear(_ soFar: String, isReleased: Bool) {
+        heardWhilePaused(soFar)
+        if isHeld, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
+        headStart.heard(soFar, afterRelease: isReleased)
+    }
+
     /// The hold was no question.
     func dropHeadStart() {
         headStart.drop()
@@ -104,6 +112,20 @@ extension AppState {
         // With a circle it is another question than any that went out early.
         if traced.items.isEmpty { headStart.released { try await look.valueForCaller } } else { headStart.drop() }
         return look
+    }
+
+    /// Everything else is over by now, and all of the words are known.
+    func answer(_ sentence: Sentence, about look: Task<EarlyWork.Look, Error>) async throws {
+        let own = ownAnswer(to: sentence)
+        if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
+        switch own {
+        case .done: return
+        case let .says(words): try await tell(words, answering: sentence.text)
+        case nil:
+            tutor.cut()  // now, and not after the pictures: winding it down takes time
+            if !Secrets.isOne(sentence.text) { speaker.paper.show(heard: sentence.text) }  // others may see the screen
+            try await respond(to: try await opening(for: sentence.text, about: look))
+        }
     }
 
     /// Finds out whether the question was asked early, now that all of it is known. If the words, the pictures or anything that goes with
