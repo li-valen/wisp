@@ -50,7 +50,7 @@ extension Door {
         }
         guard visitor.look != nil || !steps.contains(where: \.command.isAboutALook) else { return .failure(DoorWords.lookFirst) }
 
-        let task = DoorTask(nil, for: visitor)
+        let task = DoorTask(nil, for: visitor, after: state.notice)
         begin(task, for: visitor) {
             state.cancel()
             state.phase = .thinking

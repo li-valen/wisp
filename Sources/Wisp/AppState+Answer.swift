@@ -33,7 +33,6 @@ extension AppState {
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
         let pageNote = try await pageNote(for: question, in: page, covered: covered, marked: marked, pointingAt: pointedAt, check: check)
-        shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)
         let isHinting = wantsHints(for: question, check: check, marked: marked), latex = LaTeXWords.wish(in: question)
@@ -44,6 +43,7 @@ extension AppState {
         tutor.begin(isOn: isHinting, for: question)
         if door.guest == nil {
             hasMemory = true
+            shelf.endUndoDeleting()
             diary.begin(question)
         }
         let extras = marked.closeUps + pictures(of: covered, for: question)
@@ -95,7 +95,7 @@ extension AppState {
         if words.isEmpty { say(answer) }
         // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
         if !hasActed, let words = copyAnswer(to: question) { note(words) }
-        if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
+        if hasActed || result != nil, door.guest == nil { notice = result ?? Self.lastSentence(of: answer) }
 
         warmNextHeadStart()
         (draft, answering) = (nil, nil)

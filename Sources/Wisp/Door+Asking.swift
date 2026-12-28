@@ -8,7 +8,7 @@ extension Door {
         guard let state else { return .failure(DoorReport("Wisp is being closed.", hasFailed: true)) }
         if let refusal = refusal(for: visitor) { return .failure(refusal) }
         guard words.contains(where: { !$0.isWhitespace }) else { return .failure(DoorReport("Say what Wisp should do.", hasFailed: true)) }
-        let task = DoorTask(words, for: visitor)
+        let task = DoorTask(words, for: visitor, after: state.notice)
         begin(task, for: visitor) { state.ask(words) }
         // Wisp answers some things by itself, and those are over at once.
         guard state.phase == .thinking else { return .success(task) }
@@ -22,8 +22,9 @@ extension Door {
         guard !task.isOver, let state else { return }
         guard task.work?.isCancelled != true else { return task.finish(DoorWords.stopped(task, isLocked: state.shortcut == .locked)) }
         if task.work == state.replyTask, case let .failed(reason) = state.phase { return task.finish(DoorWords.cut(reason, task)) }
-        // Wisp needed no Claude for it.
-        task.finish(DoorReport(task.said.isEmpty ? state.notice ?? "Done." : task.said.joined(separator: " ")))
+        // Wisp needed no Claude for it. What stands in the panel may be older.
+        let shown = state.notice == task.noticeBefore ? nil : state.notice
+        task.finish(DoorReport(task.said.isEmpty ? shown ?? "Done." : task.said.joined(separator: " ")))
     }
 
     // MARK: - What the app asks while it answers

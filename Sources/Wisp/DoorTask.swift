@@ -22,6 +22,8 @@ final class DoorTask {
     /// Where it is noted what was carried out.
     let log: TaskLog
     private let before: TaskTrace
+    /// What Wisp had told the person before.
+    let noticeBefore: String?
     /// Nil until there is any, and for good if it ends before.
     var work: Task<Void, Never>?
     /// Everything that Wisp would have said aloud.
@@ -43,8 +45,8 @@ final class DoorTask {
     var isOver: Bool { report != nil }
     var isAwaited: Bool { !calls.isEmpty }
 
-    init(_ words: String?, for visitor: DoorVisitor) {
-        (self.words, sender, host) = (words, visitor.sender, visitor.host)
+    init(_ words: String?, for visitor: DoorVisitor, after notice: String?) {
+        (self.words, sender, host, noticeBefore) = (words, visitor.sender, visitor.host, notice)
         (log, before) = (visitor.log, visitor.log.trace)
     }
 

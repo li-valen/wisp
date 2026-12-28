@@ -208,4 +208,21 @@ final class DoorPersonTests: DoorAppCase {
         XCTAssertTrue(Set(theirs).isSubset(of: app.drawings.boards.map(\.id)))
         await app.shutdown()
     }
+
+    // MARK: - What stands in the panel
+
+    func testADeletedBoardAndAMessageAreStillThere() async throws {
+        answer("@board flow \"Login\"\n@node a \"You sign in\" start\nThat is the way.", "Owls.", "Sure.\n@do key cmd+n\n@do done \"There.\"")
+        let app = try opened()
+        try await ask(app, "Draw how the login works")
+        app.deleteBoard(try XCTUnwrap(app.shelf.entries.first?.id))
+        app.notice = "I didn't send it, because you didn't answer."
+        for words in ["What is on the screen?", "Make a new message"] {
+            _ = await call(.ask(words))
+            try await over(app)
+            XCTAssertEqual(app.shelf.deletedBoards.count, 1, "Undo works until their next question")
+            XCTAssertEqual(app.notice, "I didn't send it, because you didn't answer.")
+        }
+        await app.shutdown()
+    }
 }

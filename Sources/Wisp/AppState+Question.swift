@@ -102,6 +102,6 @@ extension AppState {
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
         say(words)
-        notice = words
+        if door.guest == nil { notice = words }
     }
 }

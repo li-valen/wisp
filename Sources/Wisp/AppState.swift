@@ -360,7 +360,7 @@ final class AppState: ObservableObject {
         headStart.stopAnswer()
         if isActing { stoppedLog = hands.log }
         isActing = false
-        if notice != nil { notice = nil }
+        if notice != nil, !door.isBeginning { notice = nil }
         keepInterruptedReply()
         speaker.stop()
         drawings.stop(keepsLastingMarks: keepsLastingMarks)
