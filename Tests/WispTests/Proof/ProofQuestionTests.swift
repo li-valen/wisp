@@ -287,16 +287,22 @@ final class ProofQuestionTests: ProofTestCase {
     /// Claude Code shrinks a picture that is over 2000 pixels wide or high, and then its label is wrong.
     func testTheClaudePlanGetsTheSameCheckInPicturesThatStayAsTheyAre() async throws {
         selection = { SelectedText("Let T be linear.") }
+        // Without an answer the made-up command quits, and Wisp asks the same once more. On a busy Mac that was the last question in its log, with the
+        // pictures of the display before.
+        try setMode("say", to: "You show it.")
         for (number, native) in [Self.laptop, Self.monitor].enumerated() {
             pointer = CGPoint(x: native == Self.monitor ? 2600 : 700, y: 500)
             let app = try app(via: .plan)
             app.ask("Check my proof")
-            try await eventually("the question arrived") { try questions().count == number + 1 }
-            let question = try XCTUnwrap(questions().last)
+            try await eventually("it was answered", within: 15) { app.lastReply == "You show it." }
+            let (all, processes) = (try questions(), try turns().map(\.pid))
+            XCTAssertEqual([all.count, Set(processes).count], [number + 1, number + 1], "Each app has asked once, in a process of its own")
+            let question = try XCTUnwrap(all.last)
             let texts = question.compactMap { $0 as? String }
             XCTAssertTrue(texts.contains { $0.contains("<selection-1>\nLet T be linear.") && $0.hasSuffix("\n\nCheck my proof") }, "\(texts)")
             let sizes = question.compactMap { ($0 as? [String: Any])?["size"] as? [Int] }
             let sharp = Self.sharp(native, via: .plan)
+            XCTAssertEqual(texts.first?.hasPrefix("Screen 1 of 2, with the mouse pointer on it: \(sharp.width) x \(sharp.height) pixels"), true, "\(texts)")
             XCTAssertEqual(sizes.first, [sharp.width, sharp.height])
             XCTAssertEqual(sizes.count, 2)
             for (label, size) in zip(texts, sizes) {
