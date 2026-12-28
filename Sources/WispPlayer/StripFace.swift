@@ -1,3 +1,6 @@
+import WispCanvas
+import WispVisuals
+
 /// What the strip under the picture shows at its right end.
 public enum StripFace: Equatable, Sendable {
     /// Nothing moves here, or not yet.
@@ -33,6 +36,14 @@ public enum StripFace: Equatable, Sendable {
         var ticks: [Double] = []
         var speed = Speed.usual
     }
+
+    /// While it plays, for a picture without a window.
+    public static func playing(_ reel: Reel, part: Double) -> StripFace {
+        .controls(Controls(isRunning: true, part: part, ticks: Show(reel).ticks))
+    }
+
+    /// Its ink on a sheet, for a picture without a window.
+    public func marks(on page: InkPage, theme: CanvasTheme = .light) -> [InkMark] { StageStrip(on: page, face: self).marks(theme) }
 
     /// The words that stand there instead of a button.
     var note: String? {
