@@ -28,6 +28,10 @@ public enum TypeWords {
     // MARK: - Reading
 
     private static let verb = "type"
+
+    /// Whether one can begin with this word.
+    static func mayBegin(with word: String) -> Bool { word == verb }
+
     /// So much of a sentence tells whether it begins with typing.
     private static let beginning = 60, mostWordsBefore = 8
     /// With the one that closes it.

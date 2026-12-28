@@ -26,6 +26,11 @@ public enum AnswerWords {
         return use
     }
 
+    /// Whether one can begin with this word.
+    static func mayBegin(with word: String) -> Bool { firstWords.contains(word) }
+
+    private static let firstWords = phrases.firstWords
+
     /// Whether a sentence that is still being said is one, or can become one with more words.
     public static func mayBecomeUse(_ soFar: String) -> Bool {
         guard let words = InstantWords.plainWords(in: soFar) else { return false }

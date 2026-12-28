@@ -58,6 +58,9 @@ public enum OpenWords {
         return nil
     }
 
+    /// Whether one can begin with this word, as `InstantWords.plain` writes it.
+    static func mayBegin(with word: String) -> Bool { OpenPhrase.firstWords.contains(word) || word.hasPrefix("打") }
+
     /// Whether a sentence that is still being said opens something, or can do so with more words. Yes when in doubt.
     public static func mayBecomeWish(_ soFar: String, among names: OpenNames, language: String = "en") -> Bool {
         guard let phrase = OpenPhrase(soFar, isSpoken: true, language: language) else { return OpenPhrase.mayBegin(soFar, language: language) }
@@ -88,6 +91,7 @@ struct OpenPhrase {
     private static let verbs = Phrases<Verb>([
         ("open up?", .any), ("öffne|ouvre|ouvrir|abre|abrir", .any), ("launch|start up?", .app), ("bring up", .app), ("switch over? to", .app), ("go to", .page), ("take me to", .page),
     ])
+    static let firstWords = Set(verbs.firstWords.flatMap(InstantWords.plain))
     /// "打开微信" has no blanks. `SpokenWords` splits it.
     private static let joinedVerb = ["打", "开"]
     private static let nouns = Phrases<Kind>([

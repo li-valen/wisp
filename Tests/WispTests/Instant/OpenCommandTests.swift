@@ -149,9 +149,11 @@ final class OpenCommandTests: EarlyTestCase {
             ContinuousClock().measure { for sentence in sentences { _ = (app.instant.mayTake(sentence), app.instant.command(in: sentence)) } } / sentences.count
         }
         _ = time(["What is this", "open it"])
-        let questions = time(["What does this button do", "Why is the kernel a subspace of the domain of T", "How do I export this as a PDF?", "Can you explain the second line again, but slower?"])
+        let ordinary = ["What does this button do", "Why is the kernel a subspace of the domain of T", "How do I export this as a PDF?", "Can you explain the second line again, but slower?"]
+        let questions = time(ordinary)
         let openings = time(["open the second link", "open Some App 7", "open the folder 80 folder", "go to the settings"])
-        print("A question: \(questions). Something that begins with opening: \(openings)")
+        let before = ContinuousClock().measure { for sentence in ordinary { _ = (InstantWords.mayBecomeWish(sentence), InstantWords.wish(in: sentence)) } } / ordinary.count
+        print("A question: \(questions), of which \(before) for keys, clicks and the wheel. Something that begins with opening: \(openings)")
         XCTAssertLessThan(questions, .milliseconds(1))
         XCTAssertLessThan(openings, .milliseconds(10))
         await app.shutdown()

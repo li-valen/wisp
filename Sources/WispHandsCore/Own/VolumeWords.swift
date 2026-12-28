@@ -67,6 +67,12 @@ public enum VolumeWords {
         return nil
     }
 
+    /// Whether one can begin with this word.
+    static func mayBegin(with word: String) -> Bool { firstWords.contains(word) || Int(word) != nil }
+
+    private static let firstWords = fixed.firstWords.union(half.firstWords).union(volume.firstWords).union(verbs.firstWords).union(comparisons.firstWords)
+        .union(makeIt.firstWords).union(small.firstWords).union(large.firstWords).union(tens.firstWords).union(InstantLists.numbers.firstWords)
+
     /// Whether a sentence that is still being said is one, or can become one with more words.
     public static func mayBecomeWish(_ soFar: String) -> Bool {
         guard let words = InstantWords.plainWords(in: soFar) else { return false }
