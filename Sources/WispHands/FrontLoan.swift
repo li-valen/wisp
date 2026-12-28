@@ -34,6 +34,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     ///   are done: what was dragged would be dropped somewhere else.
     func inPlace(_ gate: InputGate, returnsPointer: Bool, _ work: Work) async throws {
         let (pointer, before, begin) = (returnsPointer ? mac.pointer() : nil, gate.toScreen, ContinuousClock.now)
+        late.isOver()  // what comes up from here on may be what the step is for
         let sleep: InputRunner.Sleep = { [probe, mac] time in
             try await probe.sleep(time)
             if mac.sinceInput() < begin.duration(to: .now) { throw HandsFailure.interrupted }

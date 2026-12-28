@@ -64,11 +64,10 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             try gate.check()
             switch command {
             case let .open(text):
-                loan.late.isOver()
-                return try await apps.open(try OpenRequest.reading(text), mayComeForward: mayTakeFront, through: gate)
+                let request = try OpenRequest.reading(text)
+                return try await opens(mayTakeFront) { try await apps.open(request, mayComeForward: mayTakeFront, through: gate) }
             case let .focus(name):
-                loan.late.isOver()
-                return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
+                return try await opens(mayTakeFront) { try await apps.focus(name, mayComeForward: mayTakeFront, through: gate) }
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
                 return try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
@@ -77,6 +76,11 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             try gate.check()  // after a stop that is the reason, whatever went wrong because of it
             throw Self.failure(from: error)
         }
+    }
+
+    private func opens(_ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        loan.late.isOver()
+        return mayComeForward ? try await open() : try await loan.late.staysBehind(open)
     }
 
     public func giveFront(to app: FrontApp) async {

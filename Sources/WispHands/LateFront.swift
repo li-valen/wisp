@@ -1,8 +1,8 @@
 import Foundation
 import WispHandsCore
 
-/// Waits for an app that was asked to come to the front and did not, and sends it back should it still come. It would take the person's keyboard in the
-/// middle of a word, long after the step was given up.
+/// Sends an app back that comes to the front although nobody wants it there: one that was asked to and did not come in time, or one that was opened
+/// behind and brings itself up once it has started. It would take the person's keyboard in the middle of a word.
 final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
     private static let betweenLooks: Duration = .milliseconds(10)
 
@@ -13,6 +13,18 @@ final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
     private var watching: Task<Void, Never>?
 
     init(_ fronts: FrontSwitch, sinceSwitch: @escaping @Sendable () -> Duration) { (self.fronts, self.sinceSwitch) = (fronts, sinceSwitch) }
+
+    /// Opens something for somebody who has gone on with something else. It stays behind that, whatever it does once it has started.
+    func staysBehind(_ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        let theirs = fronts.front(), begin = ContinuousClock.now, effect = try await open()
+        guard let theirs, let app = effect.app, app != theirs else { return effect }
+        if fronts.front() == app {
+            guard await hasComeByItself(since: begin, toldWithin: HandsTiming.desktop) else { return effect }
+            await fronts.give(to: theirs)
+        }
+        watch(app, for: HandsTiming.launch, theirs: theirs, toldWithin: HandsTiming.desktop)
+        return effect
+    }
 
     /// - Parameters:
     ///   - theirs: What the person has in front, until something else is seen there.
@@ -52,5 +64,15 @@ final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
             return watching
         }
         old?.cancel()
+    }
+}
+
+private extension HandsEffect {
+    var app: pid_t? {
+        switch self {
+        case .done: return nil
+        case let .opened(app, _): return app
+        case let .notInSight(app, _): return app
+        }
     }
 }
