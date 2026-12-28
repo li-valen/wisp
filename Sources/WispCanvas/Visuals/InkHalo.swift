@@ -5,21 +5,26 @@ import Foundation
 /// times over in every frame would cost more than the whole picture.
 public extension InkWords {
     /// With the top left corner of the words at zero. Empty when there is nothing to see of them.
-    func halo(_ radius: CGFloat) -> CGPath { HaloShelf.shared.halo(of: self, radius) }
+    func halo(_ radius: CGFloat) -> CGPath { LetterHalo.path(around: text, scale: scale, named: source, radius) }
 }
 
-private final class HaloShelf: @unchecked Sendable {
-    private struct Key: Hashable { let text: String, size: CGSize, radius: CGFloat }
+/// Halos that were made before. The same words get them again and again, with every line of an answer.
+final class LetterHalo: @unchecked Sendable {
+    private struct Key: Hashable { let name: String, size: CGSize, scale: CGFloat, radius: CGFloat }
 
-    static let shared = HaloShelf()
+    private static let shared = LetterHalo()
     private static let most = 400
     private let lock = NSLock()
     private var known: [Key: CGPath] = [:]
 
-    func halo(of words: InkWords, _ radius: CGFloat) -> CGPath {
-        let key = Key(text: words.source, size: words.size, radius: radius)
+    /// `name` is what was written and how, because typeset text does not tell.
+    static func path(around text: LabelText, scale: CGFloat, named name: String, _ radius: CGFloat) -> CGPath {
+        shared.path(text, scale, Key(name: name, size: text.size, scale: scale, radius: radius))
+    }
+
+    private func path(_ text: LabelText, _ scale: CGFloat, _ key: Key) -> CGPath {
         if let path = lock.withLock({ known[key] }) { return path }
-        let path = LetterMap(words, radius: radius).map { $0.outline } ?? CGMutablePath()
+        let path = LetterMap(text, scale: scale, radius: key.radius).map { $0.outline } ?? CGMutablePath()
         lock.withLock {
             if known.count >= Self.most { known = [:] }
             known[key] = path
@@ -37,9 +42,9 @@ private struct LetterMap {
     private let values: [UInt8]
     private let pad: CGFloat
 
-    init?(_ words: InkWords, radius: CGFloat) {
+    init?(_ text: LabelText, scale: CGFloat, radius: CGFloat) {
         pad = radius + 4
-        let size = CGSize(width: words.size.width + pad * 2, height: words.size.height + pad * 2)
+        let size = CGSize(width: text.size.width * scale + pad * 2, height: text.size.height * scale + pad * 2)
         (columns, rows) = (Int((size.width * CGFloat(Self.scale)).rounded(.up)) + 1, Int((size.height * CGFloat(Self.scale)).rounded(.up)) + 1)
         guard columns > 2, rows > 2, columns < 4000, rows < 2000, let context = CGContext(
             data: nil, width: columns, height: rows, bitsPerComponent: 8, bytesPerRow: columns, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
@@ -52,7 +57,7 @@ private struct LetterMap {
         for (away, count) in rings {
             for step in 0 ..< count {
                 let turn = CGFloat(step) / CGFloat(count) * 2 * .pi
-                words.text.draw(in: context, at: CGPoint(x: pad + away * cos(turn), y: pad + away * sin(turn)), scale: words.scale, color: Self.black)
+                text.draw(in: context, at: CGPoint(x: pad + away * cos(turn), y: pad + away * sin(turn)), scale: scale, color: Self.black)
             }
         }
         guard let data = context.data else { return nil }
