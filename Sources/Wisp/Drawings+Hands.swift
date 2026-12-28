@@ -10,9 +10,7 @@ extension Drawings {
     func lookAnew(at pictures: [CapturedScreen]) {
         lookAway()
         removeMarks()
-        screens = pictures.enumerated().map { index, picture in
-            DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
-        }
+        screens = Self.screens(for: pictures)
         answer.pictures = pictures
         if answer.isDrawing { screens.filter { !pictures[$0.id - 1].image.jpeg.isEmpty }.forEach(readPicture) }
     }

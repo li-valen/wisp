@@ -6,6 +6,7 @@ import WispCanvas
 extension Drawings {
     /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
     func mark(_ command: DrawCommand, onScreen number: Int) {
+        takeScreens()
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }

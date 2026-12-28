@@ -43,6 +43,19 @@ final class DoorPersonTests: DoorAppCase {
         await app.shutdown()
     }
 
+    func testNewMarksTakeThePlaceOfThoseThatStay() async throws {
+        answer("You show it.\n@underline 100 100 200 \"gap\"\nZero is left out.", "@circle 400 300 80 40 \"Export\"\nThere.")
+        let app = try opened()
+        try await ask(app, "Check my proof")
+        try await pass(.seconds(20))
+        try await eventually("Escape is free again") { !app.drawings.marksTakeEscape }
+        _ = await call(.ask("Show them the export button"))
+        try await over(app)
+        XCTAssertEqual(marks(app), [1, 0])
+        XCTAssertFalse(app.drawings.hasLastingMarks)
+        await app.shutdown()
+    }
+
     // MARK: - Hints
 
     func testHintsThatWaitAreStillThere() async throws {

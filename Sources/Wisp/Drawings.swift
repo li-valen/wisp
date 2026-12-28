@@ -71,8 +71,8 @@ final class Drawings: ObservableObject {
     let ownHandover = Handover()
     /// While a guest is answered, see Drawings+Guest.swift.
     var aside: Aside?
-    /// The boards that guests have drawn since the person's last question.
-    var guestBoards: Set<OpenBoard.ID> = []
+    /// The boards that guests have drawn since the person's last question, and whether the marks are for one.
+    var guestBoards: Set<OpenBoard.ID> = [], areMarksOfGuest = false
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer()
@@ -108,17 +108,14 @@ final class Drawings: ObservableObject {
         lookAway()
         // A guest is told of no board, and all of them stay.
         let about = aside == nil ? subject(of: question, isDrawing: isDrawing, circled: circled) : Subject(staying: boards)
-        if aside == nil { guestBoards = [] }
-        let (subject, staying, pointer) = (about.board, about.staying, pointer())
-        screens = pictures.enumerated().map { index, picture in
-            DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
-        }
+        let (subject, staying, pointer) = (about.board, about.staying, pointer()), keepsMarks = keepsMarksAside()
+        if !keepsMarks { screens = Self.screens(for: pictures) }
         answer = Answer(
-            isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
+            isDrawing: isDrawing, marksStay: marksStay || keepsMarks, app: keepsMarks ? answer.app : marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
             board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: boards, unrelated: Set(boards.map(\.id)).subtracting(staying.map(\.id)),
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
-        marksTakeEscape = marksStay
+        if !keepsMarks { marksTakeEscape = marksStay }
         if isDrawing { screens.forEach(readPicture) }
         return about.note
     }
@@ -156,7 +153,7 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         settleBoard()
         answer.isRunning = false
-        let staying = keepsLastingMarks && hasLastingMarks ? answer : nil
+        let staying = (keepsLastingMarks || aside != nil) && hasLastingMarks ? answer : nil
         if staying == nil { removeMarks() }
         dropTextures()
         keep()
@@ -228,6 +225,7 @@ final class Drawings: ObservableObject {
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
             lookAway()
+            takeScreens()
             if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 handover.show(command, at: area)
@@ -279,7 +277,7 @@ final class Drawings: ObservableObject {
     }
 
     private func wipe() {
-        removeMarks()
+        if aside?.keepsMarks != true { removeMarks() }
         boards = boards.filter { $0.isPinned || isAside($0) }
         (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveBoard(), nil, false, Linked())
     }
