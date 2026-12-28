@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import WispCore
+import WispVisuals
 
 /// Speaks sentences in the order they arrive, with a voice that fits the language of the answer: the natural voice where it
 /// is ready and knows the language, otherwise one that is installed on this Mac.
@@ -13,6 +14,9 @@ final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
     /// Called when the first sound of an answer is about to be heard, which can be long after its sentence was handed over.
     var onFirstSound: (() -> Void)?
+    /// How much of the answer was heard, or read where nobody could hear it. Called at the end of each piece, which is where the next begins.
+    var onPlace: ((VoicePlace) -> Void)?
+    private var place = VoicePlace.start
     /// The one that was chosen to talk to Wisp in, for answers that do not say theirs. Nil to go by the Mac.
     var language: Locale?
 
@@ -57,7 +61,9 @@ final class Speaker: NSObject, ObservableObject {
         natural?.onHandedBack = { [weak self] in self?.takeOver($0) }
         natural?.onQuiet = { [weak self] in self?.naturalVoiceEnded() }
         natural?.onPlay = { [weak self] in self?.soundStarted() }
+        natural?.onHeard = { [weak self] in self?.heard($0) }
         paper.onRead = { [weak self] in self?.isSpeaking = false }
+        paper.onTurn = { [weak self] in self?.heard($0) }
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -142,7 +148,7 @@ final class Speaker: NSObject, ObservableObject {
         listening = nil
         isPaused = false
         staysWithMac = false
-        (question, answer, isHeard) = ("", "", false)
+        (question, answer, isHeard, place) = ("", "", false, .start)
         (isWriting, isSampling) = (nil, false)
         paper.stop()
         if isSpeaking { isSpeaking = false }
@@ -270,9 +276,16 @@ final class Speaker: NSObject, ObservableObject {
         onFirstSound?()
     }
 
+    private func heard(_ words: String) {
+        guard !isSampling else { return }
+        place = place.after(words)
+        onPlace?(place)
+    }
+
     private func ended(_ utterance: AVSpeechUtterance) {
         guard queue.contains(where: { $0 === utterance }) else { return }
         queue = queue.filter { $0 !== utterance }
+        heard(utterance.speechString)
         if queue.isEmpty { isSpeaking = false }
     }
 }

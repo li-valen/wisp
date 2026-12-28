@@ -33,6 +33,8 @@ final class WrittenVoice: ObservableObject {
     @Published private(set) var slip: Slip?
     /// Called when everything was read.
     var onRead: (() -> Void)?
+    /// Called with the words of a slip that stood there for long enough.
+    var onTurn: ((String) -> Void)?
     /// Called with each sentence, for VoiceOver.
     var onWrite: ((String) -> Void)?
     var clock: any Clock<Duration> = ContinuousClock() { didSet { time = clock.stopwatch() } }
@@ -120,6 +122,7 @@ final class WrittenVoice: ObservableObject {
     // MARK: - One after the other
 
     private func turn() {
+        if case let .reading(text) = stage { onTurn?(text.lines.joined(separator: " ")) }
         guard let next = row.first else {
             stage = .read
             onRead?()

@@ -24,6 +24,8 @@ final class NaturalVoice: ObservableObject {
     var onHandedBack: (([String]) -> Void)?
     /// Called when everything was heard.
     var onQuiet: (() -> Void)?
+    /// Called with the words of every piece that was heard to its end.
+    var onHeard: ((String) -> Void)?
     /// Called with every piece that starts to be played, or waits behind one that is.
     var onPlay: (() -> Void)?
 
@@ -258,8 +260,9 @@ final class NaturalVoice: ObservableObject {
     }
 
     private func played(_ number: Int) {
-        guard playing.contains(where: { $0.number == number }) else { return }  // stopped since
+        guard let piece = playing.first(where: { $0.number == number }) else { return }  // stopped since
         playing = playing.filter { $0.number != number }
+        onHeard?(piece.text)
         if !isSpeaking { onQuiet?() } else if playing.isEmpty, maker != nil { limitMaking() }
     }
 

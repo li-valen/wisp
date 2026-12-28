@@ -32,6 +32,7 @@ extension AppState {
         // Escape belongs to the app in front for all the rest of the time, also while the marks are still there. It is taken a moment later,
         // because the first sentence shall not wait for that.
         $phase.map { $0 == .speaking }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
+        speaker.onPlace = { [weak self] in self?.drawings.motion.voiceReached($0) }
         drawings.onSilence = { [weak self] in self?.silence() ?? false }
     }
 
