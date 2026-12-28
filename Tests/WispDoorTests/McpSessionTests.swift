@@ -88,6 +88,9 @@ final class McpSessionTests: DoorTestCase {
             XCTAssertLessThan((tool["description"] as? String ?? "").count, 2048, "Claude Code cuts off what is longer")
         }
         XCTAssertLessThan(McpTools.instructions.count, 2048)
+        // The question before a risky step can be turned off, and an agent must not count on a yes that nobody has given.
+        XCTAssertTrue(McpTools.instructions.contains("only if the person has asked you for exactly that. Wisp may ask them"))
+        XCTAssertTrue(try XCTUnwrap(McpTools.all.first { $0.name == "steps" }).about.contains("the person is asked, unless they have turned that off."))
     }
 
     func testATaskGoesToWispAndItsAnswerComesBack() throws {
