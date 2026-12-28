@@ -53,6 +53,7 @@ final class StepRunner {
     private var unusedYes: UnusedYes?
     /// Whether they have copied something that a step of Wisp's has replaced.
     private var hasCopied = false
+    private let clipboardBefore: Int
     /// Which app has come up by itself in the middle of what they were typing, and is behind again.
     let sentBack = SentBack()
     /// Where the step that is being carried out has typed the first part of its text.
@@ -88,7 +89,8 @@ final class StepRunner {
         self.settings = settings
         self.stop = stop
         self.clock = clock
-        theirs = TheirDoing(at: now(), clipboard: canAct ? parts.person.clipboard() : 0)
+        clipboardBefore = canAct ? parts.person.clipboard() : 0
+        theirs = TheirDoing(at: now(), clipboard: clipboardBefore)
     }
 
     func checkGate() throws {
@@ -201,7 +203,7 @@ final class StepRunner {
         isActing = false
         await parts.settling.end()
         await parts.hands.taskEnds()
-        if hasCopied, !settings.mayCopy, !theirs.clipboard.isTheirs { parts.stage.hasReplacedClipboard() }
+        if hasCopied, !settings.mayCopy, !theirs.clipboard.isTheirs, parts.person.clipboard() != clipboardBefore { parts.stage.hasReplacedClipboard() }
         await parts.listing.work(in: nil)
     }
 
