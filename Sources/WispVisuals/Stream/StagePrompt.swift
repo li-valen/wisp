@@ -1,31 +1,23 @@
 /// What Claude is told about stages.
 ///
-/// `rules` and `examples` go with every question, and every word in them makes every answer a little slower. So all of it together, with the
-/// names of the stamps, has at most `mostWords` words. What is only needed once somebody wants to see something move is in `request`.
+/// `rules` and `examples` go with every question, and every word in them makes every answer a little slower. So both together, with the three
+/// words for notes on a screen (`ScreenNote.taught`), have at most `mostWords` words. What is only needed once somebody wants to see something
+/// move is in `request`.
 public enum StagePrompt {
     /// The owner's limit for all new visual things together.
     public static let mostWords = 220
 
-    /// `stamps` are the names of the small drawings that the sketch painter knows. There is room for seven: they take eleven words.
-    public static func rules(stamps: [String]) -> String {
-        let others = stamps.dropFirst().joined(separator: ", ")
-        return things + (stamps.first.map { ", stamp \($0) A 1" + (others.isEmpty ? "" : " (or \(others))") } ?? "") + "\n" + movement
-    }
-
-    private static let things = #"""
-    @board plot "title" -3..3 -1..9 shows curves over that x and y, grid shows vectors, sketch geometry. @put id what "label" adds a \#
-    thing, gone removes it. No blanks inside formulas or places:
-    0.1 number, 1,f(1) dot, x^2-h curve, cos(t),sin(t) 0..2pi path, x^2+y^2=1 equation, -y,x field
+    public static let rules = #"""
+    @board plot "title" -3..3 -1..9 shows curves over x and y, grid vectors, sketch anything. @put id what "label" adds something, \#
+    gone removes it. No blanks inside formulas or places:
+    0.1 number, 1,f(1) dot, x^2-h curve, 1/n 1..9 dots, cos(t),sin(t) 0..2pi path, x^2+y^2=1 equation, -y,x field
     arrow or line A B, path, polygon, blob or angle A B C, circle A 2, text A "words", area f g 0..2, bars f 0..2 8, span u, \#
-    matrix 2,1 0,1 (moves all before)
-    """#
-
-    private static let movement = #"""
+    matrix 2,1 0,1 (moves all before), stamp person A 2 (2 high, any noun, also d4/r2, (1,2,3) or space:[1,0,0;0,1,0;0,0,0]b(1,2,2))
     Others by id: f'(a), u+2v, T(u), sum(k,0,n,x^k/k!). Last: coral, sage, lilac, apricot, dashed, faint.
-    The finished picture comes first, explains itself and usually stays still. Only when movement is the point, end @board with play, \#
-    with one to three @move lines before their sentences, saying where things come from:
-    @move run h 2, turn s 90, flip s A B, slide P 0,0, trace f, morph g f, apply T
-    If it merely helps, write offer instead. One matrix: @board plane.
+    The finished picture comes first, explaining itself, usually still. If motion is the point, end @board with play, and one to three \#
+    @move lines before their sentences say where things come from:
+    @move run h 2, turn s 90, flip s A B, slide P 0,0, trace f, apply T
+    If it merely helps: offer. One matrix: @board plane.
     """#
 
     public static let examples = #"""
@@ -54,7 +46,8 @@ public enum StagePrompt {
     @move turn s A 90 turns them by degrees, counterclockwise, around their middle or a place after the 90
     @move flip s A B turns s over the line through A and B, like paper
     @move slide P 0,0 comes straight from there. @move morph g f grows g out of f
-    @move trace f draws it along its length. @move show A B lets things appear
+    @move trace f draws it along its length. A stamp such as (1,2,3), d4/r2 or space:[...] shows what it does that way
+    @move show A B lets things appear
     A last word slow or fast sets the pace, and with starts it together with the line before.
     No voice explains them, so end each with a caption of at most eight words in quotes.
     """

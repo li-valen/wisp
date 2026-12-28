@@ -6,12 +6,9 @@ import WispVisuals
 /// Free shapes, blobs, angles, dots, arrows between things, and the stamps. Whatever it leaves out is drawn by the others.
 ///
 /// Made with the reel, it knows which things an arrow joins. Then it has to come before the painter of vectors:
-/// `[SketchPainter(reel), PlotPainter(), LinearPainter()]`.
+/// `[WrittenPainter(), SketchPainter(reel), PlotPainter(), LinearPainter()]`. A stamp that has no drawing is a box with its word in it, so no guess
+/// of Claude's goes wrong.
 public struct SketchPainter: StagePainter {
-    /// The names of the small drawings, for the prompt. The last word says that there are more, which costs less than naming all sixty. A name
-    /// that has no drawing is a box with that word in it, so a guess never goes wrong. `ScreenNote.taught` has the words that are left.
-    public static let stamps: [String] = ["person", "server", "cell", "etc"]
-
     private let links: Links
     private let angles: Angles
 

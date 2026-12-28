@@ -1,6 +1,5 @@
 import WispCanvas
 import WispCore
-import WispSketch
 import WispVisuals
 
 /// What Claude is told before the first question: how to talk, and how to point and draw while it does. `HandsPrompt` comes after it and
@@ -43,7 +42,7 @@ enum VoicePrompt {
     what you can see, and each thing only once. If a menu has to be opened first, mark the menu.
     @point x y "label" flies you to the middle of one thing, the usual choice
     @circle x y w h "label" rings a button or icon; x y is its top left corner
-    @box x y w h "label" frames an area
+    @box x y w h "label" frames an area, as do \(ScreenNote.taught.joined(separator: ", "))
     @underline x y w "label" marks words
     @arrow x1 y1 x2 y2 "label" goes from one place to another
     @step n x y "label" numbers places in order
@@ -67,7 +66,7 @@ enum VoicePrompt {
 
     \(math)
 
-    \(StagePrompt.rules(stamps: SketchPainter.stamps))
+    \(StagePrompt.rules)
 
     Examples
     Asked how to export a page:

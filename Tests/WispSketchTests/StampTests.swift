@@ -7,13 +7,13 @@ final class StampTests: XCTestCase {
     private func board(_ lines: String) -> String { "@board sketch \"Things\" 0..10 0..6\n" + lines }
 
     func testThePromptNamesOnlyWhatThereIs() {
-        XCTAssertEqual(SketchPainter.stamps.last, "etc")
-        for name in SketchPainter.stamps.dropLast() { XCTAssertNotNil(StampBook.drawings[name], name) }
+        XCTAssertTrue(StagePrompt.rules.contains("stamp person A 2"))
+        XCTAssertNotNil(StampBook.drawings["person"])
     }
 
     func testTheInstructionsStayWithinTheirWords() {
         XCTAssertTrue(ScreenNote.taught.allSatisfy { ScreenNote.names.contains(String($0.dropFirst())) })
-        let all = StagePrompt.rules(stamps: SketchPainter.stamps) + "\n" + StagePrompt.examples + "\n" + ScreenNote.taught.joined(separator: ", ")
+        let all = StagePrompt.rules + "\n" + StagePrompt.examples + "\nas do " + ScreenNote.taught.joined(separator: ", ")
         XCTAssertLessThanOrEqual(all.split(whereSeparator: \.isWhitespace).count, StagePrompt.mostWords)
     }
 

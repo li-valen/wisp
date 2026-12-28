@@ -5,7 +5,7 @@ import XCTest
 final class PromptCost: XCTestCase {
     func testPrintsTheCost() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["COST"] != nil)
-        let (rules, examples) = (StagePrompt.rules(stamps: []), StagePrompt.examples)
+        let (rules, examples) = (StagePrompt.rules, StagePrompt.examples)
         for (name, text) in [("rules", rules), ("examples", examples)] {
             print("MEASURE \(name): \(text.split { $0 == " " || $0 == "\n" }.count) words, \(text.count) characters")
         }

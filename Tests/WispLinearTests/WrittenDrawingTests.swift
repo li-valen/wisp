@@ -26,7 +26,8 @@ final class WrittenDrawingTests: XCTestCase {
 
     /// Whatever the prompt shows has to work as it stands there.
     func testWhatIsTaughtIsDrawn() throws {
-        for word in WrittenPainter.taught {
+        for word in ["d4/r2", "(1,2,3)", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)"] {
+            XCTAssertTrue(StagePrompt.rules.contains(word), word)
             XCTAssertFalse(word.contains(" "), word)
             XCTAssertGreaterThan(try stamped(word).ink("s").count, 10, word)
         }

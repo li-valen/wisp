@@ -86,7 +86,7 @@ final class StageLineTests: XCTestCase {
     func testSaysWhyALineIsLeftOut() {
         for line in [
             "@put", "@put 1 2", "@put f", "@put x 3", "@put pi 3", "@put sin 3", "@put a circle 0,0", "@put a polygon 0,0 1,1", "@put a matrix 1,2", "@put a line 1,2,3 0,0",
-            "@put a area f", "@put P 1,2 \"a\" \"b\"", "@put P 1,2 \"a", "@move", "@move turn s", "@move slide P", "@move wobble f", "@move run 3 h", "@move flip s", "@put e x^2",
+            "@put a area f", "@put P 1,2 \"a\" \"b\"", "@put P 1,2 \"a", "@move", "@move turn s", "@move slide P", "@move wobble f", "@move run 3 h", "@move flip s", "@put y x^2",
         ] {
             XCTAssertThrowsError(try StageLine.command(in: line), line) { XCTAssertFalse($0.localizedDescription.isEmpty) }
         }
