@@ -9,6 +9,7 @@ import XCTest
 final class CaptionQuestionTests: WrittenTestCase {
     private static let circle = "@circle 800 450 100 50 \"Here\"\n"
     private static let login = "@board flow \"Login\"\n@node a \"Sign in\" start\n@node b \"Your page\" result\n@edge a b\n"
+    private static let mail = "@board text \"To Anna\"\n@text \"Friday works.\"\n@text \"I will bring the slides along.\"\n"
 
     private func shown(_ app: AppState) -> String? { app.speaker.paper.slip?.text.lines.joined(separator: " ") }
 
@@ -84,7 +85,7 @@ final class CaptionQuestionTests: WrittenTestCase {
     // MARK: Something to see
 
     func testAnAnswerThatDrawsFirstHasNone() async throws {
-        for lines in [Self.circle, Self.login, "@point 800 450 \"Save\"\n", "@board text \"To Anna\"\n@text \"Friday works.\"\n"] {
+        for lines in [Self.circle, Self.login, "@point 800 450 \"Save\"\n", Self.mail] {
             let app = try app(voice: patientVoice(0.2))
             StubAPI.answer = [lines, "It is the round one. ", "Click it once."]
             app.ask("Where is Save?")
@@ -97,7 +98,7 @@ final class CaptionQuestionTests: WrittenTestCase {
     }
 
     func testWordsThatComeBeforeADrawingGiveWayToIt() async throws {
-        for lines in [Self.circle, Self.login, "@point 800 450 \"Save\"\n"] {
+        for lines in [Self.circle, Self.login, "@point 800 450 \"Save\"\n", Self.mail] {
             let app = try app(voice: patientVoice(0.7))
             let before = captioned.count
             let overlaps = noteOverlaps(in: app)
@@ -109,6 +110,22 @@ final class CaptionQuestionTests: WrittenTestCase {
             try await finish(app)
             XCTAssertEqual(captioned.last, "The first one is easy to miss.", lines)
             XCTAssertFalse(captioned.contains("Click it once."), lines)
+            XCTAssertEqual(overlaps(), 0, lines)
+            await app.shutdown()
+        }
+    }
+
+    /// "Sure, here it is for you.", and the long line of the mail is only complete once that was said. The last words of the voice stay a while.
+    func testTheLastWordsOfTheVoiceGiveWayAsWell() async throws {
+        for lines in [Self.circle, Self.login, Self.mail] {
+            let app = try app(voice: patientVoice(0.6))
+            let before = captioned.count, overlaps = noteOverlaps(in: app)
+            (StubAPI.answer, StubAPI.pace) = ([Self.start, "Sure, here it is for you.\n", lines, "Shall I change anything?"], 1)
+            app.ask("Write a mail to Anna")
+            try await eventually("something is drawn", within: 10) { app.drawings.hasDrawn }
+            XCTAssertEqual(captioned.dropFirst(before), ["Sure, here it is for you."], lines)
+            XCTAssertNil(shown(app), lines)
+            try await finish(app)
             XCTAssertEqual(overlaps(), 0, lines)
             await app.shutdown()
         }

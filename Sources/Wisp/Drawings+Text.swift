@@ -94,7 +94,10 @@ extension Drawings {
             answer.repeated = RepeatedLines(isLookedFor: answer.repeated.isLookedFor)
             answer.board = answer.board.writing(kept)
             // One that was closed is still kept up to date, because the user may ask to see more of it.
-            if answer.closed == nil { show(answer.board, isDone: false) }
+            if answer.closed == nil {
+                onDraw()
+                show(answer.board, isDone: false)
+            }
         }
         guard !rest.isEmpty else { return }
         turnToNextSheet()
