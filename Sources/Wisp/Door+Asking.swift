@@ -72,6 +72,22 @@ extension Door {
         return signed
     }
 
+    /// What a task waits for stands on the slip, which can be seen while the companion is hidden, too. The message in the panel stays as it is.
+    /// - Returns: Whether it is for somebody at the door.
+    func waits(for wait: HandsWait?) -> Bool {
+        guard let guest, let paper = state?.speaker.paper else { return false }
+        if let wait {
+            let next = SlipText.waiting(for: wait, guest.sender.name)
+            slip = slip ?? paper.task
+            // This comes several times a second, and a slip that is told again begins to wait anew before it comes up.
+            if paper.task != next { paper.show(task: next) }
+        } else if let slip {
+            paper.show(task: slip)
+            self.slip = nil
+        }
+        return true
+    }
+
     /// Meanwhile the slip is away, because the question says for whom it is as well.
     func asking(_ ask: () async -> Bool) async -> Bool {
         guard guest != nil, let paper = state?.speaker.paper else { return await ask() }

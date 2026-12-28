@@ -21,4 +21,12 @@ extension SlipText {
         let words = [count, place.flatMap { $0.isEmpty ? nil : "in \($0)" }].compactMap { $0 }.joined(separator: " ")
         return pieces(of: "\(sender): \(words)").first
     }
+
+    /// It cannot go on without the person.
+    static func waiting(for wait: HandsWait, _ sender: String) -> SlipText? {
+        switch wait {
+        case .window: pieces(of: "\(sender) waits until you pause.").first
+        case .hands: pieces(of: "\(sender) needs your mouse and keyboard for a second.").first
+        }
+    }
 }

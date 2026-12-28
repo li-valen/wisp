@@ -161,6 +161,7 @@ extension AppState {
 
     /// Shown beside the companion, and not said: they are busy.
     func waits(for wait: HandsWait?) {
+        if door.waits(for: wait) { return }
         let words: String? = switch wait {
         case .window: "Go on. I wait until you pause."
         case .hands: "I need your mouse and keyboard for a second."

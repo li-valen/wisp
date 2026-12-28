@@ -45,6 +45,8 @@ final class Door: ObservableObject {
     /// Whether they have had nothing done since then, not even a short command.
     private var isNewest = false
     private var lock: AnyCancellable?
+    /// The slip that gives way to another one while a task waits for the person.
+    var slip: SlipText?
 
     /// - Parameter address: Nil for nowhere, so that no test ever opens the user's door.
     init(at address: DoorAddress? = nil, sight: DoorSight = DoorSight()) { (self.address, self.sight) = (address, sight) }
@@ -228,7 +230,7 @@ final class Door: ObservableObject {
         if let current, current.hasWorked || current.trace?.hasDone == true {
             (news, isNewest) = ((DoorWords.news(of: current, for: guest.sender.name), .now), true)
         }
-        self.guest = nil
+        (self.guest, slip) = (nil, nil)
         state?.drawings.guestGoes()
         state?.speaker.paper.show(task: nil)
     }

@@ -57,6 +57,35 @@ final class DoorBehindTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// Their hands are wanted. That is seen also while the companion is hidden, and what stands in the panel stays.
+    func testWhatItWaitsForStandsOnTheSlip() async throws {
+        for isHidden in [false, true] {
+            let app = try opened()
+            app.notice = "I didn't send it, because you didn't answer."
+            app.isHidden = isHidden
+            hands.personGoes(to: TwoApps.inbox)
+            _ = await call(.look)
+            hands.personGoes(to: TwoApps.list)
+            hands.needsHands(1_000)
+            let writer = Task { [hands] in
+                while !Task.isCancelled {
+                    hands.personTypes()
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+            }
+            let running = begin(.steps(["key cmd+n"]))
+            try await eventually("it says so", within: 8) { self.slip(app) == "Claude Code needs your mouse and keyboard for a second." }
+            hands.needsHands(0)
+            writer.cancel()
+            try await eventually("it goes on", within: 8) { self.slip(app) == "Claude Code: 1 step in Mail" || app.door.guest == nil }
+            _ = await running.value
+            XCTAssertEqual(app.notice, "I didn't send it, because you didn't answer.")
+            XCTAssertEqual(heard.all, [])
+            XCTAssertNil(slip(app))
+            await app.shutdown()
+        }
+    }
+
     /// Both use the same watcher: whatever lets go of it last would leave the person without Esc.
     func testTheirOwnCommandWaitsUntilEverythingIsGivenBack() async throws {
         hands.slows = { _ in .milliseconds(500) }
