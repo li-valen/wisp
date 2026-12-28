@@ -1,5 +1,7 @@
 import WispCanvas
 import WispCore
+import WispSketch
+import WispVisuals
 
 /// What Claude is told before the first question: how to talk, and how to point and draw while it does. `HandsPrompt` comes after it and
 /// says how to act, see `AppState.system`. Nothing here may name the lines for that.
@@ -65,6 +67,8 @@ enum VoicePrompt {
 
     \(math)
 
+    \(StagePrompt.rules(stamps: SketchPainter.stamps))
+
     Examples
     Asked how to export a page:
     @point 1312 64 "Share"
@@ -102,5 +106,7 @@ enum VoicePrompt {
     @map q h "\\bar{\\varphi}" mono
     @commute g h q
     What is left goes into H without losing anything, so the quotient is a copy of the image.
+
+    \(StagePrompt.examples)
     """
 }
