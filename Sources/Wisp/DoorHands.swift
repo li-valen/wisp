@@ -17,6 +17,9 @@ extension Door {
     func newLook(for visitor: DoorVisitor, in place: WispHandsCore.FrontApp?) async -> DoorReport {
         guard let state else { return DoorReport("Wisp is being closed.", hasFailed: true) }
         let listing = state.hands.plainTools.listing
+        let count = place == nil ? 0 : 1
+        looksBehind += count
+        defer { looksBehind -= count }
         do {
             let inFront = await listing.inFront(), takenAt = ContinuousClock.now
             if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: place) { return refusal }

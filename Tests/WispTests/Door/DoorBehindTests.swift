@@ -85,6 +85,24 @@ final class DoorBehindTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// The look that is left would take the window away from what they have just asked for.
+    func testNobodyLooksBehindWhileTheirCommandIsUnderWay() async throws {
+        let app = try opened()
+        let early = await call(.steps(["wait 0.3", "key cmd+n"]), patience: 0)
+        XCTAssertTrue(early.text.hasPrefix("Wisp is still working on it."), early.text)
+        try await over(app)
+        hands.slows = { _ in .milliseconds(600) }
+        app.ask("press command T")
+        try await eventually("theirs is under way") { self.hands.performed.count == 2 }
+        let status = await call(.status)
+        XCTAssertTrue(status.text.hasPrefix("All 2 steps are done."), status.text)
+        XCTAssertEqual(status.pictures, 0)
+        try await eventually("it is done") { app.commandAtWork == nil }
+        let later = await call(.status)
+        XCTAssertGreaterThan(later.pictures, 0)
+        await app.shutdown()
+    }
+
     /// They cannot see the window that they are asked about.
     func testTheQuestionCanShowTheWindow() async throws {
         saysYes = true

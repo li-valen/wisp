@@ -111,6 +111,9 @@ final class InstantHands {
     private static func earlierSteps(of state: AppState) async {
         if state.paused == nil { await state.hands.isOver() }
         await state.door.hands.isOver()
+        while state.door.isLookingBehind {
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }  // the command was stopped as well
+        }
     }
 
     /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky

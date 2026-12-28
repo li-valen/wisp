@@ -29,6 +29,9 @@ final class Door: ObservableObject {
     let sight: DoorSight
     private(set) weak var state: AppState?
     private(set) lazy var hands = DoorHands(self)
+    /// How many lists are being read of windows that the person need not have in front. Until that is over, steps are about such a window.
+    var looksBehind = 0
+    var isLookingBehind: Bool { looksBehind > 0 }
     private var listener: DoorListener?
     private var visitors: [DoorGuest.ID: DoorVisitor] = [:]
     /// Whoever Wisp answers now, until the last of that has gone. Nil for the person.
@@ -146,7 +149,7 @@ final class Door: ObservableObject {
     private func report(of task: DoorTask, for visitor: DoorVisitor) async -> DoorReport {
         guard var report = task.report else { return DoorWords.goingOn(task) }
         report.parts += task.look
-        guard task.isLookDue, state?.isActing == false else { return report }
+        guard task.isLookDue, let state, !state.isActing, state.commandAtWork == nil else { return report }
         task.takesLook()
         report.parts += await newLook(for: visitor, in: task.place).parts
         return report
