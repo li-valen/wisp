@@ -14,9 +14,11 @@ extension AppState {
     var watchesTasks: Bool { Switch.watchTasks.isOn(in: defaults) }
     /// The same for every question, and only different after a switch in the panel or when something is to be remembered: the `claude`
     /// process that is started ahead of time has it.
-    var system: String {
+    var system: String { systemWithoutFacts + memory.instructions }
+    /// What a guest's questions go with: any program could ask for what the person wants Wisp to know about them.
+    var systemForWhoeverAsks: String { door.guest == nil ? system : systemWithoutFacts }
+    private var systemWithoutFacts: String {
         VoicePrompt.system(isDrawing: isDrawing) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: asksBeforeRisky) + TaskWatch.instructions
-            + memory.instructions
     }
 
     func setupProblem(for purpose: Problem.Purpose) -> Problem? {

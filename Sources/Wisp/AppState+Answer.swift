@@ -45,7 +45,7 @@ extension AppState {
         if door.guest == nil { isAsked(by: question) }
         hasMovedPage = false
         let extras = marked.closeUps + pictures(of: covered, for: question)
-        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
+        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: systemForWhoeverAsks, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
         let recalled = board == nil ? recalledNote(for: question) : nil
         let request = prompt(for: question, board: board ?? recalled, marked: marked, check: check, page: pageNote?.text, on: screens)

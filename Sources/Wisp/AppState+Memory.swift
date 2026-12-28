@@ -112,7 +112,7 @@ extension AppState {
     /// In the middle of a task another app can be the one that Claude works in. Its notes go with each turn there, because over a key only the
     /// question itself is sent again.
     func withMemory(_ message: String, for turn: HandsTurn) -> String {
-        guard turn.number > 1, !memory.kept.apps.isEmpty, let app = turn.look.list.app,
+        guard turn.number > 1, door.guest == nil, !memory.kept.apps.isEmpty, let app = turn.look.list.app,
               let note = memory.kept.note(for: KnownApp(name: app.name, bundleID: app.bundleID)), !turn.request.contains(note) else { return message }
         return note + "\n\n" + message
     }
