@@ -20,10 +20,8 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     var fails: @Sendable (HandCommand) -> HandsFailure? = { _ in nil }
     /// How the window of the task can be reached.
     var place: @Sendable () -> Sight = { .inFront }
-    /// When the person has pressed or clicked something last. Nil: a long time ago.
-    var touched: ContinuousClock.Instant?
-    /// Called once a command is done.
-    var onPerformed: @Sendable () -> Void = {}
+    /// Whether the person types and clicks all the time.
+    var isBusy = false
     @MainActor let watcher = NotedWatcher()
     private var app: WispHandsCore.FrontApp {
         WispHandsCore.FrontApp(name: Self.mail.name, bundleID: Self.mail.bundleID, window: Self.mail.window, sight: place())
@@ -44,7 +42,7 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     var tools: HandsTools { HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person) }
 
     private var person: Person {
-        let since = { @Sendable [self] in touched?.duration(to: .now) ?? .seconds(1_000_000) }
+        let since: @Sendable () -> Duration = { [self] in isBusy ? .zero : .seconds(1_000_000) }
         return Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000_000) }, sinceSwitch: since, clipboard: { 0 })
     }
 
@@ -76,7 +74,6 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
         lock.withLock { notes.append("\(command)") }
         try await Task.sleep(for: commandTime + slows(command))
         if let failure = fails(command) { throw failure }
-        onPerformed()
         return .done
     }
 

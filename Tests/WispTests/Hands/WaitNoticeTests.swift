@@ -37,11 +37,9 @@ final class WaitNoticeTests: HandsTestCase {
     /// "Notes is open.", and nothing of it to be seen.
     func testAtTheEndItSaysWhereSomethingWasOpened() async throws {
         let hands = NotedHands()
-        hands.place = { .behind }
-        hands.onPerformed = { [weak hands] in hands?.touched = .now }
+        (hands.place, hands.isBusy) = ({ .behind }, true)
         let app = try app(hands)
         answer("@do open \"Notes\"\n@do done \"Notes is open.\"", "@do key a\n@do done \"Typed.\"")
-        hands.touched = .now
         try await ask(app, "Open Notes")
         XCTAssertEqual(app.notice, "Notes is open. Mail is behind your window.", "the made-up hands always work in Mail")
         try await ask(app, "Type")
