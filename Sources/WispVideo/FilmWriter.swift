@@ -12,6 +12,8 @@ struct FilmWriter {
         static let whole = 1.0
     }
 
+    /// Seconds for which one picture stands while nothing changes.
+    private static let longestHold = 0.1
     /// While the encoder is busy.
     private static let breath: Duration = .milliseconds(1)
 
@@ -57,20 +59,23 @@ struct FilmWriter {
         await writer.finishWriting()
         guard writer.status == .completed else { throw problem }
         try Task.checkCancellation()
+        onProgress(1)
     }
 
+    /// A picture that stays is only stored now and then, or a long answer would take as long as a long movement.
     private func writeFrames(_ onProgress: (Double) -> Void) async throws {
-        var (shown, buffer, percent): (FilmMoment?, CVPixelBuffer?, Int) = (nil, nil, 0)
-        for (index, moment) in timeline.moments.enumerated() {
+        let mostSkipped = Int((Self.longestHold * Double(timeline.framesPerSecond)).rounded())
+        var (shown, buffer, last, percent): (FilmMoment?, CVPixelBuffer?, Int, Int) = (nil, nil, 0, 0)
+        for (index, moment) in timeline.moments.enumerated() where moment != shown || index - last >= mostSkipped {
             try Task.checkCancellation()
             if moment != shown || buffer == nil { (shown, buffer) = (moment, try autoreleasepool { try picture(of: moment) }) }
             try await wait { video.isReadyForMoreMediaData }
             guard let buffer, pictures.append(buffer, withPresentationTime: time(index)) else { throw problem }
-            let done = (index + 1) * 100 / timeline.moments.count
-            if done > percent {
-                percent = done
-                onProgress(Double(done) / 100)
-            }
+            last = index
+            let done = index * 100 / timeline.moments.count
+            guard done > percent else { continue }
+            percent = done
+            onProgress(Double(done) / 100)
         }
     }
 
