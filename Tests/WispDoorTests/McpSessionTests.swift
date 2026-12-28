@@ -56,6 +56,21 @@ final class McpSessionTests: DoorTestCase {
         XCTAssertEqual(door.asked.all.first?.1.name, "Claude Code")
     }
 
+    /// What Claude Code 2.1.296 has really sent: first it asks whether the other side knows a newer protocol, and goes on with this one if not.
+    func testARealClaudeCodeGetsToKnowWisp() throws {
+        send(#"{"jsonrpc":"2.0","id":"server-discover-probe-1","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"claude-code","title":"Claude Code","version":"2.1.296"}}}}"#)
+        send(#"{"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{"roots":{"listChanged":true},"elicitation":{"form":{},"url":{}}},"clientInfo":{"name":"claude-code","title":"Claude Code","version":"2.1.296"}},"jsonrpc":"2.0","id":0}"#)
+        send(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+        send(#"{"method":"tools/list","jsonrpc":"2.0","id":1}"#)
+        send(#"{"method":"tools/call","params":{"name":"look","arguments":{},"_meta":{"claudecode/toolUseId":"toolu_2","progressToken":2}},"jsonrpc":"2.0","id":2}"#)
+        XCTAssertEqual(try code(0), -32601)
+        XCTAssertEqual(try answers()[0]["id"] as? String, "server-discover-probe-1")
+        XCTAssertEqual(try result(1)["protocolVersion"] as? String, "2025-11-25")
+        XCTAssertEqual(try answers().count, 3)
+        XCTAssertEqual(door.asked.all.first?.0, .look)
+        XCTAssertEqual(door.asked.all.first?.1.name, "Claude Code")
+    }
+
     func testAnUnknownVersionGetsTheNewestThatWispKnows() throws {
         send(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2031-01-01"}}"#)
         XCTAssertEqual(try result()["protocolVersion"] as? String, McpSession.versions[0])
