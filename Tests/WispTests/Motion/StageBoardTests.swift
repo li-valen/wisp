@@ -152,7 +152,7 @@ final class StageBoardTests: XCTestCase {
         answer(Self.slope)
         answer("@board plot \"Still\" 0..1 0..1\n@put f x\nSo.")
         let cards = drawings.boards.map { BoardCard(laidOut: $0.laidOut, paper: $0.paper, isPinned: false, player: drawings.motion.player(for: $0.id)) }
-        XCTAssertEqual(cards.map(\.buttonsWidth), [BoardButtons.width(hasLaTeX: false, hasMotion: true), BoardButtons.width(hasLaTeX: false)])
+        XCTAssertEqual(cards.map(\.buttonsWidth), Array(repeating: BoardButtons.width(hasLaTeX: false), count: 2), "the line on the paper is enough")
         XCTAssertEqual(drawings.motion.player(for: drawings.boards[0].id)?.playName, "Open animation")
     }
 

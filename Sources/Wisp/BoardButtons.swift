@@ -1,5 +1,4 @@
 import SwiftUI
-import WispPlayer
 
 /// The one row of buttons above a board. Whatever a feature lets people do with a board goes in here, and `count` has to know of it.
 /// One that only some boards have goes to the left end, so that the others are always in the same place.
@@ -12,10 +11,8 @@ struct BoardButtons: View {
 
     let isPinned: Bool
     let hasLaTeX: Bool
-    /// Whether something on it moves, which can be seen once more.
+    /// Whether a plane on it moves, which can be seen once more.
     var hasMotion = false
-    /// Knows what the button for that is called. Nil for a plane.
-    var player: StagePlayer?
     var onReplay: () -> Void = {}
     /// The films of this board, if one can be made.
     var film: BoardFilm?
@@ -42,7 +39,7 @@ struct BoardButtons: View {
 
     private var row: some View {
         HStack(spacing: Self.gap) {
-            if hasMotion { play.foregroundStyle(Theme.ink.ink.color) }
+            if hasMotion { BoardButton(symbol: "play", name: "Play it again", action: onReplay).foregroundStyle(Theme.ink.ink.color) }
             if let film {
                 BoardButton(symbol: "film", name: "Make a video. Hold Option for one without sound") { film.onMake(NSEvent.modifierFlags.contains(.option)) }
                     .foregroundStyle(Theme.ink.ink.color)
@@ -55,10 +52,6 @@ struct BoardButtons: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ink.paper.color, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
-    }
-
-    @ViewBuilder private var play: some View {
-        if let player { StagePlayButton(player: player, action: onReplay) } else { BoardButton(symbol: "play", name: "Play it again", action: onReplay) }
     }
 }
 
@@ -73,14 +66,6 @@ private struct BoardButton: View {
             .help(name)
             .accessibilityLabel(name)
     }
-}
-
-/// "Open animation" until somebody has seen it, and "Play again" from then on.
-private struct StagePlayButton: View {
-    @ObservedObject var player: StagePlayer
-    let action: () -> Void
-
-    var body: some View { BoardButton(symbol: "play", name: player.playName, action: action) }
 }
 
 extension View {

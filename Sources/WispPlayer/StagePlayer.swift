@@ -193,7 +193,7 @@ public final class StagePlayer: ObservableObject {
     /// What the button does.
     public func toggle() { show.isRunning || show.phase == .waiting ? pause() : play() }
 
-    /// What the button is called now, in the row above the board and for VoiceOver.
+    /// What the button is called now, for VoiceOver.
     public var playName: String { (wasOpened ? StripFace.Offer.again : desk.reducesMotion() ? .steps : .animation).words }
 
     /// Ends on the finished picture. Returns false if there was nothing else.
