@@ -47,7 +47,7 @@ final class QuestionPurposeTests: XCTestCase {
             "Look up the author of this article on Wikipedia", "Put this into Notes and look the author up on Wikipedia", "Compare the price on this page with the one on Amazon",
             "The deadlines on this page should go into my calendar", "These dates have to go in my calendar", "My essay needs three quotes from this page",
         ])
-        assert(.answer, ["Compare the two plans on this page", "Compare this plan with the other one", "Which of these numbers belongs in the table?"])
+        assert(.answer, ["Compare the two plans on this page", "Compare this plan with the other one", "Compare this plan with the one on the left", "Compare these numbers with those from last year", "Which of these numbers belongs in the table?"])
     }
 
     func testWhatNobodyCanTell() {

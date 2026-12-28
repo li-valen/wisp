@@ -99,7 +99,8 @@ private struct Sentence {
     /// "Get the numbers from this page into the table", "look the author up", "compare it with the one on Amazon": the thing is named before it is said what
     /// becomes of it.
     private static let moves = WordPattern("""
-    ^(?:get|bring|pull|take|transfer|move|copy) .*\\b(?:into|onto|over to)\\b|^look .*\\bup (?:on|in|at|with)\\b|^compare .*\\b(?:with|to|against) .*\\b(?:on|at|from) [a-z]
+    ^(?:get|bring|pull|take|transfer|move|copy) .*\\b(?:into|onto|over to)\\b|^look .*\\bup (?:on|in|at|with)\\b|\
+    ^compare .*\\b(?:with|to|against) .*\\b(?:on|at|from) (?!(?:this|that|the|these|those|last|an?|my|here|it|page|top|bottom)\\b)[a-z]
     """)
     /// "The deadlines should go into my calendar", "my essay needs three quotes from this page".
     private static let belongs = WordPattern("""
