@@ -29,6 +29,7 @@ final class CaptionShots: XCTestCase {
     private static let scenes = [
         Scene(name: "short", page: "article", words: "Dana Whitlock.", pointer: CGPoint(x: 330, y: 826)),
         Scene(name: "one", page: "article", words: "The capital of Peru is Lima.", pointer: CGPoint(x: 640, y: 560)),
+        Scene(name: "whole", page: "article", words: "Dana Whitlock wrote it, according to the byline under the headline.", pointer: CGPoint(x: 330, y: 826)),
         Scene(name: "text", page: "article", words: "It takes about six minutes to read, and the last part is the one that matters.", pointer: CGPoint(x: 420, y: 700)),
         Scene(name: "dark", page: "code", words: "The coupon is a percentage, but it is taken off as if it were an amount.", pointer: CGPoint(x: 700, y: 760)),
         Scene(name: "dark-right", page: "code", words: "Sure, I'll fix that line for you.", pointer: CGPoint(x: 1480, y: 500)),

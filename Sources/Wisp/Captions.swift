@@ -25,9 +25,22 @@ final class Captions {
     }
 
     private struct Sentence {
+        /// Fewer letters are a word such as "Yes.", which is over before anybody has looked.
+        private static let shortest = 12
+        private static let pauses = ",;:、，；："
+
         let text: String
         let letters: Int
+        /// What stood there once never grows.
+        var hasComeUp = false
+
+        init(_ text: String) { (self.text, letters) = (text, text.letterCount) }
+
+        /// The voice gets the beginning of an answer up to its first comma, so that it starts early.
+        var isPart: Bool { !hasComeUp && (letters < Self.shortest || text.last.map(Self.pauses.contains) == true) }
     }
+
+    private typealias Line = (letters: Range<Int>, slip: SlipText)
 
     /// The switch "Captions".
     var isWanted: () -> Bool = { false }
@@ -59,7 +72,7 @@ final class Captions {
     // MARK: - The voice
 
     /// The voice was given this, after everything that it has already.
-    func add(_ sentence: String) { sentences += [Sentence(text: sentence, letters: sentence.letterCount)] }
+    func add(_ sentence: String) { sentences += [Sentence(sentence)] }
 
     /// The voice has come to another word.
     /// - Parameters:
@@ -142,27 +155,40 @@ final class Captions {
 
     /// At once, in the place of the slip before.
     private func putUp() {
-        guard let line = line(at: place) else { return }
-        let (hangsInBubble, inPanel) = (line.sentence == inBubble, isInPanel(line.sentence) ? line.sentence : nil)
+        guard let (sentence, start) = join(), let line = lines(of: sentence, from: start).first(where: { place < $0.letters.upperBound }) else { return }
+        let (hangsInBubble, inPanel) = (sentence.text == inBubble, isInPanel(sentence.text) ? sentence.text : nil)
         (shown, looks) = ((line.letters, hangsInBubble ? nil : inPanel), 0)
         if hangsInBubble || inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
     }
 
-    /// The slip with this letter. Nil after the last one.
-    private func line(at place: Int) -> (letters: Range<Int>, slip: SlipText, sentence: String)? {
-        var start = 0
-        for sentence in sentences {
-            guard place >= start + sentence.letters else {
-                for slip in SlipText.captions(of: sentence.text, breath: breath) {
-                    let end = start + slip.lines.reduce(0) { $0 + $1.letterCount }
-                    if place < end { return (start ..< end, slip, sentence.text) }
-                    start = end
-                }
-                return nil
+    /// The sentence that the voice is at, and how many letters come before it. Nil after the last one. A part of a sentence, or a word, stands
+    /// together with what follows if that is here by now and all of it fits on one slip.
+    private func join() -> (sentence: Sentence, start: Int)? {
+        var (start, before, rest) = (0, [Sentence](), sentences[...])
+        while var sentence = rest.popFirst() {
+            while sentence.isPart, let next = rest.first {
+                let both = Sentence(sentence.text + " " + next.text)
+                guard SlipText.captions(of: both.text, breath: breath).count == 1 else { break }
+                (sentence, rest) = (both, rest.dropFirst())
+            }
+            sentence.hasComeUp = true
+            before += [sentence]
+            if place < start + sentence.letters {
+                sentences = before + rest
+                return (sentence, start)
             }
             start += sentence.letters
         }
         return nil
+    }
+
+    private func lines(of sentence: Sentence, from start: Int) -> [Line] {
+        var end = start
+        return SlipText.captions(of: sentence.text, breath: breath).map { slip in
+            let first = end
+            end += slip.words.letterCount
+            return (first ..< end, slip)
+        }
     }
 
     // MARK: - Waiting

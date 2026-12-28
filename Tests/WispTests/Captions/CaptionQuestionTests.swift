@@ -142,6 +142,17 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// The voice begins with the words up to the comma.
+    func testTheFirstSentenceStandsThereAsAWhole() async throws {
+        let app = try app(voice: patientVoice(0.7))
+        (StubAPI.answer, StubAPI.pace) = ([Self.start, "Dana Whitlock wrote it, ", "according to the byline ", "under the headline. She is a biologist."], 0.05)
+        app.ask("Who wrote this?")
+        try await finish(app)
+        XCTAssertEqual(spoken.first, "Dana Whitlock wrote it,")
+        XCTAssertEqual(captioned, ["Dana Whitlock wrote it, according to the byline under the headline.", "She is a biologist."])
+        await app.shutdown()
+    }
+
     /// The line for the mark is on its way when the first word is heard. A caption would be gone again at once.
     func testALineThatIsOnItsWayKeepsTheCaptionDown() async throws {
         let app = try app(voice: patientVoice(1.2))
