@@ -199,6 +199,7 @@ private struct CountedListing: ElementListing {
     func isUsed() async -> Bool { await work.during { await listing.isUsed() } }
     func canBeSeen() async -> Bool { await work.during { await listing.canBeSeen() } }
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasVisited(since: moment) } }
+    func hasTyped(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasTyped(since: moment) } }
     func namedWindow() async -> Int? { await work.during { await listing.namedWindow() } }
     func taskBegins() async { await work.during { await listing.taskBegins() } }
     func preview(isNew: Bool) async throws -> ElementList { try await work.during { try await listing.preview(isNew: isNew) } }

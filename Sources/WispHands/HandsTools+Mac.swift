@@ -12,7 +12,7 @@ extension HandsTools {
         isAllowed: @escaping () -> Bool = AXIsProcessTrusted, waking: any WindowWaking = NoWaking()
     ) throws -> HandsTools {
         // One desktop for all of them: it knows which app and window the task works in.
-        let desktop = MacDesktop(), watch = PersonWatch.live(), person = watch.person
+        let watch = PersonWatch.live(), person = watch.person, desktop = MacDesktop(lastTyped: { watch.lastTyped })
         // One reader for both: it knows which number belongs to which element.
         let reader = ElementReader(desktop: desktop, waking: waking)
         return HandsTools(

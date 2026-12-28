@@ -20,6 +20,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     private let lock = NSLock()
     private var heard: [Kind: ContinuousClock.Instant] = [:]
     private var switched: ContinuousClock.Instant?
+    /// A key that can only have typed something.
+    private var typed: ContinuousClock.Instant?
     private var posted: ContinuousClock.Instant?
     /// Whether the tap is on, which hears everything but moves.
     private var isListening = false
@@ -44,7 +46,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
         let now = now()
         lock.withLock {
             heard[kind] = now
-            if maySwitch { switched = now }
+            if maySwitch { switched = now } else if kind == .key { typed = now }
         }
     }
 
@@ -81,6 +83,9 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
             sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount }
         )
     }
+
+    /// When they typed the last letter that the tap has heard. Nil if there was none.
+    var lastTyped: ContinuousClock.Instant? { lock.withLock { typed } }
 
     /// Since a key or click that the tap has heard, so surely one of theirs.
     func sinceHeard() -> Duration {

@@ -10,6 +10,8 @@ extension FakeMac {
         var rest: ContinuousClock.Instant?
         /// When each app stopped being in front.
         var left: [String: ContinuousClock.Instant] = [:]
+        /// When they last typed something in each.
+        var typed: [String: ContinuousClock.Instant] = [:]
     }
 
     /// What the package knows of them.
@@ -33,6 +35,7 @@ extension FakeMac {
             for letter in text where !isHeld(letter) && menu == nil {
                 if quirks.isSpotlightOpen { quirks.searched.append(letter) } else if let front {
                     insert(String(letter), in: front)
+                    touches.typed[front] = .now
                 }
             }
         }

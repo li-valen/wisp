@@ -19,6 +19,7 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
         }
     }
 
+    private let lastTyped: @Sendable () -> ContinuousClock.Instant?
     private let lock = NSLock()
     private var current: Place?
     /// When its app last stopped being in front.
@@ -29,15 +30,21 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     private var arrivals: [pid_t: ContinuousClock.Instant] = [:]
     /// When its window was last found to be the one in front.
     private var inFrontAt: ContinuousClock.Instant?
+    /// When the person typed the last letter in its app before they left.
+    private var typedAt: ContinuousClock.Instant?
     private var changes: [any NSObjectProtocol] = []
+
+    /// - Parameter lastTyped: When the person typed their last letter, wherever that was.
+    init(lastTyped: @escaping @Sendable () -> ContinuousClock.Instant? = { nil }) { self.lastTyped = lastTyped }
 
     /// Nil without a task, and for a question that is about what is in front.
     var place: Place? { Workplace.isLeftOut ? nil : lock.withLock { current } }
     var left: ContinuousClock.Instant? { lock.withLock { leftAt } }
+    var typed: ContinuousClock.Instant? { lock.withLock { typedAt } }
 
     func set(_ place: Place?) {
         lock.withLock {
-            if place?.pid != current?.pid { leftAt = nil }
+            if place?.pid != current?.pid { (leftAt, typedAt) = (nil, nil) }
             (current, inFrontAt) = (place, nil)
             watch(isOn: place != nil)
         }
@@ -97,6 +104,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
             // macOS tells of it a moment after the loan.
             if let lentAt, lentAt + KeyHold.limit + HandsTiming.front > now { return }
             leftAt = now
+            // What they typed before it came to the front went somewhere else. If nobody saw it come, it was there from the beginning.
+            if let last = lastTyped(), arrivals[app].map({ last >= $0 }) ?? true { typedAt = last }
         }
     }
 }

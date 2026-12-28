@@ -152,4 +152,24 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertEqual(window.came(3), now)
         XCTAssertNil(window.came(4))
     }
+
+    /// What they typed in their own app before is none of it.
+    func testItKnowsWhatWasTypedThereBeforeTheyLeft() {
+        let now = ContinuousClock.now, letter = Moment(now), window = TaskWindow(lastTyped: { letter.value })
+        window.set(TaskWindow.Place(app: FrontApp(name: "", bundleID: "", pid: 77), process: nil, window: nil, number: 5))
+        defer { window.set(nil) }
+        XCTAssertNil(window.typed)
+        window.cameForward(77, at: now + .seconds(1))
+        window.wentBehind(77, at: now + .seconds(2))
+        XCTAssertNil(window.typed, "that was typed somewhere else")
+        window.cameForward(77, at: now + .seconds(3))
+        letter.value = now + .seconds(4)
+        window.wentBehind(77, at: now + .seconds(5))
+        XCTAssertEqual(window.typed, now + .seconds(4))
+    }
+
+    private final class Moment: @unchecked Sendable {
+        var value: ContinuousClock.Instant?
+        init(_ value: ContinuousClock.Instant?) { self.value = value }
+    }
 }

@@ -60,6 +60,8 @@ public protocol ElementListing: Sendable {
     func canBeSeen() async -> Bool
     /// Whether the person was in the app that the task works in since then.
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
+    /// Whether they have typed something in the window of the task since then, and are somewhere else by now.
+    func hasTyped(since moment: ContinuousClock.Instant) async -> Bool
     /// The number of the window that this app names as the one with its keys. That can be another one than the task's. Nil when nobody can say.
     func namedWindow() async -> Int?
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.

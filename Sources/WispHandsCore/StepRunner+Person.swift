@@ -50,13 +50,20 @@ extension StepRunner {
         guard min(sinceInput, person.sinceScroll()) < age else { return false }
         // Whoever they are typing for, it can be heard from here on that they want Wisp to stop.
         try await startActing()
-        guard await parts.listing.isUsed() else { return false }
+        guard await parts.listing.isUsed() else { return await noteWhatTheyLeft() }
         if sinceInput < age { theirs = theirs.withCursor(isTheirs: true) }
         needsLook = true
         try await wait(for: .window, atMost: limits.patience, orThrow: WindowIsInUse()) {
             guard await parts.listing.isUsed() else { return .zero }
             return (isOftenDisturbed ? HandsTiming.longRest : HandsTiming.rest) - min(person.sinceInput(), person.sinceScroll())
         }
+        return true
+    }
+
+    /// They were in the window, wrote something and went on. Nobody has to be waited for, but Claude has not seen it, and the cursor is where they left it.
+    private func noteWhatTheyLeft() async -> Bool {
+        guard await parts.listing.hasTyped(since: theirs.seenAt) else { return false }
+        (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
         return true
     }
 

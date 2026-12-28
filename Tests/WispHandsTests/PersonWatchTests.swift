@@ -71,6 +71,7 @@ final class PersonWatchTests: XCTestCase {
         counters.pass(100)
         XCTAssertEqual(watch.person.sinceInput(), .milliseconds(110))
         XCTAssertGreaterThan(watch.person.sinceSwitch(), .seconds(1_000), "a letter changes no app")
+        XCTAssertNotNil(watch.lastTyped)
         watch.hears(.key, maySwitch: true)
         counters.pass(20)
         XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(20))

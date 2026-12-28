@@ -12,6 +12,7 @@ extension ElementListing {
     public func isUsed() async -> Bool { await sight() == .inFront }
     public func canBeSeen() async -> Bool { true }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
+    public func hasTyped(since moment: ContinuousClock.Instant) async -> Bool { false }
     public func namedWindow() async -> Int? { nil }
     public func judges(_ asksBeforeRisky: Bool) async {}
     public func taskBegins() async {}

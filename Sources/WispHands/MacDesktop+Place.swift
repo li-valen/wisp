@@ -218,6 +218,8 @@ extension MacDesktop {
         return Self.frontProcess()?.processIdentifier == place.pid ? .now : task.left
     }
 
+    public func lastTyping() -> ContinuousClock.Instant? { task.typed }
+
     // MARK: - Pieces
 
     static func named(_ app: NSRunningApplication) -> FrontApp {

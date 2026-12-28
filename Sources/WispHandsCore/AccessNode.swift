@@ -78,6 +78,8 @@ public protocol AccessDesktop: Sendable {
     func namedWindow() throws -> Int?
     /// When the person was in the app of the task last. Now, if they are.
     func lastVisit() -> ContinuousClock.Instant?
+    /// When they typed the last letter there, if they have left it since.
+    func lastTyping() -> ContinuousClock.Instant?
 
     // For steps in it while it is not in front.
 
@@ -137,6 +139,7 @@ extension AccessDesktop {
     public func personsApp() throws -> FrontApp? { try frontApp() }
     public func namedWindow() throws -> Int? { nil }
     public func lastVisit() -> ContinuousClock.Instant? { nil }
+    public func lastTyping() -> ContinuousClock.Instant? { nil }
     public func eventTarget() throws -> ProcessTarget? { nil }
     public var pagesTakeClicks: Bool { false }
     public func hasKeys() throws -> Bool { true }

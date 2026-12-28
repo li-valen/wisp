@@ -25,6 +25,7 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func isUsed() -> Bool { false }
     func canBeSeen() -> Bool { true }
     func hasVisited(since moment: ContinuousClock.Instant) -> Bool { false }
+    func hasTyped(since moment: ContinuousClock.Instant) -> Bool { false }
     func namedWindow() -> Int? { nil }
     func judges(_ asksBeforeRisky: Bool) {}
     func taskBegins() {}

@@ -82,4 +82,10 @@ extension ElementReader {
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool {
         desktop.lastVisit().map { $0 >= moment } ?? false
     }
+
+    /// In another window of the app, that would not matter. It still names the one that they were in.
+    public func hasTyped(since moment: ContinuousClock.Instant) async -> Bool {
+        guard let typed = desktop.lastTyping(), typed >= moment else { return false }
+        do { return try desktop.hasKeys() } catch { return true }
+    }
 }

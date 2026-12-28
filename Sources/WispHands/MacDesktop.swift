@@ -8,12 +8,15 @@ import WispHandsCore
 /// The real screen. Stay off the main thread: every call waits for another app. Needs the Accessibility permission and never
 /// asks for it. While a task runs, it is about the app and window of the task: see MacDesktop+Place.
 public struct MacDesktop: AccessDesktop {
-    let task = TaskWindow()
+    let task: TaskWindow
     /// One call to the app in front. Shorter than for a single element: an app that hangs is found out with the first call.
     private static let appCall: Float = 0.1
     private static let callTime = Result { try AXHandle.limitCallTime() }
 
-    public init() {}
+    public init() { self.init(lastTyped: { nil }) }
+
+    /// - Parameter lastTyped: When the person typed their last letter, wherever that was.
+    init(lastTyped: @escaping @Sendable () -> ContinuousClock.Instant?) { task = TaskWindow(lastTyped: lastTyped) }
 
     /// Lets Chrome begin with the accessibility tree of its page, which it only has once asked. Call it when the user begins to
     /// speak, so that the first look does not have to wait. Does not block.

@@ -159,6 +159,32 @@ final class WholeTaskPersonTests: XCTestCase {
         XCTAssertEqual(mac.posted, [])
     }
 
+    /// They add something to the note and are gone again before the next step.
+    func testWhatTheyLeftInTheWindowIsSeenBeforeAnythingIsTypedThere() async throws {
+        let mac = mac, notes = desk.notes, note = desk.note
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            switch turn {
+            case 1:
+                write("@do key cmd+down\n")
+                try await Task.sleep(for: .milliseconds(300))
+                mac.personClicks(notes)
+                mac.putFocus(on: note)
+                mac.personTypes("Bread")
+                mac.personGoes(to: "Pages")
+                mac.personTypes("Dear Ann")
+                write("@do type \"Milk\"\n")
+            case 2: write("@do key cmd+down\n@do type \", milk\"\n@do done \"There.\"\n")
+            default: XCTFail("turn \(turn)")
+            }
+        })
+        let outcome = try await kit.run("Add milk")
+        XCTAssertEqual(outcome, .done("There."))
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 done, 2 not run."), kit.model.messages[1])
+        XCTAssertTrue(kit.model.messages[1].contains("Bread"), kit.model.messages[1])
+        XCTAssertEqual([mac.value(note), mac.value(desk.letter)], ["Bread, milk", "Dear Ann"])
+        XCTAssertEqual(kit.stage.waits, [], "nobody is waited for")
+    }
+
     // MARK: - What is theirs
 
     func testTextDoesNotGoToACursorThatThePersonHasPlaced() async throws {
