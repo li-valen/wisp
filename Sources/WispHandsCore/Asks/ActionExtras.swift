@@ -113,4 +113,11 @@ extension HandsSettings {
         settings.asked = .everything
         return settings
     }
+
+    /// Nobody at the Mac has asked for it or waits for it.
+    static func forSomebodyElse(asksBeforeRisky: Bool) -> HandsSettings {
+        var settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
+        settings.showing = .never
+        return settings
+    }
 }

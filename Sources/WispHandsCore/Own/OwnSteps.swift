@@ -47,7 +47,9 @@ public final class OwnSteps {
         before?.stop.halt(.app)
         let stop = TaskStop(gate: InputGate(poster: parts.poster))
         let hands = OpeningHands(hands: parts.hands, onAct: onAct) { [weak self] in self?.opened = $0 }
-        let settings = isTask || !isTheirWish ? HandsSettings(askBeforeRisky: asksBeforeRisky) : .ownDoing(asksBeforeRisky: asksBeforeRisky)
+        let settings = isTask || !isTheirWish ? HandsSettings.forSomebodyElse(asksBeforeRisky: asksBeforeRisky) : .ownDoing(asksBeforeRisky: asksBeforeRisky)
+        // Whoever has not looked first knows nothing of what the person does just now.
+        let isBlind = isTask && seen == nil, askedAt = isBlind ? askedAt - HandsTiming.rest : askedAt
         let clock = TaskClock(limit: limits.time, stop: stop)
         let own = isTask ? parts : parts.with(hands, parts.person.asking(at: askedAt))
         let runner = StepRunner(parts: own, settings: settings, limits: limits, stop: stop, clock: clock)
