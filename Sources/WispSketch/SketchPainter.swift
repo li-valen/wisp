@@ -13,12 +13,11 @@ public struct SketchPainter: StagePainter {
     public static let stamps: [String] = ["person", "computer", "server", "book", "cell", "house", "etc"]
 
     private let links: Links
-    /// Angles that change during the play. They are only square when they are exactly right, or they would flicker on their way.
-    private let restless: Set<String>
+    private let angles: Angles
 
-    public init() { (links, restless) = (Links(), []) }
+    public init() { (links, angles) = (Links(), Angles()) }
 
-    public init(_ reel: Reel) { (links, restless) = (Links(reel), reel.movers) }
+    public init(_ reel: Reel) { (links, angles) = (Links(reel), Angles(reel)) }
 
     public func marks(_ figure: Figure, _ brush: Brush) -> [InkMark]? {
         let (room, shapes) = (brush.room, SketchShapes(figure: figure, brush: brush))
@@ -29,7 +28,7 @@ public struct SketchPainter: StagePainter {
         case let .outline(spots, false): return shapes.open(room.points(spots))
         case .polygon, .blob, .oval, .outline(_, true): return shapes.closed(SketchShapes.ring(figure.form, room))
         case let .angle(first, corner, last):
-            return shapes.angle(room.point(first), room.point(corner), room.point(last), slack: restless.contains(figure.id) ? 0.02 : 0.4)
+            return shapes.angle(room.point(first), room.point(corner), room.point(last), slack: angles.slack(figure.id))
         case let .arrow(from, to): return links[figure.id].map { shapes.arrow(Links.arrow(room.point(from), room.point(to), $0, room)) }
         case let .stamp(name, spot, size, angle): return StampInk.marks(name, figure, brush, at: spot, size: size, angle: angle)
         default: return nil
@@ -98,4 +97,26 @@ public struct SketchPainter: StagePainter {
         guard let left = crossings.min(), let right = crossings.max() else { return nil }
         return (left + right) / 2
     }
+}
+
+/// Which angles may get a square corner. One that only passes 90 degrees on its way must not flash a square.
+private struct Angles {
+    /// In degrees. Claude writes places with few digits.
+    private static let slack = 0.6
+    private static let exact = 0.02
+
+    private let moving: Set<String>, right: Set<String>
+
+    init() { (moving, right) = ([], []) }
+
+    init(_ reel: Reel) {
+        moving = reel.movers
+        right = Set(reel.still.figures.filter { figure in
+            guard case let .angle(first, corner, last) = figure.form else { return false }
+            let (one, two) = (first - corner, last - corner)
+            return abs((one * two).sum()) < one.length * two.length * Self.slack * .pi / 180
+        }.map(\.id))
+    }
+
+    func slack(_ id: String) -> Double { !moving.contains(id) ? Self.slack : right.contains(id) ? Self.exact : -1 }
 }
