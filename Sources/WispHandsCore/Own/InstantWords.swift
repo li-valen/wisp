@@ -102,14 +102,14 @@ public enum InstantWords {
     }
 
     /// Without what changes nothing before a command.
-    private static func beginning(_ words: [String]) -> ArraySlice<String> {
+    static func beginning(_ words: [String]) -> ArraySlice<String> {
         var rest = words[...]
         while let (_, length) = InstantLists.before.next(in: rest) { rest = rest.dropFirst(length) }
         return rest
     }
 
     /// Without what changes nothing behind one.
-    private static func ending(_ words: ArraySlice<String>) -> ArraySlice<String> {
+    static func ending(_ words: ArraySlice<String>) -> ArraySlice<String> {
         var rest = words
         while let length = InstantLists.after.first(where: { rest.count > $0.count && rest.suffix($0.count).elementsEqual($0) })?.count {
             rest = rest.dropLast(length)

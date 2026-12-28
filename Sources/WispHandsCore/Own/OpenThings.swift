@@ -1,0 +1,87 @@
+import HeadStartCore
+
+/// Everything of one kind that can be opened, by the letters of its name: "text edit" and "TextEdit" have the same.
+struct OpenThings {
+    enum Found { case one(OpenWish), several, none }
+
+    private struct Thing {
+        let key: String
+        let wish: OpenWish
+        /// What is really called this comes before what people only call that, such as Google Chrome.
+        var isFullName = true
+        /// "Open my Projects folder". Without that word it could be anything.
+        var needsKind = false
+    }
+
+    private static let wordsAfter: Set<String> = [
+        "app", "application", "folder", "directory", "website", "web", "site", "page", "homepage", "please", "for", "me", "now", "wisp", "thanks", "thank", "you", "ok", "okay",
+    ]
+
+    private let kind: OpenPhrase.Kind
+    private let things: [Thing]
+
+    init(_ kind: OpenPhrase.Kind, _ names: OpenNames) {
+        self.kind = kind
+        things = switch kind {
+        case .app: names.apps().flatMap(Self.keys)
+        case .folder: Self.usualFolders + names.folders().map { Thing(key: SpokenWords($0.name).words.joined(), wish: OpenWish(address: $0.path, name: $0.name), needsKind: true) }
+        case .site: KnownSites.all.flatMap { site in site.keys.map { Thing(key: $0, wish: OpenWish(address: site.address, name: site.name)) } }
+        }
+    }
+
+    /// - Parameter isKindSaid: "The music folder", and not only "music".
+    func called(_ words: ArraySlice<String>, isKindSaid: Bool) -> Found {
+        if kind == .site, words.count == 1, let word = words.first, let link = Self.link(to: word) { return .one(.page(link)) }
+        let fitting = things.filter { $0.key == words.joined() && (isKindSaid || !$0.needsKind) }
+        let best = fitting.contains(where: \.isFullName) ? fitting.filter(\.isFullName) : fitting
+        guard let first = best.first else { return .none }
+        // The same app can be known by the name of its file and by the one that is shown.
+        let isOne = kind != .app || Set(best.map { $0.wish.app?.words.joined() }).count == 1
+        return isOne ? .one(best.first { $0.wish.app?.isRunning == true }?.wish ?? first.wish) : .several
+    }
+
+    /// - Parameter words: What was said after "open" so far, and perhaps more than the name.
+    func mayBeCalled(_ words: ArraySlice<String>) -> Bool {
+        let all = words.joined()
+        if things.contains(where: { $0.key.hasPrefix(all) }) { return true }
+        return (1 ... max(words.count, 1)).contains { count in
+            let name = words.prefix(count)
+            guard words.dropFirst(count).allSatisfy(Self.wordsAfter.contains) else { return false }
+            return things.contains { $0.key == name.joined() } || kind == .site && name.count == 1 && Self.link(to: name.first ?? "") != nil
+        }
+    }
+
+    // MARK: - Names
+
+    /// "Example.com" with nothing after it.
+    private static func link(to word: String) -> String? {
+        do { return try OpenRequest.site(named: word)?.absoluteString } catch { return nil }  // none that may be opened
+    }
+
+    private static let usualFolders: [Thing] = [
+        ("Desktop", false), ("Documents", false), ("Downloads", false), ("Pictures", false), ("Movies", false), ("Applications", false), ("Music", true), ("Home", true),
+    ].compactMap { name, needsKind in
+        // `OpenRequest` knows where they are.
+        guard case let .folder(path)? = try? OpenRequest.reading(name + " folder") else { return nil }
+        return Thing(key: name.lowercased(), wish: OpenWish(address: path, name: name), needsKind: needsKind)
+    }
+
+    private static func keys(of app: AppName) -> [Thing] {
+        let full = app.words.joined(), wish = OpenWish.app(app)
+        let short = [ClearlyNamedApp.withoutMaker(app.words), withoutEdition(app.words)].map { $0.joined() }.filter { !$0.isEmpty } + (otherNames[full] ?? [])
+        return [Thing(key: full, wish: wish)] + short.map { Thing(key: $0, wish: wish, isFullName: false) }
+    }
+
+    /// What people leave out: "QuickTime", "Pages", "Zoom".
+    private static let editions = [["creator", "studio"], ["player"], ["pro"], ["browser"], ["beta"]]
+
+    private static func withoutEdition(_ words: [String]) -> [String] {
+        if words.count == 1, let dot = words[0].firstIndex(of: ".") { return [String(words[0][..<dot])] }
+        guard let edition = editions.first(where: { words.count > $0.count && words.suffix($0.count).elementsEqual($0) }) else { return [] }
+        return words.dropLast(edition.count)
+    }
+
+    private static let otherNames = [
+        "visualstudiocode": ["vscode"], "systemsettings": ["systempreferences"], "messages": ["imessage", "imessages"], "music": ["applemusic", "itunes"], "tv": ["appletv"],
+    ]
+}
