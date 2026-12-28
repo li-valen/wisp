@@ -3,7 +3,7 @@ import WispCanvas
 
 /// A stage as ink. It paints what never moves once, and the rest for each frame.
 ///
-///     let scene = StageScene(reel, theme: theme, painters: [PlotPainter(), LinearPainter(), SketchPainter()])
+///     let scene = StageScene(reel, painters: [PlotPainter(), LinearPainter(), SketchPainter()])
 ///     scene.still                    // everything, for the still picture, by thing
 ///     scene.under, scene.over        // two layers that stay as they are during the play. Keep them, they are made anew each time
 ///     scene.moving(at: time)         // what goes between them, 60 times a second
@@ -26,7 +26,7 @@ public struct StageScene: Sendable {
     private let span: Range<Int>
 
     /// `paper` is `StageRoom.paper(for:)` unless a film wants another size.
-    public init(_ reel: Reel, paper: CGSize? = nil, theme: CanvasTheme, painters: [any StagePainter]) {
+    public init(_ reel: Reel, paper: CGSize? = nil, theme: CanvasTheme = .light, painters: [any StagePainter]) {
         let (still, stage) = (reel.still, reel.stage)
         let room = StageRoom(stage, view: stage.view ?? reel.fittingView(), paper: paper ?? StageRoom.paper(for: stage.kind))
         let brush = Brush(room: room, theme: theme, xName: stage.xName, yName: stage.yName)

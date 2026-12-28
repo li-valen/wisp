@@ -4,7 +4,7 @@ import XCTest
 @testable import WispVisuals
 
 final class StageSceneTests: XCTestCase {
-    private func scene(_ answer: String) throws -> StageScene { StageScene(try reel(answer), theme: .light, painters: []) }
+    private func scene(_ answer: String) throws -> StageScene { StageScene(try reel(answer), painters: []) }
 
     private let moving = """
     @board grid "Shear" -3..3 -2..2
@@ -98,14 +98,16 @@ final class StageSceneTests: XCTestCase {
         let still = StageStill(try reel(moving), painters: [])
         let renderer = ImageRenderer(content: InkSceneView(still, size: still.paper, progress: 1))
         XCTAssertEqual(renderer.cgImage?.width, Int(still.paper.width))
-        XCTAssertFalse(StageScene(still.reel, theme: .dark, painters: []).highlight("u").isEmpty)
+        XCTAssertFalse(StageScene(still.reel, painters: []).highlight("u").isEmpty)
     }
 
-    func testFilesAndColorsWorkOnBothPapers() throws {
-        let reel = try reel(moving)
-        for theme in [CanvasTheme.light, .dark] {
-            let marks = StageScene(reel, theme: theme, painters: []).still.flatMap(\.marks)
-            XCTAssertNotNil(InkStill(of: marks, in: StageRoom.paper(for: .grid), displayScale: 2))
-        }
+    func testTheLayersOfAPlayAreThere() throws {
+        let scene = try scene(moving + " \"The number runs\"")
+        XCTAssertEqual(scene.size, StageRoom.paper(for: .grid))
+        XCTAssertNotNil(scene.back(displayScale: 2))
+        XCTAssertEqual(scene.keyTimes, [0] + scene.reel.beats.map(\.end))
+        XCTAssertTrue(scene.caption(at: 0).isEmpty)
+        let words = try XCTUnwrap(scene.caption(at: scene.length - 0.1).first)
+        XCTAssertTrue(scene.captionFrame.insetBy(dx: -4, dy: -4).contains(words.bounds))
     }
 }

@@ -32,10 +32,17 @@ public struct Playback: Equatable, Sendable {
     private var since: TimeInterval = 0
 
     public init(_ reel: Reel) {
-        length = reel.length
-        position = reel.length
-        marks = [0] + reel.beats.flatMap { [$0.start, $0.end] }
-        holds = reel.beats.filter { !$0.step.isTogether && $0.step.cue > .start }.map { Hold(time: $0.start, cue: $0.step.cue) }
+        self.init(
+            length: reel.length, marks: [0] + reel.beats.flatMap { [$0.start, $0.end] },
+            holds: reel.beats.filter { !$0.step.isTogether && $0.step.cue > .start }.map { Hold(time: $0.start, cue: $0.step.cue) }
+        )
+    }
+
+    /// For a picture that moves in one go and waits for no words, such as Wisp's plane.
+    public init(length: Double) { self.init(length: length, marks: [0, length], holds: []) }
+
+    private init(length: Double, marks: [Double], holds: [Hold]) {
+        (self.length, position, self.marks, self.holds) = (length, length, marks, holds)
     }
 
     /// Whether the picture changes by itself right now. A clock is needed for exactly as long.

@@ -30,26 +30,7 @@ public struct InkPage: Equatable, Sendable {
     public var sheet: LaidOutBoard { MathSheet.paper(title: title, size: size, room: size) }
 
     /// Paper and title without a window, for a film or a picture. The y axis of the context points down.
-    public func draw(in context: CGContext, theme: CanvasTheme) {
-        let edge = CGPath(
-            roundedRect: CGRect(origin: .zero, size: size), cornerWidth: CanvasTheme.cornerRadius, cornerHeight: CanvasTheme.cornerRadius, transform: nil
-        )
-        context.saveGState()
-        context.addPath(edge)
-        context.clip()
-        let colors = [theme.paper.cgColor, theme.paperShade.cgColor] as CFArray
-        if let shade = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: nil) {
-            context.drawLinearGradient(shade, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-        } else {
-            context.setFillColor(theme.paper.cgColor)
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        context.restoreGState()
-        context.setStrokeColor(theme.paperEdge.cgColor)
-        context.addPath(edge)
-        context.strokePath()
-        sheet.elements(theme).forEach { $0.draw(in: context, .init()) }
-    }
+    public func draw(in context: CGContext, theme: CanvasTheme) { LaidOutSheet.ink(sheet).draw(in: context, on: size, theme: theme) }
 }
 
 /// A still picture of ink, for layers that do not change while something else moves.
@@ -62,7 +43,18 @@ public struct InkStill: @unchecked Sendable {
     public init?(of marks: [InkMark], in size: CGSize, displayScale: CGFloat) {
         let element = InkElement(key: .plot, frame: CGRect(origin: .zero, size: size), parts: marks.map(\.part))
         guard let picture = InkPicture(of: [element], in: size, displayScale: displayScale) else { return nil }
-        (image, frame) = (picture.image, picture.frame)
+        self.init(picture)
+    }
+
+    init(_ picture: InkPicture) { (image, frame) = (picture.image, picture.frame) }
+
+    /// In a context whose y axis points down.
+    public func draw(in context: CGContext) {
+        context.saveGState()
+        context.translateBy(x: frame.minX, y: frame.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: CGRect(origin: .zero, size: frame.size))
+        context.restoreGState()
     }
 }
 
@@ -90,7 +82,7 @@ public struct InkSceneView<Scene: InkScene>: View {
     private let size: CGSize
     private let progress: Double?
 
-    /// `theme` is that of the paper under it. `progress` is a fixed moment of every arrival, for a still picture. Nil plays it live.
+    /// `progress` is a fixed moment of every arrival, for a still picture. Nil plays it live.
     public init(_ scene: Scene, theme: CanvasTheme = .light, size: CGSize, progress: Double? = nil) {
         (self.scene, self.theme, self.size, self.progress) = (scene, theme, size, progress)
     }
