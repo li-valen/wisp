@@ -10,9 +10,13 @@ struct LaTeXSentence {
     let words: [String]
     let hasReasons: Bool
 
+    /// Whoever asks for a copy says less than this, purpose and all. What follows goes through all words for each word, and a chapter that somebody has pasted
+    /// would hold up everything for seconds.
+    static let longest = 60
+
     init(_ text: String) {
-        let request = Self.withoutPurpose(Self.normalized(Self.split(text)))
-        (words, hasReasons) = Self.withoutReasons(request)
+        let all = Self.split(text)
+        (words, hasReasons) = all.count > Self.longest ? (all, true) : Self.withoutReasons(Self.withoutPurpose(Self.normalized(all)))
     }
 
     // MARK: Words

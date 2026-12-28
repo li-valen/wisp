@@ -180,4 +180,14 @@ final class LaTeXWordsTests: XCTestCase {
     func testALongRequestIsAnOrdinaryQuestion() {
         check(["Give me the LaTeX for this " + Array(repeating: "and also something else", count: 8).joined(separator: " ")], nil)
     }
+
+    /// A chapter of a thesis stands still nowhere, whichever words it has.
+    func testAPastedChapterTakesNoTime() {
+        let chapter = Array(repeating: "so we copy the proof of this lemma in LaTeX for my notes and then to the class", count: 1200).joined(separator: " ")
+        let start = ContinuousClock.now
+        XCTAssertNil(LaTeXWords.wish(in: chapter))
+        XCTAssertFalse(LaTeXWords.isUnclearCopy(chapter))
+        _ = LaTeXWords.wantsNewWork(chapter)
+        XCTAssertLessThan(start.duration(to: .now), .seconds(3), "even here, where nothing is optimized")
+    }
 }
