@@ -107,7 +107,7 @@ extension StepRunner {
 
     /// A text without a target goes to wherever the cursor is, and the clipboard holds whatever was copied last.
     func checkIsOurs(_ command: HandCommand, _ context: ActionContext) throws {
-        if theirs.isCursorTheirs, command.goesToCursor { throw HandsFailure.theirCursor }
+        if theirs.isCursorTheirs, command.goesToCursor(on: context) { throw HandsFailure.theirCursor }
         noteClipboard()
         if theirs.clipboard.isTheirs, command.usesClipboard(on: context) { throw HandsFailure.theirClipboard }
     }
@@ -118,11 +118,11 @@ extension StepRunner {
 
 extension HandCommand {
     /// Whether it does something where the cursor is.
-    var goesToCursor: Bool {
+    func goesToCursor(on context: ActionContext) -> Bool {
         switch self {
         case let .type(_, target): return target == nil
         case let .key(chord, _): return chord.goesToCursor
-        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: nil)
+        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: context.letter)
         case .click, .scroll, .drag, .open, .focus, .wait, .done: return false
         }
     }
@@ -153,7 +153,7 @@ extension HandCommand {
         case .click where context.kind == .item: title = context.name
         case .click, .type, .scroll, .drag, .open, .focus, .wait, .done: return false
         }
-        return PasteItem.isPaste(title: title, letter: nil) || PasteItem.isCopy(title: title, letter: nil)
+        return PasteItem.isPaste(title: title, letter: context.letter) || PasteItem.isCopy(title: title, letter: context.letter)
     }
 }
 

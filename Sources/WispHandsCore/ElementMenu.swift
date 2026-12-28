@@ -7,18 +7,17 @@ extension ElementReader {
     func atMenu(_ path: [String]) throws -> Aim {
         let looks = looksForAim(nodes: AimLimits.menuNodes)
         var name = path.last ?? ""
-        var place: CGRect?
+        var place: CGRect?, letter: String?
         var parent = try desktop.menuBar()
         for (level, title) in path.enumerated() {
             guard let holder = parent, let found = try item(title, in: holder, looks) else { break }
             if level == 0 { place = try looks.outline(of: found.node).solidFrame }
-            if level == path.count - 1 { name = found.title }
+            if level == path.count - 1 { (name, letter) = (found.title, try self.letter(of: found.node)) }
             parent = found.node
         }
-        return Aim(
-            point: place.map { CGPoint(x: $0.midX, y: $0.midY) }, label: Self.label(name),
-            context: ActionContext(app: try desktop.frontApp(), kind: .item, name: name)
-        )
+        var context = ActionContext(app: try desktop.frontApp(), kind: .item, name: name)
+        context.letter = letter
+        return Aim(point: place.map { CGPoint(x: $0.midX, y: $0.midY) }, label: Self.label(name), context: context)
     }
 
     private func item(_ title: String, in holder: Node, _ looks: NodeLooks<Node>) throws -> (node: Node, title: String)? {

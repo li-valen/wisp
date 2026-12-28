@@ -233,7 +233,7 @@ final class StepRunner {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
             throw error
         }
-        memory.hasDone(meaning)
+        memory.hasDone(meaning, in: aim.context)
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()
         isOftenDisturbed = false

@@ -59,6 +59,29 @@ final class WholeTaskTheirsTests: XCTestCase {
         XCTAssertEqual(pasted.all, ["pasted"])
     }
 
+    /// The words for it are known in a few languages only. The letter of the shortcut is the same in most.
+    func testAMenuItemIsKnownByItsShortcutInAnyLanguage() async throws {
+        let mac = FakeMac(), chosen = CallNotes()
+        let notes = mac.addApp("Notes", "com.apple.Notes", window: "Spesa")
+        mac.putFocus(on: mac.add("AXTextArea", "Nota", at: area, in: notes))
+        mac.addMenu("Modifica", [("Duplica", "D"), ("Copia", "C"), ("Incolla", "V")]) { chosen.all.append($0) }
+        mac.addApp("Pages", "com.apple.iWork.Pages", window: "Lettera")
+        for item in ["Copia", "Incolla", "Duplica"] {
+            mac.bringUp(notes.id)
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+                guard turn == 1 else { return write("Hai copiato qualcosa.") }
+                mac.personGoes(to: "Pages")
+                mac.personPresses(KeyChord(.character("c"), .command))
+                mac.personRests()
+                write("@do menu \"Modifica > \(item)\"\n")
+            })
+            _ = try await kit.run("Fallo")
+            let result = item == "Duplica" ? "Steps: all done." : "Steps: 1 failed (they copied something"
+            XCTAssertTrue(kit.model.messages[1].hasPrefix(result), "\(item): \(kit.model.messages[1])")
+        }
+        XCTAssertEqual(chosen.all, ["Duplica"])
+    }
+
     // MARK: - What was opened
 
     private func browser() -> (mac: FakeMac, mail: MacNode, launcher: AppLauncher) {

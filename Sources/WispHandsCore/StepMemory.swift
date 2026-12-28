@@ -44,11 +44,11 @@ struct StepMemory {
         if command.typesWords, !RiskJudge.isSearch(context) { typedIn.insert(context.app?.bundleID ?? "") }
     }
 
-    mutating func hasDone(_ command: HandCommand) {
+    mutating func hasDone(_ command: HandCommand, in context: ActionContext) {
         if command.pressesReturn {
             typed = command.typedAfterReturn
             mayHoldMore = typed.contains("\t")
-        } else if command.fillsInUnknown {
+        } else if command.fillsInUnknown(on: context) {
             mayHoldMore = true
         }
     }

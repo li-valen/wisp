@@ -168,6 +168,7 @@ extension ElementReader {
         var context = try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, of: owner, looks)
         try checkIsInWindow(spot.point, of: context.app, command)
         context.isUnnamed = spot.isUnnamed
+        if context.kind == .item, let node = spot.node { context.letter = try letter(of: node) }
         return Aim(point: spot.point, label: Self.label(spot.name), context: context)
     }
 
@@ -176,6 +177,11 @@ extension ElementReader {
     private func checkIsInWindow(_ point: CGPoint, of app: FrontApp?, _ command: HandCommand) throws {
         guard command.hasPixel, let app, app.sight != .inFront, let frame = app.frame, !frame.contains(point) else { return }
         throw HandsFailure.gone
+    }
+
+    /// Of a menu item's shortcut. Some apps do not say.
+    func letter(of item: Node) throws -> String? {
+        do { return try item.shortcutLetter() } catch let error as AccessError where ![.busy, .notAllowed].contains(error) { return nil }
     }
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {

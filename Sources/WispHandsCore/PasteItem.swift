@@ -1,7 +1,8 @@
 /// Tells whether a menu item pastes. Wisp does not type into password fields, and Paste is another way to do that. And whether it copies: what
 /// the person has copied must not be lost.
 public enum PasteItem {
-    /// `letter` is that of its shortcut. Menus that open with the right mouse button mostly show none, so the title counts too.
+    /// `letter` is that of its shortcut, which is the same in most languages. Menus that open with the right mouse button mostly show none, so the title
+    /// counts too.
     public static func isPaste(title: String, letter: String?) -> Bool {
         letter?.lowercased() == "v" || RiskText(title).starts(with: words)
     }

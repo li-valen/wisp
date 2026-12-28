@@ -101,10 +101,10 @@ extension HandCommand {
     }
 
     /// Whether it can put something on the line of a terminal that Wisp does not know: an earlier command, a paste, or what Tab adds.
-    var fillsInUnknown: Bool {
+    func fillsInUnknown(on context: ActionContext) -> Bool {
         switch self {
         case let .type(text, _): return text.contains("\t")
-        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: nil)
+        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: context.letter)
         case let .key(chord, _):
             switch chord.key {
             case .named(.up), .named(.down), .named(.tab): return true

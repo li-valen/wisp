@@ -33,10 +33,10 @@ final class TheirDoingTests: XCTestCase {
             return step.command
         }
         for line in ["type \"a\"", "key return", "key a", "key left", "key shift+left", "key option+delete", "key cmd+v", "key space", "menu \"Edit > Paste\""] {
-            XCTAssertTrue(try command("@do \(line)\n").goesToCursor, line)
+            XCTAssertTrue(try command("@do \(line)\n").goesToCursor(on: ActionContext()), line)
         }
         for line in ["type e5 \"a\"", "key cmd+down", "key escape", "key cmd+s", "click e5", "key pagedown", "scroll down"] {
-            XCTAssertFalse(try command("@do \(line)\n").goesToCursor, line)
+            XCTAssertFalse(try command("@do \(line)\n").goesToCursor(on: ActionContext()), line)
         }
         for line in ["type e5 \"a\"", "key cmd+down", "key end", "key cmd+a", "click e5", "open \"Notes\""] {
             XCTAssertTrue(try command("@do \(line)\n").placesCursor, line)

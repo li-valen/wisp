@@ -42,6 +42,8 @@ public struct ActionContext: Equatable, Sendable {
     var line: String?
     /// Whether it is something to press that says nothing about itself, such as an icon without a name.
     var isUnnamed = false
+    /// Of the shortcut of a menu item, such as "V".
+    var letter: String?
     /// Whether this task has typed a text in the same app since it last sent something there.
     private(set) var hasTyped = false
     /// What has the focus, for typing and keys.
