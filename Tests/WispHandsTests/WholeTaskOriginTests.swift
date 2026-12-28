@@ -220,6 +220,22 @@ final class WholeTaskOriginTests: XCTestCase {
         }
     }
 
+    /// The task works in Notes by now, and the button is one of Mail's from the list.
+    func testAButtonOfTheirAppDoesNotTakeTheirKeysWhileTheTaskIsElsewhere() async throws {
+        let (mac, _, body) = mail(replyAfter: 0), text = mac.add("AXTextArea", "Note", at: area, in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
+        mac.putFocus(on: text)
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            guard turn == 1 else { return write("There it is.") }
+            mac.personClicks(body)
+            mac.personTypes("Dear Ann,")
+            write("@do open \"Notes\"\n@do type \"Offer\"\n@do click \(message.id(of: "button \"Reply\""))\n")
+        })
+        _ = try await kit.run("Note the offer and reply to it")
+        mac.personTypes(" see you soon")
+        XCTAssertEqual([mac.value(body), mac.value(text)], ["Dear Ann, see you soon", "Offer"])
+        XCTAssertEqual(Self.app(in: kit.model.messages.last), "Mail, window \"Re: Offer\"", "the task goes on there")
+    }
+
     /// They have gone to Pages and read what they wrote. Naming that app does not put the cursor anywhere.
     func testATextDoesNotGoToTheirCursorBecauseTheirAppWasNamed() async throws {
         let desk = Desk(area, button), mac = desk.mac

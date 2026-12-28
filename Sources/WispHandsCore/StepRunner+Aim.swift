@@ -6,6 +6,7 @@ extension StepRunner {
         let unseen = pictured.map(Set(screens.map(\.number)).subtracting) ?? []
         guard unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
         var aim = try await find(command)
+        if command.element != nil, await goesBack(to: aim.context.app) { aim = try await find(command) }
         // What the step before has brought up may only be there now.
         if let app = aim.context.app, app.sight != .inFront, try await hasMovedOn(before: command) { aim = try await find(command) }
         aim = try await withFocus(aim, for: command)

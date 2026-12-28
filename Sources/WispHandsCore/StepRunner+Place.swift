@@ -92,6 +92,17 @@ extension StepRunner {
         if app.windowNumber != nil { begun = await noted(step: begun?.step, isElsewhere: true, isBehind: true, isSeen: false) }
     }
 
+    /// An element of the list can belong to the very app that the person uses, while the task works in another one by now. What it brings up there would
+    /// have their keys, and only in the app of the task somebody gives them back. So the task goes there.
+    /// - Returns: Whether it did.
+    func goesBack(to app: FrontApp?) async -> Bool {
+        guard let app, let view, !app.isSame(as: view), await parts.listing.inFront()?.isSame(as: app) == true else { return false }
+        await parts.listing.work(in: app)
+        self.view = await parts.listing.workplace() ?? app
+        await noteLook(isBehind: parts.listing.sight() != .inFront)
+        return true
+    }
+
     // MARK: - What has come up
 
     /// Looks what has come up since the last step that can do that, or since Claude looked.
