@@ -18,19 +18,25 @@ public protocol MovingPicture: Sendable {
     /// What stays as it is, below and above of what moves. Made once, before the first frame. Nil when there is nothing.
     func back(displayScale: CGFloat) -> InkStill?
     func front(displayScale: CGFloat) -> InkStill?
-    /// What moves, for each frame. It goes between the two.
+    /// Where things are going, faintly. A third picture on top of the back, and how strong it is at a moment: gone at the end.
+    func traces(displayScale: CGFloat) -> InkStill?
+    func traceStrength(at time: Double) -> Double
+    /// What moves, for each frame. It goes between these and the front.
     func draw(in context: CGContext, at time: Double)
     /// The words of the step that runs, for when no voice explains it.
     func caption(at time: Double) -> [InkMark]
 }
 
 public extension MovingPicture {
+    func traces(displayScale _: CGFloat) -> InkStill? { nil }
+    func traceStrength(at _: Double) -> Double { 0 }
     func caption(at _: Double) -> [InkMark] { [] }
 
-    /// The whole sheet at one moment. A film makes the paper and the two layers once instead.
+    /// The whole sheet at one moment. A film makes the paper and the layers once instead.
     func drawSheet(in context: CGContext, at time: Double, displayScale: CGFloat) {
         drawPaper(in: context)
         back(displayScale: displayScale)?.draw(in: context)
+        traces(displayScale: displayScale)?.draw(in: context, strength: traceStrength(at: time))
         draw(in: context, at: time)
         front(displayScale: displayScale)?.draw(in: context)
     }

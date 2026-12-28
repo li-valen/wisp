@@ -49,8 +49,10 @@ public struct InkStill: @unchecked Sendable {
     init(_ picture: InkPicture) { (image, frame) = (picture.image, picture.frame) }
 
     /// In a context whose y axis points down.
-    public func draw(in context: CGContext) {
+    public func draw(in context: CGContext, strength: Double = 1) {
+        guard strength > 0 else { return }
         context.saveGState()
+        context.setAlpha(strength)
         context.translateBy(x: frame.minX, y: frame.maxY)
         context.scaleBy(x: 1, y: -1)
         context.draw(image, in: CGRect(origin: .zero, size: frame.size))

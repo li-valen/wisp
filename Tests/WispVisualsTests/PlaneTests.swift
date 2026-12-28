@@ -102,15 +102,31 @@ final class PlaneTests: XCTestCase {
         XCTAssertNotEqual(LaidOutVisual.stage(still), .stage(scene))
     }
 
-    /// The finished sheet, for a file, is the picture that a play ends on.
+    /// How far apart the two are where they differ most, of 255.
+    private func largest(_ first: [UInt8], _ second: [UInt8]) -> Int { zip(first, second).map { abs(Int($0) - Int($1)) }.max() ?? 0 }
+
+    /// The finished sheet, for a file, is the picture that a play ends on. Nobody can see a difference of 8, and nothing may jump when the
+    /// still picture takes over.
     func testAPlayEndsOnTheSheetThatIsSaved() throws {
-        let scene = StageScene(try reel("@board grid \"A\" -2..2 -2..2\n@put v arrow 1,1 \"v\"\n@put h 1 \"h\"\n@put P h,-1 \"P\"\n@move run h -1\n@move turn v 90"), painters: [])
-        let saved = try pixels(scene.size) { LaidOutVisual.stage(scene).draw(in: $0, on: scene.size) }
-        func difference(at time: Double) throws -> Double {
-            self.difference(saved, try pixels(scene.size) { scene.drawSheet(in: $0, at: time, displayScale: 1) })
+        let answers = [
+            "@board grid \"A\" -2..5 -1..3\n@put s polygon 0,0 2,0 2,1 1,2 0,1 \"area 3\"\n@put u arrow 1,0 \"u\"\n@put v arrow 0,1 \"v\"\n@put T matrix 1,1 0,1\n@put w arrow T(v) \"w\"\n@move apply T",
+            "@board plot \"B\" -1..3 -1..7\n@put f x^2 \"f\"\n@put h 0.1 \"h\"\n@put P 1+h,f(1+h) \"P\"\n@put a area f 0..h+1\n@put l line 0,3 2,3 \"l\"\n@move run h 1.5",
+            "@board sketch \"C\" -3..3 -2..2\n@put s polygon 1,1 -1,1 -1,-1 1,-1 \"s\"\n@put m line 0,-1.7 0,1.7 \"m\"\n@put c circle 0,0 1\n@move turn s 90\n@move show c",
+        ]
+        for answer in answers {
+            let scene = StageScene(try reel(answer), painters: [])
+            let saved = try pixels(scene.size) { LaidOutVisual.stage(scene).draw(in: $0, on: scene.size) }
+            func frame(at time: Double) throws -> [UInt8] { try pixels(scene.size) { scene.drawSheet(in: $0, at: time, displayScale: 1) } }
+            XCTAssertLessThanOrEqual(largest(saved, try frame(at: scene.length)), 8, answer)
+            XCTAssertGreaterThan(largest(saved, try frame(at: 0)), 80, answer)
         }
-        XCTAssertLessThan(try difference(at: scene.length), 0.002)
-        XCTAssertGreaterThan(try difference(at: 0), 0.004)
+    }
+
+    /// Moved squares lie under what was put before them, and a name beside a thing has a bit of paper under it, as on Wisp's plane.
+    func testSquaresNeverCoverAnything() throws {
+        let scene = StageScene(try reel("@board grid \"A\" -2..5 -1..3\n@put s polygon 0,0 2,0 2,1 \"s\"\n@put u arrow 1,0 \"u\"\n@put T matrix 1,1 0,1\n@move apply T"), painters: [])
+        XCTAssertEqual(scene.still.map(\.id).prefix(4), ["@ground", "T", "s", "u"])
+        XCTAssertEqual(scene.still.first { $0.id == "@slips" }?.marks.count, 1, "only u: the name of the polygon stands on its color")
     }
 
     func testOnlyAPlaneIsOne() {

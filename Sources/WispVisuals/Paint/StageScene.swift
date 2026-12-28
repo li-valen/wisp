@@ -6,12 +6,15 @@ import WispCanvas
 ///     let scene = StageScene(reel, painters: [PlotPainter(), LinearPainter(), SketchPainter()])
 ///     scene.still                    // everything, for the still picture, by thing
 ///     scene.under, scene.over        // two layers that stay as they are during the play. Keep them, they are made anew each time
+///     scene.traces                   // a third one that only fades: where things are going
 ///     scene.moving(at: time)         // what goes between them, 60 times a second
 public struct StageScene: Sendable {
     /// How strongly the finished picture shows through while something is still on its way to it.
     private static let trace: CGFloat = 0.2
     /// The same for where a linear map found something.
     private static let before: CGFloat = 0.36
+    /// Seconds at the end in which the traces go, so that the last moment is the finished picture and nothing else.
+    private static let leaving = 0.3
 
     public let reel: Reel
     public let brush: Brush
@@ -22,7 +25,9 @@ public struct StageScene: Sendable {
     private let words: [String: InkWords]
     private let numbers: [String: NumberRow]
     private let plan: NamePlan
-    /// Where the first and the last mover are among the things.
+    /// In the order they are drawn in: that of their arrival, but moved squares lie under everything, as they do on Wisp's plane.
+    private let drawn: [Thing]
+    /// Where the first and the last mover are among those.
     private let span: Range<Int>
 
     /// `paper` is `StageRoom.paper(for:)` unless a film wants another size.
@@ -41,7 +46,8 @@ public struct StageScene: Sendable {
                 spots: Self.spots(figure, painters, brush), ink: Self.marks(figure, painters, brush).flatMap(\.course)
             )
         }, in: room.page)
-        let places = stage.things.indices.filter { reel.movers.contains(stage.things[$0].id) }
+        drawn = stage.things.filter(\.isMatrix) + stage.things.filter { !$0.isMatrix }
+        let places = drawn.indices.filter { [drawn] in reel.movers.contains(drawn[$0].id) }
         span = places.first.map { $0 ..< (places.last ?? $0) + 1 } ?? 0 ..< 0
     }
 
@@ -53,29 +59,39 @@ public struct StageScene: Sendable {
 
     /// The finished picture, thing by thing, so that each can be inked in as it arrives. Names come last, on top of all lines.
     public var still: [InkGroup] {
-        let figures = reel.still.figures
+        let figures = figures(of: reel.still, among: drawn[...])
         return [InkGroup(id: "@ground", marks: ground)] + figures.map { InkGroup(id: $0.id, marks: marks($0)) }
             + [InkGroup(id: "@slips", marks: figures.flatMap(slip))] + figures.map { InkGroup(id: "@name " + $0.id, marks: name($0)) }
     }
 
     /// Everything at one moment, in order. For films and single pictures.
-    public func marks(at time: Double) -> [InkMark] { under + moving(at: time) + over }
-
-    /// Below everything that moves. The finished picture shows through it faintly, so it is always clear where things are going.
-    public var under: [InkMark] {
-        let still = reel.still
-        let traces = still.figures.filter { reel.movers.contains($0.id) }.flatMap { figure -> [InkMark] in
-            guard case .grid = figure.form else { return marks(figure).map { $0.faded(Self.trace) } }
-            return []  // a second grid would only be in the way
-        }
-        return ground + layer(still, reel.stage.things[..<span.lowerBound]) + traces
+    public func marks(at time: Double) -> [InkMark] {
+        under + traces.map { $0.faded(traceStrength(at: time)) } + moving(at: time) + over
     }
 
-    /// On top of everything that moves.
-    public var over: [InkMark] { layer(reel.still, reel.stage.things[span.upperBound...]) }
+    /// Below everything that moves.
+    public var under: [InkMark] { ground + figures(of: reel.still, among: drawn[..<span.lowerBound]).flatMap(marks) }
+
+    /// The finished picture of all that moves, faintly, so it is always clear where things are going.
+    public var traces: [InkMark] {
+        // A second grid would only be in the way.
+        figures(of: reel.still, among: drawn[...]).filter { reel.movers.contains($0.id) && !$0.isGrid }.flatMap(marks).map { $0.faded(Self.trace) }
+    }
+
+    public func traceStrength(at time: Double) -> Double { max(0, min(1, (length - time) / Self.leaving)) }
+
+    /// On top of everything that moves, with the names of all that stays.
+    public var over: [InkMark] {
+        let (below, above) = (figures(of: reel.still, among: drawn[..<span.lowerBound]), figures(of: reel.still, among: drawn[span.upperBound...]))
+        return above.flatMap(marks) + named(below + above)
+    }
 
     /// Everything from the first thing that moves to the last one, at one moment.
-    public func moving(at time: Double) -> [InkMark] { span.isEmpty ? [] : layer(reel.frame(at: time), reel.stage.things[span]) }
+    public func moving(at time: Double) -> [InkMark] {
+        guard !span.isEmpty else { return [] }
+        let figures = figures(of: reel.frame(at: time), among: drawn[span])
+        return figures.flatMap { figure in marks(figure).map { $0.faded(figure.presence) } } + named(figures)
+    }
 
     /// Where a caption may stand, in the strip under the picture. The last `NamePlan.controls` points of that strip are for buttons.
     public var captionFrame: CGRect { plan.captionFrame }
@@ -86,11 +102,12 @@ public struct StageScene: Sendable {
         return Self.marks(figure, painters, brush).map { $0.highlighted(brush.theme.accent) }
     }
 
-    private func layer(_ frame: StageFrame, _ things: ArraySlice<Thing>) -> [InkMark] {
-        let figures = Self.known(frame.figures) { $0 }
-        let shown = things.compactMap { figures[$0.id] }.filter { $0.presence > 0 }
-        return shown.flatMap { figure in marks(figure).map { $0.faded(figure.presence) } } + shown.flatMap(slip) + shown.flatMap(name)
+    private func figures(of frame: StageFrame, among things: ArraySlice<Thing>) -> [Figure] {
+        let known = Self.known(frame.figures) { $0 }
+        return things.compactMap { known[$0.id] }.filter { $0.presence > 0 }
     }
+
+    private func named(_ figures: [Figure]) -> [InkMark] { figures.flatMap(slip) + figures.flatMap(name) }
 
     // MARK: - One figure
 
@@ -143,7 +160,9 @@ public struct StageScene: Sendable {
 
     private func slip(_ figure: Figure) -> [InkMark] {
         if case let .row(frame)? = plan.seats[figure.id] { return frame.minY < room.page.foot.minY - 4 ? [.slip(frame, brush)] : [] }
-        guard plan.crossed.contains(figure.id), let frame = frame(of: figure) else { return [] }
+        // Squares run through every name beside a thing. One inside of a shape stands on its color.
+        let isOnSquares = room.kind == .grid && figure.nameKind == .beside
+        guard plan.crossed.contains(figure.id) || isOnSquares, let frame = frame(of: figure) else { return [] }
         return [.slip(frame.insetBy(dx: -3, dy: 1), brush).faded(Self.presence(ofName: figure))]
     }
 
@@ -151,7 +170,13 @@ public struct StageScene: Sendable {
     private static func presence(ofName figure: Figure) -> Double { figure.presence * max(0, min(1, figure.reach * 4 - 3)) }
 }
 
+private extension Thing {
+    var isMatrix: Bool { if case .matrix = shape { return true } else { return false } }
+}
+
 extension Figure {
+    var isGrid: Bool { if case .grid = form { return true } else { return false } }
+
     var nameKind: NamePlan.Name.Kind {
         switch form {
         case .text: return .fixed
