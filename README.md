@@ -211,7 +211,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   old. Forget conversation deletes its questions, says so beforehand and has an Undo. Turning the switch off deletes all of them, after asking.
 - **From Claude Code:** turn on "Let Claude Code use Wisp" under More in the panel, which is off at first, click Copy, and run what was copied once in Terminal. Then start Claude Code again and say, for example, "ask Wisp to open
   the preview and tell me what you see". Claude Code can give Wisp a task, look at your screens, and send single steps. Nothing is said aloud: the answer goes back to Claude Code. A slip beside the ember says what it wants, and Esc twice or
-  holding the keys stops it, as ever. You come first: while Wisp does something for you, Claude Code has to wait. Risky steps ask you on the screen, with "For Claude Code" in front. Wisp does not click or type in the window that Claude
+  holding the keys stops it, as ever. You come first: while Wisp does something for you, Claude Code has to wait. Risky steps ask you on the screen, with "For Claude Code" in front, unless you turned "Ask before risky steps" off. Wisp does not click or type in the window that Claude
   Code runs in, because it could answer its own questions there. In an editor with a terminal, that is the whole editor.
 - **From Terminal:** with the same switch on, `/Applications/Wisp.app/Contents/MacOS/Wisp --do "open Notes and write a list with milk and eggs"` does it and prints the answer. Ctrl+C stops it. Codex, Cursor and others that know MCP can start
   `/Applications/Wisp.app/Contents/MacOS/Wisp --mcp`.
@@ -280,7 +280,7 @@ remembers a page from an earlier answer, and that one does not count here. So wa
 
 ## Privacy
 
-Wisp captures your screens when you hold the keys or ask something, and while it does something for you. It captures **every display in full**, whatever is on it.
+Wisp captures your screens when you hold the keys or ask something, while it does something for you, and, only if you let it, when Claude Code asks. It captures **every display in full**, whatever is on it.
 Close or hide anything you would not want to send.
 
 **With "Head start" on, which it is at first, your words and pictures of your screens can go to Anthropic before you let go of the keys.** Wisp takes
