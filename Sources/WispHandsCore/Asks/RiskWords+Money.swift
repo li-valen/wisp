@@ -1,6 +1,6 @@
 // Which buttons spend money, which dialogs say so and which sign comes from Freefall's safety/gate.py (MIT, see THIRD_PARTY.md).
 
-/// Words for prices, trials, upgrades and bids.
+/// Words for prices, trials, upgrades, bids and charges.
 extension RiskWords {
     // MARK: - Buttons that spend money
 
@@ -43,4 +43,29 @@ extension RiskWords {
         "bid", "bid now", "gebot abgeben", "bieten", "jetzt bieten", "encherir", "placer une enchere", "pujar", "pujar ahora", "出价", "出價", "竞拍", "競拍",
     ])
     static let bidVerbs: Set<String> = ["place", "confirm", "submit", "increase", "raise", "make"]
+
+    // MARK: - A dialog that says what it costs
+
+    /// A name of nothing but these says yes to whatever stands there: "Agree and continue", "Yes, continue".
+    static let goesOn: Set<String> = [
+        "agree", "accept", "continue", "confirm", "ok", "okay", "yes", "proceed", "i", "and", "zustimmen", "akzeptieren", "bestatigen", "weiter", "fortfahren", "ja", "und",
+        "accepter", "continuer", "confirmer", "oui", "et", "aceptar", "continuar", "confirmar", "si", "y", "同意", "继续", "繼續", "确认", "確認",
+    ]
+    /// Not enough alone.
+    static let onlyJoins: Set<String> = ["i", "and", "und", "et", "y", "si"]
+
+    static let charges = texts([
+        "be charged", "ll be charged", "is charged", "are charged", "charge you", "charge your", "charges your", "be billed", "billed", "be debited", "due today", "due now",
+        "abgebucht", "belastet", "berechnet", "debitee", "debite", "preleve", "prelevee", "facture", "facturee", "cobrara", "cobraran", "cobraremos", "cargara", "扣款", "扣除", "收取",
+        "addebitato", "addebiteremo", "cobrado", "afgeschreven", "請求されます", "списано", "списана",
+    ])
+    /// The word before says that it will not be, or was.
+    static let noCharge = texts([
+        "not be charged", "won't be charged", "never be charged", "not charge", "won't charge", "no charge", "not be billed", "won't be billed", "were charged", "was charged",
+        "been charged", "already charged", "were billed", "was billed", "been billed", "wurde belastet", "nicht belastet", "nicht berechnet", "pas debite", "pas debitee",
+        "no se te cobrara", "不会扣款", "不會扣款",
+    ])
+    /// Leaving a plan names its price as well.
+    static let leaving = texts(["cancel", "kundigen", "resilier", "annuler", "cancelar", "取消", "退订"])
+    static let trial = texts(["free trial", "trial ends", "probeabo", "testphase", "essai gratuit", "prueba gratuita", "prueba gratis", "免费试用", "免費試用"])
 }

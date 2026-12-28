@@ -1,4 +1,4 @@
-/// Prices, trials, upgrades and bids.
+/// Prices, trials, upgrades, bids and dialogs that say what they cost.
 extension RiskJudge {
     /// Whether a button with this name spends money although no word like "buy" is on it.
     static func spends(_ text: String, _ name: RiskText, in context: ActionContext) -> Bool {
@@ -40,5 +40,24 @@ extension RiskJudge {
     private static func bids(_ name: RiskText) -> Bool {
         if name.isAny(of: RiskWords.bids) { return true }
         return name.count <= longestOffer && name.words.last == "bid" && name.firstWord.map(RiskWords.bidVerbs.contains) ?? false
+    }
+
+    // MARK: - Dialogs
+
+    /// "Continue", "I agree" and "Yes, continue": whatever stands above it happens.
+    static func goesOn(_ name: RiskText) -> Bool {
+        !name.isBlank && name.words.allSatisfy(RiskWords.goesOn.contains) && !name.words.allSatisfy(RiskWords.onlyJoins.contains)
+    }
+
+    /// Longer ones are terms, where the words can be about anything.
+    private static let longestCharge = 600
+
+    /// "You will be charged $49." asks nothing, and "Continue" pays all the same.
+    static func isCharged(_ dialog: String) -> Bool {
+        guard dialog.count <= longestCharge, PriceTag.isNamed(in: dialog) else { return false }
+        let sentences = dialog.split { ".!?。！？\n".contains($0) }.map { RiskText(String($0)) }
+        if sentences.contains(where: { $0.hasPhrase(of: RiskWords.charges) && !$0.hasPhrase(of: RiskWords.noCharge) }) { return true }
+        let text = RiskText(dialog)
+        return text.hasPhrase(of: RiskWords.trial) && !text.hasPhrase(of: RiskWords.leaving)
     }
 }

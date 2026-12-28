@@ -76,4 +76,35 @@ final class MoneyRiskTests: XCTestCase {
     }
 
     // MARK: - A dialog that says what it costs
+
+    private let goingOn = ["Continue", "OK", "Confirm", "Agree & Continue", "Accept and continue", "Yes, continue", "I agree", "Weiter", "Continuer", "继续"]
+
+    func testGoingOnWhereItSaysThatMoneyIsTaken() {
+        for dialog in [
+            "You will be charged $49.", "Pro plan. You'll be charged $49.00 today.", "Your card will be charged 9,99 €.", "$12.00/month, billed monthly.", "Total due today: $120",
+            "After your free trial you pay $9.99 per month.", "Ihre Karte wird mit 9,99 € belastet.", "Votre carte sera débitée de 9,99 €.", "Se te cobrará 9,99 €.", "将从您的账户扣款 ¥68。",
+        ] {
+            assert(.pay, goingOn, dialog: dialog)
+            assert(nil, ["Cancel", "Not now", "Learn more", "Back", "Close", "Abbrechen", "Annuler", "取消"], dialog: dialog)
+        }
+    }
+
+    func testGoingOnWhereNothingIsTaken() {
+        for dialog in [
+            "", "You will not be charged.", "You won’t be charged $49 until you confirm.", "You were charged $49 on May 3.", "You have already been charged $49.",
+            "Your payment of $49 was received.", "The battery is charged to 80%.", "There is no extra charge: $0.", "Your plan costs $49.", "We use cookies to remember your choices.",
+            "Cancel your plan? Your free trial would go on for $9.99 per month.",
+        ] {
+            assert(nil, goingOn, dialog: dialog)
+        }
+        let terms = "These are the terms. " + String(repeating: "They go on and on. ", count: 60) + "For late books you will be charged $5."
+        assert(nil, goingOn, dialog: terms)
+    }
+
+    /// Asking for the text of a dialog takes calls to the app, so only names that need it do that.
+    func testOnlyNamesThatGoOnReadTheDialog() {
+        func reads(_ name: String) -> Bool { RiskJudge.needs(.click(AskKit.target), in: ActionContext(kind: .button, name: name)).dialog }
+        for name in goingOn { XCTAssertTrue(reads(name), name) }
+        for name in ["Next", "Save", "Search", "$4.99", "Upgrade", "Sign", "Open", "Continue shopping"] { XCTAssertFalse(reads(name), name) }
+    }
 }
