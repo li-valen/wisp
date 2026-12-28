@@ -42,6 +42,7 @@ let package = Package(
         .testTarget(name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore"]),
         .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes"]),
+        .testTarget(name: "WispDoorTests", dependencies: ["WispDoor"]),
         .testTarget(name: "WispTests", dependencies: [
             "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes",
         ], resources: [.copy("Fixtures")]),
