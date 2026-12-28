@@ -5,10 +5,29 @@ import WispCore
 public enum SeeingWords {
     /// - Parameter last: What was said before. "Yes" and "do it for me" are about that.
     public static func asksToSee(_ words: String, after last: Exchange? = nil) -> Bool {
-        if AskedWords(words).parts.contains(where: { !$0.isQuestion && (order.matches($0.core) || order.matches($0.words)) }) { return true }
+        let parts = AskedWords(words).parts.filter { !$0.isQuestion }
+        if parts.indices.contains(where: { (order.matches(parts[$0].core) || order.matches(parts[$0].words)) && !isAnswered(at: $0, of: parts) }) { return true }
         guard let last, AskedWords.isYes(words) || HandoverWords.scope(of: words, after: .howTo) != nil else { return false }
         return [last.user, AskedWords.lastQuestion(in: last.assistant)].contains { anywhere.matches(AskedWords.plain($0)) }
     }
+
+    /// "Show me where the share button is, and put milk on my list." The first half is about what they look at already, and only the other one needs an app. It
+    /// counts all the same if one of the two speaks of the other: "show me which one is the cheapest, and book it", "... and show me how it looks".
+    private static func isAnswered(at index: Int, of parts: [AskedWords.Part]) -> Bool {
+        let part = parts[index].core, isTask = { (part: AskedWords.Part) in !statement.matches(part.core) }
+        if parts[(index + 1)...].contains(where: { isTask($0) && !refersBack.matches($0.core) }), explains.matches(part) || pointsOut.matches(part) { return true }
+        return parts[..<index].contains(where: isTask) && !refersBack.matches(part) && pointsOut.matches(part)
+    }
+
+    private static let showMe = "^(?:show (?:me|us)|let me see|zeige? (?:mir|uns)|montre moi|muestrame|ensename)"
+    private static let explains = WordPattern("\(showMe) (?:what|which|why|when|who|whose|if|whether|was|welche\\w*|warum|quel\\w*|pourquoi|que|cual\\w*)\\b")
+    private static let pointsOut = WordPattern(
+        "\(showMe) (?:(?:where|how|wo|wie|ou|comment|donde|como)\\b|.*\\b(?:button|icon|menu|link|field|tab|switch|checkbox|shortcut)s?$)"
+    )
+    private static let refersBack = WordPattern("\\b(?:it|its|them|those|these|there|ones?|es|dort|alli)\\b|\\b(?:that|this|das|eso|esto)$")
+    private static let statement = WordPattern(
+        "^(?:i|im|ive|id|its?|my|the|this|that|these|those|theres?|because|since|but|we|he|she|they|you|your|if|when|while|or|not|no|yes|thanks?|thank you)\\b"
+    )
 
     /// Without accents, as `AskedWords` has them.
     private static let verbs = """

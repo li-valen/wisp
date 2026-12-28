@@ -20,6 +20,20 @@ final class SeeingWordsTests: XCTestCase {
         ] { XCTAssertFalse(SeeingWords.asksToSee(words), words) }
     }
 
+    /// Half of the sentence is a question about what they look at, and only the other half needs an app.
+    func testShowMeCountsOnlyForWhatHasToBeDone() {
+        for words in [
+            "Show me where the share button is, and put milk on my list", "Show me how to export this and add the exam to my calendar", "Show me the share button and put milk on my list",
+            "Let me see what this does, then reply to Ann that I'm late", "Put milk on my list, and show me where the share button is", "Add milk to my list and show me how the filter works",
+            "Can you show me where I can print, and write milk on my list please", "Zeig mir wo der Knopf ist und schreib Milch auf meine Liste",
+        ] { XCTAssertFalse(SeeingWords.asksToSee(words), words) }
+        for words in [
+            "Show me where my essay is", "Show me where the share button is, I can't find it", "Put milk on my list and show me where it is", "Write the letter and show me how it looks",
+            "Show me the trains to Lisbon and book one", "Show me which flight is the cheapest and book it", "Show me the trains to Lisbon, and put milk on my list",
+            "Show me where the share button is, and open Notes", "Show me my list, and put milk on it",
+        ] { XCTAssertTrue(SeeingWords.asksToSee(words), words) }
+    }
+
     func testYesAndDoItAreAboutWhatWasSaidBefore() {
         let how = Exchange(user: "How do I open the display settings?", assistant: "Open System Settings and click Displays."), offer = Exchange(user: "Where is my essay?", assistant: "In Pages. Shall I open it?")
         let list = Exchange(user: "Is milk on my list?", assistant: "No. Shall I put it there?")

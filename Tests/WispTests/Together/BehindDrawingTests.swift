@@ -7,21 +7,6 @@ import XCTest
 /// Wisp shows something in the window that the person looks at, and does something in another one behind it. What is marked goes with its own window only.
 @MainActor
 final class BehindDrawingTests: TogetherTestCase {
-    /// Works in Mail, behind the shop that the person looks at.
-    private final class MailHands: NotedHands, @unchecked Sendable {
-        nonisolated(unsafe) var number = 9
-        /// How many steps are done before the person comes to that window.
-        nonisolated(unsafe) var comesAfter = Int.max
-
-        private var mail: WispHandsCore.FrontApp {
-            WispHandsCore.FrontApp(name: "Mail", bundleID: "com.apple.mail", window: "Inbox", windowNumber: number, sight: performed.count < comesAfter ? .behind : .inFront)
-        }
-        override func read() async throws -> ElementList { ElementList(app: mail, elements: []) }
-        override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
-            if case .open = command { Aim(label: "Notes") } else { Aim(context: ActionContext(app: mail)) }
-        }
-    }
-
     private static let sentences = ["The button for that is up here.", "And this one brings it back.", "I put it on your list."]
     private static let export = "@circle 600 500 80 40 \"Export\"\n"
     /// Two marks with their sentences, and then something to do.
@@ -30,7 +15,7 @@ final class BehindDrawingTests: TogetherTestCase {
     }
     private static let steps = "@do key cmd+n\n@do type \"Milk\"\n"
 
-    private let hands = MailHands()
+    private let hands = MailBehind()
 
     private func opened() async throws -> AppState {
         let window = CGRect(x: 0, y: 0, width: 1512, height: 940)
@@ -82,13 +67,16 @@ final class BehindDrawingTests: TogetherTestCase {
 
     /// What opens behind changes nothing in front.
     func testAnAppThatOpensBehindTakesNoMarks() async throws {
-        let app = try await opened()
-        answer(Self.answer("@do open \"Notes\"\n" + Self.steps + "@do done \"\(Self.sentences[2])\""))
-        app.ask("Where are both buttons? And put milk on my list")
-        let labels = try await seen(app)
-        XCTAssertEqual(hands.performed.count, 3)
-        XCTAssertEqual(labels, ["Share", "Export"])
-        await app.shutdown()
+        for question in ["Where are both buttons? And put milk on my list", "Show me where both buttons are, and put milk on my list"] {
+            StubAPI.reset()
+            let app = try await opened(), before = hands.performed.count
+            StubAPI.script([[Self.answer("@do open \"Notes\"\n" + Self.steps + "@do done \"\(Self.sentences[2])\"").replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ")]])
+            app.ask(question)
+            let labels = try await seen(app)
+            XCTAssertEqual(hands.performed.count, before + 3, question)
+            XCTAssertEqual(labels, ["Share", "Export"], question)
+            await app.shutdown()
+        }
     }
 
     /// They want to see it, so it lies over the marks in a moment. The same goes for a page in the browser that they look at.
