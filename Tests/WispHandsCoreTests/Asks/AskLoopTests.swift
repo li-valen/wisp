@@ -142,6 +142,14 @@ final class AskLoopTests: XCTestCase {
         XCTAssertEqual(questions, Array(repeating: "“$4.99” in App Store spends money. Go ahead?", count: 2))
     }
 
+    func testATrialDoesNotSpendAnythingYet() async throws {
+        for (name, words) in [("Start free trial", "can cost you money"), ("Place bid", "can cost you money"), ("Upgrade for $4.99", "spends money"), ("Buy now", "spends money")] {
+            let page = ActionContext(app: AskKit.app("Safari", "com.apple.Safari", window: "Shop"), kind: .button, name: name)
+            try await run("@do click 5 5\n@do done \"Done.\"", in: page)
+            XCTAssertEqual(questions.last, "“\(name)” in Safari \(words). Go ahead?")
+        }
+    }
+
     /// The yes was for the button with that name. If it is a restart by now, nobody was asked about that.
     func testWhatHasBecomeARestartMeanwhileIsNotPressed() async throws {
         let login = AskKit.app("loginwindow", "com.apple.loginwindow")

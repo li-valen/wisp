@@ -25,7 +25,7 @@ final class AskShots: XCTestCase {
             question(.delete, "Terminal", "Return", RiskNote(command: "rm -rf build")),
             question(.submit, "Safari", "Sign here", window: "Lease Agreement 2027 - Docusign", RiskNote(isSigning: true)),
             question(.send, "Mail", "Send", window: "Re: Saturday", RiskNote(isAgain: true)),
-            question(.pay, "App Store", "$4.99", RiskNote()), question(.pay, "Google Chrome", "Start free trial", RiskNote()),
+            question(.pay, "App Store", "$4.99", RiskNote()), question(.pay, "Google Chrome", "Start free trial", RiskNote(mayCost: true)),
         ]
         let columns = [questions.prefix(5), questions.suffix(6)]
         let sheet = HStack(alignment: .top, spacing: 16) {

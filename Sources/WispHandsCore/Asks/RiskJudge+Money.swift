@@ -3,12 +3,14 @@ extension RiskJudge {
     /// Whether a button with this name spends money although no word like "buy" is on it.
     static func spends(_ text: String, _ name: RiskText, in context: ActionContext) -> Bool {
         if let price = PriceTag(endOf: text) { return isOffer(price, in: context) }
-        if startsTrial(name) || upgrades(name, in: context) { return !leadsOn(context) }
-        return bids(name)
+        return mayCost(name, in: context)
     }
 
-    /// A link mostly leads to a page about it. The button that decides is on that page.
-    private static func leadsOn(_ context: ActionContext) -> Bool { context.kind == .link }
+    /// Whether the money is only spent later, or perhaps never: a trial, a bid, or an upgrade whose price comes next.
+    static func mayCost(_ name: RiskText, in context: ActionContext) -> Bool {
+        // A link mostly leads to a page about it. The button that decides is on that page.
+        (startsTrial(name) || upgrades(name, in: context)) && context.kind != .link || bids(name)
+    }
 
     private static func isOffer(_ price: PriceTag, in context: ActionContext) -> Bool {
         let words = RiskText(price.before).words

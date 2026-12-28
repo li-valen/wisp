@@ -5,11 +5,13 @@ public struct RiskNote: Equatable, Sendable {
     /// Whether the same was sent already.
     public var isAgain = false
     public var isSigning = false
+    /// Whether it only leads to spending money.
+    public var mayCost = false
     /// The command that Return would run in a terminal. Only shown: neither Claude nor the list of questions gets it.
     public var command = ""
 
-    public init(change: MacChange? = nil, isAgain: Bool = false, isSigning: Bool = false, command: String = "") {
-        (self.change, self.isAgain, self.isSigning, self.command) = (change, isAgain, isSigning, command)
+    public init(change: MacChange? = nil, isAgain: Bool = false, isSigning: Bool = false, mayCost: Bool = false, command: String = "") {
+        (self.change, self.isAgain, self.isSigning, self.mayCost, self.command) = (change, isAgain, isSigning, mayCost, command)
     }
 }
 
@@ -23,7 +25,9 @@ extension RiskQuestion {
         guard let concern else { return }
         if case let .change(change) = concern { note.change = change }
         note.isAgain = risk == .send && aim.context.extras.hasSent
-        note.isSigning = risk == .submit && RiskJudge.signs(RiskText(aim.context.name).withoutHarmless(), in: aim.context)
+        let label = RiskText(aim.context.name).withoutHarmless()
+        note.isSigning = risk == .submit && RiskJudge.signs(label, in: aim.context)
+        note.mayCost = risk == .pay && PriceTag(endOf: aim.context.name) == nil && RiskJudge.mayCost(label, in: aim.context)
         // Ten documents can wait to be signed.
         if note.isSigning { window = Self.short(aim.context.app?.window ?? "") }
         if RiskJudge.isTerminal(aim.context) { note.command = Self.cut(RiskJudge.riskyCommands(of: command, in: aim.context, typed: typed)) }
@@ -58,7 +62,8 @@ extension RiskQuestion {
         if let change = note.change { return "\(change.words), and you didn't ask for that" }
         if note.isAgain { return "sends this again" }
         if note.isSigning { return "signs this for you" }
-        return note.command.isEmpty ? nil : "deletes something for good"
+        if note.mayCost { return "can cost you money" }
+        return risk == .delete && !note.command.isEmpty ? "deletes something for good" : nil
     }
 
     /// "I didn't ..., because you didn't answer."
