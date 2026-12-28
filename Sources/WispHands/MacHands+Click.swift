@@ -103,8 +103,10 @@ extension AccessNode {
         try gate.check()
         do {
             try press()
+            gate.notesPress()
             return true
         } catch AccessError.busy {
+            gate.notesPress()
             return true
         } catch AccessError.unsupported {
             return false

@@ -24,16 +24,16 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     /// - Parameter returnsPointer: Not after a drag or a scroll. macOS and the app may still go by where the pointer is, and nobody says when they
     ///   are done: what was dragged would be dropped somewhere else.
     func inPlace(_ gate: InputGate, returnsPointer: Bool, _ work: Work) async throws {
-        let (pointer, posted, begin) = (returnsPointer ? mac.pointer() : nil, gate.toScreen.count, ContinuousClock.now)
+        let (pointer, before, begin) = (returnsPointer ? mac.pointer() : nil, gate.toScreen, ContinuousClock.now)
         let sleep: InputRunner.Sleep = { [probe, mac] time in
             try await probe.sleep(time)
             if mac.sinceInput() < begin.duration(to: .now) { throw HandsFailure.interrupted }
         }
         do { try await work(sleep) } catch {
-            await Once { await giveBack(pointer, gate, since: posted) }.isDone()
-            throw Self.hasDoneNothing(error, gate, since: posted) ? NeedsHands() : error
+            await Once { await giveBack(pointer, gate, since: before.count) }.isDone()
+            throw Self.hasDoneNothing(error, gate, since: before) ? NeedsHands() : error
         }
-        await giveBack(pointer, gate, since: posted)
+        await giveBack(pointer, gate, since: before.count)
     }
 
     // MARK: - Something else is in front
@@ -44,14 +44,14 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         try gate.check()
         guard mac.canLend else { throw NeedsHands() }
         let before = try await probe.answer(probe.desktop.arrangement)
-        let (pointer, posted) = (mac.pointer(), gate.toScreen.count)
-        let back = Once { await giveBack(before, pointer, gate, since: posted) }
+        let (pointer, posted) = (mac.pointer(), gate.toScreen)
+        let back = Once { await giveBack(before, pointer, gate, since: posted.count) }
         guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
         do {
             return try await mac.holdingKeys(of: theirs, gate, back, first: before.returnKeys) { hold in
                 try await carryOut(work, holding: hold)
                 guard before.window != nil else { return nil }
-                await untilTakenIn(gate, since: posted)
+                await untilTakenIn(gate, since: posted.count)
                 return broughtUp(besides: before)
             }
         } catch {
@@ -79,8 +79,13 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     }
 
     /// Only what breaks off because of the person can be done later instead. Any other failure stays what it is.
-    private static func hasDoneNothing(_ error: any Error, _ gate: InputGate, since posted: Int) -> Bool {
-        error as? HandsFailure == .interrupted && gate.toScreen.count == posted
+    private static func hasDoneNothing(_ error: any Error, _ gate: InputGate, since before: InputGate.Posted) -> Bool {
+        error as? HandsFailure == .interrupted && hasDoneNothing(gate, since: before)
+    }
+
+    private static func hasDoneNothing(_ gate: InputGate, since before: InputGate.Posted) -> Bool {
+        let now = gate.toScreen
+        return now.count == before.count && now.presses == before.presses
     }
 
     // MARK: - Giving back

@@ -165,6 +165,22 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertNil(mac.holding)
     }
 
+    /// The button has got the press, so nothing may be done a second time, although no event went out.
+    func testWhatWasPressedBeforeTheyTypeIsNotPressedAgain() async throws {
+        let sent = CallNotes(), button = mac.add("AXButton", "Send", at: row(100), in: mail) { $0.act = { _ in sent.all.append("sent") } }
+        let bench = try await bench(), mac = mac
+        do {
+            _ = try await bench.hands.loan.run(bench.gate) { [gate = bench.gate] sleep in
+                _ = try button.isPressed(through: gate)
+                mac.personTypes("x")
+                try await sleep(.zero)
+            }
+            XCTFail("it was not broken off")
+        } catch { XCTAssertEqual(error as? HandsFailure, .interrupted, "\(error)") }
+        XCTAssertEqual(sent.all, ["sent"])
+        XCTAssertEqual(mac.value(letter), "x")
+    }
+
     // MARK: - The person's keys
 
     func testAKeyDuringALoanReachesThePersonsAppAndNotTheTasks() async throws {

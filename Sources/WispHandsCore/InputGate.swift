@@ -27,12 +27,14 @@ public struct HandsStopped: Error, Equatable, Sendable {
 /// Make a new gate for every task. A gate that was stopped stays shut, so work left over from a stopped task cannot act in
 /// the next one.
 public final class InputGate: @unchecked Sendable {
-    /// What went to the screen so far.
+    /// What was done so far that the person could see, and that must not be done twice.
     public struct Posted: Sendable {
         public fileprivate(set) var count = 0
         public fileprivate(set) var last: ContinuousClock.Instant?
         /// Where the last click, drag or move has put the person's pointer. Nil if none has.
         public fileprivate(set) var pointer: CGPoint?
+        /// How often something was pressed through accessibility.
+        public fileprivate(set) var presses = 0
     }
 
     private let poster: any EventPosting
@@ -63,6 +65,9 @@ public final class InputGate: @unchecked Sendable {
     public func check() throws {
         if let reason = stopReason { throw HandsStopped(reason: reason) }
     }
+
+    /// Something was pressed through accessibility.
+    public func notesPress() { lock.withLock { posted.presses += 1 } }
 
     public func post(_ event: InputEvent, to target: EventTarget = .screen) throws {
         try lock.withLock {
