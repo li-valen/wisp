@@ -2,11 +2,12 @@ import AppKit
 import os
 import WispHandsCore
 
-/// Brings apps to the front. Returns when they are there.
+/// Opens apps, pages and folders. Returns when they are there.
 protocol AppOpening: Sendable {
-    func open(_ request: OpenRequest, through gate: InputGate) async throws -> HandsEffect
+    /// - Parameter mayComeForward: Whether that may be in front. Not once the person has gone on with something else.
+    func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect
     /// Only for an app that is running.
-    func focus(_ name: String, through gate: InputGate) async throws -> HandsEffect
+    func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect
 }
 
 struct AppLauncher: AppOpening {
@@ -21,39 +22,45 @@ struct AppLauncher: AppOpening {
     var finder = AppFinder()
     var workspace = Workspace.live
     var sleep = InputRunner.exactSleep
+    /// How long ago the person pressed or clicked something.
+    var sinceInput: @Sendable () -> Duration = { .seconds(60) }
 
-    func open(_ request: OpenRequest, through gate: InputGate) async throws -> HandsEffect {
+    func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
+        let bringUp = { try await bringUp($0, called: $1, mayComeForward: mayComeForward, through: gate) }
         switch request {
-        case let .link(url): return try await bringUp(.link(url), through: gate)
+        case let .link(url): return try await bringUp(.link(url), nil)
         case let .folder(path):
             let url = try Self.folder(at: path)
-            return try await bringUp(.folder(url), called: FileManager.default.displayName(atPath: url.path), through: gate)
+            return try await bringUp(.folder(url), FileManager.default.displayName(atPath: url.path))
         case let .app(name):
             // "github.com" is mostly meant as an address, but zoom.us is an app.
             if let site = try OpenRequest.site(named: name), await finder.app(called: name) == nil {
-                return try await bringUp(.link(site), through: gate)
+                return try await bringUp(.link(site), nil)
             }
-            return try await bringUp(await finder.app(named: name), through: gate)
+            return try await bringUp(try Self.found(await finder.app(named: name)), nil)
         }
     }
 
-    func focus(_ name: String, through gate: InputGate) async throws -> HandsEffect {
-        try await bringUp(await finder.runningApp(named: name), through: gate)
+    func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
+        let app = try Self.found(await finder.runningApp(named: name))
+        return try await bringUp(app, called: nil, mayComeForward: mayComeForward, through: gate)
     }
 
-    private func bringUp(_ app: URL?, through gate: InputGate) async throws -> HandsEffect {
+    private static func found(_ app: URL?) throws -> Workspace.Item {
         guard let app else { throw HandsFailure.noSuchApp }
-        return try await bringUp(.app(app), through: gate)
+        return .app(app)
     }
 
     /// `title` is that of the window that will show it, if it is known.
     private func bringUp(
-        _ item: Workspace.Item, called title: String? = nil, through gate: InputGate
+        _ item: Workspace.Item, called title: String?, mayComeForward: Bool, through gate: InputGate
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
+        // It would add a tab to the window that they are writing in, over their text.
+        if !mayComeForward, let opener, await workspace.frontApp() == opener { throw HandsFailure.theirWindow }
         let before = opener.flatMap(workspace.view)
         // Until an app in the menu bar shows something, the task stays where it is: everything else on the screen can still be used.
-        guard let app = try await openAndWait(item, through: gate) else { return .notInSight(nil) }
+        guard let app = try await openAndWait(item, mayComeForward: mayComeForward, through: gate) else { return .notInSight(nil) }
         // An app that was there already still shows what it showed before, and the next step would hit that.
         guard app == opener, let before, before.title != title else { return .opened(app) }
         for _ in 0..<Self.looksAtPage {
@@ -64,19 +71,27 @@ struct AppLauncher: AppOpening {
         return .notInSight(app)
     }
 
-    /// The process that has opened it, once that has the keyboard. Nil for an app that stays in the menu bar.
-    private func openAndWait(_ item: Workspace.Item, through gate: InputGate) async throws -> pid_t? {
+    /// The process that has opened it, once that has the keyboard, or once it has a window if the person has gone on. Nil for an app that stays in
+    /// the menu bar.
+    private func openAndWait(_ item: Workspace.Item, mayComeForward: Bool, through gate: InputGate) async throws -> pid_t? {
         let answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
-        try await MainActor.run {
+        let (before, begin, isAwaited) = try await MainActor.run {
             try gate.check()
-            workspace.open(item) { result in answer.withLock { $0 = result } }
+            // Asked once more: finding the app has taken a moment.
+            let isAwaited = mayComeForward && sinceInput() >= HandsTiming.rest
+            defer { workspace.open(item, isAwaited) { result in answer.withLock { $0 = result } } }
+            return (workspace.frontApp(), ContinuousClock.now, isAwaited)
         }
         var looksWithoutWindow = 0
         // The answer may never come, for example while macOS asks whether a new app may be opened.
         for _ in 0..<Self.looks {
             try gate.check()
             if let app = try Self.opened(answer.withLock { $0 }) {
-                if await workspace.frontApp() == app { return app }
+                let front = await workspace.frontApp()
+                if front == app { return app }
+                // They have gone on to something else, before it or since.
+                let isWanted = isAwaited && front == before && sinceInput() >= begin.duration(to: .now)
+                if !isWanted, workspace.hasWindow(app) { return app }
                 if await !workspace.comesToFront(app) {
                     if workspace.keyboardApp() == app { return app }
                     looksWithoutWindow += 1

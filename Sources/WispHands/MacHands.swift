@@ -26,9 +26,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     private let waking: any WindowWaking
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
-    public init(reader: ElementReader<Desktop>, desktop: Desktop, waking: any WindowWaking = NoWaking()) {
+    init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
         self.init(
-            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(), fronts: .live, waking: waking,
+            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(sinceInput: person.person.sinceInput), fronts: .live, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }
@@ -53,8 +53,8 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         do {
             try gate.check()
             switch command {
-            case let .open(text): return try await apps.open(try OpenRequest.reading(text), through: gate)
-            case let .focus(name): return try await apps.focus(name, through: gate)
+            case let .open(text): return try await apps.open(try OpenRequest.reading(text), mayComeForward: mayTakeFront, through: gate)
+            case let .focus(name): return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
                 try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))

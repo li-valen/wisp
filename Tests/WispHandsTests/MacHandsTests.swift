@@ -189,7 +189,7 @@ final class MacHandsTests: XCTestCase {
         desktop.window = HandsTestNode("AXWindow", frame: CGRect(x: 0, y: 0, width: 400, height: 300), children: [button, row])
         desktop.top = row
         let reader = ElementReader(desktop: desktop)
-        let hands = MacHands(reader: reader, desktop: desktop)
+        let hands = MacHands(desktop: desktop, node: { await reader.node(for: $0) }, apps: bench.apps, pauseInputMethod: { nil })
         let screen = ScreenFrame(
             number: 1, pixelWidth: 400, pixelHeight: 300, frame: CGRect(x: 0, y: 0, width: 400, height: 300)
         )
