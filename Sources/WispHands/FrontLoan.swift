@@ -45,8 +45,9 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         let before = try await probe.answer(probe.desktop.arrangement)
         let (pointer, posted) = (mac.pointer(), gate.toScreen.count)
         let back = Once { await giveBack(before, pointer, gate, since: posted) }
+        guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
         // Should the time run out while an app hangs, they need not wait for it.
-        guard let hold = KeyHold.begin(for: before.app, mac.keys, onLimit: { back.begin() }) else { throw HandsFailure.onlyInFront }
+        guard let hold = KeyHold.begin(for: theirs, mac.keys, onLimit: { back.begin() }) else { throw HandsFailure.onlyInFront }
         gate.lend { !hold.isOver }
         let result = await outcome(of: work, holding: hold)
         // In a task of its own: whoever has stopped or cancelled the step gets their front back all the same.

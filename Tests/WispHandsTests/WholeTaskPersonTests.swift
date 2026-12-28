@@ -140,6 +140,25 @@ final class WholeTaskPersonTests: XCTestCase {
         XCTAssertEqual(mac.posted, [])
     }
 
+    /// A shortcut waits for their hands, and they come over and write in the very window. Nothing has failed, but Claude does not know of it.
+    func testSomebodyWhoUsesTheWindowWhileAStepWaitsIsSeenFirst() async throws {
+        let mac = mac, notes = desk.notes, note = desk.note
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            guard turn == 1 else { return write("You did it yourself.") }
+            mac.personGoes(to: "Pages")
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.4) {
+                mac.personClicks(notes)
+                mac.putFocus(on: note)
+                mac.personTypes("Bread")
+            }
+            write("@do key cmd+n\n@do type \"Milk\"\n")
+        })
+        _ = try await kit.run("A new note with milk")
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1-2 not run.\n\nThey typed or clicked in your window"), kit.model.messages[1])
+        XCTAssertTrue(kit.model.messages[1].contains("Bread"), kit.model.messages[1])
+        XCTAssertEqual(mac.posted, [])
+    }
+
     // MARK: - What is theirs
 
     func testTextDoesNotGoToACursorThatThePersonHasPlaced() async throws {

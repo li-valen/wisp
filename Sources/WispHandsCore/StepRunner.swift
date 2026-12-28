@@ -6,6 +6,9 @@ final class StepRunner {
     /// Wisp cannot act at all, as without the permission. No other way that Claude could try would help, so the task ends.
     struct CannotStart: Error { let reason: any Error }
 
+    /// Nothing of the step was done yet, and the person has used the window meanwhile. That is no failure, but Claude has to see it first.
+    struct HasToLook: Error {}
+
     /// Where the last step acted. Nil when it had no place, such as a key.
     private(set) var lastPlace: CGPoint?
     /// The app and window that the task works in: what Claude saw, or what a step of this reply has led to since. Nil when that is not
@@ -118,7 +121,7 @@ final class StepRunner {
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
             let last = try await ready(part, first, risk: risk, isFirst: all == step)
-            let done = try await act(part, last, risk: risk)
+            let done = try await act(part, last, risk: risk, isFirst: all == step)
             if let risk { memory.allowed(risk, in: done.context) }
             left = rest
             guard rest != nil else { return }
@@ -202,7 +205,7 @@ final class StepRunner {
     }
 
     /// Returns where that was in the end: a step that needs the person's hands waits for them, and meanwhile things move.
-    private func act(_ step: HandStep, _ first: Aim, risk: Risk?) async throws -> Aim {
+    private func act(_ step: HandStep, _ first: Aim, risk: Risk?, isFirst: Bool) async throws -> Aim {
         let begin = now()
         var aim = first
         while true {
@@ -210,8 +213,10 @@ final class StepRunner {
                 try await perform(step.command, at: aim)
                 return aim
             } catch is NeedsHands { try await waitForHands(since: begin) }
-            // Then Claude has to see first what they did there.
-            if await haveUsedWindow(since: begin) { throw HandsFailure.interrupted }
+            if await haveUsedWindow(since: begin) {
+                (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
+                throw isFirst ? HasToLook() : HandsFailure.interrupted
+            }
             aim = try await self.aim(step.command)
             // As after a yes: it may have taken a minute.
             guard isStillRight(step, first.context, aim.context, risk) else { throw HandsFailure.gone }
