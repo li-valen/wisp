@@ -104,6 +104,54 @@ final class FramePressTests: PlayerTestCase {
         XCTAssertLessThanOrEqual(Set(buffers).count, 3)
     }
 
+    /// The whole card in a window that is never shown: SwiftUI, the layers of the play over the still picture, and the strip.
+    func testTheCardShowsThePlayWhereTheStillPictureIs() async throws {
+        let player = try open(Self.offered), size = player.scene.size
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = NSHostingView(rootView: StageView(player))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let before = try capture(host)
+        player.play()
+        XCTAssertTrue(player.isOpen, "its layers are in the window")
+        await pass(0.6)
+        player.pause()
+        await settle()
+        host.layoutSubtreeIfNeeded()
+        let picture = try capture(host)
+        // The paper of the play is no other color than the one that it covers, also on a display with more colors.
+        for place in [(0.06, 0.5), (0.5, 0.12), (0.92, 0.3), (0.4, 0.93)] {
+            let (x, y) = (Int(Double(picture.pixelsWide) * place.0), Int(Double(picture.pixelsHigh) * place.1))
+            let (old, new) = (try XCTUnwrap(before.colorAt(x: x, y: y)), try XCTUnwrap(picture.colorAt(x: x, y: y)))
+            XCTAssertEqual(old.redComponent, new.redComponent, accuracy: 0.012)
+            XCTAssertEqual(old.greenComponent, new.greenComponent, accuracy: 0.012)
+            XCTAssertEqual(old.blueComponent, new.blueComponent, accuracy: 0.012)
+        }
+        if let folder = ProcessInfo.processInfo.environment["WISP_SHOTS"] {
+            try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "window.png"))
+        }
+        let (time, strip) = (player.show.time(at: clock.now), player.strip)
+        let shown = try pixels(size) { context in
+            context.translateBy(x: 0, y: size.height)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(try XCTUnwrap(picture.cgImage), in: CGRect(origin: .zero, size: size))
+        }
+        let wanted = try pixels(size) { context in
+            player.scene.drawSheet(in: context, at: time, displayScale: scale)
+            strip.marks(.light).forEach { $0.draw(in: context) }
+        }
+        let far = zip(shown, wanted).filter { abs(Int($0) - Int($1)) > 40 }.count
+        XCTAssertLessThan(Double(far) / Double(wanted.count), 0.004)
+    }
+
+    private func capture(_ view: NSView) throws -> NSBitmapImageRep {
+        let picture = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        return picture
+    }
+
     func testTheLayersHangTheRightWayUp() async throws {
         let scene = try scene(Self.spoken), press = FramePress(), screen = MovingScreen()
         screen.frame = CGRect(origin: .zero, size: scene.size)
