@@ -108,6 +108,7 @@ extension BehindHands {
         }
         let button = try await probe.answer(key == .enter ? probe.desktop.defaultButton : probe.desktop.cancelButton)
         guard let button else { return false }
+        try await checkIsNotTheirApp()
         _ = try await probe.usable(button)
         guard try button.isPressed(through: step.gate) else { throw NeedsHands() }
         return true

@@ -58,8 +58,9 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         guard kind == .single, let control = outline.kind else { throw NeedsHands() }
         switch control {
         case .item where PasteItem.isPaste(title: step.aim.context.name, letter: try await probe.answer(node.shortcutLetter)): throw NeedsHands()
-        case .button, .link, .checkbox, .switch, .radio, .tab, .item, .disclosure: try press(node)
-        case .row, .cell: try await probe.isInPage(node) ? press(node) : await select(node)
+        case .button, .link, .item: try await pressOnce(node)
+        case .checkbox, .switch, .radio, .tab, .disclosure: try press(node)
+        case .row, .cell: try await probe.isInPage(node) ? pressOnce(node) : await select(node)
         case .field, .search, .area, .combo, .password:
             guard try await probe.takesFocus(node, through: step.gate) else { throw NeedsHands() }
         case .slider, .stepper, .popup: throw NeedsHands()
@@ -76,12 +77,25 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         }
         if try await takesEvents(hit) { return try await sendClick(kind) }
         // Many pages draw a button as a plain box, which takes a press all the same.
+        try await checkIsNotTheirApp()
         guard kind == .single, try await probe.isInPage(hit),
               try path.contains(where: { try $0.isPressed(through: step.gate) }) else { throw NeedsHands() }
     }
 
     private func press(_ node: Node) throws {
         guard try node.isPressed(through: step.gate) else { throw NeedsHands() }
+    }
+
+    /// Something that may open a window.
+    private func pressOnce(_ node: Node) async throws {
+        try await checkIsNotTheirApp()
+        try press(node)
+    }
+
+    /// The person's app is the active one, so a window that comes up in it has their keys at once and keeps them. In a loan their keys are held, and
+    /// their window gets them back.
+    func checkIsNotTheirApp() async throws {
+        if try await isTheirApp() { throw NeedsHands() }
     }
 
     private func select(_ node: Node) async throws {

@@ -158,8 +158,22 @@ final class BehindHandsTests: XCTestCase {
         mac.add("AXButton", "Delete", at: row(300), in: theirs) { $0.act = { _ in archived.all.append("deleted") } }
         await assertNeedsHands(.click(pixel(300)), using: theirs)
         mac.add("AXButton", "Archive", at: row(300), in: mail) { $0.act = { _ in archived.all.append("archived") } }
-        try await perform(.click(pixel(300)), using: theirs)
+        try await perform(.click(pixel(300)), meanwhile: {
+            mac.personClicks(theirs)
+            mac.personGoes(to: "Pages")
+        })
         XCTAssertEqual(archived.all, ["archived"], "the one that Claude saw")
+    }
+
+    /// Their app is the active one. A window that a button opens there would have their keys at once, so that needs a loan. A checkbox opens nothing.
+    func testAButtonInTheAppThatTheyUseNeedsTheHands() async throws {
+        let box = mac.add("AXCheckBox", "Read", at: row(60), in: mail) { $0.value = "0" }
+        mac.add("AXButton", "Reply", at: row(100), in: mail) { $0.act = { _ in XCTFail("pressed") } }
+        mac.add("AXLink", "Form", at: row(140), in: mail) { $0.act = { _ in XCTFail("pressed") } }
+        let (theirs, _) = mailWithTheirs()
+        for number in [2, 3] { await assertNeedsHands(.click(.element(ElementID(number))), using: theirs) }
+        try await perform(.click(one), using: theirs)
+        XCTAssertEqual(mac.value(box), "1")
     }
 
     /// They looked something up in another mail and went back to Pages. Then nobody uses the app, and the window of the task takes its keys back.

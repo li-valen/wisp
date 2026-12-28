@@ -98,6 +98,10 @@ extension StepRunner {
             await parts.listing.work(in: front.withoutWindow)
         } else if await mayBeNew(named, origin, begun) {
             await parts.listing.work(in: view.withoutWindow)
+            // It has come up in the very app that they use, and has their keys now.
+            if !isElsewhere, let other = begun.other, let named, ![other, view.windowNumber].contains(named) {
+                await parts.hands.giveFront(to: view.with(window: other))
+            }
         }
         if origin == .step { await giveBack(begun, now: front) }
         self.view = await parts.listing.workplace() ?? view

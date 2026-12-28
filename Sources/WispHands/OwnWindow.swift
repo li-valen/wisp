@@ -194,11 +194,7 @@ struct AppWindows: Sendable {
         },
         shown: { app in Set(WindowOrder.windows().filter { $0.app == app }.map(\.number)) },
         bringUp: { app, number in
-            do {
-                let window = try MacDesktop.windows(MacDesktop.root(of: app)).first { WindowCalls.number(of: $0.element) == number }
-                window?.takeKeys()
-                try window?.raise()
-            } catch {
+            do { try MacDesktop.bringUp(number, of: app) } catch {
                 // It is busy, and is told again.
             }
         },

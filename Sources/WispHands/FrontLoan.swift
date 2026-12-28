@@ -12,6 +12,8 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     /// How long macOS may take to put the pointer where an event says.
     private static var pointerTime: Duration { .milliseconds(100) }
     private static var betweenLooks: Duration { .milliseconds(2) }
+    /// What has to be left of a hold to wait for something that may never come.
+    private static var reserve: Duration { .milliseconds(300) }
 
     let probe: ScreenProbe<Desktop>
     let fronts: FrontSwitch
@@ -55,7 +57,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
                 try await carryOut(work, holding: hold, before)
                 guard before.window != nil else { return nil }
                 await untilTakenIn(gate, since: posted.count)
-                return broughtUp(besides: before)
+                return await broughtUp(besides: before, hold)
             }
         } catch is LoanMac.NothingHeld {
             throw HandsFailure.onlyInFront
@@ -96,11 +98,17 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         if mac.keys.isProtected() { throw KeysAreFree() }
     }
 
-    private func broughtUp(besides before: Arrangement) -> Int? {
+    /// It may take a moment, and once their window has the keys again, nobody could tell it from one of theirs.
+    private func broughtUp(besides before: Arrangement, _ hold: KeyHold) async -> Int? {
+        let end = ContinuousClock.now + HandsTiming.newWindow
         do {
             let own = try probe.desktop.frontApp()?.windowNumber
-            return try probe.desktop.namedWindow().flatMap { [own, before.window].contains($0) ? nil : $0 }
-        } catch { return nil }  // it is busy, and the step is done all the same
+            while true {
+                if let window = try probe.desktop.namedWindow(), ![own, before.window].contains(window) { return window }
+                guard ContinuousClock.now < end, hold.left > Self.reserve, !hold.hasCaught else { return nil }
+                try await InputRunner.exactSleep(.milliseconds(10))
+            }
+        } catch { return nil }  // it is busy, or the task was stopped, and the step is done all the same
     }
 
     /// Only what breaks off because of the person can be done later instead. Any other failure stays what it is.

@@ -157,4 +157,43 @@ final class WholeTaskOriginTests: XCTestCase {
         XCTAssertEqual(outcome, .done("Notes is open."))
         XCTAssertEqual(mac.frontName, "Notes")
     }
+
+    // MARK: - In the app that the person is using
+
+    /// They write a mail, and the task presses "Reply" in another window of Mail.
+    private func mail(replyAfter seconds: Double) -> (mac: FakeMac, inbox: MacNode, body: MacNode) {
+        let mac = FakeMac(), area = area
+        let inbox = mac.addApp("Mail", "com.apple.mail", window: "Inbox")
+        mac.add("AXButton", "Reply", at: button, in: inbox) {
+            $0.act = { mac in
+                let open: @Sendable () -> Void = {
+                    mac.putFocus(on: mac.add("AXTextArea", "Answer", at: area, in: mac.openWindow("Re: Offer", in: "Mail")))
+                }
+                if seconds == 0 { open() } else { DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: open) }
+            }
+        }
+        let body = mac.add("AXTextArea", "Message", at: area, in: mac.openWindow("New Message", in: "Mail"))
+        mac.personClicks(inbox)
+        mac.personRests()
+        return (mac, inbox, body)
+    }
+
+    func testAWindowThatComesUpInTheirAppDoesNotKeepTheirKeys() async throws {
+        for seconds in [0, 0.45] {
+            let (mac, _, body) = mail(replyAfter: seconds)
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+                guard turn == 1 else {
+                    mac.personTypes(" see you soon")
+                    return write("There it is.")
+                }
+                mac.personClicks(body)
+                mac.personTypes("Dear Ann,")
+                write("@do click \(message.id(of: "button \"Reply\""))\n")
+                try await Task.sleep(for: .seconds(seconds == 0 ? 0 : 2.6))
+            })
+            _ = try await kit.run("Reply to the offer")
+            XCTAssertEqual(mac.value(body), "Dear Ann, see you soon", "after \(seconds) s")
+            XCTAssertEqual(Self.app(in: kit.model.messages.last), "Mail, window \"Re: Offer\"", "the task goes on there")
+        }
+    }
 }

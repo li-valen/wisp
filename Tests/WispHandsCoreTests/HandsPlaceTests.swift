@@ -258,7 +258,7 @@ final class HandsPlaceTests: XCTestCase {
             scene.at(0.8); scene.names(11, in: mail)
             scene.at(2); await runner.follow()
         }
-        XCTAssertEqual(end, End(app: 1, window: 11, front: 1))
+        XCTAssertEqual(end, End(app: 1, window: 11, front: 1, gaveBack: [1]), "and their own window has its keys again")
     }
 
     // MARK: - Long after the step

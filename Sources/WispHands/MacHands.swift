@@ -80,7 +80,8 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     public func giveFront(to app: FrontApp) async {
-        if let pid = app.pid { await loan.fronts.give(to: pid) }
+        guard let pid = app.pid else { return }
+        if let window = app.windowNumber { loan.fronts.give(window, of: pid) } else { await loan.fronts.give(to: pid) }
     }
 
     public func takeKeys(through gate: InputGate) async throws -> Bool {

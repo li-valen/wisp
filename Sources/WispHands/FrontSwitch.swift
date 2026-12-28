@@ -12,14 +12,23 @@ struct FrontSwitch: Sendable {
     let push: @Sendable (pid_t) throws -> Void
     /// The ordinary way. macOS may ignore it, because Wisp is not the active app.
     let activate: @Sendable (pid_t) -> Void
+    /// Gives the keys to one of the windows of an app, by its number.
+    let bringUp: @Sendable (pid_t, Int) throws -> Void
     var sleep = InputRunner.exactSleep
 
-    static let none = FrontSwitch(front: { nil }, push: { _ in }, activate: { _ in })
+    static let none = FrontSwitch(front: { nil }, push: { _ in }, activate: { _ in }, bringUp: { _, _ in })
     static let live = FrontSwitch(
         front: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
         push: { try MacDesktop.root(of: $0).set(kAXFrontmostAttribute, to: kCFBooleanTrue) },
-        activate: { NSRunningApplication(processIdentifier: $0)?.activate() }
+        activate: { NSRunningApplication(processIdentifier: $0)?.activate() }, bringUp: { try MacDesktop.bringUp($1, of: $0) }
     )
+
+    /// Another window of the app in front has come up over theirs.
+    func give(_ window: Int, of app: pid_t) {
+        do { try bringUp(app, window) } catch {
+            // It has been closed, or the app does not answer. Then the keys stay where they are.
+        }
+    }
 
     /// Returns once it is there. The ordinary way comes second: in a test it said yes and did nothing. Not if the person has gone to a third
     /// app meanwhile.

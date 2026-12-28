@@ -47,6 +47,13 @@ extension MacDesktop {
     private static func ask(_ request: () throws -> Void) throws {
         do { try request() } catch AccessError.busy { return }
     }
+
+    /// Gives the keys back to a window of an app that is in front, over all others of it.
+    static func bringUp(_ number: Int, of app: pid_t) throws {
+        let window = try windows(root(of: app)).first { WindowCalls.number(of: $0.element) == number }
+        window?.takeKeys()
+        try window?.raise()
+    }
 }
 
 extension AXHandle {

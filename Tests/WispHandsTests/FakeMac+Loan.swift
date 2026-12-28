@@ -14,7 +14,7 @@ extension FakeMac {
                 loans.append("front \(name)")
                 bringForward(name)
             }
-        }, activate: { _ in }, sleep: { _ in })
+        }, activate: { _ in }, bringUp: { [self] _, window in lock.withLock { if items[window] != nil { bringUp(window) } } }, sleep: { _ in })
     }
 
     var lender: LoanMac {

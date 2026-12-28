@@ -49,6 +49,7 @@ public struct FrontApp: Equatable, Sendable {
 
     /// The app alone, for whatever window it names now.
     var withoutWindow: FrontApp { FrontApp(name: name, bundleID: bundleID, pid: pid) }
+    func with(window number: Int) -> FrontApp { FrontApp(name: name, bundleID: bundleID, pid: pid, windowNumber: number) }
 }
 
 /// How the window that a task works in can be reached.

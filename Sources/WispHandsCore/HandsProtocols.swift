@@ -79,7 +79,8 @@ public protocol HandsActing: Sendable {
     ///   hands are at rest, so that their mouse, keyboard and front may be borrowed for a moment. Without that it throws `NeedsHands` where it
     ///   needs them.
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
-    /// A step has brought an app forward, and the person was in this one: they get it back.
+    /// A step has brought an app forward, and the person was in this one: they get it back. With the number of a window, they were in that one, and
+    /// another one of the same app has come up: then it gets its keys back.
     func giveFront(to app: FrontApp) async
     /// From now on keys that are sent to the app of the task land in its window. False if that is not possible because the person uses another one of the
     /// same app.
@@ -229,6 +230,8 @@ public enum HandsTiming {
     public static let waitNote: Duration = .seconds(3)
     /// How long the window of a task may take to come to the front when it is borrowed.
     public static let front: Duration = .milliseconds(500)
+    /// How long a window may take to come up in the very app that the person uses, while their keys are held.
+    public static let newWindow: Duration = .milliseconds(250)
     /// How long an app that did not come forward in time may still do it.
     public static let late: Duration = .seconds(5)
     /// How long a pop-up button may take to show its menu.
