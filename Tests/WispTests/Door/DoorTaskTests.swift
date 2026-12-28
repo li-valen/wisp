@@ -33,7 +33,7 @@ final class DoorTaskTests: DoorAppCase {
         let app = try openApp(hands)
         let answer = await call(.ask("Open the preview and tell me what you see"))
         XCTAssertFalse(answer.hasFailed)
-        XCTAssertEqual(answer.text, "Sure. The preview says 404, not found.\n\nWhat Wisp did:\n1. open \"Preview\": done")
+        XCTAssertEqual(answer.text, "Sure. The preview says 404, not found.\nWhat Wisp did:\n1. open \"Preview\": done")
         XCTAssertEqual(hands.performed, ["open(\"Preview\")"])
         XCTAssertEqual(heard.all, [], "Whoever asked reads it")
         try await finish(app)

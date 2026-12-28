@@ -1,4 +1,5 @@
 import WispCore
+import WispDoor
 import WispHandsCore
 
 /// What Wisp tells somebody at the door about how something went. They are programs: whole and plain, and what to do next.
@@ -18,7 +19,7 @@ enum DoorWords {
 
     static func goingOn(_ task: DoorTask) -> DoorReport {
         let question = task.log.openQuestion.map { " It waits for their answer to a question on the screen: \($0.text)" } ?? ""
-        return DoorReport("Wisp is still working on it.\(question) Ask for the status to go on waiting." + (task.trace.map(done) ?? ""))
+        return report("Wisp is still working on it.\(question) Ask for the status to go on waiting.", task.trace)
     }
 
     // MARK: - A task in words
@@ -26,9 +27,9 @@ enum DoorWords {
     /// Claude has said how it went.
     static func answered(_ answer: String, _ trace: TaskTrace) -> DoorReport {
         switch trace.end {
-        case .stopped(.declined): DoorReport("They said no to a step. \(isFinal)\n\(answer)" + done(trace), hasFailed: true)
-        case .stopped, .gaveUp, .broke, .nothingDone: DoorReport(answer + done(trace), hasFailed: true)
-        case .finished, nil: DoorReport(answer + done(trace))
+        case .stopped(.declined): report("They said no to a step. \(isFinal)\n\(answer)", trace, hasFailed: true)
+        case .stopped, .gaveUp, .broke, .nothingDone: report(answer, trace, hasFailed: true)
+        case .finished, nil: report(answer, trace)
         }
     }
 
@@ -44,13 +45,19 @@ enum DoorWords {
     /// With what there was until then.
     static func cut(_ reason: String, _ task: DoorTask, isKnown: Bool = true) -> DoorReport {
         let said = task.said.isEmpty ? "" : "\nBefore that it had said: " + task.said.joined(separator: " ")
-        return DoorReport(reason + said + (isKnown ? task.trace.map(done) ?? "" : ""), hasFailed: true)
+        return report(reason + said, isKnown ? task.trace : nil, hasFailed: true)
     }
 
-    private static func done(_ trace: TaskTrace) -> String {
+    /// The steps are a part of their own, because in Terminal nobody asks for them.
+    private static func report(_ words: String, _ trace: TaskTrace?, hasFailed: Bool = false) -> DoorReport {
+        DoorReport(parts: [.text(words)] + (trace.map(done) ?? []), hasFailed: hasFailed)
+    }
+
+    private static func done(_ trace: TaskTrace) -> [DoorPart] {
         let steps = trace.diarySteps
-        guard !steps.isEmpty else { return "" }
-        return "\n\nWhat Wisp did:\n" + steps.enumerated().map { "\($0 + 1). \($1.words): \(words(for: $1.state))" }.joined(separator: "\n")
+        guard !steps.isEmpty else { return [] }
+        let list = steps.enumerated().map { "\($0 + 1). \($1.words): \(words(for: $1.state))" }
+        return [.text((["What Wisp did:"] + list).joined(separator: "\n"))]
     }
 
     private static func words(for state: DiaryEntry.Step.State) -> String {

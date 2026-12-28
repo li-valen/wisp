@@ -63,9 +63,9 @@ public struct DoorAnswer: Codable, Equatable, Sendable {
     }
 
     /// Its words, without the pictures.
-    public var text: String {
-        parts.compactMap { if case let .text(text) = $0 { text } else { nil } }.joined(separator: "\n")
-    }
+    public var text: String { texts.joined(separator: "\n") }
+    var firstText: String { texts.first ?? "" }
+    private var texts: [String] { parts.compactMap { if case let .text(text) = $0 { text } else { nil } } }
 }
 
 /// Why nobody could be asked. Whoever reads it is mostly Claude Code, which can tell the person.

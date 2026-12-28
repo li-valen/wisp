@@ -86,7 +86,7 @@ final class DoorProcessTests: DoorAppCase {
         try send(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"do","arguments":{"task":"Open the preview and tell me what you see"}}}"#)
         let done = try await reader.next()
         XCTAssertEqual(done["id"] as? Int, 2)
-        XCTAssertEqual(content(done).first?["text"] as? String, "Sure. It says 404.\n\nWhat Wisp did:\n1. open \"Preview\": done")
+        XCTAssertEqual(content(done).compactMap { $0["text"] as? String }, ["Sure. It says 404.", "What Wisp did:\n1. open \"Preview\": done"])
         XCTAssertEqual(hands.performed.count, 1)
 
         try send(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"look"}}"#)
@@ -128,7 +128,7 @@ final class DoorProcessTests: DoorAppCase {
     // MARK: - Wisp --do
 
     func testTheTerminalGetsTheAnswer() async throws {
-        answer("Two owls on a branch.")
+        answer("Two owls on a branch.\n@do scroll down 3\n")
         let app = try openApp()
         let end = await end(try program("--do", "What", "is on the screen?"))
         XCTAssertEqual(end.words, "Two owls on a branch.\n")

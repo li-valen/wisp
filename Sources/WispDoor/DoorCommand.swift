@@ -63,7 +63,8 @@ public enum DoorCommand: Equatable, Sendable {
         nonisolated(unsafe) var isDone = false  // read only after `end`
         let door = DoorClient(at: .current())
         door.call(.ask(words), by: DoorSender(name: "Terminal"), patience: nil) { answer in
-            write(answer.text, to: answer.hasFailed ? .standardError : .standardOutput)
+            // The steps behind it are for programs. If it did not work, they say how far it got.
+            if answer.hasFailed { write(answer.text, to: .standardError) } else { write(answer.firstText, to: .standardOutput) }
             isDone = !answer.hasFailed
             end.signal()
         }
