@@ -42,4 +42,5 @@ extension Ears {
     var language: Locale? { nil }
     func way() -> SpeechWay? { nil }
     func lookAgain() {}
+    func expect(_ words: [String]) {}
 }
