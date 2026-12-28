@@ -15,13 +15,12 @@ public protocol MovingPicture: Sendable {
 
     /// The paper and the title.
     func drawPaper(in context: CGContext)
-    /// What stays as it is, below and above of what moves. Made once, before the first frame. Nil when there is nothing.
+    /// What stays as it is, below everything that moves. Made once, before the first frame. Nil when there is nothing.
     func back(displayScale: CGFloat) -> InkStill?
-    func front(displayScale: CGFloat) -> InkStill?
-    /// Where things are going, faintly. A third picture on top of the back, and how strong it is at a moment: gone at the end.
+    /// Where things are going, faintly. A second picture on top of the back, and how strong it is at a moment: gone at the end.
     func traces(displayScale: CGFloat) -> InkStill?
     func traceStrength(at time: Double) -> Double
-    /// What moves, for each frame. It goes between these and the front.
+    /// What moves and all that lies above it, for each frame.
     func draw(in context: CGContext, at time: Double)
     /// The words of the step that runs, for when no voice explains it.
     func caption(at time: Double) -> [InkMark]
@@ -38,7 +37,6 @@ public extension MovingPicture {
         back(displayScale: displayScale)?.draw(in: context)
         traces(displayScale: displayScale)?.draw(in: context, strength: traceStrength(at: time))
         draw(in: context, at: time)
-        front(displayScale: displayScale)?.draw(in: context)
     }
 }
 
@@ -65,6 +63,5 @@ public struct InkPlane: MovingPicture, @unchecked Sendable {
     }
 
     public func back(displayScale: CGFloat) -> InkStill? { ink.background(displayScale: displayScale).map(InkStill.init) }
-    public func front(displayScale _: CGFloat) -> InkStill? { nil }
     public func draw(in context: CGContext, at time: Double) { ink.draw(in: context, at: max(0, min(1, time / length))) }
 }

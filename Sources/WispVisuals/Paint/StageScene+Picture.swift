@@ -16,7 +16,6 @@ extension StageScene: MovingPicture {
 
     public func drawPaper(in context: CGContext) { room.page.draw(in: context, theme: brush.theme) }
     public func back(displayScale: CGFloat) -> InkStill? { InkStill(of: under, in: size, displayScale: displayScale) }
-    public func front(displayScale: CGFloat) -> InkStill? { InkStill(of: over, in: size, displayScale: displayScale) }
     public func traces(displayScale: CGFloat) -> InkStill? { InkStill(of: traces, in: size, displayScale: displayScale) }
     public func draw(in context: CGContext, at time: Double) { moving(at: time).forEach { $0.draw(in: context) } }
 

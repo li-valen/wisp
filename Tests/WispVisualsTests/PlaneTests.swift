@@ -111,6 +111,8 @@ final class PlaneTests: XCTestCase {
         let answers = [
             "@board grid \"A\" -2..5 -1..3\n@put s polygon 0,0 2,0 2,1 1,2 0,1 \"area 3\"\n@put u arrow 1,0 \"u\"\n@put v arrow 0,1 \"v\"\n@put T matrix 1,1 0,1\n@put w arrow T(v) \"w\"\n@move apply T",
             "@board plot \"B\" -1..3 -1..7\n@put f x^2 \"f\"\n@put h 0.1 \"h\"\n@put P 1+h,f(1+h) \"P\"\n@put a area f 0..h+1\n@put l line 0,3 2,3 \"l\"\n@move run h 1.5",
+            // The line comes to lie over v, whose name has to stay above it.
+            "@board grid \"P\" -3..3 -2..2\n@put s polygon 0,0 1,0 1,1 0,1\n@put v arrow 1,2 \"v\"\n@put T matrix 0.5,0.5 0.5,0.5\n@put L span 1,1 \"image\"\n@move apply T",
             "@board sketch \"C\" -3..3 -2..2\n@put s polygon 1,1 -1,1 -1,-1 1,-1 \"s\"\n@put m line 0,-1.7 0,1.7 \"m\"\n@put c circle 0,0 1\n@move turn s 90\n@move show c",
         ]
         for answer in answers {

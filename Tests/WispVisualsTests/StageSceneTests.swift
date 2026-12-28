@@ -105,6 +105,8 @@ final class StageSceneTests: XCTestCase {
         let scene = try scene(moving + " \"The number runs\"")
         XCTAssertEqual(scene.size, StageRoom.paper(for: .grid))
         XCTAssertNotNil(scene.back(displayScale: 2))
+        XCTAssertNotNil(scene.traces(displayScale: 2))
+        XCTAssertEqual([scene.traceStrength(at: 0), scene.traceStrength(at: scene.length)], [1, 0])
         XCTAssertEqual(scene.keyTimes, [0] + scene.reel.beats.map(\.end))
         XCTAssertTrue(scene.caption(at: 0).isEmpty)
         let words = try XCTUnwrap(scene.caption(at: scene.length - 0.1).first)
