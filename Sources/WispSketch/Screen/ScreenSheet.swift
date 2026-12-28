@@ -86,11 +86,13 @@ extension ScreenSheet: Equatable {
     }
 }
 
-/// The dark around the spotlights. It gets lighter over a few points, like the edge of a pool of light.
+/// The dark around the spotlights, cut out by hand. Its edge is only as soft as that of a paper cut.
 struct Dimming {
     private static let strength = 0.5
-    private static let steps = 24
-    private static let edge: CGFloat = 0.9
+    private static let steps = 4
+    private static let edge: CGFloat = 0.6
+    /// The hand that cuts strays like the one that draws, only more.
+    private static let cut = StageStroke.Grip(weight: 1, wobble: 2.4)
     static let ink = CanvasTheme.brandPlum
 
     let lights: [CGRect]
@@ -106,7 +108,7 @@ struct Dimming {
 
     /// Around all of the edges. Outside of it everything is as dark as it gets.
     var near: CGRect {
-        let reach = -(CGFloat(Self.steps) * Self.edge + 4)
+        let reach = -(CGFloat(Self.steps) * Self.edge + 6)
         return lights.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: reach, dy: reach).integral.intersection(bounds)
     }
 
@@ -153,9 +155,16 @@ struct Dimming {
 
     private func holes(wider air: CGFloat) -> CGPath {
         lights.reduce(CGMutablePath() as CGPath) { path, light in
-            path.union(NodeShape.rounded(radius: Self.corner(of: light) + air).path(in: light.insetBy(dx: -air, dy: -air)))
+            path.union(CGPath.ring(Self.edge(of: light, wider: air)))
         }
     }
 
-    static func corner(of light: CGRect) -> CGFloat { min(20, min(light.width, light.height) * 0.42) }
+    /// The same cut a little further out, for the next step and for the line of the pen.
+    static func edge(of light: CGRect, wider air: CGFloat) -> [CGPoint] {
+        let frame = light.insetBy(dx: -air, dy: -air)
+        let ring = Route.box(frame.minX, frame.minY, frame.width, frame.height, corner(of: light) + air).map { CGPoint(x: $0.x, y: $0.y) }
+        return Array(StageStroke.loop(ring, cut, seed: "light").course.dropLast(2))
+    }
+
+    static func corner(of light: CGRect) -> CGFloat { min(16, min(light.width, light.height) * 0.36) }
 }

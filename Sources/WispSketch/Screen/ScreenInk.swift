@@ -25,8 +25,11 @@ struct ScreenInk {
         let target = plan.target
         switch plan.shape {
         case .spotlight:
-            let route = ring(target, Dimming.corner(of: target))
-            return [.ink(.pen(.loop(route, StageStroke.Grip(weight: 2.6, wobble: 1, entry: 0.5, exit: 0.4), seed: seed), theme.paper))]
+            // The line of the pen, just outside of where the light ends, and a little paper around it for a dark window.
+            let route = Dimming.edge(of: target, wider: 2.6)
+            return [(4.6, theme.paper.opacity(0.75)), (2.2, theme.ink)].map { weight, color in
+                .ink(.pen(.loop(route, StageStroke.Grip(weight: weight, wobble: 0, entry: 0.8, exit: 0.7), seed: seed), color))
+            }
         case let .bracket(route): return cased([route], Pen.line, isClosed: false)
         case let .zoom(slip): return cone(slip) + cased([ring(target, 7)], Pen.fine) + print(image, slip)
         case let .before(slip): return cased([ring(target, 9)], Pen.fine) + print(image, slip) + arrow(from: slip, to: target)

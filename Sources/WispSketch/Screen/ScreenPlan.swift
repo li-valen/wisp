@@ -62,7 +62,7 @@ struct ScreenPlan: Sendable {
 
     private init(spotlight note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
         let target = area.insetBy(dx: -10, dy: -8).intersection(ground.bounds)
-        self.init(note, target, .spotlight, [Self.tag(note.label, beside: target, ground, gap: 12)])
+        self.init(note, target, .spotlight, [Self.tag(note.label, at: target, sparing: area, ground)])
     }
 
     private init(bracket note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
@@ -95,7 +95,10 @@ struct ScreenPlan: Sendable {
     }
 
     private init?(zoom note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
-        let target = area.insetBy(dx: -6, dy: -5).intersection(ground.bounds)
+        // Only what is to be read, with the same air on all sides. Claude's rectangles are never quite in the middle, and the lines above and below have
+        // nothing to do in it.
+        let ink = ground.ink(in: area).flatMap { $0.width > 8 && $0.height > 5 ? $0.insetBy(dx: -6, dy: -2.5) : nil }
+        let target = (ink ?? area.insetBy(dx: -6, dy: -5)).intersection(ground.bounds)
         let most = CGSize(width: ground.size.width * 0.42, height: ground.size.height * 0.42)
         // A small thing is made larger than a line of text, up to a slip that is comfortable to look at.
         let wanted = max(Self.zoom, 150 / max(target.width, target.height))
@@ -156,6 +159,18 @@ struct ScreenPlan: Sendable {
         let (left, right) = (frame.minX - sides[2].minX, frame.maxX - sides[2].maxX)
         let shifted = [sides[2], sides[3]].flatMap { [$0.offsetBy(dx: left, dy: 0), $0.offsetBy(dx: right, dy: 0)] }
         return Tag(words: words, frame: ground.best([sides[2], sides[0], sides[3], sides[1]] + shifted, sparing: frame) ?? ground.inside(sides[2]))
+    }
+
+    /// At the edge of a light area, half on it, where that hides the least. Its light has some air around what is to be seen, and that is enough to stand on.
+    private static func tag(_ text: String, at light: CGRect, sparing area: CGRect, _ ground: ScreenGround) -> Tag? {
+        guard let (words, size) = words(text) else { return nil }
+        let (over, away) = (min(6, light.maxY - area.maxY - 1), CGFloat(12))
+        func row(_ y: CGFloat) -> [CGRect] {
+            [light.maxX - size.width - 14, light.maxX - size.width + 10, light.midX - size.width / 2, light.minX + 14].map { CGRect(x: $0, y: y, width: size.width, height: size.height) }
+        }
+        let onEdge = row(light.maxY - over) + row(light.minY + over - size.height)
+        let sides = ScreenGround.around(light, size, gap: away)
+        return Tag(words: words, frame: ground.best(onEdge + sides, sparing: area.insetBy(dx: -1, dy: -1), busyCost: 1.5) ?? ground.inside(sides[2]))
     }
 
     /// At the tip of a brace.

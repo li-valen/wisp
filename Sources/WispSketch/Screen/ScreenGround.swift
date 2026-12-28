@@ -12,7 +12,7 @@ public struct ScreenGround: Sendable {
 
     /// Notes stay this far from the edge of the screen.
     private static let margin: CGFloat = 12
-    private static let busyCost: CGFloat = 0.25
+    static let busyCost: CGFloat = 0.25
     private static let takenCost: CGFloat = 4
 
     public init(size: CGSize, screenshot: CGSize? = nil, taken: [CGRect] = [], busy: @escaping @Sendable (CGRect) -> CGFloat = { _ in 0 }) {
@@ -40,13 +40,27 @@ public struct ScreenGround: Sendable {
     }
 
     /// The best of some places, which come in order. Nil when all of them would cover what they are about.
-    func best(_ places: [CGRect], sparing target: CGRect) -> CGRect? {
+    /// - Parameter busyCost: What a letter costs that would be covered, next to a place that is one later in the order.
+    func best(_ places: [CGRect], sparing target: CGRect, busyCost: CGFloat = busyCost) -> CGRect? {
         places.map(inside).enumerated().filter { !$0.element.intersects(target) }.map { rank, place in
-            (place, busy(place) * Self.busyCost + CGFloat(rank) * 8 + taken.reduce(0) { cost, other in
+            (place, busy(place) * busyCost + CGFloat(rank) * 8 + taken.reduce(0) { cost, other in
                 let shared = other.intersection(place)
                 return cost + (shared.isNull ? 0 : 40 + (shared.width * shared.height).squareRoot() * Self.takenCost)
             })
         }.min { $0.1 < $1.1 }?.0
+    }
+
+    /// The part of an area in which there is anything to see. Nil when it is bare, or when nobody knows.
+    func ink(in area: CGRect) -> CGRect? {
+        let step: CGFloat = 2
+        /// The first and the last slice with something in it.
+        func ends(_ from: CGFloat, _ to: CGFloat, _ slice: (CGFloat) -> CGRect) -> (CGFloat, CGFloat)? {
+            let full = stride(from: from, to: to, by: step).filter { busy(slice($0).intersection(area)) > 0 }
+            return full.first.flatMap { first in full.last.map { (first, min($0 + step, to)) } }
+        }
+        guard let (top, foot) = ends(area.minY, area.maxY, { CGRect(x: area.minX, y: $0, width: area.width, height: step) }),
+              let (left, right) = ends(area.minX, area.maxX, { CGRect(x: $0, y: area.minY, width: step, height: area.height) }) else { return nil }
+        return CGRect(x: left, y: top, width: right - left, height: foot - top)
     }
 
     /// How much of a frame is off the screen, in square points.
