@@ -53,9 +53,10 @@ public actor WindowStream: WindowWaking {
         }
         if let run, run.window == window { return await run.opening.value != nil }
         let old = run
+        let onEnd: @Sendable () -> Void = { [weak self] in Task { await self?.ended(window) } }
         let new = Run(window: window, opening: Task { [start, sleep] in
             do {
-                let capture = try await start(window) { [weak self] in Task { await self?.ended(window) } }
+                let capture = try await start(window, onEnd)
                 await sleep(Self.waking)
                 return capture
             } catch {
