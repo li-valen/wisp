@@ -16,16 +16,6 @@ struct ForgottenBoards: Equatable {
         [deleted.isEmpty ? nil : Self.boards(deleted.count), questions == 0 ? nil : DiaryWording.count(questions)].compactMap { $0 }
     }
 
-    /// The same in one line, because this stands in the panel nearly all the time.
-    var shortWarning: String? {
-        let older = reverted.count
-        // There is only room for all three in as few words as this.
-        if going.count == 2, older > 0 { return "Also deletes \(going.joined(separator: ", ")), resets \(Self.boards(older))." }
-        let olderOnes = deleted.isEmpty ? Self.boards(older, "older ") : "\(older) older \(older == 1 ? "one" : "ones")"
-        let parts = [going.isEmpty ? nil : "deletes \(going.joined(separator: " and "))", older > 0 ? "resets \(olderOnes)" : nil].compactMap { $0 }
-        return parts.isEmpty ? nil : "Also \(parts.joined(separator: " and "))."
-    }
-
     /// Said before it happens. Nil when no board would change and no question would go.
     var warning: String? {
         let older = reverted.count
@@ -51,25 +41,19 @@ struct ForgottenBoards: Equatable {
     private static func boards(_ count: Int, _ sort: String = "") -> String { "\(count) \(sort)\(count == 1 ? "board" : "boards")" }
 }
 
-/// Stands under Forget conversation while that would take boards or questions along.
-struct ForgetWarning: View {
+/// Takes one click, because what goes with it can be brought back. Which boards and questions that is, it says to whoever rests the pointer on it.
+struct ForgetButton: View {
     @ObservedObject var shelf: BoardShelf
     @ObservedObject var diary: Diary
+    let onForget: () -> Void
 
     var body: some View {
-        let boards = shelf.forgettable
-        Line(boards: ForgottenBoards(deleted: boards.deleted, reverted: boards.reverted, questions: diary.forgettable))
+        Button("Forget conversation", action: onForget).panelLink().help(warning)
     }
 
-    struct Line: View {
-        let boards: ForgottenBoards
-
-        var body: some View {
-            if let short = boards.shortWarning, let whole = boards.warning {
-                // Only gets smaller with more boards than anybody has in ten answers.
-                Text(short).panelCaption().lineLimit(1).minimumScaleFactor(0.88).help(whole).accessibilityLabel(whole)
-            }
-        }
+    private var warning: String {
+        let boards = shelf.forgettable
+        return ForgottenBoards(deleted: boards.deleted, reverted: boards.reverted, questions: diary.forgettable).warning ?? ""
     }
 }
 

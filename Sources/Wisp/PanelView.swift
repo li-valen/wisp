@@ -75,7 +75,7 @@ struct PanelView: View {
             BoardsSection(shelf: state.shelf, diary: state.diary)
             MoreSection(state: state)
             if let voice = state.speaker.natural { VoiceNotice(voice: voice) }
-            if state.hasMemory { ConversationSection(state: state) }
+            ConversationSection(state: state)
         }
     }
 

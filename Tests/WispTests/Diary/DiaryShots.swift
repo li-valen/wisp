@@ -205,10 +205,7 @@ final class DiaryShots: DiaryTestCase {
         typed.text = "https://example.com/" + String(repeating: "a-very-long-path/", count: 6)
         typed.put("Where is Save?")
         let all = [going(1, 0, 1), going(12, 0, 14), going(1, 1, 7), going(12, 11, 14)]
-        let line = NSHostingView(rootView: paper(Text("Last answer").panelCaption())).fittingSize.height
-        for boards in all { XCTAssertLessThanOrEqual(NSHostingView(rootView: paper(ForgetWarning.Line(boards: boards))).fittingSize.height, line) }
         try await save(paper(VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(all.enumerated()), id: \.offset) { ForgetWarning.Line(boards: $1) }
             ForEach(Array(all.enumerated()), id: \.offset) { ForgottenRow(summary: $1.summary, onUndo: {}) }
             PutAsideRow(typed: typed)
         }), "questions-longest-rows")

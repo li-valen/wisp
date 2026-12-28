@@ -1,26 +1,45 @@
 import SwiftUI
 import WispCanvas
 
-/// The last answer, if there was one, and a way to forget everything that was asked.
+/// The last answer under its question, and what Forget conversation took away with it, which stands in the same place.
 struct ConversationSection: View {
     @ObservedObject var state: AppState
+    @ObservedObject private var shelf: BoardShelf
+    @ObservedObject private var diary: Diary
+
+    init(state: AppState) {
+        self.state = state
+        (shelf, diary) = (state.shelf, state.diary)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(state.lastReply.isEmpty ? "No answer yet" : "Last answer").panelCaption()
-                Spacer()
-                Button("Forget conversation", action: state.clearHistory)
-                    .buttonStyle(.plain)
-                    .font(Theme.captionFont)
-                    .underline()
+        let forgotten = ForgottenBoards(shelf, diary)
+        if state.hasMemory || forgotten != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if state.hasMemory { conversation }
+                if let forgotten { ForgottenRow(summary: forgotten.summary, onUndo: undo) }
             }
-            ForgetWarning(shelf: state.shelf, diary: state.diary)
-            if !state.lastReply.isEmpty {
-                AskedQuestion(words: state.lastQuestion)
-                AnswerText(answer: state.lastReply)
-                CostLine(record: state.record)
-            }
+        }
+    }
+
+    @ViewBuilder private var conversation: some View {
+        if !state.lastReply.isEmpty {
+            AskedQuestion(words: state.lastQuestion)
+            AnswerText(answer: state.lastReply)
+        }
+        lastLine
+    }
+
+    private func undo() {
+        shelf.undoForgetting()
+        diary.undoForgetting()
+    }
+
+    private var lastLine: some View {
+        HStack(alignment: .firstTextBaseline) {
+            if state.lastReply.isEmpty { Text("No answer yet").panelCaption() } else { CostLine(record: state.record) }
+            Spacer(minLength: 8)
+            ForgetButton(shelf: shelf, diary: diary, onForget: state.clearHistory)
         }
     }
 }

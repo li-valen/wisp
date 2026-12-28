@@ -43,7 +43,6 @@ final class ShelfForgettingTests: ShelfTestCase {
         let before = app.shelf.entries
         let warning = "Also deletes 1 board from this conversation and puts 1 older board back as it was. Pinned, copied and saved ones stay."
         XCTAssertEqual(app.shelf.forgettable.warning, warning)
-        XCTAssertEqual(app.shelf.forgettable.shortWarning, "Also deletes 1 board and resets 1 older one.")
         app.isPanelOpen = true
         app.clearHistory()
         XCTAssertEqual(app.shelf.entries, [entry])
@@ -70,25 +69,9 @@ final class ShelfForgettingTests: ShelfTestCase {
             ForgottenBoards(deleted: Array(repeating: board, count: deleted), reverted: Array(repeating: board, count: reverted))
         }
         XCTAssertNil(forgotten(0, 0).warning)
-        XCTAssertNil(forgotten(0, 0).shortWarning)
-        XCTAssertEqual([forgotten(15, 0), forgotten(0, 2)].map(\.shortWarning), ["Also deletes 15 boards.", "Also resets 2 older boards."])
         XCTAssertEqual(forgotten(15, 0).warning, "Also deletes 15 boards from this conversation. Pinned, copied and saved ones stay.")
         XCTAssertEqual(forgotten(0, 2).warning, "Also puts 2 older boards back as they were. Pinned, copied and saved ones stay.")
         XCTAssertEqual([forgotten(15, 0), forgotten(0, 2)].map(\.summary), ["15 boards deleted.", "2 older boards put back as they were."])
-    }
-
-    /// It stands in the panel after nearly every answer.
-    func testTheWarningIsOneLineInThePanel() {
-        let entry = ShelfFixture.entry(ShelfFixture.flow)
-        let shelf = BoardShelf()
-        func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: PanelView.width - 36)).fittingSize.height }
-        let line = height(Text("Last answer").panelCaption())
-        let warning = ForgetWarning(shelf: shelf, diary: Diary())
-        XCTAssertEqual(height(warning), 0)
-        shelf.keep(entry)
-        XCTAssertEqual(height(warning), line, accuracy: 1)
-        let most = ForgottenBoards(deleted: Array(repeating: entry, count: 88), reverted: Array(repeating: entry, count: 88)).shortWarning ?? ""
-        XCTAssertEqual(height(Text(most).panelCaption()), line, accuracy: 1, "Nothing of it is cut off")
     }
 
     // MARK: What belongs to the conversation

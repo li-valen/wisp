@@ -12,7 +12,6 @@ struct BoardsSection: View {
                 Text(count).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Boards") { shelf.onShow?("") }.buttonStyle(PillStyle(seed: "Boards"))
             }
-            ForgottenNow(shelf: shelf, diary: diary)
         }
     }
 

@@ -226,10 +226,6 @@ final class DiaryForgettingTests: DiaryTestCase {
             ForgottenBoards(deleted: Array(repeating: board, count: deleted), reverted: Array(repeating: board, count: reverted), questions: questions)
         }
         let some = [forgotten(0, 0, 7), forgotten(3, 0, 1), forgotten(0, 1, 7), forgotten(3, 1, 7)]
-        XCTAssertEqual(some.map(\.shortWarning), [
-            "Also deletes 7 questions.", "Also deletes 3 boards and 1 question.", "Also deletes 7 questions and resets 1 older board.",
-            "Also deletes 3 boards, 7 questions, resets 1 board.",
-        ])
         XCTAssertEqual(some.map(\.warning), [
             "Also deletes 7 questions from this conversation.",
             "Also deletes 3 boards and 1 question from this conversation. Pinned, copied and saved boards stay.",
