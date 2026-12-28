@@ -30,6 +30,15 @@ final class LinearMapTests: XCTestCase {
         for map in turning { XCTAssertTrue((1 ..< 100).allSatisfy { map.part(Double($0) / 100).determinant > 0 }, "\(map)") }
     }
 
+    /// With two lines that point back, going straight would press the plane flat twice, which is how a map looks that turns it over.
+    func testTwoNegativeFactorsAreHalfATurn() {
+        for map in [LinearMap(-2, 0, 0, -1), LinearMap(-2, 1, 0, -1), LinearMap(-1, 1, 0, -1), LinearMap(-3, 1, 1, -2)] {
+            XCTAssertTrue((0 ... 100).allSatisfy { map.part(Double($0) / 100).determinant > 0.5 }, "\(map)")
+        }
+        // One that turns the plane over has to go through flat.
+        XCTAssertTrue((0 ... 100).contains { abs(LinearMap(-2, 0, 0, 1).part(Double($0) / 100).determinant) < 0.05 })
+    }
+
     /// `cos(pi)` and `sin(pi)` are not exactly -1 and 0, and half a turn must not be squeezed through the origin because of that.
     func testAHalfTurnFromFormulasTurns() throws {
         let reel = try reel("@board grid \"Half\" -2..2 -2..2\n@put a pi\n@put u arrow 1,0\n@put R matrix cos(a),-sin(a) sin(a),cos(a)\n@move apply R")

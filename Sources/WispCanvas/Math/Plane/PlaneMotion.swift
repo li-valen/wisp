@@ -5,8 +5,8 @@ import simd
 ///
 /// With an eigenline each point goes straight to its image. Points on the line then stay on it all the way, which is what the
 /// picture is there to show. Without any, the plane turns and stretches at the same time, so that a rotation looks like one and
-/// nothing goes flat on the way. Half a turn is one as well: every line stays, no single one is drawn, and going straight would
-/// squeeze the whole plane through the origin.
+/// nothing goes flat on the way. The same when every line that stays points back, as in half a turn: going straight would press the plane
+/// flat, and that is how a map looks that turns it over.
 public struct PlaneMotion: Sendable {
     private enum Way: Sendable {
         case straight(simd_double2x2)
@@ -20,16 +20,17 @@ public struct PlaneMotion: Sendable {
 
     public init(_ matrix: Matrix2) {
         let map = matrix.map
-        guard Self.isTurn(matrix.facts.eigen) else { way = .straight(map); return }
+        guard Self.isTurn(matrix.facts.eigen, map) else { way = .straight(map); return }
         // The turn that is closest to the map. What it leaves over only stretches, along two directions at a right angle.
         let angle = atan2(map[0, 1] - map[1, 0], map[0, 0] + map[1, 1])
         way = .turning(by: angle, stretch: Self.turn(-angle) * map)
     }
 
-    private static func isTurn(_ eigen: MatrixFacts.Eigen) -> Bool {
+    private static func isTurn(_ eigen: MatrixFacts.Eigen, _ map: simd_double2x2) -> Bool {
         switch eigen {
         case .none: true
-        case .lines: false
+        // Both factors are negative when their product is not and their sum is.
+        case .lines: map.determinant > 1e-9 * simd_length_squared(map.columns.0) && map[0, 0] + map[1, 1] < 0
         case let .every(factor): factor.value < 0
         }
     }

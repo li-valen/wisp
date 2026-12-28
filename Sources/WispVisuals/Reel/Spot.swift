@@ -56,7 +56,8 @@ public struct LinearMap: Equatable, Sendable {
     ///
     /// This is the law of Wisp's own plane (`PlaneMotion`), so that one matrix moves in one way wherever it is shown, and a test holds
     /// the two together. With an eigenline every point goes straight to its image, and the line stays all the way. Without one, the plane
-    /// turns and stretches at once. Half a turn is a turn as well.
+    /// turns and stretches at once. When all lines that stay point back, that is half a turn: going straight would press the plane flat, which is
+    /// for maps that turn it over.
     public func part(_ part: Double) -> LinearMap {
         if part <= 0 { return .identity }
         if part >= 1 { return self }
@@ -66,10 +67,10 @@ public struct LinearMap: Equatable, Sendable {
         return .turn(angle * part).after(LinearMap.identity.mixed(with: LinearMap.turn(-angle).after(self), by: part))
     }
 
-    /// Whether no direction stays on its line, or all of them do and point back.
+    /// Whether no direction stays on its line, or whatever does points back.
     private var isTurn: Bool {
         let gap = a - d, size = max(abs(a), abs(b), abs(c), abs(d))
-        if max(abs(gap), abs(b), abs(c)) <= Self.nothing * size { return a < 0 }
+        if determinant > Self.nothing * size * size, trace < 0 { return true }
         return gap * gap + 4 * b * c < -Self.nothing * size * size
     }
 }
