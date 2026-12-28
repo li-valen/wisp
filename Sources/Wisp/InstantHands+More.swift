@@ -1,7 +1,9 @@
 import WispHandsCore
 
-/// The short commands that are more than keys, clicks and the wheel: what was opened behind something.
+/// The short commands that are more than keys, clicks and the wheel: what was opened behind something, and typing where the cursor is.
 extension InstantHands {
+    static let withoutCursor = "Click where it should go, then say it again."
+
     // MARK: - The words
 
     /// What can be opened by name. Apps are in memory, and folders are looked up when a sentence begins with opening something.
@@ -29,6 +31,8 @@ extension HandsFailure {
     func inFewWords(for wish: InstantWish) -> String {
         switch (self, wish) {
         case (.passwordField, _): "Passwords are yours to type."
+        case (.noFocus, .type): InstantHands.withoutCursor
+        case (.focusLeft, .type): "The cursor went elsewhere, so only a part of it is there."
         case (.noFocus, _), (.focusLeft, _): "Nothing there takes keys."
         case (.gone, _): "Another window came up."
         case (.covered, _): "Something is in front of it."

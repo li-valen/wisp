@@ -3,7 +3,7 @@ import WispHandsCore
 import XCTest
 @testable import WispHands
 
-/// "Open Notes" with the real reader, hands and gate, on a made-up Mac with somebody who goes on working.
+/// "Open Notes" and "type hello" with the real reader, hands and gate, on a made-up Mac with somebody who goes on working.
 @MainActor
 final class OpeningOnMacTests: XCTestCase {
     private let mac = FakeMac()
@@ -49,5 +49,28 @@ final class OpeningOnMacTests: XCTestCase {
         XCTAssertEqual(end, .done(""))
         XCTAssertEqual(mac.frontName, "Pages")
         XCTAssertEqual(steps.opened, 101, "It is open all the same")
+    }
+
+    // MARK: - Typing
+
+    func testATextGoesToTheCursorAndNothingIsPressedAfterIt() async throws {
+        let page = mac.add("AXTextArea", at: field, in: try XCTUnwrap(mac.frontWindow()))
+        mac.putFocus(on: page)
+        _ = try await run(.type(text: "See you at 5 p.m."))
+        XCTAssertEqual(mac.value(page), "See you at 5 p.m.")
+        XCTAssertFalse(mac.posted.contains { if case .keyDown(KeyChord(.named(.enter))) = $0 { true } else { false } })
+    }
+
+    func testAPasswordFieldAndAButtonTakeNothing() async throws {
+        let window = try XCTUnwrap(mac.frontWindow())
+        let password = mac.add("AXTextField", at: field, in: window) { $0.subrole = "AXSecureTextField" }, button = mac.add("AXButton", "Send", at: field, in: window)
+        for (node, failure) in [(password, HandsFailure.passwordField), (button, .noFocus)] {
+            mac.putFocus(on: node)
+            do {
+                _ = try await run(.type(text: "hello"))
+                XCTFail("\(failure)")
+            } catch { XCTAssertEqual(error as? HandsFailure, failure) }
+        }
+        XCTAssertEqual(mac.posted, [])
     }
 }

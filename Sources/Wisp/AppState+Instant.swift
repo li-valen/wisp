@@ -46,6 +46,8 @@ extension AppState {
         case let .click(_, mayMeanShown): return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
         // "Cancel this", with a ring around an order.
         case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
+        // Somebody who circles a field wants it in there.
+        case .type: return sentence.isAboutScreen
         case .scroll, .key, .browserKey, .again, .open: return false
         }
     }
