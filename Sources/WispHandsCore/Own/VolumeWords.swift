@@ -70,7 +70,7 @@ public enum VolumeWords {
     /// Whether a sentence that is still being said is one, or can become one with more words.
     public static func mayBecomeWish(_ soFar: String) -> Bool {
         guard let words = InstantWords.plainWords(in: soFar) else { return false }
-        if words.isEmpty || InstantLists.before.goOn(after: words) || InstantWords.isPolitelyEnding(words, after: { wish(in: $0.joined(separator: " ")) != nil }) { return true }
+        if InstantLists.before.goOn(after: words) || wish(in: soFar) != nil || InstantWords.isPolitelyEnding(words, after: { wish(in: $0.joined(separator: " ")) != nil }) { return true }
         return rules.contains { rule in
             var reader = PhraseReader(words)
             _ = rule(&reader)
@@ -87,7 +87,7 @@ public enum VolumeWords {
         ("mute", .mute), ("mute the|my sound|volume|audio|mac|computer|speakers|speaker", .mute), ("turn|switch off the? sound|volume|audio", .mute), ("turn|switch the sound|volume|audio off", .mute),
         ("sound|volume|audio off", .mute), ("unmute", .unmute), ("unmute the|my sound|volume|audio|mac|computer|speakers|speaker", .unmute), ("turn|switch on the? sound|audio", .unmute),
         ("turn|switch the sound|audio back? on", .unmute), ("sound|audio back? on", .unmute), ("full|max|maximum|half volume", .to(100)), ("volume to? the? max|maximum", .to(100)), ("volume to? half", .to(50)),
-        ("turn it|the volume|sound all the way up", .to(100)), ("turn it|the volume|sound all the way down", .to(0)), ("volume all the way up", .to(100)), ("volume all the way down", .to(0)),
+        ("turn it all the way up", .to(100)), ("turn it all the way down", .to(0)), ("turn? the? volume|sound all the way up", .to(100)), ("turn? the? volume|sound all the way down", .to(0)),
     ])
     private static let half = Phrases("half volume")
     private static let volume = Phrases("the? volume", "turn|put|set|make the volume|sound", "turn it")
@@ -96,8 +96,8 @@ public enum VolumeWords {
         ("turn up the? volume|sound", 1), ("turn down the? volume|sound", -1), ("raise|increase the? volume|sound", 1), ("lower|decrease|reduce the? volume|sound", -1),
     ])
     private static let comparisons = Phrases<Int>([("louder", 1), ("quieter|softer", -1)])
-    private static let makeIt = Phrases("make it", "make the sound|volume", "turn it", "a|be? little? bit? louder")
-    private static let to = Phrases("to", "at"), by = Phrases("by"), percent = Phrases("percent|points?")
+    private static let makeIt = Phrases("make it|this|that", "make the sound|volume", "turn it")
+    private static let to = Phrases("to", "at"), by = Phrases("by"), percent = Phrases("percent|points|point")
     private static let small = Phrases("a? little|tiny? bit", "a little", "slightly", "a? bit"), large = Phrases("a lot", "much", "way", "far")
     private static let tens = Phrases<Int>([
         ("zero", 0), ("eleven", 11), ("twelve", 12), ("thirty", 30), ("forty", 40), ("fifty", 50), ("sixty", 60), ("seventy", 70), ("eighty", 80), ("ninety", 90), ("hundred", 100), ("a|one hundred", 100),
