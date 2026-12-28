@@ -129,4 +129,38 @@ final class ScrolledByHandTests: XCTestCase {
 
     // MARK: - The dark around a spotlight
 
+    private func spotlit() async throws {
+        begin()
+        answer(["@spotlight 400 300 300 200 \"Second\"\n", "Here is the one.\n"])
+        for _ in 0 ..< 400 where drawings.screens.flatMap(\.notes.values).contains(where: { $0.sheet == nil }) { try await Task.sleep(for: .milliseconds(5)) }
+        pass(2, voice: 11)
+        XCTAssertTrue(drawings.isDark)
+    }
+
+    private func passes(_ seconds: Double) async throws {
+        for _ in 0 ..< 200 where clock.sleeping == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        clock.advance(by: .seconds(seconds))
+        try await Task.sleep(for: .milliseconds(50))
+    }
+
+    func testItIsLightAgainSoonAfterTheVoice() async throws {
+        try await spotlit()
+        drawings.voiceEnded()
+        try await passes(1.4)
+        XCTAssertTrue(drawings.isDark)
+        try await passes(0.2)
+        XCTAssertFalse(drawings.isDark)
+    }
+
+    /// Before that, it is the first thing that Escape takes away, also with a board open.
+    func testEscapeEndsIt() async throws {
+        try await spotlit()
+        _ = drawings.open(LiveVisual(ink: Board(title: "Beside", nodes: [.init(id: "a", text: "One")])), id: UUID(), isPinned: false)
+        drawings.voiceEnded()
+        _ = drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertFalse(drawings.isDark)
+        XCTAssertEqual(drawings.boards.count, 1)
+        _ = drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertEqual(drawings.boards.count, 0)
+    }
 }

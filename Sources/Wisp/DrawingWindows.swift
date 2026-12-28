@@ -116,7 +116,8 @@ final class DrawingWindows {
         for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, keeping kept: [KeptMarks]? = nil, forMarks: Bool? = nil,
         isPanelTyping: Bool? = nil, isActing: Bool? = nil, isTalking: Bool? = nil, isMoving: Bool? = nil
     ) {
-        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens.filter(drawings.keeper.canSee))
+        let screens = screens ?? drawings.screens.filter(drawings.keeper.canSee)
+        let isForMarks = drawings.isDark(on: screens) || (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens)
             || (kept ?? drawings.keeper.kept).contains(where: \.isInSight)
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,

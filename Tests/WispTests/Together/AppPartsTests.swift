@@ -34,6 +34,8 @@ final class AppPartsTests: XCTestCase {
                 "stage.player = { drawings.motion.player(for: board.id) }", "BoardStage(BoardCard(board, in: drawings))", "host.rootView = BoardCard(board, in: drawings)",
                 // Marks that are kept, those whose window is covered, and the frame around a board while the companion is hidden.
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
+                // The windows and scrolling are watched for as long as something is marked or waits for its words, and Escape ends the dark around a spotlight.
+                "drawings.$isAhead.removeDuplicates().sink", "watch.set(isOn: isNeeded)", "scrolling.set(isOn: isNeeded)", "drawings.isDark(on: screens)",
             ],
             // With the sound off, this is all that anybody gets of an answer.
             "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks",

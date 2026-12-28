@@ -46,6 +46,9 @@ public struct ScreenSheet: Sendable {
 
     public var isEmpty: Bool { plans.isEmpty }
 
+    /// Whether everything around something on it is dim.
+    public var isDark: Bool { !lights.isEmpty }
+
     /// Where something is that has to be seen.
     public var zones: [CGRect] { plans.flatMap(\.zones) }
 

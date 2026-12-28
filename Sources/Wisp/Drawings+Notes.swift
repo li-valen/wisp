@@ -34,6 +34,12 @@ extension Drawings {
         mark(note.frame, onScreen: note.screen, as: note)
     }
 
+    /// Whether a spotlight has left everything around it dark. That is over soon after the voice, and Escape ends it before.
+    var isDark: Bool { isDark(on: screens) }
+    func isDark(on screens: [DrawnScreen]) -> Bool { screens.contains { $0.seenNotes.contains { $0.sheet.isDark } } }
+
+    func lightUp() { screens = screens.map(\.withoutSpotlights) }
+
     /// Works out its sheet while its words wait.
     func workOut(_ index: Int, on id: Int) {
         guard let screen = screens.first(where: { $0.id == id }), let note = screen.notes[index]?.note else { return }

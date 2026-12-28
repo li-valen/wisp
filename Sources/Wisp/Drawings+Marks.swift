@@ -53,7 +53,13 @@ extension Drawings {
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
             // This only fails when it was cancelled, because a new answer draws now. Sleeping can end normally after that.
             do {
-                try await clock.sleep(for: Layout.linger)
+                let isDark = self?.isDark == true
+                if isDark {
+                    try await clock.sleep(for: Layout.afterglow)
+                    try Task.checkCancellation()
+                    self?.lightUp()
+                }
+                try await clock.sleep(for: Layout.linger - (isDark ? Layout.afterglow : .zero))
                 try Task.checkCancellation()
                 self?.marksTakeEscape = false
                 if marksStay { try await clock.sleep(for: Layout.thinkingTime) }

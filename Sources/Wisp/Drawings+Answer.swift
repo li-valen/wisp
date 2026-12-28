@@ -7,6 +7,8 @@ extension Drawings {
     enum Layout {
         /// How long marks stay after the voice is done.
         static let linger: Duration = .seconds(20)
+        /// The dark around a spotlight does not, because whoever wants to go on needs the whole screen.
+        static let afterglow: Duration = .seconds(1.5)
         /// How much longer the marks of a proof check stay. Wisp cannot see what is typed, and that moves what they mark, too.
         static let thinkingTime: Duration = .seconds(280)
         /// So many always stay open. Beyond that the oldest one goes when no display has a free place for a new one.
