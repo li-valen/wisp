@@ -191,8 +191,9 @@ final class OwnWindowTests: XCTestCase {
         XCTAssertEqual(browser.hold.order.suffix(2), ["back to 10", "let go"])
     }
 
-    /// The page never says that it is there. The window is the task's all the same, and the hold ends in time.
-    func testAtTheLimitTheirWindowComesBackBeforeTheirKeys() async throws {
+    /// The server takes its time. The window is the task's all the same, but its cursor is in the address field, so Claude looks first. Their window is
+    /// back while their keys are still held.
+    func testAPageThatDoesNotComeInTimeIsNotSaidToBeThere() async throws {
         browser.pageTime = nil
         browser.onSleep = { [weak self] browser in
             guard browser.hold.order.last == "page" else { return }
@@ -200,8 +201,8 @@ final class OwnWindowTests: XCTestCase {
             browser.note("typed")
         }
         let effect = try await open()
-        XCTAssertEqual(effect, .opened(7, window: 12))
-        XCTAssertEqual(Array(browser.hold.order.drop { $0 != "typed" }.prefix(4)), ["typed", "let go", "back to 10", "down 4 to 7"])
+        XCTAssertEqual(effect, .notInSight(7, window: 12))
+        XCTAssertEqual(Array(browser.hold.order.drop { $0 != "typed" }.prefix(4)), ["typed", "back to 10", "let go", "down 4 to 7"])
         XCTAssertEqual(browser.named, 10)
     }
 

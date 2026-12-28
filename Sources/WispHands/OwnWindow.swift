@@ -13,11 +13,20 @@ struct OwnWindow: Sendable {
     static let newWindow = KeyChord(.character("n"), .command)
     /// How much of a hold has to be left when the page is sent for. Any later it could get into their window.
     static let page: Duration = .milliseconds(400)
+    /// How much of it is kept for giving their window back, so that the keys that were held come after that.
+    static let end: Duration = .milliseconds(200)
     /// How long the browser may take to put it there after macOS has said that it is sent.
     private static let arriving: Duration = .milliseconds(100)
     private static let look: Duration = .milliseconds(10)
     /// How long their window may take to have the keys again.
     private static let returning: Duration = .milliseconds(100)
+
+    /// What is known of the page once there is no more time for it.
+    private struct Sent {
+        let opener: pid_t
+        /// Whether the app shows something else than before.
+        let isThere: Bool
+    }
 
     let mac: LoanMac
     let windows: AppWindows
@@ -56,12 +65,12 @@ struct OwnWindow: Sendable {
                 }
                 let others = before.subtracting([own].compactMap { $0 })
                 guard let empty = try await window(of: app, besides: others, gate, hold) else { throw HandsFailure.theirWindow }
-                let opener = try await send(item, to: app, gate, hold)
-                guard opener == app else { return .opened(opener) }
+                let sent = try await send(item, to: app, gate, hold)
                 // Some browsers are told to open every link in a window of its own.
-                let window = found(in: app, besides: others) ?? empty
-                last.note(window, in: app, for: gate)
-                return .opened(app, window: window)
+                let window = sent.opener == app ? found(in: app, besides: others) ?? empty : nil
+                if let window { last.note(window, in: app, for: gate) }
+                // Until the page is there, the cursor is in the address field of an empty window.
+                return sent.isThere ? .opened(sent.opener, window: window) : .notInSight(sent.opener, window: window)
             }
         } catch is LoanMac.NothingHeld { throw HandsFailure.theirWindow }
     }
@@ -82,8 +91,8 @@ struct OwnWindow: Sendable {
         }
     }
 
-    /// Returns the process that has it, once the new window shows something else than before, or the time is over.
-    private func send(_ item: Workspace.Item, to app: pid_t, _ gate: InputGate, _ hold: KeyHold) async throws -> pid_t {
+    /// Returns once the new window shows something else than before, or there is no more time to wait for it.
+    private func send(_ item: Workspace.Item, to app: pid_t, _ gate: InputGate, _ hold: KeyHold) async throws -> Sent {
         let empty = view(app), answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
         try await MainActor.run {
             try gate.check()
@@ -91,15 +100,15 @@ struct OwnWindow: Sendable {
             guard hold.left > Self.page else { throw HandsFailure.theirWindow }
             opens(item, false) { result in answer.withLock { $0 = result } }
         }
-        while hold.left > .zero {
+        while hold.left > Self.end {
             try gate.check()
             if let opener = try AppLauncher.opened(answer.withLock { $0 }), opener != app || view(app) != empty {
                 try await sleep(Self.arriving)  // the change may only have been the name of the empty window
-                return opener
+                return Sent(opener: opener, isThere: true)
             }
             try await sleep(Self.look)
         }
-        return app
+        return Sent(opener: app, isThere: false)
     }
 
     /// Their keys go to the window that the app names, so this waits until that is theirs again.

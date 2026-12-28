@@ -141,8 +141,8 @@ public enum HandsEffect: Equatable, Sendable {
     /// This process has opened it, and the next step can go on there: in the window with that number, or without one in the window that it names now.
     case opened(Int32, window: Int? = nil)
     /// Something was opened, but nothing of it is there yet: an app that lives in the menu bar, or a page the server has not
-    /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it, if that is known.
-    case notInSight(Int32?)
+    /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it and the window, if that is known.
+    case notInSight(Int32?, window: Int? = nil)
 }
 
 /// Knows when the screen has reacted, from the events macOS sends, not by comparing pictures.

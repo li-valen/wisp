@@ -33,9 +33,9 @@ extension StepRunner {
             await work(in: FrontApp(name: "", bundleID: "", pid: app, windowNumber: window))
             // It lies behind their own window of that app, and that is the one the app names by now.
             if window != nil { begun = nil }
-        case let .notInSight(app):
+        case let .notInSight(app, window):
+            await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0, windowNumber: window) })
             needsLook = true
-            await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0) })
         }
     }
 
