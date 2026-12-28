@@ -13,29 +13,31 @@ final class LetterChoice<Node: AccessNode>: @unchecked Sendable {  // `last` is 
     /// Where letters went last.
     private var last: (node: Node, at: ContinuousClock.Instant)?
 
-    /// False if the item cannot be chosen like this. Then the pop-up shows what it did before.
+    /// False if the letters did nothing, or could not go there. Throws `.noSuchMenu` if there is no such item, or if letters choose another one that
+    /// begins like it. The pop-up shows what it did before then.
     func choose<Desktop: AccessDesktop>(_ title: String, in button: Node, _ keys: KeyWay<Desktop>) async throws -> Bool where Desktop.Node == Node {
         let probe = keys.probe, items = try await items(of: button, probe)
-        // The page names them all, also while the menu is closed. The letters of something else would choose what begins like it.
+        // The page names them all, also while the menu is closed.
         if items.count > 1, !items.contains(where: { MenuPath.isSame($0, title) }) { throw HandsFailure.noSuchMenu }
         let before = try await value(of: button, probe)
         if MenuPath.isSame(before, title) { return true }
         // Without it the letters go to the field that had the cursor before.
         guard try await probe.takesFocus(button, through: keys.gate) else { return false }
-        try await type(items.first { MenuPath.isSame($0, title) } ?? title, into: button, keys)
+        try await type(items.first { MenuPath.isSame($0, title) } ?? title, into: button, keys, probe.sleep)
         if try await shows(title, button, probe) { return true }
-        if try await value(of: button, probe) != before, !before.isEmpty {
-            try await type(before, into: button, keys)
-            _ = try await shows(before, button, probe)
-        }
-        return false
+        guard try await value(of: button, probe) != before else { return false }
+        // Also when the front is not borrowed any more: these letters do not need it.
+        if !before.isEmpty { try await type(before, into: button, keys, InputRunner.exactSleep) }
+        throw HandsFailure.noSuchMenu
     }
 
-    private func type<Desktop: AccessDesktop>(_ title: String, into button: Node, _ keys: KeyWay<Desktop>) async throws where Desktop.Node == Node {
+    private func type<Desktop: AccessDesktop>(
+        _ title: String, into button: Node, _ keys: KeyWay<Desktop>, _ sleep: InputRunner.Sleep
+    ) async throws where Desktop.Node == Node {
         let since = lock.withLock { last.flatMap { $0.node == button ? $0.at : nil } }
-        if let rest = since.map({ Self.word - $0.duration(to: .now) }), rest > .zero { try await keys.probe.sleep(rest) }
+        if let rest = since.map({ Self.word - $0.duration(to: .now) }), rest > .zero { try await sleep(rest) }
         defer { lock.withLock { last = (button, .now) } }
-        try await keys.run(title.split(whereSeparator: \.isWhitespace).joined(separator: " ").flatMap { letter in
+        try await keys.run(title.split(whereSeparator: \.isWhitespace).joined(separator: " ").flatMap { letter -> [InputStep] in
             [.post(.text(String(letter))), .pause(Self.betweenLetters)]
         })
     }

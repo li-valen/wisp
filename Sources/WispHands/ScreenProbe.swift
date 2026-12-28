@@ -101,22 +101,20 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
 
     /// Whether it is a part of a web page.
     func isInPage(_ node: Node) async throws -> Bool {
-        do { return try await page(around: node) != nil } catch is TooDeep { return true }  // nothing else is that deep
+        try await page(around: node).isThere
     }
 
-    private struct TooDeep: Error {}
-
-    /// The web page that it is a part of. Pages can hold others, and then it is the innermost.
-    func page(around node: Node) async throws -> NodeOutline<Node>? {
+    /// Whether there is one around it, and the frame of the innermost, if that is known.
+    func page(around node: Node) async throws -> (isThere: Bool, frame: CGRect?) {
         var current: Node? = node
         for _ in 0..<Self.ancestors {
-            guard let here = current else { return nil }
+            guard let here = current else { return (false, nil) }
             let outline = try await answer(here.outline)
-            if outline.role == "AXWebArea" { return outline }
-            if outline.role == "AXWindow" { return nil }
+            if outline.role == "AXWebArea" { return (true, outline.frame) }
+            if outline.role == "AXWindow" { return (false, nil) }
             current = try await answer(here.parent)
         }
-        throw TooDeep()
+        return (true, nil)  // nothing else is that deep
     }
 
     /// The control that lies there or the nearest one around it, never past the page, and what was passed on the way.

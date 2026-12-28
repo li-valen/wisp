@@ -85,7 +85,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         do {
             guard try await probe.answer(probe.desktop.sight) != .inFront, probe.desktop.pagesTakeClicks else { return false }
             let node = try await node(element)
-            guard let page = try await probe.page(around: node)?.frame else { return false }
+            guard let page = try await probe.page(around: node).frame else { return false }
             try gate.check()
             try node.scrollIntoSight()
             return try await probe.waits(Self.scrolling) {

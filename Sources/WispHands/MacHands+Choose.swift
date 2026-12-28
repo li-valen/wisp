@@ -32,34 +32,32 @@ extension MacHands {
 
     /// Whatever goes wrong, the menu does not stay open: it would keep the person's keyboard.
     private func pick(_ title: String, from button: Desktop.Node, _ step: Step) async throws {
-        var menu: Desktop.Node?
         do {
-            menu = try await openMenu(of: button)
-            guard let menu, let item = try await item(title, of: menu), try item.isPressed(through: step.gate) else { throw HandsFailure.noSuchMenu }
+            var items: [Desktop.Node] = []
+            _ = try await probe.waits(HandsTiming.menu) {
+                items = try await menu(of: button)?.outline.children ?? []
+                return !items.isEmpty
+            }
+            guard let item = try await item(title, in: items), try item.isPressed(through: step.gate) else { throw HandsFailure.noSuchMenu }
         } catch {
-            await close(menu, step)
+            await closeMenu(of: button, step)
             throw error
         }
     }
 
-    private func openMenu(of button: Desktop.Node) async throws -> Desktop.Node? {
-        var menu: Desktop.Node?
-        _ = try await probe.waits(HandsTiming.menu) {
-            let own = try await probe.answer(button.outline).children.first, others = try await probe.answer(probe.desktop.openMenus)
-            for node in [own].compactMap({ $0 }) + others {
-                let outline = try await probe.answer(node.outline)
-                guard outline.role == "AXMenu", !outline.children.isEmpty else { continue }
-                menu = node
-                return true
-            }
-            return false
+    /// It hangs from the button, or from nothing.
+    private func menu(of button: Desktop.Node) async throws -> (node: Desktop.Node, outline: NodeOutline<Desktop.Node>)? {
+        let own = try await probe.answer(button.outline).children.first, others = try await probe.answer(probe.desktop.openMenus)
+        for node in [own].compactMap({ $0 }) + others {
+            let outline = try await probe.answer(node.outline)
+            if outline.role == "AXMenu" { return (node, outline) }
         }
-        return menu
+        return nil
     }
 
     /// Only the very title counts: nobody would see that it was another one.
-    private func item(_ title: String, of menu: Desktop.Node) async throws -> Desktop.Node? {
-        for item in try await probe.answer(menu.outline).children {
+    private func item(_ title: String, in items: [Desktop.Node]) async throws -> Desktop.Node? {
+        for item in items {
             let details = try await probe.answer(item.details)
             guard MenuPath.isSame(details.title, title) else { continue }
             guard details.isEnabled else { throw HandsFailure.dimmed }
@@ -69,11 +67,13 @@ extension MacHands {
     }
 
     /// With Esc, as somebody would. After a stop no key goes out any more, and then the menu is told itself: that undoes something and does nothing new.
-    private func close(_ menu: Desktop.Node?, _ step: Step) async {
-        guard menu != nil || loan.mac.isMenuOpen() else { return }  // or Esc would close the dialog around it
-        let escape = InputPlanner.steps(for: .key(KeyChord(.named(.escape))), aim: Aim())
-        do { try await InputRunner(gate: step.gate, sleep: InputRunner.exactSleep).run(escape) } catch {
-            do { try menu?.dismiss() } catch {
+    private func closeMenu(of button: Desktop.Node, _ step: Step) async {
+        guard loan.mac.isMenuOpen() else { return }  // or Esc would close the dialog around it
+        do {
+            let escape = InputPlanner.steps(for: .key(KeyChord(.named(.escape))), aim: Aim())
+            try await InputRunner(gate: step.gate).run(escape)
+        } catch {
+            do { try await menu(of: button)?.node.dismiss() } catch {
                 // It has closed by itself, as when the person clicks somewhere.
             }
         }
