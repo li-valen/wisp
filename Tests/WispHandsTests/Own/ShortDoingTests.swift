@@ -70,4 +70,28 @@ final class ShortDoingTests: XCTestCase {
         XCTAssertEqual(pressed.all, ["Share"])
     }
 
+    /// For a capture macOS puts its sign of sharing on the window.
+    func testAWindowBehindIsNotWoken() async throws {
+        let letter = mac.add("AXTextArea", "Letter", at: area, in: mac.addApp("Pages", "com.apple.Pages", window: "Letter"))
+        let note = mac.add("AXTextArea", "Note", at: area, in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
+        [letter, note].forEach(mac.putFocus)
+        let waking = NotedWaking(mac), mac = mac, reader = ElementReader(desktop: mac, waking: waking)
+        let own = OwnSteps(tools: HandsTools(
+            listing: reader, hands: MacHands(
+                desktop: mac, node: { await reader.node(for: $0) }, apps: mac, fronts: mac.fronts, lender: mac.lender, waking: waking, pauseInputMethod: { nil }
+            ), settling: ScreenSettler(events: MacEvents(mac: mac)), watcher: MacWatcher(), poster: mac, person: mac.person
+        ), stage: stage)
+        for isChromium in [false, true] {
+            mac.lock.withLock { mac.apps["Pages"]?.isChromium = isChromium }
+            mac.change(letter) { $0.value = "" }
+            mac.personGoes(to: "Pages")
+            mac.personRests()
+            let asked = ContinuousClock.now, pages = FrontApp(name: "", bundleID: "", pid: mac.apps["Pages"]?.pid)
+            try await Task.sleep(for: .milliseconds(5))
+            mac.personGoes(to: "Notes")
+            _ = try await own.run(on: [FakeMac.screen], asksBeforeRisky: true, askedAt: asked, askedIn: pages) { _ in [HandStep(.type(text: "see you"), isSafe: true)] }
+            XCTAssertEqual(mac.value(letter), "see you")
+            XCTAssertEqual(waking.notes.all, [], "a page \(isChromium)")
+        }
+    }
 }

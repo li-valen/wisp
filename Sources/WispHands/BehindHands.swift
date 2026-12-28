@@ -113,7 +113,10 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
             throw NeedsHands()  // beside the window of the task
         }
         // Asleep, a page of Chromium does nothing with the wheel and does not say so.
-        if probe.desktop.pagesTakeClicks, let window = try await probe.answer(probe.desktop.coveredWindow), await !waking.wake(window) { throw NeedsHands() }
+        if probe.desktop.pagesTakeClicks, let window = try await probe.answer(probe.desktop.coveredWindow) {
+            let isAwake = ShortDoing.isOn ? false : await waking.wake(window)
+            if !isAwake { throw NeedsHands() }
+        }
         try await send(InputPlanner.stepsForProcess(for: command, aim: step.aim))
     }
 
