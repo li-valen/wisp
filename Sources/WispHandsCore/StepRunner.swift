@@ -141,7 +141,7 @@ final class StepRunner {
         let command = chosen.flatMap { $0.command == written ? $0.meaning : nil } ?? written
         try await parts.settling.settle(.after(command))
         try checkGate()
-        if command.mayCopy { theirs = theirs.copied(parts.person.clipboard(), at: now()) }
+        noteClipboard()
         // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
         let isWait = if case .wait = command { true } else { false }
         if isWait || command.mayBringSomethingUp { await follow(isWait: isWait || command.standsAlone) }
@@ -235,6 +235,7 @@ final class StepRunner {
         }
         memory.hasDone(meaning)
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
+        noteClipboard()
         isOftenDisturbed = false
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command)

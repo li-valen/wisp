@@ -101,9 +101,12 @@ extension StepRunner {
     /// A text without a target goes to wherever the cursor is, and the clipboard holds whatever was copied last.
     func checkIsOurs(_ command: HandCommand, _ context: ActionContext) throws {
         if theirs.isCursorTheirs, command.goesToCursor { throw HandsFailure.theirCursor }
-        theirs = theirs.found(parts.person.clipboard(), at: now(), sinceInput: parts.person.sinceInput())
+        noteClipboard()
         if theirs.clipboard.isTheirs, command.usesClipboard(on: context) { throw HandsFailure.theirClipboard }
     }
+
+    /// Before a step, right after it and once the screen has settled: the less time lies in between, the surer it is who has copied something.
+    func noteClipboard() { theirs = theirs.found(parts.person.clipboard(), at: now(), sinceInput: parts.person.sinceInput()) }
 }
 
 extension HandCommand {
@@ -124,14 +127,6 @@ extension HandCommand {
         case let .type(_, target): return target != nil
         case let .key(chord, _): return chord.placesCursor
         case .scroll, .menu, .wait, .done: return false
-        }
-    }
-
-    /// Whether something may be on the clipboard afterwards that was not there before.
-    var mayCopy: Bool {
-        switch self {
-        case .click, .key, .menu: return true
-        case .type, .scroll, .drag, .open, .focus, .wait, .done: return false
         }
     }
 

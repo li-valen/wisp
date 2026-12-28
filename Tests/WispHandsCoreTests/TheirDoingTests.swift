@@ -23,8 +23,7 @@ final class TheirDoingTests: XCTestCase {
         let theirs = begun.found(6, at: at(4), sinceInput: .seconds(1))
         XCTAssertTrue(theirs.clipboard.isTheirs)
         XCTAssertTrue(theirs.found(6, at: at(9), sinceInput: .seconds(6)).clipboard.isTheirs, "it stays theirs")
-        XCTAssertTrue(theirs.copied(6, at: at(9)).clipboard.isTheirs, "a step that copied nothing")
-        XCTAssertFalse(theirs.copied(7, at: at(9)).clipboard.isTheirs)
+        XCTAssertFalse(theirs.found(7, at: at(9), sinceInput: .seconds(6)).clipboard.isTheirs, "Wisp has copied something since")
         XCTAssertFalse(begun.found(6, at: at(4), sinceInput: .seconds(20)).clipboard.isTheirs, "an app that was slow to copy")
     }
 

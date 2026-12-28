@@ -38,13 +38,8 @@ struct TheirDoing {
 
     func withCursor(isTheirs: Bool) -> TheirDoing { changed { $0.isCursorTheirs = isTheirs } }
 
-    /// A step of Wisp's is over that may have copied something.
-    func copied(_ count: Int, at moment: ContinuousClock.Instant) -> TheirDoing {
-        let isTheirs = count == clipboard.count && clipboard.isTheirs
-        return changed { $0.clipboard = Clipboard(count: count, at: moment, isTheirs: isTheirs) }
-    }
-
-    /// Before a step. An app may take its time to copy, so without a key or click of theirs since the last look it was Wisp.
+    /// Before a step, right after it, and once the screen has settled. Whoever has pressed or clicked something since the last time may have copied it,
+    /// also while a step of Wisp's was on its way. If nobody has, it was Wisp: an app may take its time to copy.
     func found(_ count: Int, at moment: ContinuousClock.Instant, sinceInput: Duration) -> TheirDoing {
         let isTheirs = count == clipboard.count ? clipboard.isTheirs : sinceInput < clipboard.at.duration(to: moment)
         return changed { $0.clipboard = Clipboard(count: count, at: moment, isTheirs: isTheirs) }
