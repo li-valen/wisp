@@ -68,7 +68,7 @@ public enum RiskJudge {
         if name.isAny(of: RiskWords.publishing) { return publishes(in: context) ? [.send] : [] }
         guard let first = name.firstWord, !RiskWords.titles.contains(first) else { return [] }
         let pays = name.hasAny(RiskWords.pay)
-            || (name.hasAny(RiskWords.subscribe) && (hasMoney(text) || hasMoney(context.dialog)))
+            || (name.hasAny(RiskWords.subscribe) && (hasMoney(text) || hasMoney(context.dialog))) || spends(text, name, in: context)
         let deletes = name.hasAny(RiskWords.eraseForGood)
             || (name.hasAny(RiskWords.delete) && name.hasAny(RiskWords.forGood))
         let sends = name.hasAny(RiskWords.send) || name.hasOrder(RiskWords.sendingOrders)

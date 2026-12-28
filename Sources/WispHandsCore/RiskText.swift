@@ -5,7 +5,7 @@ struct RiskText {
     /// Longer texts are cut before they are looked at.
     private static let longest = 10_000
 
-    private let words: [String]
+    let words: [String]
     /// The words with a blank before and after each, so that whole words in a row can be found.
     private let line: String
     private let isChinese: Bool
