@@ -16,8 +16,10 @@ enum StyleWords {
     static let often: [[String]] = ["always", "never"].flatMap { often in
         (verbs.sorted().map { [$0] } + .phrases("call me, start with, end with")).map { [often] + $0 }
     } + (SettingWords.risky.sorted() + ["open", "touch", "change"]).map { ["never", $0] }
-    /// "You should answer in French" is a wish, "you should not divide by zero" is none.
-    static let should: [[String]] = (verbs.sorted().map { [$0] } + .phrases("call me, always, never")).map { ["you", "should"] + $0 }
+    /// "You should answer in French" is a wish, "you should use induction" is for the exercise.
+    static let should = ["should", "must"].flatMap { should in
+        [[String]].phrases("answer, reply, respond, speak, talk, explain, sign, be, call me, always, never").map { ["you", should] + $0 }
+    } + [["you", "can", "call", "me"]]
 
     // MARK: - After "remember to"
 

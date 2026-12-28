@@ -7,7 +7,7 @@ enum Secrets {
     private static let places = "door|gate|house|home|apartment|flat|building|garage|alarm|safe|lock|bike|phone|laptop|suitcase|locker|office|entrance|elevator|card"
     private static let names = #"\b(?:pass ?words?|pass ?codes?|passphrases?|pins?|pin (?:codes?|numbers?)|(?:api|secret|access|private|recovery|license) keys?|access tokens?"#
         + "|(?:\(codes)) codes?|codes? (?:for|to|of) (?:(?:my|our|the) )?(?:[a-z]+ )?(?:\(places))|cvv|cvc|(?:seed|recovery) phrases?|social security(?: number)?|ssn"
-        + #"|(?:passport|card|credit card|account|routing) numbers?)\b(?! manager)"#
+        + #"|(?:passport|card|credit card|account|routing) numbers?)\b(?! (?:manager|collection))"#
     /// "Is in 1Password", "is too long" and "is easy to forget" give nothing away.
     private static let noValue = "in|on|at|saved|stored|kept|not|very|too|so|always|never|managed|under|behind|by|required|wrong|correct|expired|the same|long|short|"
         + "strong|weak|easy|hard|safe|lost|gone"
@@ -24,16 +24,18 @@ enum Secrets {
     /// "My wifi password blue horse."
     private static let alone = WordPattern(
         #"(?i)\bremember (?:that )?(?:(?:my|our) (?:[a-z-]+ )?)?(?:password|passcode|passphrase|pin) "#
-            + #"(?!(?:for|to|on|in|of|is|manager|field|page|reset|dialog|box|and|or|with|from|does|has|needs|must|can|should|will|thing)\b)[a-z]"#
+            + #"(?!(?:for|to|on|in|of|is|manager|collection|field|page|reset|dialog|box|and|or|with|from|does|has|needs|must|can|should|will|thing)\b)[a-z]"#
     )
     /// "My login is sam and hunter2."
     private static let login = WordPattern(#"(?i)\b(?:log-?ins?|credentials?) (?:is|are)\b[^.!?]* (?:and|slash) \S"#)
+    /// "My bike lock is 1234."
+    private static let lock = WordPattern(#"(?i)\b(?:combination|lock|keypad|key for (?:my|our|the) \w+) is \d[\d -]{2,}"#)
     /// The number of a payment card. A phone number has fewer digits.
     private static let card = WordPattern(#"(?<![\d+])(?:\d[ -]?){12,18}\d(?!\d)"#)
     private static let shortestKey = 20
 
     static func isOne(_ text: String) -> Bool {
-        [told, behind, before, alone, login, card].contains { $0.matches(text) } || text.split(whereSeparator: \.isWhitespace).contains(where: isKey)
+        [told, behind, before, alone, login, lock, card].contains { $0.matches(text) } || text.split(whereSeparator: \.isWhitespace).contains(where: isKey)
     }
 
     /// Whether it speaks of one. What it is may still come.

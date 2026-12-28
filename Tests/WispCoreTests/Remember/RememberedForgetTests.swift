@@ -55,7 +55,9 @@ final class RememberedForgetTests: XCTestCase {
         XCTAssertEqual(found("Forget about Anna", in: kept), .these([.fact("Anna is my sister")]))
         XCTAssertEqual(found("Forget about Arc", in: kept), .these([.fact("I use Arc")]))
         XCTAssertEqual(found("Forget Arc", in: kept), .these([.fact("I use Arc")]))
-        XCTAssertEqual(found("Forget what I told you about Arc", in: kept), .these([.fact("I use Arc")]))
+        for sentence in ["Forget what I told you about Arc", "Forget that thing about Arc", "Forget the thing about Arc"] {
+            XCTAssertEqual(found(sentence, in: kept), .these([.fact("I use Arc")]), sentence)
+        }
         XCTAssertEqual(found("Forget about my thesis", in: kept), .these([.fact("My thesis is about elliptic curves")]))
         for sentence in ["Forget the notes for Mail", "Forget the Mail notes", "Forget everything about Mail", "Forget about Mail"] {
             XCTAssertEqual(found(sentence, in: kept), .these([.note("Keep it short", app: "Mail"), .note("Use tabs", app: "Mail")]), sentence)

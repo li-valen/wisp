@@ -6,7 +6,7 @@ enum ForgetWords {
 
     private static let clauses: [[String]] = .phrases("how, where, what")
     private static let whatAbout: [[String]] = .phrases("what you know about, what i told you about, what i said about")
-    private static let things = .phrases("the thing about, the thing with, to") + whatAbout
+    private static let things = .phrases("the thing about, the thing with, that thing about, that thing with, about, to") + whatAbout
 
     static let starts = .phrases("forget, stop") + notRemember + noName
 
@@ -33,9 +33,10 @@ enum ForgetWords {
 
     private static func forgetting(_ rest: SaidWords, isCalledOff: Bool) -> RememberWish? {
         if let notes = notes(rest) { return .forget(notes.said, by: .app) }
-        let about = rest.after(["about"])
-        if about == nil, let own = own(rest) { return own }
-        let what = about ?? wholeThing(rest)
+        // "The thing about Arc" is about Arc.
+        let named = things.lazy.compactMap(rest.after).first
+        if named == nil, let own = own(rest) { return own }
+        let what = named ?? rest
         guard !isCalledOff, isThing(what) else { return nil }
         if isStyle(what) { return .forget(what.said, by: .wish) }
         return .forget(what.said, by: .subject)
@@ -58,9 +59,6 @@ enum ForgetWords {
         let name = starts.lazy.compactMap(body.after).first ?? body.before(["notes"])
         return name.flatMap { name in name.isEmpty || name.starts(with: ["me"]) ? nil : name.after(["the"]) ?? name }
     }
-
-    /// "The thing about Arc" is about Arc.
-    private static func wholeThing(_ rest: SaidWords) -> SaidWords { things.lazy.compactMap(rest.after).first ?? rest }
 
     private static let mostInThing = 5
 
