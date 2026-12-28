@@ -488,7 +488,7 @@ Quotes and questions are for Claude, but not "can you scroll down?".
 
 **The steps.** `OwnSteps.run` gives a `StepRunner` of its own what it needs, so aiming, risk, stopping and all checks of section 4 are the same. Three parts stand in: a settler that does not wait, a listing that asks no app to show its page
 (`taskBegins` can take 300 ms), and no brain. It begins with `listing.begin()`: the reader still knows the windows of the last question, and would refuse a click as `.gone`. It waits for a task that is just ending (`HandsLoop.isOver`), because both use the same
-watcher. The tools are those without `noting` (`Hands.plainTools`), so `TaskTrace` keeps the steps of the last task for "go on". Never use `expectPicture` here: the sharing sign would flash.
+watcher. The tools (`Hands.plainTools`) note nothing for the task, so `TaskTrace` keeps the steps of the last one for "go on". Only what they type goes to `Diary`, which has to know it again when an answer repeats it. Never use `expectPicture` here: the sharing sign would flash.
 
 - Clicks and keys have `isSafe`: the person points at the thing or names the key, so an icon without a name needs no word from Claude. What `RiskJudge` finds asks as ever.
 - A scroll is for what the pointer is on, if that scrolls (`ScrollReading.scrollSight`), also in a window behind. If it is certain that nothing there does, as on a toolbar or a tab strip, it is for the middle of the window in front. An app that says nothing about
