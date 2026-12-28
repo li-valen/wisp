@@ -105,6 +105,14 @@ extension DrawnScreen {
     /// A screen that stays dark for hours is nothing that anybody means by "keep that there".
     var withoutSpotlights: DrawnScreen { erasing(Set(notes.filter { $0.value.note.kind == .spotlight }.keys)) }
 
+    /// So long the notes that were there stay. When the light goes from one place to another, the screen does not get bright in between.
+    func lingering(at now: Date) -> TimeInterval {
+        func isLight(_ index: Int) -> Bool { notes[index]?.note.kind == .spotlight }
+        guard notes.keys.contains(where: { isLight($0) && cues.indices.contains($0) && cues[$0].isGone }) else { return 0 }
+        let next = seenNotes.filter { isLight($0.index) }.compactMap(\.start).max()
+        return max(0, next?.timeIntervalSince(now) ?? 0)
+    }
+
     /// How the companion draws the mark at this place. For a note it only flies to the label, and then all of it is there.
     @MainActor func staging(of index: Int) -> MarkStaging? {
         notes[index] == nil ? MarksLayer(screen: self).marks.staging(of: index) : notes[index]?.sheet?.staging

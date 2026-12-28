@@ -105,10 +105,10 @@ struct MarksLayer: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Under the marks, because a spotlight dims what is around it.
-            ForEach(screen.seenNotes, id: \.index) { ScreenNotesView($0.sheet, isStill: progress != nil, from: $0.start).transition(.opacity) }
+            ForEach(screen.seenNotes, id: \.index) { ScreenNotesView($0.sheet, isStill: progress != nil, from: $0.start).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
             marks
         }
-        .animation(progress == nil ? .easeOut(duration: Self.leaving) : nil, value: screen.seenNotes.map(\.index))
+        .animation(progress == nil ? .easeOut(duration: Self.leaving).delay(screen.lingering(at: .now)) : nil, value: screen.seenNotes.map(\.index))
         .ignoresSafeArea()
     }
 

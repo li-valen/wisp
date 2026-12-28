@@ -40,6 +40,21 @@ final class SpokenNotesTests: XCTestCase {
         XCTAssertFalse(notes.contains { $0.sheet == nil })
     }
 
+    /// The whole screen turned bright between two sentences, and dark again.
+    func testTheLightGoesFromPlaceToPlaceInTheDark() async throws {
+        try await answer(Self.light, Self.words[0], "@spotlight 900 300 200 100 \"Fourth\"\n", Self.words[1], Self.ring, Self.words[2])
+        pass(2, voice: 0)
+        func lingers() -> TimeInterval { drawings.screens[0].lingering(at: Date(timeIntervalSinceReferenceDate: time)) }
+        XCTAssertEqual(lingers(), 0)
+        pass(0.04, voice: 12)
+        XCTAssertEqual(lit, ["Fourth"])
+        XCTAssertEqual(lingers(), 0.3, accuracy: 0.05, "until the ember is there")
+        pass(1)
+        XCTAssertEqual(lingers(), 0)
+        pass(0.04, voice: 25)
+        XCTAssertEqual(lingers(), 0, "a mark takes the dark away at once")
+    }
+
     private func pass(_ seconds: Double, voice: Int? = nil) {
         if let voice { self.voice = voice }
         for _ in 0 ..< Int((seconds / 0.04).rounded(.up)) {
