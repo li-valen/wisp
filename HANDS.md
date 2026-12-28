@@ -458,6 +458,11 @@ Tests cannot tell these. In this order, because each needs the one before:
 29. "Choose Germany as the country" in a form behind another window: in an ordinary app, in Safari and in Chrome. Does the menu go again at once, also if there is no such item? In Chrome nothing should open at all. **If the menu stays open**, look at `MacHands.closeMenu`.
 30. Esc twice in vim during a task, and Control+Option in a window manager: how often does that stop one by accident?
 31. The sharing sign on a window that is only partly covered, during a task: is it bearable?
+32. Swipe with three fingers to a full-screen app right after Wisp has clicked something, and with ctrl+right. **If you are pulled back**, macOS tells of the new desktop later than `HandsTiming.desktop`.
+33. "Reply to the offer" while you write a mail in another window of Mail. Does the answer open behind yours, and does every letter stay in yours? The same with a button whose window takes a second to come.
+34. Press cmd+space and wait, while Wisp needs your keyboard for a shortcut. Does Spotlight stay open? Then a panel of Raycast or Alfred, if there is one.
+35. "Open Notes", and click somewhere else while Claude thinks. Does Notes come forward once you rest? And does the note beside the ember say where it is if you go on typing?
+36. A task on a second display while you work on the first, with "Watch the screen during tasks" off: are there pictures?
 
 
 ## 9. Speed

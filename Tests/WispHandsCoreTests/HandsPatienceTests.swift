@@ -3,7 +3,7 @@ import WispHandsFakes
 import XCTest
 @testable import WispHandsCore
 
-/// Who waits for whom: a question for the list of controls, and Claude for the screen. HandsPersonTests has what waits for the person.
+/// Who waits for whom: a question for the list of controls, and Claude for the screen. What waits for the person is in HandsWaitTests here and in WholeTaskPersonTests.
 @MainActor
 final class HandsPatienceTests: XCTestCase {
     private let kit = LoopKit()
