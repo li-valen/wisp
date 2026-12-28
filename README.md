@@ -149,8 +149,10 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 - **Stop it:** press Esc twice, click, scroll, or press your shortcut. Moving the mouse stops it only while it drags something. Wisp lets go of every key and button at once.
   While the window it works in is in front, it uses your mouse and keyboard, so keep your hands off them then. Between two steps the mouse stops only what is still to come, so you may reach for it
   once you see that it worked. Wisp then shows if something was already sent, deleted, paid or handed in. Your next question tells Claude how far it got, so "go on" works.
-- **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
-  asking. You hear a short sound, and the question comes up on the screen where it happens. Before something is sent it names the window, which mostly says to whom. Click Go ahead or No. The question never takes your keyboard, so a Return that you type cannot
+- **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details or your signature, and does everything else without
+  asking. A price on a button, "Start free trial", "Place bid" and "Continue" under "You will be charged $49" count as paying. Restarting, logging out, `sudo` and a script straight from the internet ask only if you didn't ask for them yourself, and
+  then once. What macOS asks you, such as whether an app may use the camera, Wisp never answers.
+  You hear a short sound, the ember flies to the button, and the question comes up on that screen without covering it. Before something is sent it names the window, which mostly says to whom, and before a command runs it shows the command. Click Go ahead or No. The question never takes your keyboard, so a Return that you type cannot
   answer it. It never comes up under the pointer, and for the first second a click is no yes, because it may have been meant for something else. Drag it aside if it is in the way. A no ends the whole task, and so does no answer within
   two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
@@ -257,7 +259,7 @@ that goes wrong. With "Speak answers" off, VoiceOver reads out the answers.
 - **A page can hold text that you don't see.** Wisp takes out signs that show nothing, but white text on white comes along. See "Tricks on web pages" below.
 
 Claude can misread a screen, a formula included, or point at or click the wrong thing, so check before you click something you can't undo,
-and watch while it works on something that matters. Wisp cannot always tell that a step is risky. It knows the words for sending, paying and deleting in
+and watch while it works on something that matters. Wisp cannot always tell that a step is risky. A price at the side of a page does not make "Continue" a risky step, only one in a dialog does, and a downloaded script that is run later is an ordinary command. It knows the words for sending, paying and deleting in
 English, German, French, Spanish, Chinese, Italian, Portuguese, Dutch, Japanese, Korean, Russian, Polish and Turkish, and the usual chat and mail services in a browser. Anything else
 depends on Claude saying so.
 
