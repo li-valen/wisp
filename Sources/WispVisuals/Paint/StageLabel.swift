@@ -4,8 +4,22 @@ import WispCanvas
 
 /// How the names on a stage are written.
 public enum StageLabel {
-    /// Beside its thing.
-    static let width: CGFloat = 200, textWidth: CGFloat = 260
+    /// Beside its thing, for words that stand on their own, and beside an arrow, where a long line of words would lie on whatever is next to it.
+    static let width: CGFloat = 200, textWidth: CGFloat = 260, linkWidth: CGFloat = 112, stampWidth: CGFloat = 150
+
+    public static func words(_ label: String, on form: StageForm, in kind: StageKind) -> InkWords {
+        let (width, isCentered) = room(for: form, in: kind)
+        return InkWords(text(label), .label, width: width, isCentered: isCentered)
+    }
+
+    private static func room(for form: StageForm, in kind: StageKind) -> (width: CGFloat, isCentered: Bool) {
+        switch form {
+        case .text: return (textWidth, true)
+        case .arrow, .line, .path: return kind == .sketch ? (linkWidth, true) : (width, false)
+        case .stamp: return (stampWidth, true)
+        default: return (width, false)
+        }
+    }
 
     /// How large a name is on the paper.
     public static func size(_ label: String) -> CGSize {
@@ -19,6 +33,12 @@ public enum StageLabel {
         if label.contains("$") { return label }
         if label.contains(where: { "\\^_".contains($0) }) { return hasWords(label) ? label : "$\(label)$" }
         return formula(label).map { "$\($0)$" } ?? label
+    }
+
+    /// `zw`, when both z and w are on the board. Alone, two letters are a word.
+    static func text(_ label: String, among names: Set<String>) -> String {
+        let isProduct = (2 ... 3).contains(label.count) && label.allSatisfy { $0.isLetter && $0.isLowercase && names.contains(String($0)) }
+        return isProduct && !names.contains(label) ? "$\(label)$" : label
     }
 
     private static let signs = Set("+-*/=<>(),'\u{2212}")
@@ -51,5 +71,12 @@ public enum StageLabel {
     /// Whether there are ordinary words in it, apart from commands such as `\sin`.
     private static func hasWords(_ label: String) -> Bool {
         label.replacing(#/\\[A-Za-z]+/#, with: " ").split { !$0.isLetter }.contains { $0.count > 2 }
+    }
+
+    /// The letters and signs of a name that is nothing but math, without its dollar signs. Nil for words.
+    static func math(_ label: String) -> String? {
+        let text = text(label)
+        guard text.count > 2, text.first == "$", text.last == "$", case let inside = text.dropFirst().dropLast(), !inside.contains("$") else { return nil }
+        return String(inside)
     }
 }

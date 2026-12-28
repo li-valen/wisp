@@ -12,12 +12,16 @@ public struct Reel: Equatable, Sendable {
     public let problems: [StageProblem]
     /// The things that look different at some moment of the play. All others can be painted once.
     public let movers: Set<String>
+    /// Those of them that change their place or their shape, but for what a matrix does to them once.
+    let runners: Set<String>
 
     let actors: [Actor]
     /// Where each thing of the stage is among the actors, in the order they are drawn in.
     private let order: [Int]
     private let slotCount: Int
     private let decimals: [String: Int]
+    /// The names that are written as math because of what else is on the board.
+    private let labels: [String: String]
 
     public init(_ stage: Stage) {
         let built = ReelBuilder(stage)
@@ -26,10 +30,13 @@ public struct Reel: Equatable, Sendable {
         order = stage.things.compactMap { thing in built.actors.firstIndex { $0.thing.id == thing.id } }
         let scene = Scene(actors: built.actors, slotCount: built.slotCount, order: order)
         let (beats, failed) = BeatBuilder(scene: scene, scope: built.scope).beats(for: stage.steps)
+        let still = scene.forms(beats, parts: beats.map { _ in 1 })
         (self.beats, problems) = (beats, built.problems + failed)
         length = beats.map(\.end).max() ?? 0
-        movers = Self.movers(beats, built.actors, order)
-        decimals = Self.decimals(scene.forms(beats, parts: beats.map { _ in 1 }), built.actors)
+        (movers, runners) = Self.movers(beats, built.actors, order)
+        decimals = Self.decimals(still, built.actors, stage)
+        let ids = Set(stage.things.map(\.id))
+        labels = Dictionary(uniqueKeysWithValues: stage.things.map { ($0.id, StageLabel.text($0.label, among: ids)) })
     }
 
     private var scene: Scene { Scene(actors: actors, slotCount: slotCount, order: order) }
@@ -42,9 +49,9 @@ public struct Reel: Equatable, Sendable {
             let thing = actors[index].thing
             guard let form = forms.shown[index], form.isWhole else { return nil }
             return Figure(
-                id: thing.id, form: form, before: forms.before[index], label: thing.label, tint: thing.tint, isDashed: thing.look.isDashed,
+                id: thing.id, form: form, before: forms.before[index], label: labels[thing.id] ?? thing.label, tint: thing.tint, isDashed: thing.look.isDashed,
                 isFaint: thing.look.isFaint, isBelow: thing.look.isBelow, reach: part(of: thing.id, at: time) { $0 == .trace }, presence: part(of: thing.id, at: time) { $0 == .show },
-                decimals: decimals(of: thing.id, at: time)
+                arrival: forms.before[index] == nil ? 1 : arrival(of: index, at: time), decimals: decimals(of: thing.id, at: time)
             )
         }
         let running = beats.last { $0.start <= time && time < $0.end }
@@ -60,9 +67,15 @@ public struct Reel: Equatable, Sendable {
         beats.filter { isKind($0.action) && $0.targets.contains(id) }.map { $0.part(at: time) }.min() ?? 1
     }
 
+    /// How much of the matrices after a thing is done.
+    private func arrival(of index: Int, at time: Double) -> Double {
+        let later = Set(order.drop { $0 != index }.map { actors[$0].thing.id })
+        return beats.filter { $0.action == .apply && !$0.targets.isDisjoint(with: later) }.map { $0.part(at: time) }.min() ?? 1
+    }
+
     // MARK: - Known before it plays
 
-    private static func movers(_ beats: [Beat], _ actors: [Actor], _ order: [Int]) -> Set<String> {
+    private static func movers(_ beats: [Beat], _ actors: [Actor], _ order: [Int]) -> (all: Set<String>, runners: Set<String>) {
         func targets(_ isKind: (Beat.Action) -> Bool) -> Set<String> {
             beats.filter { isKind($0.action) }.reduce(into: []) { $0.formUnion($1.targets) }
         }
@@ -71,19 +84,35 @@ public struct Reel: Equatable, Sendable {
         // Actors come after everything they need, so one pass finds all that follow.
         for actor in actors where !actor.needs.isDisjoint(with: movers) { movers.insert(actor.thing.id) }
         let drawn = order.map { actors[$0] }
+        // A matrix whose numbers run takes along what it carries.
+        let running = drawn.lastIndex { $0.isMatrix && movers.contains($0.thing.id) }.map { drawn[...$0].filter(\.isCarried).map(\.thing.id) } ?? []
+        let runners = movers.union(running)
         let maps = drawn.indices.filter { drawn[$0].isMatrix && (applied.contains(drawn[$0].thing.id) || movers.contains(drawn[$0].thing.id)) }
         if let first = maps.first, let last = maps.last {
             movers.formUnion(drawn[...last].filter(\.isCarried).map(\.thing.id))
             // Later maps show the grid after the earlier ones, so they move along.
             movers.formUnion(drawn[first...].filter(\.isMatrix).map(\.thing.id))
         }
-        return movers.union(entrances)
+        return (movers.union(entrances), runners)
     }
 
-    private static func decimals(_ still: Scene.Forms, _ actors: [Actor]) -> [String: Int] {
-        actors.indices.reduce(into: [:]) { result, index in
-            guard case let .number(value)? = still.shown[index] else { return }
-            result[actors[index].thing.id] = StageNumber.decimals(for: value)
+    /// What the matrices are called that carry a thing, the first one first. Nil for one whose name is a word.
+    func maps(after id: String) -> [String?] {
+        order.map { actors[$0] }.drop { $0.thing.id != id }.dropFirst().filter(\.isMatrix).map { actor in
+            let label = StageLabel.math(actor.thing.label).flatMap { $0.contains("=") ? nil : $0 }
+            return label ?? StageLabel.math(actor.thing.id)
+        }
+    }
+
+    /// Numbers of one round that cannot be written in full have as many decimals as those next to them, so that they can be compared.
+    private static func decimals(_ still: Scene.Forms, _ actors: [Actor], _ stage: Stage) -> [String: Int] {
+        let numbers = actors.indices.compactMap { index -> (id: String, value: Double, own: Int)? in
+            guard case let .number(value)? = still.shown[index] else { return nil }
+            return (actors[index].thing.id, value, StageNumber.decimals(for: value))
+        }
+        return numbers.reduce(into: [:]) { result, number in
+            let others = numbers.filter { StageNumber.isExact($0.value, decimals: $0.own) && stage.round(of: $0.id) == stage.round(of: number.id) }.map(\.own)
+            result[number.id] = StageNumber.isExact(number.value, decimals: number.own) ? number.own : max(number.own, others.max() ?? 0)
         }
     }
 

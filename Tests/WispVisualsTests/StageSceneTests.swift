@@ -26,7 +26,7 @@ final class StageSceneTests: XCTestCase {
         XCTAssertTrue(end.allSatisfy { mark in still.contains { abs($0.minX - mark.minX) < 1e-6 && abs($0.maxY - mark.maxY) < 1e-6 } })
     }
 
-    /// The rule of the owner: a drawing must not change shape by accident. Whatever line comes next, all that is there stays.
+    /// The rule of the owner: a drawing must not change shape by accident. Whatever the next words bring along, all that is there stays.
     func testNothingThatIsThereMovesWhenMoreArrives() throws {
         let answers = [
             "@board plot \"Grow\" -3..3 -2..6\n@put f x^2 \"x^2\"\n@put h 0.5 \"h\"\n@put P 1,f(1) \"P\"\n@put g 4-x \"4-x\"\n@put m f(2)-h \"a longer name\"\n@put k exp(x) \"e^x\"\n"
@@ -37,14 +37,14 @@ final class StageSceneTests: XCTestCase {
             let lines = answer.components(separatedBy: "\n")
             var known: [String: [CGRect]] = [:]
             for count in 2 ... lines.count {
-                let scene = try scene(lines.prefix(count).joined(separator: "\n"))
+                let scene = try scene(lines.prefix(count).joined(separator: "\nAnd now.\n"))
                 let groups = Dictionary(uniqueKeysWithValues: scene.still.map { ($0.id, $0.marks.map(\.bounds)) })
                 for (id, bounds) in known where !lines[count - 1].contains("matrix") {
                     let now = try XCTUnwrap(groups[id], id)
-                    // Names and numbers that come later may bring a slip of paper or rows of their own.
+                    // Names and numbers that come later may bring rows of their own.
                     XCTAssertTrue(bounds.allSatisfy(now.contains), "\(id) moved at \(lines[count - 1])")
                 }
-                known = groups.mapValues { $0.filter { !$0.isNull && $0.height < 400 } }.filter { $0.key != "@slips" }
+                known = groups.mapValues { $0.filter { !$0.isNull && $0.height < 400 } }.filter { $0.key != "@halos" }
             }
         }
     }

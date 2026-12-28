@@ -31,14 +31,14 @@ final class PlotRoomTests: XCTestCase {
         }
     }
 
-    /// The rule of the owner: whatever line comes next, all that is there stays.
+    /// The rule of the owner: whatever the next words bring along, all that is there stays.
     func testNothingThatIsThereMovesWhenMoreArrives() throws {
         let lines = ["@board plot \"Grow\" -3..3 -2..6", "@put f x^2 \"x^2\"", "@put P 1,f(1) \"P\"", "@put a area f 0..1 \"A\"", "@put g 1/x \"1/x\"", "@put q x^2+y^2=4 \"circle\"", "@put b bars f 1..2 4 \"bars\"", "@put F y,-x \"field\"", "@put c cos(t),sin(t) 0..2pi \"round\""]
         var known: [String: [CGRect]] = [:]
-        for count in 1 ... lines.count {
-            let scene = try stageScene(lines.prefix(count).joined(separator: "\n"))
+        for count in 2 ... lines.count {
+            let scene = try stageScene(lines.prefix(count).joined(separator: "\nAnd now.\n"))
             let groups = Dictionary(uniqueKeysWithValues: scene.still.map { ($0.id, $0.marks.map(\.bounds)) })
-            for (id, bounds) in known where id != "@slips" { XCTAssertEqual(groups[id], bounds, "\(id) moved at \(lines[count - 1])") }
+            for (id, bounds) in known where id != "@halos" { XCTAssertEqual(groups[id], bounds, "\(id) moved at \(lines[count - 1])") }
             known = groups
         }
     }

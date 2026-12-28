@@ -16,6 +16,11 @@ public struct Stage: Equatable, Sendable {
     public private(set) var focus: [Focus] = []
     public private(set) var xName = ""
     public private(set) var yName = ""
+    /// How often the picture has been complete, which is when the next words come. Names and numbers wait for that, so that all of a round are placed
+    /// together and none has to move because of a line that comes after it.
+    private(set) var round = 0
+    /// In which of them each thing arrived.
+    private var rounds: [String: Int] = [:]
     /// The steps belong to an earlier answer, and the next one starts a new list.
     private var hasOldSteps = false
 
@@ -27,6 +32,12 @@ public struct Stage: Equatable, Sendable {
     public init(kind: StageKind, title: String = "", view: StageView? = nil, mark: MotionMark = .still, across: ClosedRange<Double>? = nil) {
         (self.kind, self.title, self.view, self.mark, self.across) = (kind, title, view, mark, across)
     }
+
+    /// What came with the first words has the number 0, what came after them the next one, and so on.
+    public func round(of id: String) -> Int { rounds[id] ?? 0 }
+
+    /// Whether everything on it has its name, so that nothing is left to come but the next line.
+    public var isComplete: Bool { view != nil && !things.contains { round(of: $0.id) >= round } }
 
     /// What the voice points at when it is here.
     public func focused(at voice: VoicePlace) -> String? { focus.last { $0.cue <= voice }?.id }
@@ -62,15 +73,15 @@ public struct Stage: Equatable, Sendable {
         return next
     }
 
-    /// The same stage with a view, once its picture is complete. One that has a view keeps it.
+    /// The same stage once its picture is complete: with a view, which it keeps from then on, and with the names of all that is there.
     public func framed() -> Stage {
-        guard view == nil, !things.isEmpty else { return self }
-        return showing(Reel(self).fittingView())
+        guard !isComplete, !things.isEmpty else { return self }
+        return showing(view ?? Reel(self).fittingView())
     }
 
     public func showing(_ view: StageView) -> Stage {
         var next = self
-        next.view = view
+        (next.view, next.round) = (view, round + 1)
         return next
     }
 
@@ -90,6 +101,7 @@ public struct Stage: Equatable, Sendable {
         var thing = thing
         thing.tint = thing.look.tint ?? known.flatMap { $0.shape.takesTint == thing.shape.takesTint && $0.look.tint == nil ? $0.tint : nil } ?? freeTint(for: thing)
         things = known == nil ? things + [thing] : things.map { $0.id == thing.id ? thing : $0 }
+        rounds[thing.id] = round
     }
 
     /// The marker that is used least, so that the first few things differ.
@@ -102,6 +114,7 @@ public struct Stage: Equatable, Sendable {
 
     private mutating func remove(_ id: String) {
         things = things.filter { $0.id != id }
+        rounds[id] = nil
         steps = steps.filter { !$0.motion.targets.contains(id) }
         focus = focus.filter { $0.id != id }
     }
@@ -118,6 +131,9 @@ public struct Stage: Equatable, Sendable {
         left.kind == right.kind && left.title == right.title && left.mark == right.mark && left.view == right.view && left.things == right.things
             && left.steps == right.steps && left.focus == right.focus && left.xName == right.xName && left.yName == right.yName
     }
+
+    /// Two that say the same can still look different, while the names of one of them are not placed yet.
+    func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds }
 }
 
 /// The boards that are stages. Raw values are the words of the stream, next to those of `BoardKind` and `MathBoardKind`.

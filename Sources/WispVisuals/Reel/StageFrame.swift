@@ -24,6 +24,8 @@ public struct Figure: Equatable, Sendable, Identifiable {
     public let reach: Double
     /// From 0, not there yet, to 1.
     public let presence: Double
+    /// How much is done of the matrices that carry it. 1 for everything else.
+    public let arrival: Double
     /// For a number, the decimals it is written with.
     public let decimals: Int
 }

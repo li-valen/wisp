@@ -3,7 +3,7 @@ import WispCanvas
 
 extension StageScene: Equatable {
     /// The painters are the same for the whole life of the app.
-    public static func == (first: StageScene, second: StageScene) -> Bool { first.reel == second.reel && first.brush == second.brush }
+    public static func == (first: StageScene, second: StageScene) -> Bool { first.reel == second.reel && first.reel.stage.looksLike(second.reel.stage) && first.brush == second.brush }
 }
 
 /// A stage for the player, the films and the shelf, by the same means as Wisp's plane.

@@ -124,11 +124,11 @@ final class PlaneTests: XCTestCase {
         }
     }
 
-    /// Moved squares lie under what was put before them, and a name beside a thing has a bit of paper under it, as on Wisp's plane.
+    /// Moved squares lie under what was put before them, and a name beside a thing has bare paper around its letters.
     func testSquaresNeverCoverAnything() throws {
         let scene = StageScene(try reel("@board grid \"A\" -2..5 -1..3\n@put s polygon 0,0 2,0 2,1 \"s\"\n@put u arrow 1,0 \"u\"\n@put T matrix 1,1 0,1\n@move apply T"), painters: [])
         XCTAssertEqual(scene.still.map(\.id).prefix(4), ["@ground", "T", "s", "u"])
-        XCTAssertEqual(scene.still.first { $0.id == "@slips" }?.marks.count, 1, "only u: the name of the polygon stands on its color")
+        XCTAssertEqual(scene.still.first { $0.id == "@halos" }?.marks.count, 2, "u and Tu: the name of the polygon stands on its color")
     }
 
     func testOnlyAPlaneIsOne() {
