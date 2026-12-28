@@ -9,6 +9,8 @@ extension Reel {
         static let share = 0.06
         static let plot = StageView(x: -5 ... 5, y: -3 ... 3)
         static let grid = StageView(x: -4 ... 4, y: -3 ... 3)
+        /// Things that are no further out than this are seen together with the origin.
+        static let near = 10.0
         /// Relative to its numbers, a range smaller than this is one number.
         static let nothing = 1e-9
     }
@@ -22,12 +24,25 @@ extension Reel {
         let x: ClosedRange<Double>
         if let across = stage.across { x = across } else {
             guard let range = Self.range(ends) ?? (graphs.isEmpty ? nil : usual.x) else { return usual }
-            x = Self.aired(range)
+            x = Self.aired(surrounded(range, usual.x, isEndless: graphs.contains { $0.from == nil }))
         }
         let heights = Self.range(corners.map(\.y) + graphs.flatMap { Self.heights($0, x) }) ?? usual.y
-        let y = Self.aired(heights)
+        let y = Self.aired(isWaiting ? surrounded(heights, usual.y, isEndless: false) : heights)
         // Vectors start at the origin, so it has to be there.
         return stage.kind == .grid ? StageView(x: Self.around(x, 0), y: Self.around(y, 0)) : StageView(x: x, y: y)
+    }
+
+    /// It is going to move, but nobody knows how yet: steps come after the words that settle the view.
+    private var isWaiting: Bool { stage.mark != .still && beats.isEmpty && stage.kind != .sketch }
+
+    /// More than the points alone, where there is more to see: a curve without ends is seen on both sides of the origin, and what is about to move
+    /// can come from anywhere on the usual paper.
+    private func surrounded(_ range: ClosedRange<Double>, _ usual: ClosedRange<Double>, isEndless: Bool) -> ClosedRange<Double> {
+        let far = max(abs(range.lowerBound), abs(range.upperBound)), size = range.upperBound - range.lowerBound
+        guard isWaiting || isEndless && stage.kind == .plot else { return range }
+        if far > Fit.near { return range.lowerBound - size / 2 ... range.upperBound + size / 2 }
+        let least = isWaiting ? usual : -far - 1 ... far + 1
+        return min(range.lowerBound, least.lowerBound) ... max(range.upperBound, least.upperBound)
     }
 
     private static func corners(_ form: StageForm) -> [Spot] {
