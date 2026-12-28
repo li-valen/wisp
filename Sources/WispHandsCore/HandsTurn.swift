@@ -92,6 +92,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case theirClipboard
     /// It would open in the window that the person is using.
     case theirWindow
+    /// Something would go for good that nobody has asked for, and the question about it is turned off.
+    case unwantedLoss
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -121,6 +123,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .theirCursor: return "they moved the cursor: place it first, with an id, a click or a key such as cmd+down"
         case .theirClipboard: return "the clipboard is theirs: type the text instead, or ask them"
         case .theirWindow: return "it would open in the window they are using: ask them first"
+        case .unwantedLoss: return "it loses something for good, and they didn't ask for that: leave it, and tell them"
         case .system(let reason): return reason
         }
     }

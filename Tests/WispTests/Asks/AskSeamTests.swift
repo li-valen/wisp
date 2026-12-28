@@ -93,15 +93,18 @@ final class AskSeamTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// What they have asked for is done at once. If it was only Claude's idea, all that is open would go with it, so it is left alone.
     func testWithTheSwitchOffNothingAsks() async throws {
-        let hands = NotedHands()
-        let app = try app(hands)
-        app.defaults.set(false, forKey: Switch.askBeforeRisky.rawValue)
-        answer(Self.restart)
-        try await ask(app, "Make my Mac faster")
-        XCTAssertEqual(questions, [])
-        XCTAssertEqual(hands.performed.count, 1)
-        await app.shutdown()
+        for (words, count) in [("Restart my Mac", 1), ("Make my Mac faster", 0)] {
+            let hands = NotedHands()
+            let app = try app(hands)
+            app.defaults.set(false, forKey: Switch.askBeforeRisky.rawValue)
+            answer(Self.restart)
+            try await ask(app, words)
+            XCTAssertEqual(questions, [])
+            XCTAssertEqual(hands.performed.count, count, words)
+            await app.shutdown()
+        }
     }
 
     // MARK: - What the question is about stays in view

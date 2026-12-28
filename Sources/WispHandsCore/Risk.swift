@@ -23,6 +23,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var showing = Showing.atOnce
     /// Whether a step may put something on the clipboard while the person goes on working: their words ask for it, or the steps are their own.
     public var mayCopy = true
+    /// Whether something may go for good without a question, once that is turned off: their words ask for it, or the steps are their own.
+    public var mayLose = true
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky

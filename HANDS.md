@@ -311,7 +311,7 @@ which puts text and frames right in about 10 ms (`refresh`). A window over which
 ## 5. Asking
 
 Wisp acts without asking. There is no list of allowed apps and nothing to allow. One switch, `Switch.askBeforeRisky`, on at first,
-covers four things: sending, deleting for good, paying, handing in personal details, to which a signature belongs. Off means it never asks. What changes the Mac itself asks only if nobody wanted it, see below. (Once a web page was read there is one more question, about who wants a step: PAGES.md, `StepRule`.) A step is risky if
+covers four things: sending, deleting for good, paying, handing in personal details, to which a signature belongs. Off means it never asks (see "With the switch off"). What changes the Mac itself asks only if nobody wanted it, see below. (Once a web page was read there is one more question, about who wants a step: PAGES.md, `StepRule`.) A step is risky if
 Claude marked it or `RiskJudge` finds it; each such step is one question, asked right before what is risky about it, so the text is
 there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in two minutes as `.stopped(.unanswered)`,
 because nobody said no. Wisp says that it stopped there, and the next question tells Claude (`TaskTrace`).
@@ -351,6 +351,9 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
   the service says nothing about the document, so there the yes ends as soon as anything but the next place, "Next" or a field was used, and "Sign" alone, as beside each document of a list, asks each time.
 - **OK, Yes, Confirm, Continue** do what the dialog asks: "Pay $49.00 now?" pays. Only a short dialog with a question mark counts. **Return** outside a text area is judged like a click on the default
   button (`kAXDefaultButtonAttribute`), and Space like Return.
+
+**With the switch off** nobody is asked, and what they have asked for is done. What nobody has asked for is left alone if it takes something with it for good: such a step fails as `.unwantedLoss`, and Claude tells them. That is a `deletes` of `RiskJudge` ("Don't Save", "Replace", `rm`, also
+one that they have begun to write on the line of a terminal) without any word of deleting, replacing or not saving in what they said (`LosingWords`), and a restart, a shutdown or a logout that was not asked for. A guest at the door is never the one who has asked for those.
 
 **What changes the Mac itself** (`MacChange`, `RiskJudge+Mac`) is no fifth thing to ask about. Whoever asked for it gets it without a question. Only if Claude does it by itself it is asked about, once in a task:
 - restarting, shutting down, logging out: in the Apple menu, in windows of macOS, in a dialog that speaks of the computer, also as "OK" under "Do you want to restart your Mac now?", and in a terminal (`SystemItems`). "Restart" in a game and "Log out" on a page are ordinary buttons.
@@ -421,7 +424,7 @@ quietly, never prompt.
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |
 | Own/OpeningHands, CursorReading | section 11: who keeps the front when something opens; what has the cursor |
-| Own/SeeingWords, CopyingWords | whether their words ask to see what is opened, and for something on the clipboard |
+| Own/SeeingWords, CopyingWords, LosingWords | whether their words ask to see what is opened, for something on the clipboard, and for something to go for good |
 | Own/OwnLook, GuardedHands | the list and the lines of steps for somebody outside of Wisp, and where they must not act: DOOR.md |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop, HandsRest | the time limit, which can stand still; ending a task from any thread; whether its hands rest, because the person talks to Wisp |

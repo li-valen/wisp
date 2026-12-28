@@ -101,6 +101,7 @@ private extension HandsFailure {
         case .theirCursor: "you had moved the cursor"
         case .theirClipboard: "you had copied something yourself"
         case .theirWindow: "it would have opened in the window you are using"
+        case .unwantedLoss: "it would have lost something for good"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked: nil
         }

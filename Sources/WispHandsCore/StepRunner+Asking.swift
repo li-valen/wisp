@@ -24,10 +24,21 @@ extension StepRunner {
         return risk == .pay && RiskJudge.onlyMayCost(context.name, in: context) ? nil : risk
     }
 
-    /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing.
+    /// With the question turned off, whatever they have asked for is done. What nobody has asked for is left alone if it takes something with it for good: a text
+    /// that was not saved, a file that is replaced, the half of a command that they have begun to write, or all that is open when the Mac restarts.
+    func checkIsWanted(_ concern: Concern?) throws {
+        switch concern {
+        case .risk(.delete) where !settings.mayLose: throw HandsFailure.unwantedLoss
+        case let .change(change) where change.isAboutTheWholeMac: throw HandsFailure.unwantedLoss
+        case .risk, .change, nil: break
+        }
+    }
+
+    /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing. With the question turned
+    /// off only the line of a terminal has to be known.
     func checkIsKnown(_ part: HandStep, of step: HandStep, in context: ActionContext) throws {
-        guard step.risk == nil, !step.isSafe else { return }
-        if RiskJudge.isUnknown(part.command, in: context) { throw HandsFailure.noName }
+        guard step.risk == nil, !step.isSafe, settings.askBeforeRisky || !ShortDoing.isOn else { return }
+        if settings.askBeforeRisky, RiskJudge.isUnknown(part.command, in: context) { throw HandsFailure.noName }
         if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
     }
 

@@ -154,15 +154,17 @@ final class StepRunner {
 
         var cutter = StepParts()
         var left: HandStep? = step
-        var isAllowed = !settings.askBeforeRisky, isDoubted = isDoubted && !isAllowed
+        let asks = settings.askBeforeRisky
+        var isAllowed = false, isDoubted = isDoubted && asks
         while let all = left {
             let first = try await aim(all, isFirst: all == step), whole = all.holdingLines(in: first.context)
             // A name in a chat leads on to the message, so what comes behind it is aimed at anew also if nobody is asked.
-            let (part, rest) = isAllowed && !RiskJudge.isRecipient(first.context) ? (whole, nil) : cutter.next(of: whole, in: first.context)
+            let (part, rest) = isAllowed || !asks && !RiskJudge.isRecipient(first.context) ? (whole, nil) : cutter.next(of: whole, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
-            let found = isAllowed && settings.askBeforeRisky ? nil : concern(of: part, in: first.context)
+            let found = isAllowed ? nil : concern(of: part, in: first.context)
+            if !asks { try checkIsWanted(found) }
             // With the question turned off nobody is asked, but Wisp knows what it has done.
-            let concern = settings.askBeforeRisky ? found : nil
+            let concern = asks ? found : nil
             unaskedRisk = concern == nil ? found.flatMap { risk(of: $0, in: first.context) } : nil
             // One yes is for the whole step.
             isAllowed = isAllowed || concern != nil

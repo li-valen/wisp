@@ -183,7 +183,11 @@ final class Hands {
             loop.settings.asked = AskedChanges(in: page.words, after: last, onBoards: state.drawings.commands)
             loop.settings.showing = SeeingWords.asksToSee(page.words, after: last) ? .atOnce : .atTheEnd
             loop.settings.mayCopy = CopyingWords.askForIt(page.words, after: last)
-        } else { (loop.settings.showing, loop.settings.mayCopy) = (.never, CopyingWords.askForIt(page.words)) }
+            loop.settings.mayLose = LosingWords.askForIt(page.words, after: last)
+        } else {
+            loop.settings.showing = .never
+            (loop.settings.mayCopy, loop.settings.mayLose) = (CopyingWords.askForIt(page.words), LosingWords.askForIt(page.words))
+        }
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         await link.state?.door.hands.isOver()  // both use the same watcher, and borrow the same front
         let answer = watch?.begin(remembersTurns: remembersTurns)

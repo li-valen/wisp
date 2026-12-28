@@ -80,7 +80,7 @@ A short command of the person's counts as well, although `phase` stays `.idle`: 
 
 ## 5. What is asked, and what is refused
 
-- **Risky steps** ask on the screen, for `do` and `steps` alike, with "For Claude Code:" in front (`RiskQuestion.asker`). The switch "Ask before risky steps" counts as ever.
+- **Risky steps** ask on the screen, for `do` and `steps` alike, with "For Claude Code:" in front (`RiskQuestion.asker`). The switch "Ask before risky steps" counts as ever. With it off a restart, a shutdown or a logout is refused (HANDS.md, section 5): the person is at work, and has not asked for it.
   A no goes back as final, or the next thing that an agent does is to try another way.
   **What changes the Mac itself** (a restart, `sudo`, a script from the internet, a privacy switch) needs no question if the person has asked for it. A guest is not the person, so it always asks for one, whatever the words are: `HandsSettings.asked` stays `.nothing` in
   `Hands.run`, in `OwnSteps` with `isTask`, and for a short command (`isTheirWish`). The command in that question may be the person's, so `status` leaves it out (`RiskQuestion.withoutCommand`).
