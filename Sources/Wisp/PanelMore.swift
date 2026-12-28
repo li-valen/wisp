@@ -63,7 +63,8 @@ struct MoreSection: View {
                 VoiceSection(voice: voice, onChoice: state.playSample)
                 VoiceNotice(voice: voice)
             }
-            SwitchLines(place: .talking, defaults: state.defaults).padding(.top, 4)
+            SwitchPair(place: .hearing, defaults: state.defaults).padding(.top, 4)
+            SwitchLines(place: .talking, defaults: state.defaults)
             MovementRow(drawings: state.drawings, defaults: state.defaults)
         }
     }

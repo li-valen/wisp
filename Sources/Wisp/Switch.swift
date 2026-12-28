@@ -27,12 +27,13 @@ enum Switch: String, CaseIterable {
     }
 
     /// Where its line is. Only what changes with the situation is always in sight, the rest is under More with what it belongs to.
-    enum Place { case everyday, talking, keeping, tasks }
+    enum Place { case everyday, hearing, talking, keeping, tasks }
 
     var place: Place {
         switch self {
         case .speakAnswers, .hintsFirst: .everyday
-        case .sounds, .captions, .drawings: .talking
+        case .sounds, .captions: .hearing
+        case .drawings: .talking
         case .boards: .keeping
         case .askBeforeRisky, .watchTasks, .headStart: .tasks
         }

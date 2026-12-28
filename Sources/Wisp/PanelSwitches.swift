@@ -13,12 +13,13 @@ struct SwitchLines: View {
     }
 }
 
-/// The few that are always in sight, side by side.
-struct EverydaySwitches: View {
+/// Two with short names, side by side: the everyday ones, and what else comes along with the voice.
+struct SwitchPair: View {
+    let place: Switch.Place
     let defaults: UserDefaults
 
     var body: some View {
-        HStack(spacing: 24) { ForEach(Switch.at(.everyday), id: \.self) { SwitchRow($0, defaults: defaults) } }
+        HStack(spacing: 24) { ForEach(Switch.at(place), id: \.self) { SwitchRow($0, defaults: defaults) } }
     }
 }
 
