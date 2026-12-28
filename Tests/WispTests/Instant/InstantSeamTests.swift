@@ -138,6 +138,7 @@ final class InstantSeamTests: InstantTestCase {
         for sentence in [
             "scroll down a bit", "next tab", "zoom in", "Go back", "find", "undo", "press command T", "click", "click it", "stop", "cancel", "never mind", "a little more",
             "no, stop", "stop talking", "be quiet", "that's enough", "cancel this", "scroll back up", "scroll to the end", "scroll a bit", "once again",
+            "mute", "volume 40", "a bit louder", "turn it down", "type hello", "type it here", "type your answer here", "open github.com", "go to YouTube",
         ] {
             XCTAssertNotNil(app.instant.command(in: "scroll down").map(app.instant.remember))
             XCTAssertNotNil(app.instant.command(in: sentence), sentence)
@@ -156,7 +157,7 @@ final class InstantSeamTests: InstantTestCase {
         let app = try app()
         for sentence in [
             "Another hint", "Show me", "Show my boards", "Copy that as LaTeX", "Do it for me", "Do the next step", "Go on", "Check my proof", "Yes", "Go ahead", "Play it again",
-            "Copy that", "Copy the last command", "Bring back the reply", "Write your answers", "Talk to me again", "Stop speaking your answers", "Speak again",
+            "Copy that", "Copy the last command", "Bring back the reply", "Write your answers", "Talk to me again", "Stop speaking your answers", "Speak again", "Open my boards", "Open the board shelf", "Turn hints on", "Write your answer",
         ] {
             XCTAssertNil(app.instant.command(in: sentence), sentence)
         }

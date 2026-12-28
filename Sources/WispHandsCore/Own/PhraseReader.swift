@@ -22,6 +22,8 @@ struct Phrases<Value: Sendable>: Sendable {
         words.first.flatMap { entries[$0] }?.first { words.starts(with: $0.words) }.map { ($0.value, $0.words.count) }
     }
 
+    var firstWords: Set<String> { Set(entries.keys) }
+
     /// Whether one of them begins with all of these words and goes on.
     func goOn(after words: ArraySlice<String>) -> Bool {
         guard let first = words.first else { return true }

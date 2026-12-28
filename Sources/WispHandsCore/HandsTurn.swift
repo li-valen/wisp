@@ -82,6 +82,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case onlyInFront
     /// A pop-up menu would have the keyboard while Claude thinks.
     case opensMenu
+    /// It would open in the window that the person is using.
+    case theirWindow
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -106,6 +108,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
         case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
         case .opensMenu: return "its menu would take their keyboard: ask them to choose, or to bring the window to the front"
+        case .theirWindow: return "it would open in the window they are using: ask them first"
         case .system(let reason): return reason
         }
     }

@@ -24,10 +24,19 @@ struct ConversationSection: View {
 
     @ViewBuilder private var conversation: some View {
         if !state.lastReply.isEmpty {
-            AskedQuestion(words: state.lastQuestion)
+            head
             AnswerText(answer: state.lastReply)
         }
         lastLine
+    }
+
+    /// The question, and beside it what can be done with the answer. One with a password in it stands nowhere.
+    private var head: some View {
+        HStack(alignment: .top, spacing: 8) {
+            if state.lastQuestion.isEmpty { Text("Last answer").panelCaption() } else { AskedQuestion(words: state.lastQuestion) }
+            Spacer(minLength: 0)
+            LastAnswerButtons(state: state)
+        }
     }
 
     private func undo() {

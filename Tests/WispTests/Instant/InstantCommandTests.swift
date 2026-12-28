@@ -56,7 +56,7 @@ final class InstantCommandTests: InstantTestCase {
         let app = try app()
         try await say("next tab", to: app)  // the first one makes the hands
         var times: [Duration] = []
-        for sentence in ["scroll down", "zoom in", "a little more", "click", "press command t", "scroll up a page"] {
+        for sentence in ["scroll down", "zoom in", "a little more", "click", "press command t", "scroll up a page", "type see you at five"] {
             var performed: ContinuousClock.Instant?
             let count = window.performed.count
             window.onPerform = { _ in

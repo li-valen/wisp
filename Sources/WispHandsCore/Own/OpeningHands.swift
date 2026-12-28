@@ -1,0 +1,37 @@
+import Foundation
+
+/// The hands for steps that the person has asked for a moment ago. An app that they open comes to the front, unless they have gone on with something
+/// else since: then it opens behind that.
+struct OpeningHands: HandsActing {
+    let hands: any HandsActing
+    let person: Person
+    /// When they asked: the keys went up, or Return was pressed.
+    let askedAt: ContinuousClock.Instant
+    /// Gets what became of it.
+    let onOpen: @MainActor @Sendable (HandsEffect) -> Void
+
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        try await perform(command, aim: aim, mayTakeFront: true, through: gate)
+    }
+
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        guard command.standsAlone else { return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate) }
+        let hasGoneOn = person.sinceInput() < askedAt.duration(to: .now)
+        let effect = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront && !hasGoneOn, through: gate)
+        await onOpen(effect)
+        return effect
+    }
+
+    func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
+}
+
+extension HandsEffect {
+    /// The process that has opened something, or will show it, if that is known.
+    public var opener: Int32? {
+        switch self {
+        case .done: nil
+        case let .opened(app): app
+        case let .notInSight(app): app
+        }
+    }
+}

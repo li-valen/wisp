@@ -92,7 +92,7 @@ extension AppState {
     /// Call it with every word that is heard, before anything else is made of them: a question that goes out early has to know what was
     /// answered until then.
     func heardWhilePaused(_ soFar: String) {
-        guard paused != nil, !InstantWords.mayBecomeWish(soFar), !(isWritingText && CopyWords.mayBecomeWish(soFar)) else { return }
+        guard paused != nil, !instant.mayTake(soFar), !(isWritingText && CopyWords.mayBecomeWish(soFar)) else { return }
         dropPaused()
     }
 
@@ -104,13 +104,13 @@ extension AppState {
         guard let command = commandBeside(sentence) else { return false }
         headStart.stopAnswer()
         instant.remember(command)
-        if command.again.isUndoneByKey { ownDeed = .inFront }
+        noteDeed(command.again)
         // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
         drawings.screenChanges(.none)
         takeMarksAlong(with: command.wish, at: sentence.pointer)
         overlay?.returnHome()
         hasMovedPage = true
-        let news = try await instant.carryOut(command.wish, at: sentence.pointer)
+        let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt)
         goOn()
         if let news { showNews(news.words) }
         return true
@@ -130,8 +130,8 @@ extension AppState {
               let command = instant.command(in: sentence.text) else { return nil }
         switch command.wish {
         case .scroll: return command
-        case .key: return isUndoElsewhere(sentence) ? nil : command
-        case .browserKey, .click, .again, .stop: return nil
+        case .key: return isAboutSomethingElse(command.wish, sentence) ? nil : command
+        case .browserKey, .click, .again, .stop, .open, .type, .volume, .answer: return nil
         }
     }
 

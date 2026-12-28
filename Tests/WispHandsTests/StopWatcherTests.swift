@@ -79,8 +79,8 @@ final class StopWatcherTests: XCTestCase {
         let shortcut = try key(48)
         shortcut.flags = .maskCommand
         XCTAssertTrue(times(.keyDown, shortcut) == (true, false, true))
-        XCTAssertTrue(times(.flagsChanged, try key(55)) == (true, false, true), "cmd+tab ends when Command comes up")
-        XCTAssertTrue(times(.flagsChanged, try key(56)) == (true, false, false))
+        XCTAssertTrue(times(.flagsChanged, try key(55)) == (false, false, true), "cmd+tab ends when Command comes up")
+        XCTAssertTrue(times(.flagsChanged, try key(56)) == (false, false, false), "Shift alone types nothing")
         XCTAssertTrue(times(.leftMouseDown, try mouse(.leftMouseDown)) == (true, false, true))
         XCTAssertTrue(times(.scrollWheel, try scroll(by: 3)) == (false, true, false))
         XCTAssertTrue(times(.leftMouseDown, tagged(try mouse(.leftMouseDown))) == (false, false, false), "Wisp's own")

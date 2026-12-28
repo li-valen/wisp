@@ -142,6 +142,10 @@ The short commands without Claude do, too:
 | --- | --- |
 | `WispHandsCore/Own/InstantWords.swift`, `InstantLists.swift`, `SpokenChord.swift`, and their tests | `instant.py` (which sentences count, their amounts and keys, which of them only in a browser), `audio/utterance.py` (the words that stop), `tests/test_instant.py`, `tests/test_instant_shortcuts.py` |
 | `WispHandsCore/Own/BrowserNames.swift` | `instant.py` (the names of browsers) |
+| `WispHandsCore/Own/OpenWords.swift`, `OpenThings.swift`, and their tests | `instant.py` (what may stand around a name, folders at home), `open_links.py` (which addresses open, the full stop after one that was spoken) |
+| `WispHandsCore/Own/KnownSites.swift` | `open_sites.py` (a fixed list in place of made-up addresses, and its first nine entries) |
+| `WispHandsCore/Own/TypeWords.swift`, `TextOrTask.swift`, and their tests | `instant.py` (a description is for the model, quotes are typed word for word) |
+| `Wisp/LastAnswerButtons.swift`, `InstantHands+More.swift` | `FreefallApp/AppState.swift` (copying and inserting the last answer) |
 
 What Wisp remembers about the person follows it, too, written anew:
 

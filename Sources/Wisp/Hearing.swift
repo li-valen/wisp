@@ -52,7 +52,7 @@ enum SoundOutput {
     /// Nil for what the device does not have. A display can have no volume of its own, and then nobody knows, so Wisp talks.
     static func isSilent(isMuted: Bool?, volume: Float?) -> Bool { isMuted == true || volume.map { $0 <= 0 } == true }
 
-    private static func read<Value>(
+    static func read<Value>(
         _ property: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope, of object: AudioObjectID, _ empty: Value
     ) -> Value? {
         var address = AudioObjectPropertyAddress(mSelector: property, mScope: scope, mElement: kAudioObjectPropertyElementMain)

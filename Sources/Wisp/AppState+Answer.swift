@@ -151,6 +151,7 @@ extension AppState {
         writeDown(tutor.isTakenBack ? nil : exchange.assistant)
         shelf.answerEnded()
         proofs.answered(exchange.assistant)
+        instant.noteAnswer()
         drawings.handover.answered(exchange.assistant)
     }
 

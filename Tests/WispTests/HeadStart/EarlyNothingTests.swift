@@ -196,10 +196,21 @@ final class EarlyNothingTests: EarlyTestCase {
     /// The keys are down while the person talks, and some apps start in another way when Option is down.
     func testAnAppThatIsNotRunningWaitsForTheRelease() async throws {
         withApps(running: false)
-        let app = try app("open Notes")
+        let app = try app("open Notes and write a list")
         try await hold(app) { XCTAssertEqual(mac.opened, []) }
         XCTAssertEqual(mac.opened, ["Notes"])
         XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
+
+    /// It can take seconds to start, and may not take the front from somebody who types elsewhere by then. The hands see to that.
+    func testAnAppThatIsAllThatWasAskedForStartsThroughTheHands() async throws {
+        withApps(running: false)
+        let app = try app("open Notes")
+        try await hold(app) { XCTAssertEqual(mac.opened, []) }
+        try await eventually("it was opened") { !self.hands.performed.isEmpty }
+        XCTAssertEqual(mac.opened, [])
+        XCTAssertEqual(StubAPI.questions.count, 0)
         await app.shutdown()
     }
 

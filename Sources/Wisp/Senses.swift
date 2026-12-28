@@ -38,6 +38,8 @@ struct Senses {
     var pages: any PageReading = NoPages()
     /// Whether "go back" and "reload" are about the app in front. No, so that no test depends on what the person has open.
     var isBrowserInFront: () -> Bool = { false }
+    /// The volume. There is none, so that no test ever changes the sound of the Mac that it runs on.
+    var knob = SoundKnob.none
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
     var confirmRisk: @MainActor (RiskQuestion) async -> Bool = { _ in false }
 
@@ -58,7 +60,7 @@ struct Senses {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
                 )
-            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowserInFront: { FrontApp.isBrowser() }, confirmRisk: RiskPanel(over: drawings).ask
+            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowserInFront: { FrontApp.isBrowser() }, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
         )
     }
 }

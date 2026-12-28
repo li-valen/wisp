@@ -26,12 +26,15 @@ final class CopyWhichTests: LaTeXTestCase {
         open(Self.ports, on: app)
         open("The capital of Peru is Lima.", on: app)
         for sentence in [
-            "Copy your answer", "Copy the code", "Copy this email", "Copy my email", "Copy the message", "Copy this code", "Copy this text",
+            "Copy the code", "Copy this email", "Copy my email", "Copy the message", "Copy this code", "Copy this text",
             "Copy this post", "Copy this sheet", "Copy my notes", "Copy the reply", "Copy the last command", "Copy the text",
         ] {
             XCTAssertNil(say(sentence, app), sentence)
         }
         XCTAssertEqual(pasted, Self.before)
+        app.lastReply = "The capital of Peru is Lima."
+        XCTAssertEqual(say("Copy your answer", app), .says("Copied."))
+        XCTAssertEqual(pasted, app.lastReply, "and not what was written before it")
         XCTAssertEqual(say("Copy this text", app, board: app.drawings.boards[0]), .says("Copied."), "it is pointed at")
         XCTAssertEqual(say("Copy that board", app), .says("Copied."), "nothing else is a board")
         await app.shutdown()

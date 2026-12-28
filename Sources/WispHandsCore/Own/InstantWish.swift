@@ -12,6 +12,11 @@ public enum InstantWish: Equatable, Sendable {
     /// About the last one of these.
     case again(InstantRepeat)
     case stop
+    case open(OpenWish)
+    /// Word for word, where the cursor is.
+    case type(String)
+    case volume(VolumeWish)
+    case answer(AnswerUse)
 }
 
 public enum InstantRepeat: Equatable, Sendable {
@@ -66,7 +71,9 @@ extension InstantWish {
     /// What "again" and its like mean after this one. Nil if they mean nothing then.
     public func repeated(_ how: InstantRepeat) -> InstantWish? {
         switch (how, self) {
-        case (.same, .again), (.same, .stop): nil
+        case (.same, .again), (.same, .stop), (.same, .open), (.same, .type), (.same, .answer): nil
+        case let (.aLittle, .volume(change)): .volume(change.half)
+        case (.more, .volume(.by)): self
         case (.same, _): self
         case let (.page, .scroll(direction, _)): .scroll(direction, .pages(1))
         case let (.aLittle, .scroll(direction, amount)): .scroll(direction, amount.half)
@@ -87,8 +94,8 @@ extension InstantWish {
     public var isUndoneByKey: Bool {
         switch self {
         case let .key(chord, _): !isZoom && ![Self.nextTab, Self.previousTab].contains(chord)
-        case .click: true
-        case .scroll, .browserKey, .again, .stop: false
+        case .click, .type, .answer(.insert), .answer(.paste): true
+        case .scroll, .browserKey, .again, .stop, .open, .volume, .answer(.copy): false
         }
     }
 

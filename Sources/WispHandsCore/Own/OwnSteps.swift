@@ -4,7 +4,11 @@
 public final class OwnSteps {
     private let parts: HandsParts
     private let limits: HandsLimits
+    /// Whoever uses the Mac. Only what is opened goes by it.
+    private let person: Person
     private var current: (stop: TaskStop, work: Task<HandsOutcome, Error>)?
+    /// What became of opening something in the last run.
+    public private(set) var opened: HandsEffect?
 
     /// - Parameter stage: Only gets `willAct` and `confirm`, and `approach`, which should return at once.
     public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits = .standard) {
@@ -14,15 +18,17 @@ public final class OwnSteps {
             watcher: tools.watcher, stage: stage, poster: tools.poster, person: .away
         )
         self.limits = limits
+        person = tools.person
     }
 
     /// Returns `.done` once all of them are carried out, and what stopped them otherwise. Throws like `HandsLoop.run`, and the `HandsFailure` of a step.
     /// - Parameters:
     ///   - screens: A pixel of a step is one of these. No picture has to belong to them.
+    ///   - askedAt: When the person asked. An app only comes to the front if they have touched nothing since.
     ///   - earlier: Returns once whatever used the same tools before has let go of them.
     ///   - steps: Gets the app in front.
     public func run(
-        on screens: [ScreenFrame], asksBeforeRisky: Bool, after earlier: @escaping @MainActor () async -> Void = {},
+        on screens: [ScreenFrame], asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant = .now, after earlier: @escaping @MainActor () async -> Void = {},
         _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
     ) async throws -> HandsOutcome {
         let before = current
@@ -31,7 +37,8 @@ public final class OwnSteps {
         let work = Task {
             _ = await before?.work.result
             await earlier()
-            return try await carryOut(steps, on: screens, asksBeforeRisky: asksBeforeRisky, stop)
+            opened = nil
+            return try await carryOut(steps, on: screens, asksBeforeRisky: asksBeforeRisky, askedAt: askedAt, stop)
         }
         stop.cancels(work)
         current = (stop, work)
@@ -43,8 +50,9 @@ public final class OwnSteps {
     }
 
     private func carryOut(
-        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], asksBeforeRisky: Bool, _ stop: TaskStop
+        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant, _ stop: TaskStop
     ) async throws -> HandsOutcome {
+        let parts = self.parts.with(hands: OpeningHands(hands: self.parts.hands, person: person, askedAt: askedAt) { [weak self] in self?.opened = $0 })
         let clock = TaskClock(limit: limits.time, stop: stop)
         let runner = StepRunner(
             parts: parts, settings: .ownDoing(asksBeforeRisky: asksBeforeRisky), answerTime: limits.answer, stop: stop, clock: clock
@@ -71,6 +79,15 @@ public final class OwnSteps {
         // After a stop, every error is only a sign of it.
         guard let reason else { throw failure }
         return .stopped(reason)
+    }
+}
+
+private extension HandsParts {
+    func with(hands: any HandsActing) -> HandsParts {
+        HandsParts(
+            brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher, stage: stage, poster: poster,
+            person: person
+        )
     }
 }
 

@@ -135,7 +135,7 @@ final class AppState: ObservableObject {
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard, loginItem) = (senses.shelf, senses.clipboard, senses.loginItem)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
-        instant = InstantHands(isBrowserInFront: senses.isBrowserInFront)
+        instant = InstantHands(isBrowserInFront: senses.isBrowserInFront, knob: senses.knob)
         self.connector = connector
         self.defaults = defaults
         ears = EarSettings(defaults: defaults, parts: senses.earParts, dictation: senses.dictation)
@@ -201,13 +201,13 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
-        if doBesideAnswer(typed: Sentence(text: question)) { return }
-        let (hadTask, hadAnswer) = (isActing, isAnswering)
+        let (askedAt, hadTask, hadAnswer) = (ContinuousClock.now, isActing, isAnswering)
+        if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt)) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
         // The pointer is where the list was, and not on what lay under it.
         let pointedAt = typed.isFromList ? nil : drawings.boardAtPointer
-        switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer)) {
+        switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, askedAt: askedAt)) {
         case .done: return
         case let .says(words): return run { [self] in try await tell(words, answering: question) }
         case nil: tutor.cut()
@@ -286,7 +286,7 @@ final class AppState: ObservableObject {
         // Looking ahead ends whatever still goes on, and an answer that waits may go on.
         let isWaiting = paused != nil, list = isWaiting ? hands.peek() : hands.lookAhead()
         let look = lookAtRelease(with: list, marked: traced, pointingAt: pointedAt, found: press.displays)
-        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer()] in
+        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
             let transcript = try await dictation.finish(isWhole: instant.isComplete)
             try Task.checkCancellation()
@@ -294,7 +294,8 @@ final class AppState: ObservableObject {
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             let sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
-                isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer
+                isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
+                isSpoken: true, askedAt: askedAt
             )
             if paused != nil, try await doBesideAnswer(sentence) { return }
             dropPaused()

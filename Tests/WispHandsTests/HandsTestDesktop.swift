@@ -106,12 +106,12 @@ final class HandsTestApps: AppOpening, @unchecked Sendable {
     private(set) var opened: [OpenRequest] = []
     private(set) var focused: [String] = []
 
-    func open(_ request: OpenRequest, through gate: InputGate) -> HandsEffect {
+    func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) -> HandsEffect {
         opened.append(request)
         return .done
     }
 
-    func focus(_ name: String, through gate: InputGate) -> HandsEffect {
+    func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) -> HandsEffect {
         focused.append(name)
         return .done
     }

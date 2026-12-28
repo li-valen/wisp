@@ -70,13 +70,49 @@ final class WhoseSentenceTests: InstantTestCase {
         await app.shutdown()
     }
 
+    /// Whoever says "mute" does not want to wait 0.8 seconds longer than for "scroll down". What often goes on still waits: "open Notes and ...".
+    func testWhatNeedsNoMoreWordsIsHeardSooner() async throws {
+        let app = try await app(after: Self.reply)
+        for sentence in ["mute", "Mute.", "unmute", "louder", "a bit louder", "volume up", "volume 40", "turn it down a bit", "copy your answer", "type it here", "Put that in there.", "type your answer here please"] {
+            XCTAssertTrue(app.instant.isComplete(sentence), sentence)
+        }
+        for sentence in ["type it", "insert that", "type your answer", "type hello", "open Notes", "open github.com", "volume", "turn it", "copy your", "make it softer"] { XCTAssertFalse(app.instant.isComplete(sentence), sentence) }
+        StubAPI.script([["@board math \"The kernel\"\n@math \"T(0) = 0\"\nThere."]])
+        try await ask(app, "Draw it")
+        XCTAssertFalse(app.instant.isComplete("copy your answer"), "\u{201C}as LaTeX\u{201D} may still come")
+        XCTAssertTrue(app.instant.isComplete("make it softer"), "The text is not the last answer any more")
+        await app.shutdown()
+    }
+
+    /// README tells people to say "make it shorter" to a text. "Softer" is no different, and a circle says what is meant.
+    func testMakeItSofterIsAboutTheTextOrWhatIsCircled() async throws {
+        let app = try await app(after: Self.reply)
+        let aboutText = ["make it softer", "Make that softer", "make this a little softer", "make it louder", "make it a bit quieter"]
+        for sentence in aboutText {
+            XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence)
+            XCTAssertFalse(app.mayAnswerItself(sentence), "\(sentence): Claude can begin early")
+        }
+        for sentence in ["volume down", "make the sound softer", "turn it down", "a bit louder", "mute"] {
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), .done, "\(sentence), with a text open")
+        }
+        app.drawings.close(app.drawings.boards[0].id)
+        for sentence in aboutText + ["turn it down", "louder"] {
+            XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true, pointer: pointer)), "\(sentence), with a circle")
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), .done, sentence)
+        }
+        for sentence in ["turn the volume down", "mute", "make the sound louder"] {
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true, pointer: pointer)), .done, "\(sentence), with a circle")
+        }
+        await app.shutdown()
+    }
+
     /// Writing and reading aloud are work for Claude, but for the one sentence about the voice.
     func testWriteAndReadBackAreForClaude() async throws {
         let app = try await app(after: Self.reply)
         try await say("scroll down", to: app)
         for sentence in [
             "Write", "Write it", "Write that down", "Write it again", "Write the answers", "Read it back", "Read that back to me", "Read back what you typed",
-            "Read this page", "Copy that into Notes", "Undo what you wrote", "Type it here",
+            "Read this page", "Copy that into Notes", "Undo what you wrote", "Type a reply",
         ] {
             XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence)
         }
@@ -84,6 +120,17 @@ final class WhoseSentenceTests: InstantTestCase {
         XCTAssertEqual(pasted, [])
         XCTAssertNotNil(app.ownAnswer(to: Sentence(text: "Write your answers", pointer: pointer)))
         XCTAssertFalse(isSpeaking(app))
+        await app.shutdown()
+    }
+
+    /// With a text open, "it" is that text, and without one something that only Claude can see.
+    func testTypeItHereBelongsToTheText() async throws {
+        let app = try await app(after: Self.reply)
+        try await say("Type it here", to: app)
+        XCTAssertEqual(window.performed, [.type(text: "Friday works.")])
+        app.drawings.close(app.drawings.boards[0].id)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Type it here", pointer: pointer)))
+        XCTAssertEqual(pasted, [])
         await app.shutdown()
     }
 

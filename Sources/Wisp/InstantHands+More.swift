@@ -1,0 +1,141 @@
+import WispCore
+import WispHandsCore
+
+/// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and putting a text where the cursor is.
+extension InstantHands {
+    static let withoutVolume = "This sound output has no volume of its own."
+    nonisolated static let withoutCursor = "Click where it should go, then say it again."
+    static let onlyCopied = "Copied. In a terminal each line would run, so paste it yourself."
+    static let copiedAsWell = "It's on your clipboard, too."
+    static let onClipboard = "It's on your clipboard."
+    static let notPasted = "I couldn't paste it. " + onClipboard
+
+    // MARK: - The words
+
+    /// What can be opened by name. Nothing of it is looked up before a sentence begins with opening something.
+    var names: OpenNames {
+        OpenNames(
+            apps: { [weak state] in state?.early.mac?.apps() ?? [] }, folders: { [weak state] in state?.early.mac?.folders() ?? [] },
+            boards: { [weak state] in state?.shelf.entries.map(\.title) ?? [] }
+        )
+    }
+    var language: String { state?.headStart.settings.language ?? "en" }
+
+    /// Whether it would take what was said so far, or could with more words. Does nothing.
+    func mayTake(_ soFar: String) -> Bool { InstantWords.mayBecomeWish(soFar, among: names, language: language) && !changesText(soFar) }
+
+    /// "Make it softer" with a text there that Wisp has just written. That one is for Claude, who may begin with it early.
+    func changesText(_ sentence: String) -> Bool { VolumeWords.isAboutIt(sentence) && state?.hasWrittenAnswer == true && VolumeWords.wish(in: sentence) != nil }
+
+    /// With a formula on a board, "copy your answer" may go on with "as LaTeX", and what is for Claude may always go on.
+    func needsNoMore(_ words: String) -> Bool {
+        InstantWords.needsNoMore(words) && !changesText(words) && (state?.drawings.boards.withMath.isEmpty ?? true || !LaTeXWords.mayBecomeWish(words))
+    }
+
+    /// Whether the words so far open an app that is there already. That one can come forward while the keys are still down. Another one has to start, and may
+    /// not take the front from somebody who has gone on by then: `AppLauncher` sees to that.
+    func opensRunningApp(_ soFar: String) -> Bool { OpenWords.wish(in: soFar, isSpoken: true, among: names, language: language)?.app?.isRunning == true }
+
+    // MARK: - Opening
+
+    /// Nothing if it is in front, where they see it.
+    func news(of wish: OpenWish, after effect: HandsEffect?) async -> News? {
+        guard let effect, let app = effect.opener, let front = await state?.hands.plainTools.listing.inFront()?.pid, front != app else { return nil }
+        // A page that the server has not sent yet has a window all the same.
+        let isWithoutWindow = if case .notInSight = effect { wish.app != nil } else { false }
+        return .shows(isWithoutWindow ? "\(wish.name) is open, but has no window yet." : "\(wish.name) is open behind this.")
+    }
+
+    // MARK: - The sound
+
+    /// Off the main thread: the first look at the sound system can take 50 ms.
+    func turn(_ wish: VolumeWish) async -> News {
+        let (knob, earlier) = (knob, loudness)
+        let change = await Task.detached(priority: .userInitiated) { () -> (from: SoundLevel, to: SoundLevel)? in
+            let now = knob.level()
+            return wish.applied(to: now, before: earlier).flatMap { knob.turn($0) ? (now, $0) : nil }
+        }.value
+        guard let change else { return .says(Self.withoutVolume) }
+        if let volume = change.from.volume, volume > 0 { loudness = volume }
+        return .shows(change.to.words)
+    }
+
+    // MARK: - The last answer
+
+    /// All of it is there.
+    func noteAnswer() { answered = state.map { (now(), $0.clipboard.changes()) } }
+    var hasJustAnswered: Bool { answered.map { $0.at.duration(to: now()) <= Self.answerTime } ?? false }
+
+    // MARK: - At the cursor
+
+    /// How long the app in front may take to have the keyboard back once Wisp's panel is gone.
+    private static let looks = 10, betweenLooks: Duration = .milliseconds(20)
+    private static let paste = KeyChord(.character("v"), .command)
+
+    /// Puts a text where the cursor is, as if they had typed or pasted it. Nothing is pressed after it, so nothing is sent.
+    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant) async throws -> News? {
+        guard let state else { return nil }
+        guard state.permissions.accessibility else { throw AccessError.notAllowed }
+        state.onAct?()
+        let listing = state.hands.plainTools.listing
+        switch CursorWay(for: text.whole, code: text.code, at: try await place(in: listing), in: await listing.inFront()) {
+        case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: askedAt)
+        case let .pastes(text):
+            guard state.clipboard.write(text) else { return .says(LaTeXCopy.notWritten.words) }
+            return Self.newsAfterCopying(try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt))
+        case let .copies(text): return .says(state.clipboard.write(text) ? Self.onlyCopied : LaTeXCopy.notWritten.words)
+        case .password: return .says(HandsFailure.passwordField.inFewWords(for: .type("")))
+        case .nowhere: return .says(Self.withoutCursor)
+        }
+    }
+
+    /// What was on the clipboard is gone, whether the paste arrived or not.
+    private static func newsAfterCopying(_ news: News?) -> News {
+        switch news {
+        case nil: .shows(copiedAsWell)
+        case .says: .says(notPasted)
+        case let .shows(words): .shows("\(words) \(onClipboard)")
+        }
+    }
+
+    /// "Paste it here": what is on the clipboard, if that came after the answer, and otherwise the text.
+    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant) async throws -> News? {
+        guard let state, let answered, state.clipboard.changes() != answered.change else { return try await insert(text, askedAt: askedAt) }
+        if state.clipboard.hasOwnLines, await state.hands.plainTools.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
+        return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt)
+    }
+
+    private func place(in listing: any ElementListing) async throws -> CursorPlace {
+        guard let listing = listing as? any CursorReading else { return .unknown }
+        for _ in 1 ..< Self.looks {
+            let place = await listing.cursorPlace()
+            guard [.elsewhere, .unknown].contains(place) else { return place }
+            try await Task.sleep(for: Self.betweenLooks)
+        }
+        return await listing.cursorPlace()
+    }
+}
+
+extension HandsFailure {
+    /// For somebody who has just asked for it and looks at the screen.
+    func inFewWords(for wish: InstantWish) -> String {
+        switch (self, wish) {
+        case (.passwordField, _): "Passwords are yours to type."
+        case (.noFocus, .type): InstantHands.withoutCursor
+        case (.focusLeft, .type): "The cursor went elsewhere, so only a part of it is there."
+        case (.noFocus, _), (.focusLeft, _): "Nothing there takes keys."
+        case (.gone, _): "Another window came up."
+        case (.covered, _): "Something is in front of it."
+        case (.dimmed, _): "That one is dimmed."
+        case (.offScreen, _), (.noPicture, _): "That's off the screen."
+        case (.notAnswering, _): "That app isn't answering."
+        case (.noSuchApp, _): "I can't find that app."
+        case (.theirWindow, _): "You're typing in that window, so I didn't open it."
+        case (Self.forMacOSOnly, _): "That one is yours to press."
+        case (Self.permissionQuestion, _): "That one is yours to answer."
+        case (.system, .scroll): "There's no window to scroll."
+        case (.system, .open): "I can't open that."
+        default: "That didn't work."
+        }
+    }
+}

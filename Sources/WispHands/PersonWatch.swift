@@ -8,7 +8,10 @@ import WispHandsCore
 /// while typing is protected. The counters of macOS always work and do not say whose it was: one counts as the person's if it came clearly
 /// later than what Wisp has posted to the screen last. What Wisp sends to one app only reaches neither.
 final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded by `lock`
-    enum Kind: CaseIterable, Sendable { case key, click, scroll, move }
+    enum Kind: CaseIterable, Sendable {
+        /// `modifier` is Command, Shift and the like alone. That types nothing, and the talk shortcut is mostly made of them.
+        case key, modifier, click, scroll, move
+    }
 
     /// How much later than Wisp's own last event one has to be.
     static let margin: Duration = .milliseconds(20)
@@ -95,7 +98,8 @@ extension PersonWatch {
 private extension PersonWatch.Kind {
     var types: [CGEventType] {
         switch self {
-        case .key: return [.keyDown, .flagsChanged]
+        case .key: return [.keyDown]
+        case .modifier: return [.flagsChanged]
         case .click: return [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         case .scroll: return [.scrollWheel]
         case .move: return [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]

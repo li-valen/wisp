@@ -18,6 +18,10 @@ struct Sentence {
     var pointer: CGPoint?
     /// Holding the keys, or Return, has stopped what Wisp was doing, or what it was saying or writing.
     var hasStoppedTask = false, hasStoppedAnswer = false
+    /// It was said and not typed. Then a full stop at its end comes from the recognizer.
+    var isSpoken = false
+    /// When the keys were let go, or Return was pressed. What the person does after that is something else.
+    var askedAt = ContinuousClock.now
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.
@@ -66,8 +70,9 @@ extension AppState {
             KnownSentences(answer: presenceAnswer) { [self] in PresenceWords.mayBecomeWish($0, isHidden: isHidden) },
             // "Undo that", after an answer has changed a board. The short commands know these words, too.
             KnownSentences(answer: undoAnswer) { _ in false },
-            // "Scroll down", "next tab", "press command T", "click", "again", "stop". Last, so that "again" can belong to a plane.
-            KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish, isInFront: true),
+            // "Scroll down", "next tab", "open Notes", "type hello", "volume 40", "again", "stop". Last, so that "again" can belong to a plane, and because
+            // `mayAnswerWithoutHands` leaves out the last one.
+            KnownSentences(answer: instantAnswer, mayTake: instant.mayTake, isInFront: true),
         ]
     }
 
@@ -90,6 +95,9 @@ extension AppState {
 
     /// Whether Wisp would answer this by itself, or may still do so when more words come. Only asks, so it can be called for every word.
     func mayAnswerItself(_ soFar: String) -> Bool { knownSentences.contains { $0.mayTake(soFar) } }
+
+    /// The same without the last feature, which opens apps.
+    func mayAnswerWithoutHands(_ soFar: String) -> Bool { knownSentences.dropLast().contains { $0.mayTake(soFar) } }
 
     /// What Claude gets: the notes that go in front of the question, in this order, and then the question. What shows Claude something
     /// comes first, and what says how to answer comes last, right before the words that it is about.

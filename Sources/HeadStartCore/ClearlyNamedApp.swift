@@ -3,7 +3,7 @@ public struct AppName: Hashable, Sendable {
     public let name: String
     public let isRunning: Bool
     /// As it is said. Worked out once, because there are hundreds of apps and every word that is heard is compared with them.
-    let words: [String]
+    public let words: [String]
 
     public init(name: String, isRunning: Bool) {
         self.name = name
@@ -44,6 +44,11 @@ public enum ClearlyNamedApp {
         find(in: SpokenWords(text, language: language), among: apps)?.app
     }
 
+    /// The app, if opening it is all that the words ask for.
+    public static func only(in text: String, among apps: [AppName], language: String = "en") -> AppName? {
+        find(in: SpokenWords(text, language: language), among: apps).flatMap { $0.isFollowed ? nil : $0.app }
+    }
+
     struct Match {
         let app: AppName
         /// Whether the request goes on after the name.
@@ -77,7 +82,7 @@ public enum ClearlyNamedApp {
         return connectors.contains(next) ? Match(app: app, isFollowed: true) : nil
     }
 
-    private static func withoutMaker(_ words: [String]) -> [String] {
+    public static func withoutMaker(_ words: [String]) -> [String] {
         guard words.count > 1, let first = words.first, makers.contains(first) else { return [] }
         return Array(words.dropFirst())
     }

@@ -16,9 +16,8 @@ enum WindowOrder {
     }
 
     /// From front to back.
-    static func windows() -> [Window] {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] else { return [] }
+    static func windows(_ which: CGWindowListOption = .optionOnScreenOnly) -> [Window] {
+        guard let list = CGWindowListCopyWindowInfo([which, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] else { return [] }
         return list.compactMap { info in
             guard let app = info[kCGWindowOwnerPID] as? pid_t, let bounds = info[kCGWindowBounds] as? [String: Any],
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
@@ -38,6 +37,13 @@ enum WindowOrder {
             return shown[(index + 1)...].first { $0.layer == 0 && !isPanel($0.app) }?.app == app
         }
     }
+
+    /// Apps also have small ones that nobody ever sees.
+    static func hasWindow(_ app: pid_t, in windows: [Window]) -> Bool {
+        windows.contains { $0.app == app && $0.layer == 0 && $0.opacity > 0 && $0.frame.width >= smallest && $0.frame.height >= smallest }
+    }
+
+    private static let smallest = 60.0
 
     /// The process that shows them for all apps. Its windows belong to no app that accessibility could be asked about.
     static let filePanels = "com.apple.appkit.xpc.openAndSavePanelService"

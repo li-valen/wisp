@@ -23,6 +23,16 @@ extension AppState {
         return .says(Self.wordsForPutBack)
     }
 
+    /// What "undo that" is about after a short command. A scroll or another tab leaves that to what was done before.
+    func noteDeed(_ wish: InstantWish) {
+        switch wish {
+        // The key would take back what the person has written in the app that has come up, or while they turned the sound.
+        case .open, .volume, .answer(.copy): ownDeed = .elsewhere
+        case .key, .click, .type, .answer(.insert), .answer(.paste): if wish.isUndoneByKey { ownDeed = .inFront }
+        case .scroll, .browserKey, .again, .stop: break
+        }
+    }
+
     /// Whether "undo that" is about something that Command+Z would not undo. Then Claude has to find out what.
     func isUndoElsewhere(_ sentence: Sentence) -> Bool {
         guard InstantWords.undoesThat(sentence.text) else { return false }
