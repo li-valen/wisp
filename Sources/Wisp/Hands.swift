@@ -18,6 +18,12 @@ final class Hands {
     /// first step says why it cannot be done.
     private lazy var loop = makeLoop()
     private var hasTools = false
+    private var plain: HandsTools?
+    /// Those of the loop, for steps that Wisp knows by itself: nobody notes them as a part of a task.
+    var plainTools: HandsTools {
+        _ = loop
+        return plain ?? .refusing(HandsFailure.system("there are no hands"))
+    }
     /// What was done for the last answer, and how it ended.
     var log: TaskLog { link.log }
     /// Whether macOS gave Wisp what it needs to click and type. The permission is another matter.
@@ -34,9 +40,9 @@ final class Hands {
     /// Whether a step was really carried out is noted here, and not believed from what Claude says.
     private func tools() -> HandsTools {
         do {
-            let tools = try makeTools().noting { [link] in link.note($0) }
-            hasTools = true
-            return tools
+            let made = try makeTools()
+            (hasTools, plain) = (true, made)
+            return made.noting { [link] in link.note($0) }
         } catch { return .refusing(error) }
     }
 
@@ -131,6 +137,9 @@ final class Hands {
         link.camera.getReady()
         watch?.start(asLongAs: isWanted)
     }
+
+    /// Returns once a task that may just be ending has let go of everything.
+    func isOver() async { await loop.isOver() }
 
     /// The task is over, although it may still have to let go of a key.
     func stopWatching() { watch?.stop() }

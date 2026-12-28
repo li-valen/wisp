@@ -57,7 +57,7 @@ final class OwnAnswerTests: LaTeXTestCase {
         open(Self.derivation, on: app)
         let sentences = [
             "Where do I save this?", "What does this error mean?", "Why is the kernel a subspace?", "Show me how to export a PDF", "Copy that",
-            "Open the settings", "What is LaTeX?", "Can you explain the second line again, but slower and with an example from the lecture notes?",
+            "Open the settings", "What is LaTeX?", "Click on save", "Scroll to the comments", "Type a reply to Anna", "Go back", "Zoom in on the chart", "again", "Can you explain the second line again, but slower and with an example from the lecture notes?",
         ]
         let time = ContinuousClock().measure {
             for sentence in sentences { XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence)), sentence) }

@@ -118,4 +118,18 @@ final class InputPlannerTests: XCTestCase {
         ]
         for command in commands { XCTAssertEqual(InputPlanner.steps(for: command, aim: Aim()), []) }
     }
+
+    /// All the way to the top takes no longer than the longest line that Claude can write.
+    func testManyStepsGoInLargerPieces() throws {
+        let aim = Aim(point: CGPoint(x: 5, y: 6))
+        func amounts(_ steps: Int) -> [Double] {
+            InputPlanner.steps(for: .scroll(.up, steps: steps), aim: aim).compactMap {
+                if case let .post(.scroll(down, _, _)) = $0 { down } else { nil }
+            }
+        }
+        XCTAssertEqual(amounts(50), Array(repeating: -100, count: 50))
+        XCTAssertEqual(amounts(75), Array(repeating: -150, count: 50))
+        XCTAssertEqual(amounts(2_500), Array(repeating: -5_000, count: 50))
+        XCTAssertEqual(amounts(0), [])
+    }
 }

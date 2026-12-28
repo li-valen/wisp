@@ -1,0 +1,192 @@
+import CoreGraphics
+import WispCore
+import WispHandsCore
+
+/// Does what a short command asks for, at once and without Claude: no picture, no flight, no words when it worked. The steps go through `OwnSteps`,
+/// so a click on Send asks first, as ever.
+@MainActor
+final class InstantHands {
+    struct Command: Equatable {
+        let wish: InstantWish
+        /// What "again" means afterwards. Each "a little more" is half of the first one, and not of the one before.
+        let again: InstantWish
+    }
+
+    /// What there is to tell about it.
+    enum News: Equatable {
+        case says(String)
+        /// Without the voice: they are looking at it.
+        case shows(String)
+    }
+
+    /// How long "again" means the last command.
+    static let repeatTime: Duration = .seconds(15)
+
+    private weak var state: AppState?
+    private let isBrowserInFront: () -> Bool
+    private var last: (wish: InstantWish, at: ContinuousClock.Instant)?
+    private lazy var stage = InstantStage(state)
+    private lazy var steps = state.map { OwnSteps(tools: $0.hands.plainTools, stage: stage) }
+    var now: () -> ContinuousClock.Instant = { .now }
+
+    init(isBrowserInFront: @escaping () -> Bool) { self.isBrowserInFront = isBrowserInFront }
+
+    func connect(to state: AppState) { self.state = state }
+
+    // MARK: - The words
+
+    /// Nil if it is none, or none that means anything here and now. Changes nothing.
+    func command(in sentence: String) -> Command? {
+        guard let wish = InstantWords.wish(in: sentence) else { return nil }
+        guard case let .again(how) = wish else { return command(for: wish, again: wish) }
+        let recent = last.flatMap { $0.at.duration(to: now()) <= Self.repeatTime ? $0.wish : nil }
+        guard let next = recent?.repeated(how) ?? how.alone else { return nil }
+        return command(for: next, again: how == .aLittle ? recent ?? next : next)
+    }
+
+    /// What is remembered stays the wish for a browser: by the time of "again", the same keys may do something else in another app.
+    private func command(for wish: InstantWish, again: InstantWish) -> Command? {
+        guard case let .browserKey(chord) = wish else { return Command(wish: wish, again: again) }
+        return isBrowserInFront() ? Command(wish: .key(chord), again: again) : nil
+    }
+
+    /// Whether these words need no more, so that nobody has to wait for them.
+    func isComplete(_ words: String) -> Bool { InstantWords.isComplete(words) && command(in: words) != nil }
+
+    func remember(_ command: Command) { last = (command.again, now()) }
+    func forget() { last = nil }
+
+    // MARK: - Doing it
+
+    /// Returns once it is done, and nil if there is nothing to tell. Throws when Wisp must not act at all.
+    /// - Parameter pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
+    func carryOut(_ wish: InstantWish, at pointer: CGPoint?) async throws -> News? {
+        guard let state, let steps else { return nil }
+        let map = PointerMap(displays: state.camera.displayFrames())
+        if case let .click(kind, _) = wish, let pointer {
+            if state.drawings.boards.contains(where: { $0.frame.contains(pointer) }) { return try await clickBoard(kind, at: map.place(of: pointer)) }
+            if map.target(at: map.place(of: pointer)) == nil { return .says(HandsFailure.offScreen.inFewWords(isScrolling: false)) }
+        }
+        stage.begin(wish)
+        defer { stage.end() }
+        var scroll: InstantScroll?
+        do {
+            let end = try await steps.run(on: map.screens, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() }) { [self] app in
+                guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
+                // Not where the keys were let go: that would pull back a pointer that has moved on.
+                let now = map.place(of: state.camera.pointer())
+                let found = await InstantScroll.find(direction, from: now, isTyped: pointer == nil, in: app, on: map, by: state.hands.plainTools.listing)
+                scroll = found
+                return [found.step(amount)]
+            }
+            stage.end()  // before the wait below
+            if let place = scroll?.wayBack(from: map.place(of: state.camera.pointer())) { try await post([.post(.move(to: place))]) }
+            guard end == .done("") else { return news(of: end) }
+            return try await scroll?.news()
+        } catch let failure as HandsFailure {
+            return .says(failure.inFewWords(isScrolling: scroll != nil))
+        }
+    }
+
+    /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky
+    /// asks as ever.
+    private func known(_ wish: InstantWish, at target: HandTarget?) -> [HandStep] {
+        switch wish {
+        case let .key(chord, times): [HandStep(.key(chord, times: times), isSafe: true)]
+        case let .click(kind, _): target.map { [HandStep(.click($0, kind), isSafe: true)] } ?? []
+        // `carryOut` and `command(in:)` have made something else of these.
+        case .scroll, .browserKey, .again, .stop: []
+        }
+    }
+
+    /// A board of Wisp's own takes the click like any window, and nothing behind it is asked about.
+    private func clickBoard(_ kind: ClickKind, at place: CGPoint) async throws -> News? {
+        guard let state, state.permissions.accessibility else { throw AccessError.notAllowed }
+        try await post(InputPlanner.steps(for: .click(.pixel(PicturePixel(x: 0, y: 0)), kind), aim: Aim(point: place)))
+        return nil
+    }
+
+    private func post(_ events: [InputStep]) async throws {
+        guard let state else { return }
+        try await InputRunner(gate: InputGate(poster: state.hands.plainTools.poster)).run(events)
+    }
+
+    private func news(of end: HandsOutcome) -> News? {
+        switch end {
+        case .stopped(.declined): .shows("Okay, I left it.")
+        case .stopped(.unanswered): state.map { .shows($0.hands.log.words(forNoAnswerTo: stage.question)) }
+        case .stopped(.escape), .stopped(.talkShortcut): .shows("Stopped.")
+        // Such as their own hand on the mouse, which they know of.
+        default: nil
+        }
+    }
+}
+
+/// What `OwnSteps` asks of the app. It holds on to this, so this must not hold on to the app.
+@MainActor
+private final class InstantStage: HandsStage {
+    /// How long the window server may take to know that a board lets things through.
+    private static let boardTime: Duration = .milliseconds(20)
+
+    private weak var state: AppState?
+    private var isClick = false, isScroll = false
+    /// What the person was asked last.
+    private(set) var question: RiskQuestion?
+
+    init(_ state: AppState?) { self.state = state }
+
+    func begin(_ wish: InstantWish) {
+        (isClick, isScroll) = (false, false)
+        if case .click = wish { isClick = true }
+        if case .scroll = wish { isScroll = true }
+    }
+
+    func end() { if state?.isActing == false { state?.drawings.isActing = false } }
+
+    /// The panel would get the keys. Boards let the wheel through, and leave Escape to the app in front. A click is meant for what is seen there.
+    func willAct() async {
+        guard let state else { return }
+        state.onAct?()
+        guard !isClick else { return }
+        state.drawings.isActing = true
+        // Being cancelled is no error here: whoever did it has stopped the step.
+        if isScroll, !state.drawings.boards.isEmpty { try? await Task.sleep(for: Self.boardTime) }
+    }
+
+    func confirm(_ question: RiskQuestion) async -> Bool {
+        guard let state else { return false }
+        self.question = question
+        state.cues.play(.ask)
+        Announcer.announce(question.text)
+        let isYes = await state.confirmRisk(question)
+        // The panel may be open again.
+        if isYes { state.onAct?() }
+        return isYes
+    }
+
+    func approach(_ aim: Aim, for command: HandCommand) {}
+    func hear(_ text: String) {}
+    func replyEnded() {}
+}
+
+private extension HandsFailure {
+    /// For somebody who has just asked for it and looks at the screen.
+    func inFewWords(isScrolling: Bool) -> String {
+        switch self {
+        case .passwordField: "Passwords are yours to type."
+        case .noFocus, .focusLeft: "Nothing there takes keys."
+        case .gone: "Another window came up."
+        case .covered: "Something is in front of it."
+        case .dimmed: "That one is dimmed."
+        case .offScreen, .noPicture: "That's off the screen."
+        case .notAnswering: "That app isn't answering."
+        case .forMacOSOnly: "That one is yours to press."
+        case .system where isScrolling: "There's no window to scroll."
+        default: "That didn't work."
+        }
+    }
+}
+
+extension FrontApp {
+    static func isBrowser() -> Bool { name().map(BrowserNames.contains) ?? false }
+}

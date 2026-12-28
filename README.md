@@ -131,6 +131,11 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   and explains instead of doing it. There are no apps to allow. You can go to another app meanwhile, with Command+Tab, and type there: Wisp goes on in the app and window it began in, and presses, chooses and types there without your
   mouse and keyboard. Shortcuts, menus, drags and a few other steps need that window in front: then Wisp tries another way, or says so. If you go to another tab or chat of the app it works in, what was meant for the first one is not typed there: Wisp looks again.
   An app with the same window title for every chat, such as WhatsApp, does not tell Wisp that you switched, so stay in the chat there until it is written.
+- **Short commands:** "scroll down", "half a page up", "to the top", "next tab", "zoom in", "undo" and "press command T" are done as soon as you let go of the keys. Claude is
+  not asked, so nothing is sent and it costs nothing. In a browser that goes for "back", "go forward", "reload", "new tab" and "find" as well, and for "forward" alone right after "back".
+  "Click", "double click" and "right click" are for what the pointer is on, and so is scrolling. For a few seconds "again" does the same once more, "a little more" half of it, and "scroll back
+  up" goes as far up as it went down. "Stop", "never mind", "stop talking" and "that's enough" end whatever Wisp is doing.
+  It has to be all you say: "scroll to the comments" is for Claude. A click on something like Send still asks, and typed commands go to the window in front.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
   saying it. "Yes please" does as well while it hangs there. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
@@ -266,7 +271,7 @@ pictures when you have held the keys for a third of a second and pause, and send
 rested for a moment, at most twice while you hold the keys. If you then say something else, let go without wanting an answer, or press
 another app's shortcut, Wisp drops that answer and shows you nothing of it. But Anthropic has received what you said until then, the
 pictures and everything else that goes with a question in the table below. So the time to hide something is before you
-hold the keys. A sentence that Wisp answers by itself, such as "show my boards", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
+hold the keys. A sentence that Wisp answers by itself, such as "show my boards" or "scroll down", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
 you let go.** The pictures are then taken the moment you let go of the keys, and if Wisp hears no question, it drops them and sends nothing.
 
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.

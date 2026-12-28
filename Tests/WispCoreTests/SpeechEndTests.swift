@@ -124,4 +124,15 @@ final class SpeechEndTests: XCTestCase {
         XCTAssertEqual(end.hearing(.init(level: 0.7, until: at(1600)), at: at(1600)).settlesAt, at(2800))
         XCTAssertEqual(end.hearing(.init(level: 0.05, until: at(1600)), at: at(1600)).settlesAt, end.settlesAt)
     }
+
+    // MARK: A command that needs no more words
+
+    /// "Scroll down" is all there is to say, so it does not get the time for a slow recognizer.
+    func testACommandThatIsAllThereSettlesSooner() {
+        let end = heard(voiceUntil: 1000, upTo: 1500).reading(at: at(900))
+        XCTAssertEqual(end.settlesAt(isWhole: true), at(1400))
+        XCTAssertEqual(end.settlesAt(isWhole: false), end.settlesAt)
+        XCTAssertEqual(end.reading(at: at(1300)).settlesAt(isWhole: true), at(1600), "New text may still change")
+        XCTAssertNil(heard(voiceUntil: 500, upTo: 900).settlesAt(isWhole: true), "There is no text")
+    }
 }

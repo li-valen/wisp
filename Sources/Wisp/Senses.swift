@@ -28,6 +28,8 @@ struct Senses {
     var hands: @MainActor () throws -> HandsTools = { .refusing(HandsFailure.system("there are no hands")) }
     /// What reads web pages. Knows of none, so that no test ever reads the user's browser.
     var pages: any PageReading = NoPages()
+    /// Whether "go back" and "reload" are about the app in front. No, so that no test depends on what the person has open.
+    var isBrowserInFront: () -> Bool = { false }
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
     var confirmRisk: @MainActor (RiskQuestion) async -> Bool = { _ in false }
 
@@ -42,7 +44,7 @@ struct Senses {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
                 )
-            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), confirmRisk: RiskPanel().ask
+            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowserInFront: { FrontApp.isBrowser() }, confirmRisk: RiskPanel().ask
         )
     }
 }

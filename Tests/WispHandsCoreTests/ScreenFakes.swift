@@ -103,6 +103,11 @@ struct TreeNode: AccessNode {
     func takeFocus() {}
 }
 
+extension TreeNode: ScrollingNode {
+    /// The value of a scroll area stands for both of its bars.
+    func scrollPosition(isVertical: Bool) throws -> Double? { try tree.item(self).value.flatMap(Double.init) }
+}
+
 struct TreeDesktop: AccessDesktop {
     var app: FrontApp? = FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries")
     var window: TreeNode?

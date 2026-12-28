@@ -110,7 +110,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         }
     }
 
-    static let forMacOSOnly = HandsFailure.system("only macOS gets that shortcut: use open, focus or a menu")
+    public static let forMacOSOnly = HandsFailure.system("only macOS gets that shortcut: use open, focus or a menu")
 }
 
 /// What ends a task at once, before it is finished.

@@ -59,6 +59,8 @@ private final class DictationSession {
     private var releasedAt: ContinuousClock.Instant?
     private var isMicrophoneClosing = false
     private var isOnDevice = false
+    /// Whether what was heard is a command that needs no more words.
+    private var isWhole: (String) -> Bool = { _ in false }
     /// Waits for the text to settle.
     private var settling: Task<Void, Never>?
     private var outcome: Result<String, Error>?
@@ -90,7 +92,8 @@ private final class DictationSession {
         feed.start()
     }
 
-    func finish() async throws -> String {
+    func finish(isWhole: @escaping (String) -> Bool) async throws -> String {
+        self.isWhole = isWhole
         if !isFinishing { wrapUp() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { waiter in
@@ -195,13 +198,15 @@ private final class DictationSession {
         settling?.cancel()
         settling = Task { [weak self] in
             // Sound that comes in meanwhile can move the time back, so it is looked up again after each sleep.
-            while let time = self?.speechEnd.settlesAt, time > .now {
+            while let time = self?.settlesAt, time > .now {
                 do { try await Task.sleep(until: time, clock: .continuous) } catch { return }
             }
-            guard let self, !Task.isCancelled, self.speechEnd.settlesAt != nil else { return }
+            guard let self, !Task.isCancelled, self.settlesAt != nil else { return }
             self.end(.success(self.transcript.text))
         }
     }
+
+    private var settlesAt: SpeechEnd.Instant? { speechEnd.settlesAt(isWhole: isWhole(transcript.text)) }
 
     private func microphoneClosed(_ report: MicrophoneFeed.Report) {
         microphoneReport = report
@@ -266,11 +271,12 @@ final class Dictation: ObservableObject {
         session = started
     }
 
-    func finish() async throws -> String {
+    /// - Parameter isWhole: Whether that much of the text is a command that needs no more words. Then it is heard sooner.
+    func finish(isWhole: @escaping (String) -> Bool = { _ in false }) async throws -> String {
         guard let finishing = session else { return "" }
         session = nil
         resetMeter()
-        return try await finishing.finish()
+        return try await finishing.finish(isWhole: isWhole)
     }
 
     /// Stops listening and throws away what was heard since `start()`.

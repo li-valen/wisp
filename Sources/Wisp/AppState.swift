@@ -51,6 +51,8 @@ final class AppState: ObservableObject {
     let early: EarlyWork
     /// What clicks, types and opens things.
     let hands: Hands
+    /// Does short commands without Claude, see AppState+Instant.swift.
+    let instant: InstantHands
     /// Asks the person before a risky step.
     let confirmRisk: @MainActor (RiskQuestion) async -> Bool
     /// The question field of the panel.
@@ -94,10 +96,10 @@ final class AppState: ObservableObject {
     var answering: Answering?
     let cues: any CuePlaying
     private var press: Press?
-    private var isShutDown = false
-    private var shownProblem: Problem?
+    var isShutDown = false
+    var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
-    private var setupTask: Task<Void, Never>?
+    var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
@@ -107,6 +109,7 @@ final class AppState: ObservableObject {
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
+        instant = InstantHands(isBrowserInFront: senses.isBrowserInFront)
         self.connector = connector
         self.defaults = defaults
         early = EarlyWork(mac: senses.early, camera: senses.camera, connector: connector)
@@ -120,6 +123,7 @@ final class AppState: ObservableObject {
         dictation.onText = { [weak self] in self?.hear($0, isReleased: $1) }
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
         hands.connect(to: self)
+        instant.connect(to: self)
         early.state = self
         connectShelf()
         connectHandover()
@@ -160,30 +164,6 @@ final class AppState: ObservableObject {
         speaker.shutdown()
         await shelf.settle()
         await connector.shutdown()
-    }
-
-    /// Re-reads the permissions, never prompting. While the panel is open it keeps checking until setup is complete, so
-    /// the shortcut starts working as soon as the user turns the last switch on in System Settings.
-    func refreshSetup() {
-        guard !isShutDown else { return }
-        checkSetup()
-        connector.refreshPlan()
-        guard isPanelOpen, setupTask == nil, !isShortcutUsable else { return }
-        setupTask = Task {
-            while isPanelOpen, !isShortcutUsable {
-                do { try await Task.sleep(for: Timing.setupPoll) } catch { break }
-                checkSetup()
-            }
-            setupTask = nil
-        }
-    }
-
-    private func checkSetup() {
-        permissions.refresh()
-        gate.refresh()
-        // A message about a missing permission must not outlive the gap it describes.
-        guard case .failed = phase, let purpose = shownProblem?.blocks, setupProblem(for: purpose) == nil else { return }
-        phase = .idle
     }
 
     // MARK: - Asking
@@ -275,16 +255,18 @@ final class AppState: ObservableObject {
         let traced = Traced(marks, on: drawings.boards)
         let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
         let look = lookAtRelease(marked: traced, pointingAt: pointedAt, found: press.displays)
-        run { [self] in
+        run { [self, pointer = camera.pointer()] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
-            let transcript = try await dictation.finish()
+            let transcript = try await dictation.finish(isWhole: instant.isComplete)
             try Task.checkCancellation()
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
-            let own = ownAnswer(to: Sentence(text: question, board: pointedAt, isAboutScreen: traced.isOnScreen))
+            let own = ownAnswer(to: Sentence(
+                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, pointer: pointer, hasStoppedTask: press.hasStoppedTask
+            ))
             if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
             switch own {
             case .done: return

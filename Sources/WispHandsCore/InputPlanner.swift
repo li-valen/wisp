@@ -132,16 +132,19 @@ public enum InputPlanner {
         }
     }
 
+    /// More steps than a line of Claude's can hold, as all the way to the top, go in larger pieces and take no longer.
     private static func scroll(_ direction: ScrollDirection, steps: Int, at point: CGPoint) -> [InputStep] {
         let (down, right): (Double, Double)
+        let pieces = min(max(steps, 0), LineLimits.scrollSteps.upperBound)
+        let points = pointsPerScrollStep * Double(max(steps, 1)) / Double(max(pieces, 1))
         switch direction {
-        case .down: (down, right) = (pointsPerScrollStep, 0)
-        case .up: (down, right) = (-pointsPerScrollStep, 0)
-        case .right: (down, right) = (0, pointsPerScrollStep)
-        case .left: (down, right) = (0, -pointsPerScrollStep)
+        case .down: (down, right) = (points, 0)
+        case .up: (down, right) = (-points, 0)
+        case .right: (down, right) = (0, points)
+        case .left: (down, right) = (0, -points)
         }
         // The pointer goes there first: an app scrolls what is under the pointer.
-        return [.post(.move(to: point))] + (0..<max(steps, 0)).flatMap { _ -> [InputStep] in
+        return [.post(.move(to: point))] + (0..<pieces).flatMap { _ -> [InputStep] in
             [.post(.scroll(down: down, right: right, at: point)), .pause(betweenScrolls)]
         }
     }

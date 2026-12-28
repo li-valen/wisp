@@ -47,6 +47,24 @@ final class DictationTests: XCTestCase {
         XCTAssertEqual(voice.count, told)
     }
 
+    /// A command that needs no more words is not kept waiting for some.
+    func testACommandIsHeardSooner() async throws {
+        let words = [SpokenScript.Word("Scroll", 0...300), .init("down", 300...600)]
+        func wait(isWhole: @escaping (String) -> Bool) async throws -> Duration {
+            let dictation = Dictation(ears: ScriptedEars(SpokenScript(finalLag: .seconds(5), timedWords: words)))
+            try dictation.start()
+            try await Task.sleep(for: .milliseconds(700))
+            let released = ContinuousClock.now
+            let text = try await dictation.finish(isWhole: isWhole)
+            XCTAssertEqual(text, "Scroll down")
+            return released.duration(to: .now)
+        }
+        let (soon, usual) = (try await wait { $0 == "Scroll down" }, try await wait { _ in false })
+        print("A command after \(soon), a question after \(usual)")
+        XCTAssertLessThan(soon, .milliseconds(600))
+        XCTAssertGreaterThan(usual, .milliseconds(950))
+    }
+
     func testTheFinalTextWinsWhenItComesFirst() async throws {
         let script = SpokenScript(voiceEnds: .milliseconds(500), finalLag: .milliseconds(20), finalText: "The final text.")
         let (text, wait) = try await listen(ScriptedEars(script), hold: .milliseconds(480))
