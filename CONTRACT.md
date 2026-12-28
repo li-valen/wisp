@@ -365,7 +365,7 @@ Math/BoardParts.swift is Wisp's own: struct BoardPart { kind, id, text, frame, m
 ## WispVisuals, WispPlots, WispLinear, WispSketch, WispPlayer and WispVideo (boards with numbers on them, which can move)
 WispCanvas/Visuals is their way into the ink engine. Keep it when a newer copy of that goes in. The boards `plot`, `grid` and `sketch` are stages: `@put` lines are the finished picture, and
 `@move` lines say how something gets to its place in it, never where it goes from there. So stopping, Esc, "Never", Reduce Motion and a lost connection all mean the same: the still picture.
-WispPlayer   final class MotionDesk { answerBegins(), show(_:for:_:) -> StagePlayer, keep(_:), voiceReached(_:), answerEnded(), voiceEnded(), quiet(), end(_:), planeBegins(_:seconds:end:), stepsFailed(_:),
+WispPlayer   final class MotionDesk { answerBegins(), show(_:for:_:) -> StagePlayer, keep(_:), voiceReached(_:), answerEnded(), voiceEnded(), quiet(), freeze(), end(_:), planeBegins(_:seconds:end:), stepsFailed(_:),
   settingChanged(); isOpen, setting, reducesMotion, onWantsSteps }; final class StagePlayer { play(), replay(), pause(), end(), click(), press(at:), drag(to:), release(), pointerMoved(to:), leftAt, playName }; struct StageView, StillStage
   // One clock of the display and one press for the ink of all frames, only while something moves, at 60 frames a second at most. Frames are drawn away from the main thread into memory that the window
   // server shows as it is, on three layers over the still picture. Holds, pauses, scrubs, half and double speed. With Reduce Motion the same steps are still pictures.

@@ -71,6 +71,7 @@ final class MotionAnswerTests: LaTeXTestCase {
         XCTAssertEqual(app.drawings.shownMotion, id)
         for sentence in ["Animate it", "Play it again", "Show it moving"] { XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence)), .done, sentence) }
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "pause", isAboutScreen: true)))
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "pause")), "its card is in no window here, so nothing moved")
         app.drawings.lookAway()
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Play it again")), "something else was shown")
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Animate it")), .done, "and this can mean nothing else")
@@ -79,6 +80,18 @@ final class MotionAnswerTests: LaTeXTestCase {
         open("@clear\n" + LaTeXTestCase.flow, on: app)
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Animate it")), "no such board")
         XCTAssertFalse(app.mayAnswerItself("animate"))
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        await app.shutdown()
+    }
+
+    /// Beginning to talk has ended it already.
+    func testPauseIsUnderstoodAfterTheMovementEnded() async throws {
+        let app = try motionApp()
+        open("@board plane \"Shear\"\n@matrix 1 1 0 1\nIt leans.", on: app)
+        XCTAssertTrue(app.drawings.motion.isOpen)
+        app.ask("pause")
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertFalse(app.drawings.motion.isOpen)
         XCTAssertEqual(StubAPI.questions.count, 0)
         await app.shutdown()
     }

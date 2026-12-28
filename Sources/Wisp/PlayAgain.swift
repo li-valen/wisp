@@ -48,8 +48,9 @@ extension AppState {
     func motionAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard let request = MotionRequest(sentence.text), !sentence.isAboutScreen else { return nil }
         if request == .stop {
-            guard drawings.motion.isOpen else { return nil }
-            drawings.pauseMotion()
+            guard drawings.motion.mayFreeze else { return nil }
+            cancel()
+            drawings.motion.freeze()
             return .done
         }
         guard let board = drawings.moving(sentence.board) else { return nil }

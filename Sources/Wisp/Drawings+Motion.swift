@@ -42,7 +42,8 @@ extension Drawings {
         // A highlight on a plane moves nothing.
         guard board.laidOut.replayed != nil, plane.matrix != known?.matrix || plane.vectors != known?.vectors else { return }
         guard case .play = MotionChoice(.plane, .arrived, setting: motion.setting(), reducesMotion: false) else { return replace(board.resting(true)) }
-        startPlane(board)
+        // With Reduce Motion its end is there at once.
+        if !motion.reducesMotion() { startPlane(board) }
     }
 
     private func startPlane(_ board: OpenBoard) {
@@ -99,11 +100,6 @@ extension Drawings {
     /// Whoever clicks on what moves means that board from then on.
     func noteMotion(on id: OpenBoard.ID) {
         if boards.first(where: { $0.id == id })?.laidOut.motion?.isOffered == true { shownMotion = id }
-    }
-
-    func pauseMotion() {
-        guard let id = boards.map(\.id).first(where: { motion.player(for: $0)?.isOpen == true }) else { return _ = motion.quiet() }
-        motion.player(for: id)?.pause()
     }
 
     /// The board that somebody means who wants to see it move: the one that was circled or is under the pointer, or else the one that moved
