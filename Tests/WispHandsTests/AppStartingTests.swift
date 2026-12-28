@@ -36,8 +36,8 @@ final class AppStartingTests: XCTestCase {
             if isTyping { desk.input = .zero }
             let effect = try await open(on: desk)
             XCTAssertEqual(effect, .notInSight(7))
-            XCTAssertEqual(desk.broughtAt.isEmpty, isTyping, "They have gone on with something else")
-            XCTAssertLessThan(desk.broughtAt.count, 8, "Each time an app may open a window")
+            XCTAssertEqual(desk.broughtAt.count, isTyping ? 0 : 1, "Each time it may open another window")
+            XCTAssertEqual(desk.called.count > 3, !isTyping, "It is called all the time, unless they have gone on")
         }
     }
 
