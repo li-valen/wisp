@@ -201,7 +201,7 @@ final class StepRunner {
             do {
                 try await perform(step.command, at: aim)
                 return aim
-            } catch is NeedsHands { try await waitForHands(since: begin, orThrow: step.command.standsAlone ? .theirWindow : .onlyInFront) }
+            } catch is NeedsHands { try await waitForHands(since: begin, for: step.command, isInFront: aim.isInFront) }
             // To what is only opened, it makes no difference what they do there.
             if !step.command.standsAlone, await haveUsedWindow(since: begin) {
                 (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
@@ -216,7 +216,7 @@ final class StepRunner {
 
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
-        let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command)
+        let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command, isInFront: aim.isInFront)
         let isBehind = (aim.context.app?.sight ?? .inFront) != .inFront, meaning = command.meaning(in: aim.context)
         chosen = meaning == command ? nil : (command, meaning)
         await noteBegun(before: meaning, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: isBehind)
@@ -303,4 +303,8 @@ final class StepRunner {
         // The click on it is no sign that they do something else, and what they did before it was no secret to them.
         theirs = theirs.answered(at: now(), hadGoneOn: hasGoneOn)
     }
+}
+
+extension Aim {
+    var isInFront: Bool { (context.app?.sight ?? .inFront) == .inFront }
 }

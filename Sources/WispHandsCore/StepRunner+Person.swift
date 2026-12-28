@@ -9,8 +9,14 @@ extension StepRunner {
     // MARK: - What they are doing
 
     /// For `open` and `focus`, whether the app may come forward and stay there. For all others, whether their hands are at rest.
-    func mayTakeFront(for command: HandCommand) async -> Bool {
-        command.standsAlone ? await !hasGoneOn() : parts.person.quiet() >= HandsTiming.rest
+    func mayTakeFront(for command: HandCommand, isInFront: Bool) async -> Bool {
+        command.standsAlone ? await !hasGoneOn() : parts.person.quiet() >= Self.rest(for: command, isInFront: isInFront)
+    }
+
+    /// How long they have to have touched nothing for this step. In the window in front a click only takes a moment, and somebody who watches may have a
+    /// hand on the mouse.
+    private static func rest(for command: HandCommand, isInFront: Bool) -> Duration {
+        isInFront && command.isShortWithTheMouse ? HandsTiming.shortRest : HandsTiming.rest
     }
 
     /// Whether they have gone on with something else since the question. If the window of the task is gone, macOS has put something else in front,
@@ -55,12 +61,13 @@ extension StepRunner {
 
     /// Returns once they have touched nothing for a second. If they go on for too long, the step fails, and Claude tries another way or asks them.
     /// - Parameter begin: When the step was tried first.
-    func waitForHands(since begin: ContinuousClock.Instant, orThrow failure: HandsFailure) async throws {
-        let age = begin.duration(to: now()), left = limits.patience - age
+    func waitForHands(since begin: ContinuousClock.Instant, for command: HandCommand, isInFront: Bool) async throws {
+        let age = begin.duration(to: now()), left = limits.patience - age, rest = Self.rest(for: command, isInFront: isInFront)
+        let failure: HandsFailure = command.standsAlone ? .theirWindow : isInFront && parts.person.quiet() < HandsTiming.rest ? .mouseMoves : .onlyInFront
         if min(age, parts.person.quiet()) >= HandsTiming.noUse { throw failure }
-        // Also if they rest already: a menu may be open, or Wisp's own panel has the keyboard.
-        try await Task.sleep(for: Self.betweenLooks)
-        try await wait(for: .hands, atMost: left, since: begin, orThrow: failure) { HandsTiming.rest - parts.person.quiet() }
+        // Also if they rest already: a menu may be open, or Wisp's own panel has the keyboard. After a short rest the next move may be about to come.
+        if rest == HandsTiming.rest || parts.person.quiet() >= rest { try await Task.sleep(for: Self.betweenLooks) }
+        try await wait(for: .hands, atMost: left, since: begin, orThrow: failure) { rest - parts.person.quiet() }
     }
 
     /// The task's time stands still meanwhile. After a few seconds, or at once if this happens again and again, Wisp says what it waits for.
@@ -127,6 +134,14 @@ extension HandCommand {
         case let .type(_, target): return target != nil
         case let .key(chord, _): return chord.placesCursor
         case .scroll, .menu, .wait, .done: return false
+        }
+    }
+
+    /// Whether the mouse is needed for a moment only, if at all.
+    var isShortWithTheMouse: Bool {
+        switch self {
+        case .click, .scroll, .type: return true
+        case .drag, .key, .menu, .open, .focus, .wait, .done: return false
         }
     }
 

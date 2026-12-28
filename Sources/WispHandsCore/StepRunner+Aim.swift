@@ -53,7 +53,7 @@ private extension HandsFailure {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
         case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
-             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront,
+             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront, .mouseMoves,
              .opensMenu, .interrupted, .theirCursor, .theirClipboard, .theirWindow, .system: return false
         }
     }

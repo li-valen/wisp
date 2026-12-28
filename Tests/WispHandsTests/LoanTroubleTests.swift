@@ -131,4 +131,41 @@ final class LoanTroubleTests: XCTestCase {
             }
         }
     }
+
+    /// Somebody who watches with a hand on the mouse, which moves a little now and then.
+    func testAHandOnTheMouseDoesNotHoldUpAClick() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let kit = WholeTaskKit(mac, limits: HandsLimits(patience: .seconds(4)), model: ScriptedModel { turn, _, write in
+            write(turn == 1 ? "@do click 300 350\n@do done \"There.\"\n" : "It did not work.")
+        })
+        let moving = move(mac, every: .milliseconds(220))
+        defer { moving.cancel() }
+        let begin = ContinuousClock.now, outcome = try await kit.run("Click there")
+        XCTAssertEqual(outcome, .done("There."))
+        XCTAssertLessThan(begin.duration(to: .now), .seconds(1.5))
+    }
+
+    /// The window was in front all the time, so that is not what Claude hears.
+    func testAMouseThatNeverRestsIsGivenAsTheReason() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let kit = WholeTaskKit(mac, limits: HandsLimits(patience: .milliseconds(700)), model: ScriptedModel { turn, _, write in
+            write(turn == 1 ? "@do click 300 350\n" : "It did not work.")
+        })
+        let moving = move(mac, every: .milliseconds(20))
+        defer { moving.cancel() }
+        _ = try await kit.run("Click there")
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 failed (they kept moving the mouse"), kit.model.messages[1])
+        XCTAssertEqual(mac.postedToScreen, [])
+    }
+
+    private func move(_ mac: FakeMac, every time: Duration) -> Task<Void, Never> {
+        Task.detached {
+            var x = 1000.0
+            while !Task.isCancelled {
+                x += 1
+                mac.personMoves(to: CGPoint(x: x, y: 900))
+                do { try await Task.sleep(for: time) } catch { return }
+            }
+        }
+    }
 }

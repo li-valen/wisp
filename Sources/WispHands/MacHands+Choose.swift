@@ -13,7 +13,7 @@ extension MacHands {
             return
         }
         // It would close at their next click, and get their next key.
-        guard step.mayTakeFront else { throw NeedsHands() }
+        guard step.mayTakeFront, loan.mac.quiet() >= HandsTiming.rest || step.isLent else { throw NeedsHands() }
         try await checkPaste(title, letter: nil, step)
         // Safari's menu hangs from nothing. It is found over the button that has the focus.
         if isInPage { _ = try await probe.takesFocus(button, through: step.gate) }

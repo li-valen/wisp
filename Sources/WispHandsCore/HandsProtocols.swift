@@ -212,6 +212,8 @@ public enum HandsTiming {
     public static let before: Duration = .milliseconds(500)
     /// How long the person has to have touched nothing before Wisp borrows their mouse, keyboard or front.
     public static let rest: Duration = .seconds(1)
+    /// The same for a click or a scroll in the window that is in front anyway.
+    public static let shortRest: Duration = .milliseconds(150)
     /// The same, once they have come between again and again.
     public static let longRest: Duration = .seconds(3)
     /// How long a step waits for that, and a task for somebody who uses its window.

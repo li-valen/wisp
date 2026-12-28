@@ -92,6 +92,7 @@ private extension HandsFailure {
         case .notAnswering: "the app did not answer"
         case .windowClosed: "the window I worked in was closed"
         case .onlyInFront: "it needed its window in front"
+        case .mouseMoves: "the mouse never rested long enough for a click"
         case .opensMenu: "somebody has to choose from a menu"
         case .interrupted: "I had to give your keyboard back"
         case .theirCursor: "you had moved the cursor"
