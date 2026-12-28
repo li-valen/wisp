@@ -83,6 +83,31 @@ extension StepRunner {
         }
     }
 
+    /// The last thing that a step did was to open something, and that lies behind what the person has in front. If they have asked for it, it comes forward: at
+    /// once for somebody who has touched nothing since, and once their hands rest for somebody who has only clicked or scrolled. Whoever has typed is in the
+    /// middle of a text, and thinks about the next sentence when they pause. Otherwise they are told where it is.
+    /// - Returns: Whether it comes forward.
+    @discardableResult
+    func showWhatWasOpened() async -> Bool {
+        guard let openedBehind else { return false }
+        let sight = await parts.listing.sight()
+        guard [.behind, .elsewhere, .hidden].contains(sight) else { return false }
+        if sight == .behind, await mayShow(openedBehind) {
+            await parts.hands.comeForward()
+            return true
+        }
+        parts.stage.isOutOfSight(openedBehind.name, sight)
+        return false
+    }
+
+    /// Not over a window of the very app that they are using, and never across desktops: that would move the whole screen.
+    private func mayShow(_ app: FrontApp) async -> Bool {
+        guard settings.showing != .never else { return false }
+        if !haveTouchedAnything { return true }
+        let isInTheirApp = await parts.listing.inFront()?.isSame(as: app) ?? false
+        return !isInTheirApp && !haveTyped && parts.person.quiet() >= HandsTiming.rest
+    }
+
     private func work(in app: FrontApp?, hasGoneOn: Bool) async {
         guard let app else { return }
         await parts.listing.work(in: app)
