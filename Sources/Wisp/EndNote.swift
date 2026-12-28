@@ -22,7 +22,8 @@ extension AppState {
     ///   - earlier: That.
     func showEnd(_ last: String?, after earlier: String, at place: String?) {
         let words = last ?? earlier
-        let end = EndNote(words: words, place: place, isTold: last != nil || speaker.shows(words))
+        // As long as the voice has something to say, these are what it says last.
+        let end = EndNote(words: words, place: place, isTold: last != nil || speaker.isSpeaking || speaker.shows(words))
         endNote = end
         notice = end.whole
     }

@@ -122,6 +122,29 @@ final class CompanionAsideTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// That an app is somewhere behind is not said, and only comes after the voice. It would hang over the next lines as well.
+    func testWhereItIsIsReadInTheCornerToo() async throws {
+        let app = try opened(), place = "Mail is behind your window."
+        app.isActing = true
+        hands.isWriting = true
+        try await eventually("it goes aside") { self.isAside }
+        app.phase = .speaking
+        app.isActing = false
+        app.showEnd("I put milk on your list.", after: "", at: place)
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertNil(stage?.model.bubble, "It is still being said")
+        app.phase = .idle
+        app.endWasHeard()
+        for _ in 1 ... 20 {
+            XCTAssertEqual(stage?.model.bubble?.text, place)
+            XCTAssertTrue(isAside)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await eventually("it goes back once that was read", within: 5) { !self.isAside }
+        XCTAssertNil(stage?.model.bubble)
+        await app.shutdown()
+    }
+
     /// Whoever moves the mouse looks at it, and whoever asks the next thing wants the answer to that beside the pointer.
     func testItComesBackAtOnceForTheMouseAndForANewQuestion() async throws {
         for hasAsked in [true, false] {

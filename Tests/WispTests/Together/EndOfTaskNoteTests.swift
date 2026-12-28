@@ -96,6 +96,18 @@ final class EndOfTaskNoteTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Claude ends a task without `done` as well. Its last words are only now said then, and nobody has to read them after that. With a board no caption has them.
+    func testWhatIsOnlyNowSaidDoesNotHangThereAgain() async throws {
+        let app = try await opened(0.6), last = "Tomorrow it opens again at ten."
+        StubAPI.script([["One moment.\n@do key cmd+n\n".replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ")], ["@board flow \"Library\"\n@node a \"Open\" start\n@node b \"Closed\"\n@edge a b\nThe library closes at nine tonight.\n" + last]])
+        app.ask("Look up when the library closes")
+        try await eventually("it says where that is", within: 15) { self.bubble?.contains(Self.place) == true }
+        XCTAssertEqual(bubble, Self.place)
+        XCTAssertEqual(heard.all.last, last)
+        XCTAssertEqual(app.notice, last + " " + Self.place)
+        await app.shutdown()
+    }
+
     /// The panel closes once the first step is done, and whoever opens it again finds how it went.
     func testThePanelHasItAtOnce() async throws {
         let app = try await opened(1.5)
