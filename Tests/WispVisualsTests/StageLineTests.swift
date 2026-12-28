@@ -86,7 +86,7 @@ final class StageLineTests: XCTestCase {
     func testSaysWhyALineIsLeftOut() {
         for line in [
             "@put", "@put 1 2", "@put f", "@put x 3", "@put pi 3", "@put sin 3", "@put a circle 0,0", "@put a polygon 0,0 1,1", "@put a matrix 1,2", "@put a line 1,2,3 0,0",
-            "@put a area f", "@put P 1,2 \"a\" \"b\"", "@put P 1,2 \"a", "@move", "@move turn s", "@move slide P", "@move wobble f", "@move run 3 h", "@move flip s", "@put y x^2",
+            "@put a area f", "@put P 1,2 \"a\" \"b\"", "@put P 1,2 \"a", "@move", "@move turn s", "@move slide P", "@move wobble f", "@move run 3 h", "@move flip s",
         ] {
             XCTAssertThrowsError(try StageLine.command(in: line), line) { XCTAssertFalse($0.localizedDescription.isEmpty) }
         }
@@ -176,8 +176,8 @@ final class StageLineTests: XCTestCase {
         let board = "@board plot \"Waves\" -6..6 -2..2\n", sine = "@put s sin(x) \"sin\"\n", cosine = "@put c cos(x) \"cos\" coral\n"
         for (answer, tints) in [
             (board + sine + cosine, [Tint.sage, .coral]), (board + cosine + sine, [.coral, .sage]), (board + sine + "@put t 2x\n" + cosine, [.lilac, .sage, .coral]),
-            // It was talked about already, so it keeps its color, and nothing on the paper changes.
-            (board + sine + "This is sine.\n" + cosine, [.coral, .coral]),
+            // It was talked about already, so it keeps its color, and nothing on the paper changes. The other one gets one of its own.
+            (board + sine + "This is sine.\n" + cosine, [.coral, .sage]),
             // Dots and lines have the color of ink, unless they ask for one.
             (board + "@put P 1,1\n" + sine + "@put Q 2,1 coral\n", [.ink, .coral, .coral]),
         ] {
@@ -185,6 +185,31 @@ final class StageLineTests: XCTestCase {
             XCTAssertEqual(stage.things.map(\.tint), tints, answer)
             XCTAssertEqual(try WispVisualsTests.stage(lines.joined(separator: "\n")).things.map(\.tint), tints, "and from the shelf: \(lines)")
         }
+    }
+
+    /// Sine and the seventh degree were the same dark red, and these are the two that the sentence compares.
+    func testNoCurveGetsTheColorOfOneThatWasTalkedAbout() throws {
+        let stage = try stage("""
+        @board plot "Taylor polynomials of sine" -7..7 -3..3
+        @put s sin(x) "sine"
+        @put a x "degree 1" faint
+        The straight line only matches sine close to zero.
+        @put b x-x^3/6 "degree 3" apricot
+        Subtracting a cubic term bends it to follow the first hump.
+        @put d x-x^3/6+x^5/120-x^7/5040 "degree 7" coral
+        By degree seven, it follows nearly half a wave each side.
+        """)
+        let colors = Dictionary(uniqueKeysWithValues: stage.things.map { ($0.id, $0.tint) })
+        XCTAssertEqual(colors["s"], .coral, "nothing on the board changes")
+        XCTAssertNotEqual(colors["d"], .coral)
+        XCTAssertEqual(Set(stage.things.map(\.tint)).count, 4)
+        XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n")).things.map(\.tint), stage.things.map(\.tint))
+    }
+
+    /// What was asked for by name twice was meant.
+    func testTwoThatAskForTheSameGetIt() throws {
+        let stage = try stage("@board plot \"A\" -1..1 -1..1\n@put f x^2 coral\nA curve.\n@put a area f 0..1 coral\nAnd what is under it.\n")
+        XCTAssertEqual(stage.things.map(\.tint), [.coral, .coral])
     }
 
     /// Whatever came in whatever order, was talked about in between and has gone since.

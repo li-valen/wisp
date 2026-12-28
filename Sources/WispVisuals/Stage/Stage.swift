@@ -116,10 +116,18 @@ public struct Stage: Equatable, Sendable {
         let known = things.first { $0.id == thing.id }
         guard known != nil || things.count < StageLimits.things else { return }
         var thing = thing
-        thing.tint = thing.look.tint ?? known.flatMap { $0.shape.takesTint == thing.shape.takesTint && $0.look.tint == nil ? $0.tint : nil } ?? freeTint(for: thing)
+        thing.tint = wanted(by: thing) ?? known.flatMap { $0.shape.takesTint == thing.shape.takesTint && $0.look.tint == nil ? $0.tint : nil } ?? freeTint(for: thing)
         things = known == nil ? things + [thing] : things.map { $0.id == thing.id ? thing : $0 }
         rounds[thing.id] = round
-        if thing.look.tint != nil, thing.shape.takesTint { giveWay(to: thing) }
+        if thing.look.tint == thing.tint, thing.shape.takesTint { giveWay(to: thing) }
+    }
+
+    /// The color that it asks for. If a thing that words were said about got that by itself, Claude does not know of it, and two curves that are
+    /// compared would look like one. Nothing on the board changes then, and the new one gets another color.
+    private func wanted(by thing: Thing) -> Tint? {
+        guard let tint = thing.look.tint, thing.shape.takesTint else { return thing.look.tint }
+        let isTaken = things.contains { $0.id != thing.id && $0.look.tint == nil && $0.shape.takesTint && $0.tint == tint && self.round(of: $0.id) < round }
+        return isTaken ? nil : tint
     }
 
     /// A color that something only got because nobody asked for one belongs to whoever asks for it by name, or two curves look like one. Once words
