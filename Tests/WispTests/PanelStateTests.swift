@@ -182,15 +182,21 @@ final class PanelStateTests: XCTestCase {
         XCTAssertEqual(scene.window.cancels, 1)
     }
 
+    /// The box by itself: SwiftUI sets `onFocusChange` anew with each update, and on a busy Mac one may still come.
     func testFocusShowsAndGoes() throws {
-        let scene = try TypingScene()
-        let box = try XCTUnwrap(scene.field.superview as? FieldBox)
+        let window = TypingScene.Window(contentRect: CGRect(x: 0, y: 0, width: 200, height: 40), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let box = FieldBox(isSecret: false)
+        window.contentView = box
+        box.show("", look: FieldBox.Look(hint: "Ask", isEnabled: true))
+        let field = try XCTUnwrap(box.subviews.lazy.compactMap { $0 as? NSTextField }.first)
         var reports: [Bool] = []
         box.onFocusChange = { reports.append($0) }
-        scene.window.makeFirstResponder(scene.field)
-        scene.settle()
-        scene.window.makeFirstResponder(nil)
-        scene.settle()
+        for (count, responder) in [(1, field), (2, nil)] as [(Int, NSResponder?)] {
+            window.makeFirstResponder(responder)
+            let end = Date(timeIntervalSinceNow: 5)
+            while reports.count < count, Date.now < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+        }
         XCTAssertEqual(reports, [true, false])
     }
 

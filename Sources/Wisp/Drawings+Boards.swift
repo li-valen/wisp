@@ -2,7 +2,7 @@ import CoreGraphics
 import WispCanvas
 import WispVisuals
 
-/// What the person does with the boards. It was moved here from Drawings.swift, which has no more room.
+/// What the user does with boards, on the screen and on the shelf.
 extension Drawings {
     func move(_ id: OpenBoard.ID, to origin: CGPoint) {
         guard let height = boards.first(where: { $0.id == id })?.frame.height else { return }

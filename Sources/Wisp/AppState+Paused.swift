@@ -12,7 +12,7 @@ struct PausedAnswer {
 /// its voice and what still arrives. As soon as the words cannot become such a command any more, the answer is over.
 extension AppState {
     static let wordsForLater = "I'll copy it when it is all there."
-    static let wordsForMovedPage = "The page has moved, so I stopped. Ask me again."
+    static let wordsForMovedPage = "Things have moved, so I stopped. Ask me again."
     private static let poll: Duration = .milliseconds(30)
 
     /// Whether Wisp is saying or writing something, or about to.
@@ -110,7 +110,7 @@ extension AppState {
         hasMovedPage = true
         let news = try await instant.carryOut(command.wish, at: sentence.pointer)
         goOn()
-        if let news { show(news.words) }
+        if let news { showNews(news.words) }
         return true
     }
 
@@ -151,7 +151,7 @@ extension AppState {
         headStart.stopAnswer()
         copyWhenDone = Sentence(text: sentence.text)  // without the board as it is now, which is not all of it
         goOn()
-        show(Self.wordsForLater)
+        showNews(Self.wordsForLater)
         return true
     }
 
