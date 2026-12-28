@@ -18,9 +18,12 @@ public protocol PictureTaking: Sendable {
     /// window is not found, and never the whole screen instead.
     /// - Parameter window: The window server's number.
     func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture]
+    /// Throws if the person has ended the recording, which is as good as Stop. Only asked when no picture of a whole screen is due.
+    func isStillAllowed() async throws
 }
 
 extension PictureTaking {
+    public func isStillAllowed() async throws {}
     public func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] { [] }
 }
 

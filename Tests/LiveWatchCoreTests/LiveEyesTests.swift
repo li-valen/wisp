@@ -87,6 +87,22 @@ final class LiveEyesTests: XCTestCase {
         eyes.stop()
     }
 
+    /// The person ends the recording in the menu bar while something else is in front of the window, so no live picture is due.
+    func testEndingTheRecordingStopsATaskBehindAsWell() async throws {
+        let eyes = eyes()
+        try await send(try await eyes.pictures(of: nil), from: eyes)
+        try await eyes.isStillAllowed()
+        eyes.watch()
+        try await until("the first frame is there") { eyes.isLive }
+        try await eyes.isStillAllowed()
+        feed.fail(.endedByUser)
+        do {
+            try await eyes.isStillAllowed()
+            XCTFail("it goes on")
+        } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(troubles, [.endedByUser])
+    }
+
     func testATaskThatIsOverBeforeTheFirstFrameNeverGoesLive() async throws {
         let eyes = eyes()
         try await send(try await eyes.pictures(of: nil), from: eyes)

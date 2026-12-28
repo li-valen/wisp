@@ -13,8 +13,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
         case key, modifier, click, scroll, move
     }
 
-    /// How much later than Wisp's own last event one has to be.
-    static let margin: Duration = .milliseconds(20)
+    /// How much later than Wisp's own last event one has to be. Moves come in long rows, so of theirs only the first ones are missed.
+    static let margin: Duration = .milliseconds(20), moveMargin: Duration = .milliseconds(100)
     private static let never: Duration = .seconds(1_000_000)
 
     private let lock = NSLock()
@@ -84,7 +84,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
             let own = posted?.duration(to: now) ?? Self.never, heard = heard[kind]?.duration(to: now) ?? Self.never
             // Then the tap would have told, and an event of Wisp's own may be counted late when the Mac is busy.
             if isListening, isHeard { return heard }
-            return counted + Self.margin < own ? min(counted, heard) : heard
+            return counted + (kind == .move ? Self.moveMargin : Self.margin) < own ? min(counted, heard) : heard
         }
     }
 

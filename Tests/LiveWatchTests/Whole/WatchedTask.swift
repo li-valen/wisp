@@ -180,6 +180,8 @@ private struct CountedPictures: PictureTaking {
     func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] {
         try await work.during { try await pictures.pictures(of: screen, only: window) }
     }
+
+    func isStillAllowed() async throws { try await pictures.isStillAllowed() }
 }
 
 private struct CountedListing: ElementListing {

@@ -11,6 +11,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     private static var hair: Double { 3 }
     /// How long macOS may take to put the pointer where an event says.
     private static var pointerTime: Duration { .milliseconds(100) }
+    private static var betweenLooks: Duration { .milliseconds(2) }
 
     let probe: ScreenProbe<Desktop>
     let fronts: FrontSwitch
@@ -20,8 +21,10 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
 
     /// Only the pointer is borrowed. Their keys are not held back, because a long text takes longer than that may last. So whoever uses the window
     /// meanwhile stops the step at its next pause.
-    func inPlace(_ gate: InputGate, _ work: Work) async throws {
-        let (pointer, posted, begin) = (mac.pointer(), gate.toScreen.count, ContinuousClock.now)
+    /// - Parameter returnsPointer: Not after a drag or a scroll. macOS and the app may still go by where the pointer is, and nobody says when they
+    ///   are done: what was dragged would be dropped somewhere else.
+    func inPlace(_ gate: InputGate, returnsPointer: Bool, _ work: Work) async throws {
+        let (pointer, posted, begin) = (returnsPointer ? mac.pointer() : nil, gate.toScreen.count, ContinuousClock.now)
         let sleep: InputRunner.Sleep = { [probe, mac] time in
             try await probe.sleep(time)
             if mac.sinceInput() < begin.duration(to: .now) { throw HandsFailure.interrupted }
@@ -103,11 +106,12 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
 
     /// Whether the pointer is where Wisp has put it last. An event may take a moment.
     func isAt(_ place: CGPoint) async -> Bool {
-        do {
-            return try await ScreenProbe(desktop: probe.desktop, sleep: InputRunner.exactSleep).waits(Self.pointerTime) {
-                mac.pointer().map { hypot($0.x - place.x, $0.y - place.y) <= Self.hair } ?? true
-            }
-        } catch { return false }
+        let isThere = { mac.pointer().map { hypot($0.x - place.x, $0.y - place.y) <= Self.hair } ?? true }
+        for _ in 0..<Int(Self.pointerTime / Self.betweenLooks) {
+            if isThere() { return true }
+            do { try await InputRunner.exactSleep(Self.betweenLooks) } catch { return isThere() }
+        }
+        return isThere()
     }
 
     private func ownApp() -> Int32? {

@@ -206,6 +206,35 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertEqual(mac.value(letter), "a")
     }
 
+    // MARK: - In front
+
+    /// What was dragged would be dropped wherever the pointer is.
+    func testInFrontThePointerGoesBackAfterAClickAndNotAfterADragOrAScroll() async throws {
+        mac.add("AXRow", "Monday", at: row(100), in: mail) { $0.act = { _ in } }
+        let bench = try await bench(), start = mac.pointer, place = CGPoint(x: 150.5, y: 110.5)
+        let pixel = HandTarget.pixel(PicturePixel(x: 150, y: 110)), end = HandTarget.pixel(PicturePixel(x: 200, y: 310))
+        mac.bringUp(mail.id)
+        try await bench.perform(.click(pixel))
+        XCTAssertEqual([mac.pointer, start], [start, start])
+        try await bench.perform(.scroll(.down, steps: 1, at: pixel))
+        XCTAssertEqual(mac.pointer, place)
+        try await bench.perform(.drag(from: pixel, to: end))
+        XCTAssertEqual(mac.pointer, CGPoint(x: 200.5, y: 310.5))
+        XCTAssertEqual(mac.loans, ["pointer"], "nothing is held back, and nothing changes places")
+    }
+
+    /// Whoever begins to type in the window stops the step at its next pause.
+    func testInFrontAKeyOfTheirsStopsALongText() async throws {
+        let bench = try await bench()
+        mac.bringUp(mail.id)
+        mac.reacts { mac in if mac.value(self.subject).count == 40 { mac.personPresses(KeyChord(.named(.home))) } }
+        await assertFails(with: HandsFailure.interrupted) {
+            try await bench.perform(.type(text: String(repeating: "word ", count: 100), into: .element(ElementID(1))))
+        }
+        XCTAssertEqual(mac.value(subject).count, 40)
+        XCTAssertNil(mac.holding)
+    }
+
     // MARK: - When there is none
 
     func testNoLoanAcrossDesktops() async throws {

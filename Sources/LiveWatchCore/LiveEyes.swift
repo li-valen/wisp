@@ -75,6 +75,14 @@ public final class LiveEyes: PictureTaking {
         try await camera.pictures(of: screen, only: window)
     }
 
+    public func isStillAllowed() async throws {
+        guard isLive, let task else { return }
+        do { _ = try parts.feed.allDisplays() } catch {
+            lose(task, because: error)
+            if error as? LiveFeedError == .endedByUser { throw CancellationError() }
+        }
+    }
+
     /// Does nothing if it was stopped already.
     private func lose(_ lost: LiveTask, because error: any Error) {
         guard lost === task else { return }

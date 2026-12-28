@@ -99,6 +99,18 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.sinceSwitch(), .zero, "Wisp's own hides theirs, so nobody can tell")
     }
 
+    /// macOS may count a move of Wisp's a little late when the Mac is busy, and the next click would wait for a second.
+    func testAMoveRightAfterWispsOwnIsNotTheirsYet() {
+        let watch = counters.watch
+        watch.posts()
+        counters.pass(60)
+        counters.count(.move)
+        XCTAssertGreaterThan(watch.person.quiet(), .seconds(1_000))
+        counters.pass(60)
+        counters.count(.move)
+        XCTAssertEqual(watch.person.quiet(), .zero, "they go on moving it")
+    }
+
     func testAHeldButtonOrModifierIsNoRest() {
         let watch = counters.watch
         counters.change { $0.isHolding = true }

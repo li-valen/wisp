@@ -89,7 +89,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there.
         if sight == .inFront {
             let isFree = command.usesKeys ? try await probe.isKeyboardFree() : true
-            if isFree { return try await loan.inPlace(step.gate) { try await pausing($0).carryOut(command, step) } }
+            if isFree { return try await loan.inPlace(step.gate, returnsPointer: !command.isLongMove) { try await pausing($0).carryOut(command, step) } }
         }
         do {
             try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, node: { try await node($0) }).carryOut(command)
@@ -147,6 +147,14 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 }
 
 private extension HandCommand {
+    /// Whether something may still go by the pointer once its last event is out.
+    var isLongMove: Bool {
+        switch self {
+        case .drag, .scroll: return true
+        case .click, .type, .key, .menu, .open, .focus, .wait, .done: return false
+        }
+    }
+
     /// Whether it goes to whatever has the keyboard.
     var usesKeys: Bool {
         switch self {

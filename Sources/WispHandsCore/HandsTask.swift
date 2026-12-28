@@ -187,6 +187,7 @@ final class HandsTask {
     /// The person has something else in front. That is none of Claude's business: it gets the window of the task alone, if anybody can see that. The
     /// list comes first, because it waits until a page is quiet.
     private func lookBehind(on screens: [ScreenFrame], at takenAt: ContinuousClock.Instant) async throws -> ScreenLook {
+        try await parts.pictures.isStillAllowed()
         let canBeSeen = await parts.listing.canBeSeen()
         let list = try await parts.listing.preview(isNew: false)
         var pictures: [HandsPicture] = []

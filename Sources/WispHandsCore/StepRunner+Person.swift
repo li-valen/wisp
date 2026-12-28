@@ -16,13 +16,16 @@ extension StepRunner {
     /// Whether they have gone on with something else since the question. If the window of the task is gone, macOS has put something else in front,
     /// and not they.
     func hasGoneOn() async -> Bool {
-        if parts.person.sinceInput() < theirs.askedAt.duration(to: now()) { return true }
+        // In this order: what they did to ask lies only a few milliseconds before the question.
+        let age = theirs.askedAt.duration(to: now())
+        if parts.person.sinceInput() < age { return true }
         return ![.inFront, .closed].contains(await parts.listing.sight())
     }
 
     /// Whether they were in the window of the task since then and pressed or clicked something.
     func haveUsedWindow(since begin: ContinuousClock.Instant) async -> Bool {
-        guard parts.person.sinceInput() < begin.duration(to: now()) else { return false }
+        let age = begin.duration(to: now())
+        guard parts.person.sinceInput() < age else { return false }
         if await parts.listing.isUsed() { return true }
         // Somebody who uses another window of the app is in it all the time.
         guard let front = await parts.listing.inFront(), let view, !front.isSame(as: view) else { return false }
