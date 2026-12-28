@@ -173,17 +173,30 @@ extension Recipe {
         if let span, let counter = counter(in: formula.names, span, scope) {
             return .terms(try FormulaCompiler.number(formula.node, over: [counter], in: scope, budget: .number), nil, try SpanProgram(span, in: scope))
         }
-        let variables = variables(in: formula.names, scope)
+        let node = readingCurves(formula.node, in: scope)
+        let variables = variables(in: node.freeNames, scope)
         guard variables.count <= 1, variables.first != FormulaWords.up else {
             throw StageLineError("a formula in x and y needs an equals sign, or two parts with a comma")
         }
         if let variable = variables.first {
-            return .curve(try FormulaCompiler.number(formula.node, over: [variable], in: scope), try span.map { try SpanProgram($0, in: scope) })
+            return .curve(try FormulaCompiler.number(node, over: [variable], in: scope), try span.map { try SpanProgram($0, in: scope) })
         }
         if try FormulaCompiler.sort(of: formula.node, in: scope) == .place {
             return .dot(try PlaceProgram(Place(source: formula.source, value: .named(formula)), in: scope))
         }
+        // `1 0..2` is as high everywhere, as a step is.
+        if let span { return .curve(try FormulaCompiler.number(node, over: [FormulaWords.across], in: scope), try SpanProgram(span, in: scope)) }
         return .number(try FormulaCompiler.number(formula.node, in: scope))
+    }
+
+    /// `f+g` and `2f` are about the curves at every x. Only a formula that says nothing of y and t can mean that.
+    private static func readingCurves(_ node: FormulaNode, in scope: FormulaScope) -> FormulaNode {
+        let names = node.freeNames
+        guard variables(in: names, scope).isSubset(of: [FormulaWords.across]) else { return node }
+        return names.sorted().reduce(node) { node, name in
+            guard name != FormulaWords.epsilon, case .curve(_, over: FormulaWords.across)? = scope.meanings[name] else { return node }
+            return node.replacing(name, with: .call(name, [.name(FormulaWords.across)]))
+        }
     }
 
     private static func pair(_ across: Formula, _ up: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {
@@ -205,7 +218,7 @@ extension Recipe {
         if case let .name(name) = formula.node, case .curve? = scope.meanings[name] {
             return try FormulaCompiler.number(.call(name, [.name(FormulaWords.across)]), over: [FormulaWords.across], in: scope)
         }
-        return try FormulaCompiler.number(formula.node, over: [FormulaWords.across], in: scope)
+        return try FormulaCompiler.number(readingCurves(formula.node, in: scope), over: [FormulaWords.across], in: scope)
     }
 
     /// What the name of the thing means in the formulas of others.
@@ -214,7 +227,8 @@ extension Recipe {
         case (.number, _): return .number(slot: slot)
         case (.matrix, _): return .matrix(slot: slot)
         case let (.curve, .formula(formula, _)):
-            return .curve(formula.node, over: Self.variables(in: formula.names, scope).first ?? FormulaWords.across)
+            let node = Self.readingCurves(formula.node, in: scope)
+            return .curve(node, over: Self.variables(in: node.freeNames, scope).first ?? FormulaWords.across)
         case let (.terms(_, nil, _), .formula(formula, span)):
             return Self.counter(in: formula.names, span, scope).map { .curve(formula.node, over: $0) }
         case let (.trail, .pair(across, up, _)): return .path(across.node, up.node)

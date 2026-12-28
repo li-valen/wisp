@@ -83,8 +83,8 @@ enum ThingReader {
         let source = word.components(separatedBy: "=")
         guard sides.count == 2, source.count == 2 else { throw StageLineError("an equation has one equals sign") }
         let right = try Formula(source[1], FormulaParser.node(from: sides[1]))
-        // `y=2` is no number but a line across the board, which an equation is.
-        let isNamed = sides[0].map(\.text) == ["y"] && !right.names.contains("y") && right.names.contains("x")
+        // `y=2` is no number but a line across the board, which an equation is. With an end it is a level piece of a curve.
+        let isNamed = sides[0].map(\.text) == ["y"] && !right.names.contains("y") && (right.names.contains("x") || span != nil)
         let isDefined = sides[0].first == .name(id) && (sides[0].count == 1 || ["\(id)(x)", "\(id)(t)"].contains(source[0]))
         if isNamed || isDefined { return .formula(right, over: span) }
         guard span == nil else { throw StageLineError("an equation runs across the whole board") }

@@ -108,7 +108,8 @@ public enum ThingShape: Equatable, Sendable {
     /// Whether it gets a marker color of its own. Points, lines and words are in the pen's ink unless a color is given.
     var takesTint: Bool {
         switch self {
-        case let .formula(formula, _): return !formula.names.isDisjoint(with: FormulaWords.variables)
+        // `1 0..2` is a curve as well, but `1/n 1..9` is a row of dots.
+        case let .formula(formula, span): return !formula.names.isDisjoint(with: FormulaWords.variables) || span != nil && formula.names.isDisjoint(with: StageNumber.counters)
         case let .pair(across, up, _): return !across.names.union(up.names).isDisjoint(with: FormulaWords.variables)
         case .equation, .arrow, .path, .polygon, .blob, .circle, .area, .bars, .span: return true
         case .line, .angle, .text, .matrix, .stamp: return false
