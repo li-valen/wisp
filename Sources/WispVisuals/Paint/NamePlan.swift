@@ -48,11 +48,11 @@ struct NamePlan: Sendable {
     private enum Cost {
         static let gap: CGFloat = 8
         /// For a square point of another name, of a drawing, and of what lies outside of the picture.
-        static let name: CGFloat = 2, body: CGFloat = 6, outside: CGFloat = 4
+        static let name: CGFloat = 2, close: CGFloat = 0.35, body: CGFloat = 6, outside: CGFloat = 4
         /// For a point of a line that runs through the name.
         static let line: CGFloat = 14
         /// For being the next best place, and for being further away than usual.
-        static let rank: CGFloat = 1.6, far: CGFloat = 26
+        static let rank: CGFloat = 2.2, far: CGFloat = 26
         /// Worse than this, the words go under the picture.
         static let most: CGFloat = 420
     }
@@ -109,6 +109,8 @@ struct NamePlan: Sendable {
     private static func rank(_ index: Int, _ name: Name) -> CGFloat {
         // The name of a drawing stands where one looks for it, unless that is really taken.
         if name.kind == .stamp { return CGFloat(index) * Cost.far * 2 }
+        // The name of a line has its places in rings, each of them further away from the line.
+        if name.note != nil, index < name.places.count { return CGFloat(index) * Cost.rank + CGFloat(index * 3 / max(name.places.count, 1)) * Cost.far }
         // The second ring around a spot begins when the first one was tried for all of them.
         let near = name.places.count + (name.kind == .beside ? 0 : 1) + min(name.spots.count, mostSpots) * sides.count
         return CGFloat(index) * Cost.rank + (index >= near ? Cost.far : 0)
@@ -152,7 +154,8 @@ struct NamePlan: Sendable {
 
     /// How much a name at this place is in the way of others.
     static func conflict(_ frame: CGRect, _ others: [CGRect], _ ink: InkMap, _ bodies: [CGRect]) -> CGFloat {
-        let covered = others.reduce(0) { $0 + size($1.insetBy(dx: -9, dy: -3).intersection(frame)) }
+        // Two that stand close to each other read like one. That is worse than a longer way, but not by much.
+        let covered = others.reduce(0) { $0 + size($1.intersection(frame)) + size($1.insetBy(dx: -18, dy: -3).intersection(frame)) * Cost.close }
         let drawn = bodies.reduce(0) { $0 + size($1.intersection(frame)) }
         return covered * Cost.name + drawn * Cost.body + ink.length(in: frame.insetBy(dx: -3, dy: 1)) * Cost.line
     }

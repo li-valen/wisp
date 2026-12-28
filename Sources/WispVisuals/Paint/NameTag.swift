@@ -175,7 +175,8 @@ extension Figure {
         case .text: return .fixed
         case .number: return .number
         case .stamp: return .stamp
-        case .polygon, .blob, .area, .outline(_, true): return .inside
+        // An angle is named in its opening, where nothing else may stand.
+        case .polygon, .blob, .area, .outline(_, true), .angle: return .inside
         default: return .beside
         }
     }
