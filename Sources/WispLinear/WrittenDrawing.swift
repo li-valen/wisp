@@ -24,12 +24,20 @@ enum Written {
     private static let known = Shelf<Key, (any WrittenDrawing)?>(most: 60)
     /// How much wider than high a picture may get.
     private static let widest: CGFloat = 1.62
-    /// How far a name stays away from it.
-    private static let away = CGSize(width: 34, height: 12)
+    private static let faint: CGFloat = 0.42
+    /// How far a name at its side stays away from it, and how much room one above it takes.
+    private static let away: CGFloat = 34, lineHeight: CGFloat = 18
 
     /// Nil for a name that is a stamp of somebody else.
-    static func drawing(_ word: String, height: Double, in room: StageRoom) -> (any WrittenDrawing)? {
-        let high = min(CGFloat(height) * room.scale.height, room.area.height)
+    static func marks(_ word: String, at spot: Spot, height: Double, _ figure: Figure, _ brush: Brush) -> [InkMark]? {
+        guard let drawing = drawing(word, height: height, isNamed: !figure.label.isEmpty, in: brush.room) else { return nil }
+        let marks = drawing.marks(around: brush.room.point(spot), figure, brush)
+        return figure.isFaint ? marks.map { $0.faded(faint) } : marks
+    }
+
+    private static func drawing(_ word: String, height: Double, isNamed: Bool, in room: StageRoom) -> (any WrittenDrawing)? {
+        // A name stands above it, and it stays in the middle of its place.
+        let high = min(CGFloat(height) * room.scale.height, room.area.height) - (isNamed ? lineHeight * 2.6 : 0)
         let box = CGSize(width: min(high * widest, room.area.width), height: high)
         return known.value(Key(word: word, width: box.width.rounded(), height: box.height.rounded())) { make(word, box) }
     }
@@ -46,11 +54,12 @@ enum Written {
     }
 
     /// Next to it rather than on it: above it where there is room, and otherwise at its left side.
-    static func nameSpots(_ drawing: any WrittenDrawing, at spot: Spot, in room: StageRoom) -> [Spot] {
+    static func nameSpots(_ word: String, at spot: Spot, height: Double, in room: StageRoom) -> [Spot]? {
+        guard let drawing = drawing(word, height: height, isNamed: true, in: room) else { return nil }
         let (middle, half) = (room.point(spot), CGSize(width: drawing.size.width / 2, height: drawing.size.height / 2))
-        let top = CGPoint(x: middle.x - 12, y: middle.y - half.height - away.height)
-        let sides = [CGPoint(x: middle.x - half.width - away.width, y: middle.y), CGPoint(x: middle.x + half.width, y: middle.y)]
-        return ((top.y - away.height > room.area.minY ? [top] : []) + sides).map(room.spot)
+        let top = CGPoint(x: middle.x - 12, y: middle.y - half.height - 2)
+        let sides = [CGPoint(x: middle.x - half.width - away, y: middle.y), CGPoint(x: middle.x + half.width, y: middle.y)]
+        return ((top.y - lineHeight > room.area.minY ? [top] : []) + sides).map(room.spot)
     }
 }
 
@@ -90,8 +99,8 @@ struct Token {
     let seed: String
 
     func marks(at place: CGPoint) -> [InkMark] {
-        let ring = (0 ..< 32).map { index -> CGPoint in
-            let angle = CGFloat(index) / 32 * 2 * .pi - .pi / 2
+        let ring = (0 ..< 22).map { index -> CGPoint in
+            let angle = CGFloat(index) / 22 * 2 * .pi - .pi / 2
             return CGPoint(x: place.x + radius * cos(angle), y: place.y + radius * sin(angle))
         }
         return [.fill(.disc(place, radius), fill), .pen(.loop(ring, Self.grip, seed: seed), ink), words.mark(at: place, ink)]

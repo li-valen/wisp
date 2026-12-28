@@ -18,8 +18,7 @@ public struct LinearPainter: StagePainter {
         case let .polygon(spots) where figure.before != nil, let .outline(spots, true) where figure.before != nil:
             return PressedInk.marks(brush.room.points(spots), figure, brush)
         case .oval where figure.before != nil: return PressedInk.marks(brush.room.points(Outline.ring(figure.form)), figure, brush)
-        case let .stamp(word, spot, size, _):
-            return Written.drawing(word, height: size, in: brush.room)?.marks(around: brush.room.point(spot), figure, brush)
+        case let .stamp(word, spot, size, _): return Written.marks(word, at: spot, height: size, figure, brush)
         default: return nil
         }
     }
@@ -27,8 +26,7 @@ public struct LinearPainter: StagePainter {
     public func labelSpots(_ figure: Figure, _ brush: Brush) -> [Spot]? {
         switch figure.form {
         case let .span(along): return VectorInk.nameSpots(along, before: figure.before, in: brush.room)
-        case let .stamp(word, spot, size, _):
-            return Written.drawing(word, height: size, in: brush.room).map { Written.nameSpots($0, at: spot, in: brush.room) }
+        case let .stamp(word, spot, size, _): return Written.nameSpots(word, at: spot, height: size, in: brush.room)
         default: return nil
         }
     }

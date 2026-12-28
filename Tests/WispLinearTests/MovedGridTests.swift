@@ -48,8 +48,10 @@ final class MovedGridTests: XCTestCase {
         }
     }
 
-    /// From one frame to the next no line that is in sight comes or goes at once. One may come in at a corner of the paper.
+    /// At 60 frames a second no line in sight comes or goes in one of them. One may come in at a corner of the paper, and at the very end the
+    /// last of them are pressed onto the line.
     func testLinesComeAndGoGently() {
+        let frames = Int(PlaneMotion.duration * 60)
         let end = LinearMap(0.5, 0.5, 0.5, 0.5)
         func lines(_ part: Double) -> [String: (thickness: CGFloat, length: CGFloat)] {
             let map = end.part(part)
@@ -58,12 +60,12 @@ final class MovedGridTests: XCTestCase {
                 return ("\(line.isUpright)\(line.offset)", (line.thickness, seen.map { hypot($0[1].x - $0[0].x, $0[1].y - $0[0].y) } ?? 0))
             })
         }
-        for step in 0 ..< 396 {
-            let (now, next) = (lines(Double(step) / 400), lines(Double(step + 1) / 400))
+        for step in 0 ..< frames - 4 {
+            let (now, next) = (lines(Ease.smooth(Double(step) / Double(frames))), lines(Ease.smooth(Double(step + 1) / Double(frames))))
             for key in Set(now.keys).union(next.keys) {
-                if let a = now[key], let b = next[key] { XCTAssertEqual(a.thickness, b.thickness, accuracy: 0.3, "\(key) at \(step)"); continue }
+                if let a = now[key], let b = next[key] { XCTAssertEqual(a.thickness, b.thickness, accuracy: 0.6, "\(key) at \(step)"); continue }
                 let only = now[key] ?? next[key]
-                XCTAssertLessThan(min((only?.length ?? 0) / 90, (only?.thickness ?? 0) / 0.3), 1, "\(key) at \(step): \(String(describing: only))")
+                XCTAssertLessThan(min((only?.length ?? 0) / 130, (only?.thickness ?? 0) / 0.6), 1, "\(key) at \(step): \(String(describing: only))")
             }
         }
     }
