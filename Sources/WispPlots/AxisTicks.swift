@@ -28,7 +28,7 @@ struct AxisTicks {
         let size = max(range.upperBound - range.lowerBound, 1e-12)
         let least = size / Double(max(length, 1)) * Double(isUpright ? Room.up : Room.across)
         let isInPi = Self.isInPi(range)
-        let steps = isInPi ? TickStep.parts(ofPiFrom: least) : TickStep.round(from: least)
+        let steps = isInPi ? TickStep.parts(ofPiFrom: least, over: size) : TickStep.round(from: least)
         var found: [Tick] = []
         for step in steps.prefix(Room.mostTries) {
             found = Self.ticks(range, step, size)
@@ -84,9 +84,10 @@ struct TickStep {
         return (start ... start + 4).flatMap { power in [1, 2, 5].map { TickStep(digit: $0, power: power, quarters: nil) } }.filter { $0.size >= least * 0.999 }
     }
 
-    static func parts(ofPiFrom least: Double) -> [TickStep] {
+    /// Quarters are only for a short range, because nobody reads `7pi/4` at a glance.
+    static func parts(ofPiFrom least: Double, over size: Double) -> [TickStep] {
         let whole = [1, 2, 5, 10, 20, 50, 100, 200, 500].map { TickStep(digit: $0, power: 0, quarters: 1) }
-        let steps = [4, 2].map { TickStep(digit: 1, power: 0, quarters: $0) } + whole
+        let steps = (size < 1.1 * .pi ? [4, 2] : [2]).map { TickStep(digit: 1, power: 0, quarters: $0) } + whole
         let fitting = steps.filter { $0.size >= least * 0.999 }
         return fitting.isEmpty ? steps.suffix(1) : fitting
     }
