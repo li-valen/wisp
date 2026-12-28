@@ -8,10 +8,15 @@ struct Stamp: Sendable {
     /// The marker of its main part, unless Claude gives it another one.
     let accent: Tint
     let parts: [Part]
+    /// Around all of it, for arrows that stop at its edge.
+    let hull: [Spot]
 
     static let height = 100.0
 
-    init(_ width: Double, _ accent: Tint, _ parts: [Part]) { (self.width, self.accent, self.parts) = (width, accent, parts) }
+    init(_ width: Double, _ accent: Tint, _ parts: [Part]) {
+        (self.width, self.accent, self.parts) = (width, accent, parts)
+        hull = Route.hull(parts.flatMap(\.route))
+    }
 
     enum Color: Equatable, Sendable {
         /// The color of the whole drawing.

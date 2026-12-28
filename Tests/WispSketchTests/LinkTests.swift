@@ -23,6 +23,14 @@ final class LinkTests: XCTestCase {
         XCTAssertGreaterThan(back.maxY - there.minY, 20)
     }
 
+    /// A round thing has empty corners, and the arrow goes through them.
+    func testReachesRoundThingsFromACorner() throws {
+        let scene = try scene(board("@put c stamp ball 8,5 2\n@put p stamp ball 2,1 2\n@put a arrow p c"))
+        let tip = try XCTUnwrap(try scene.ink("a")[0].course.last), middle = scene.room.point(Spot(8, 5))
+        let edge = 0.92 * scene.room.scale.height
+        XCTAssertEqual(hypot(tip.x - middle.x, tip.y - middle.y) - edge, 8, accuracy: 4)
+    }
+
     func testAnArrowToItselfIsALoopOnTop() throws {
         let scene = try scene(board("@put s stamp server 5,2 2\n@put l arrow s s \"again\""))
         let (loop, server) = (bounds(try scene.ink("l")), bounds(try scene.ink("s")))

@@ -69,6 +69,20 @@ enum Route {
         return pieces(of: path).max { $0.count < $1.count } ?? first
     }
 
+    /// The shape of a rubber band around some spots, by Andrew's rule.
+    static func hull(_ spots: [Spot]) -> [Spot] {
+        let sorted = spots.sorted { ($0.x, $0.y) < ($1.x, $1.y) }
+        func half(_ spots: [Spot]) -> [Spot] {
+            spots.reduce(into: [Spot]()) { half, spot in
+                while half.count > 1, isRightTurn(half[half.count - 2], half[half.count - 1], spot) { half.removeLast() }
+                half.append(spot)
+            }.dropLast()
+        }
+        return half(sorted) + half(sorted.reversed())
+    }
+
+    private static func isRightTurn(_ a: Spot, _ b: Spot, _ c: Spot) -> Bool { (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 0 }
+
     static func turned(_ spots: [Spot], _ degrees: Double, around center: Pair) -> [Spot] {
         let middle = Spot(center.0, center.1)
         return spots.map { middle + ($0 - middle).turned(by: degrees * .pi / 180) }
