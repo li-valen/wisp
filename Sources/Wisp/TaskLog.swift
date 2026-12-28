@@ -103,7 +103,7 @@ private extension HandsFailure {
         case .theirWindow: "it would have opened in the window you are using"
         case .unwantedLoss: "it would have lost something for good"
         case .system: "macOS did not let me"
-        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked: nil
+        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked, .strangeAddress: nil
         }
     }
 }

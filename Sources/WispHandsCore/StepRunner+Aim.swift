@@ -81,7 +81,7 @@ private extension HandsFailure {
         switch self {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
-        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .onlyAsked, .noFocus, .focusLeft,
+        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .onlyAsked, .strangeAddress, .noFocus, .focusLeft,
              .noSuchApp, .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront, .mouseMoves,
              .opensMenu, .interrupted, .theirCursor, .theirClipboard, .theirWindow, .unwantedLoss, .system: return false
         }

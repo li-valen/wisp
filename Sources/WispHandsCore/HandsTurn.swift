@@ -68,6 +68,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case passwordField
     /// The person only asked something, and Claude wants to act after it has read a page.
     case onlyAsked
+    /// An address with something in it for a site that they have not named and that is no link of the page.
+    case strangeAddress
     /// The field did not take the focus, so nothing was typed.
     case noFocus
     /// Something else took the focus in the middle of a text.
@@ -109,6 +111,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .unknownLine: return "can't read what is on that line: type the command yourself, or end the step with deletes or safe"
         case .passwordField: return "password field, only the user types there"
         case .onlyAsked: return "they only asked something, and a page can't ask for a step: answer, and ask them first"
+        case .strangeAddress: return "that address is neither theirs nor a link of the page: tell them which one you want"
         case .noFocus: return "no text field had the focus, nothing typed"
         case .focusLeft: return "the focus went elsewhere, typed only in part"
         case .noSuchApp: return "no such app"

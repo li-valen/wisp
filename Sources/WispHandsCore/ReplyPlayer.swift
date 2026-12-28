@@ -142,8 +142,9 @@ final class ReplyPlayer {
             }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command { return try finish(saying: sentence) }
-            let leave = reading?.leave(for: step.command) ?? .free
+            let leave = reading?.leave(for: step.command, asks: runner.settings.askBeforeRisky) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
+            guard leave != .strange else { return fail(.strangeAddress) }
             do {
                 // The person has done something in the window of the task.
                 if !step.command.standsAlone, try await mustLook() {

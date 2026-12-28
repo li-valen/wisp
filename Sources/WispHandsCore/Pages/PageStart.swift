@@ -21,6 +21,8 @@ enum StepLeave: Equatable {
     /// Only if the person says so.
     case doubted
     case refused
+    /// It could carry away what Claude has seen, and the question about that is turned off.
+    case strange
 }
 
 /// What a page can do to an answer: once Claude has read one, a step may come from the page and not from the person.
@@ -36,12 +38,21 @@ struct StepRule {
 
     /// Somebody who only asks wants nothing done. If that is not plain, they are asked before the first step. And an address that comes neither
     /// from them nor from a link can carry away what Claude has seen, so they are asked about each.
-    func leave(for command: HandCommand) -> StepLeave {
+    /// - Parameter asks: Whether they can be asked at all. Without that an address with something behind its "?" stays closed.
+    func leave(for command: HandCommand, asks: Bool = true) -> StepLeave {
         guard !pages.isEmpty else { return .free }
         if purpose == .answer { return .refused }
+        let address = command.address, isKnown = address.map { address in hasSaid(address) || pages.contains { $0.hasLink(to: address) } } ?? true
+        guard asks else { return isKnown || address.map(Self.carriesWords) != true ? .free : .strange }
         if purpose == .unclear, !isAllowed, !command.changesNothing { return .doubted }
-        guard let address = command.address else { return .free }
-        return hasSaid(address) || pages.contains { $0.hasLink(to: address) } ? .free : .doubted
+        return isKnown ? .free : .doubted
+    }
+
+    /// Whether it tells something to a site that nobody knows. A search on one that people call by its name is fine, but anybody can make a form on
+    /// docs.google.com and read what it gets.
+    private static func carriesWords(_ address: String) -> Bool {
+        guard let url = URL(string: address), let host = url.host()?.lowercased(), url.query()?.isEmpty == false else { return false }
+        return host == "docs.google.com" || !KnownSites.all.contains { URL(string: $0.address)?.host().map { isSame(host, as: $0) } ?? false }
     }
 
     /// Whether they have named the site, as in "go to wikipedia.org" and "look it up on Wikipedia". That counts for its languages and its mobile pages as well,

