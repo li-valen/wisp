@@ -81,10 +81,12 @@ class PlanTestCase: XCTestCase {
     /// True for zombies too: they still answer signal 0 until someone collects their exit status.
     func isAlive(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 }
 
+    /// Looks on the main thread, where all of it changes: from another one it read a list that was just getting shorter, and crashed once in 200 times.
+    /// Whatever was begun there before comes first.
     func eventually(_ what: String, within seconds: Double = 5, _ check: () throws -> Bool) async throws {
         let deadline = Date.now.addingTimeInterval(seconds)
         while Date.now < deadline {
-            if try check() { return }
+            if try await MainActor.run(body: { try check() }) { return }
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTFail("Never happened: \(what)")
