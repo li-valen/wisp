@@ -388,16 +388,3 @@ final class Overlay {
         stages.map(\.frame).min { $0.distance(to: point) < $1.distance(to: point) }
     }
 }
-
-private extension CGRect {
-    func nearestPoint(to point: CGPoint) -> CGPoint {
-        CGPoint(x: min(max(point.x, minX), maxX), y: min(max(point.y, minY), maxY))
-    }
-
-    func distance(to point: CGPoint) -> Double {
-        if contains(point) { return 0 }
-        let nearest = nearestPoint(to: point)
-        // On a far edge the distance is 0 as well, but the screen that really contains the point has to win.
-        return max(hypot(point.x - nearest.x, point.y - nearest.y), .leastNonzeroMagnitude)
-    }
-}

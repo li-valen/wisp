@@ -59,4 +59,19 @@ extension Drawings {
         boards = boards.map { $0.id == id ? change($0) : $0 }
         answer.before = answer.before?.map { $0.id == id ? change($0) : $0 }
     }
+
+    // MARK: - What the shelf hears
+
+    /// Tells the shelf about boards that changed. What an answer draws waits for its end, because a refused one takes it back.
+    func keep(_ board: OpenBoard? = nil) {
+        if let board { answer.changed = answer.changed.filter { $0.id != board.id } + [board] }
+        guard !answer.isRunning, !answer.changed.isEmpty else { return }
+        noteRewritten()
+        onKeep?(answer.changed)
+        answer.changed = []
+    }
+
+    func replace(_ board: OpenBoard) {
+        boards = boards.map { $0.id == board.id ? board : $0 }
+    }
 }

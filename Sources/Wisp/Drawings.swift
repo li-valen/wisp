@@ -385,17 +385,4 @@ extension Drawings {
         (answer.hasDrawn, answer.hasUnsettledBoard, answer.drawnID) = (true, !isDone, answer.boardID)
         if let id = answer.boardID { present(id, after: open, isBack: isBack) }
     }
-
-    /// Tells the shelf about boards that changed. What an answer draws waits for its end, because a refused one takes it back.
-    func keep(_ board: OpenBoard? = nil) {
-        if let board { answer.changed = answer.changed.filter { $0.id != board.id } + [board] }
-        guard !answer.isRunning, !answer.changed.isEmpty else { return }
-        noteRewritten()
-        onKeep?(answer.changed)
-        answer.changed = []
-    }
-
-    func replace(_ board: OpenBoard) {
-        boards = boards.map { $0.id == board.id ? board : $0 }
-    }
 }
