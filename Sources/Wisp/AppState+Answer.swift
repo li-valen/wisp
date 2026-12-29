@@ -57,6 +57,7 @@ extension AppState {
             counts: mayAct && check == nil && marked.boards.isEmpty
         )
         hands.answerBegins()
+        hands.log.asks(for: question)
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await noting {
             try await tellingFirst {

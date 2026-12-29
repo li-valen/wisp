@@ -25,7 +25,10 @@ extension AppState {
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
         try await waitWhilePaused()
-        if !isFirst { lookAgain(at: turn.look, isNew: !turn.hasOnlyRead) }
+        if !isFirst {
+            hands.log.looksAgain()
+            lookAgain(at: turn.look, isNew: !turn.hasOnlyRead)
+        }
         let question = screenQuestion(for: turn, answering)
         record.asked(question)
         let reply = try await arrivingReply(to: question, early: isFirst ? answering.early : nil)
