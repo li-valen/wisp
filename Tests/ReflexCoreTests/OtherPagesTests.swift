@@ -113,6 +113,18 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertEqual(world.game.strikes, 0)
     }
 
+    /// The clicks on the first board were lost, so the next ones wait for the page, one after the other. Once it is well again they need not.
+    func testIsQuickAgainOnceThePageIs() {
+        var game = OrderGame(from: 4, to: 16)
+        game.deafFor = 0.25
+        let world = GameWorld(game)
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.rounds, 13)
+        XCTAssertEqual(world.game.strikes, 0)
+        let last = world.clicks.suffix(16).map(\.at)
+        XCTAssertLessThan((last.last ?? 1) - (last.first ?? 0), 0.06)
+    }
+
     /// Pictures go on coming then, although nothing of the game does.
     func testAGameIsOverAlsoWhileAnAdMovesBesideIt() {
         let world = GameWorld(BesideAnAd(OrderGame(from: 4, to: 12)))

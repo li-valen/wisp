@@ -8,6 +8,9 @@ final class Reflex {
     private static let slice = 0.008
     /// How long the last click may take to show.
     private static let reaction = 0.3
+    /// A button that leads on always does something, and a page may load that first. Mostly the button goes and something else comes. If only one of the two happens,
+    /// it may be the pointer on the button, or an ad beside it, and the rest takes a little longer.
+    private static let leading = (most: 3.0, alone: 1.0)
     /// When no picture comes for so long, the page itself is asked whether it has moved on.
     private static let glance = 0.04
     /// So long after a click what stood there counts as clicked, if no picture has come since.
@@ -34,6 +37,8 @@ final class Reflex {
     var actions = 0
     /// The longest time that anybody had to wait for something.
     var longest = 0.0
+    /// How long it took until what the last click has done could be seen. Endless if it was nothing.
+    private(set) var lastAnswer = 0.0
     /// How often in a row a click has changed nothing.
     private var idleActions = 0
     /// How many single clicks went out since anybody has looked.
@@ -52,6 +57,8 @@ final class Reflex {
     var readIn = -1
     /// The buttons that lead on, how they looked, and whether whoever waits presses them as well.
     var onward: [ColorPicture.Patch] = [], goesOnByItself = false
+    /// The one that was pressed last, as long as nobody has looked what came of it.
+    var pressedOnward: ColorPicture.Patch?
     /// Whether whoever waits also reads what is there, to find a button of that kind that it has not seen yet. That takes a moment in which nothing is seen.
     var readsOn = false
     /// Whether it looks again and again at a picture that stands still.
@@ -59,9 +66,11 @@ final class Reflex {
     /// Whether more has to come soon after the first click, as in a game. Otherwise the first one may have been all of it for a long while.
     var expectsMore = false
     /// The last picture that had nothing to go on with.
-    var nothingThere: ColorPicture?
+    var nothingThere: ColorPicture?, lookedForNothing = 0.0, isSureOfNothing = false
     var hasRead = false
     var lights = LightWatch.Known(), calm: ColorPicture?, lightsOut = 0.0, ready = ReadyTime(), isRepeating = false
+    /// Whether the places that were clicked stay marked until the round is through, as far as anybody knows.
+    var marksWhatItTakes = true
     /// "Once more" stands there and nothing to go on with, so the game is over unless something comes soon.
     var offersRestart = false
 
@@ -104,6 +113,10 @@ final class Reflex {
         var picture = newest
         guard let old = before else { return picture }
         (before, unseen, isPageAhead) = (nil, 0, false)
+        if let button = pressedOnward {
+            pressedOnward = nil
+            return try led(on: button, from: old)
+        }
         let limit = lastAct + Self.reaction
         while true {
             let hasChanged = picture.serial > old.serial && LookFinder.hasChanged(picture, old, in: area)
@@ -119,12 +132,50 @@ final class Reflex {
             try hadNoEffect()
             return newest
         }
+        (idleActions, lastAnswer) = (0, now - lastAct)
+        return picture
+    }
+
+    /// The picture that shows where a button has led to. What was there before must not be taken for that.
+    private func led(on button: ColorPicture.Patch, from old: ColorPicture, asksPage: Bool = true) throws -> ColorPicture {
+        var picture = newest
+        let around = button.box.padded(by: max(8, button.box.height * 3 / 2))
+        while true {
+            let changes = picture.serial > old.serial ? LookFinder.changes(picture, old, in: area).filter { $0.count >= 3 } : []
+            let isGone = !picture.shows(button), isElsewhere = changes.contains { !around.containsMiddle(of: $0.box) }
+            if isGone && isElsewhere || !changes.isEmpty && now >= lastAct + Self.leading.alone { break }
+            guard now < lastAct + Self.leading.most else {
+                try hadNoEffect()
+                return newest
+            }
+            if let next = try next(after: picture, until: now + Self.glance) { picture = next; continue }
+            isPageAhead = asksPage && words.hasMovedOn()
+            if isPageAhead { break }
+        }
         idleActions = 0
         return picture
     }
 
+    /// The same for whoever goes by the picture alone: the page may have said that it has moved on before that can be seen.
+    func shown() throws -> ColorPicture {
+        if let button = pressedOnward, let old = before {
+            (before, unseen, isPageAhead, pressedOnward) = (nil, 0, false, nil)
+            return try led(on: button, from: old, asksPage: false)
+        }
+        let old = try fresh()
+        guard isPageAhead else { return old }
+        isPageAhead = false
+        var picture = old
+        let limit = now + Self.leading.alone
+        while let next = try next(after: picture, until: limit) {
+            picture = next
+            if LookFinder.hasChanged(picture, old, in: area) { break }
+        }
+        return picture
+    }
+
     private func hadNoEffect() throws {
-        idleActions += 1
+        (idleActions, lastAnswer) = (idleActions + 1, .infinity)
         words.hadNoEffect()
         if idleActions >= 3, actions > 3 { throw Over(end: .quiet) }
     }
@@ -171,7 +222,7 @@ final class Reflex {
     /// What was clicked counts again after a moment, also in the very same picture.
     private func looksAgain(at now: Double, since start: Double) -> Double {
         if now < lastAct + ClickMemory.echo { return lastAct + ClickMemory.echo + 0.001 }
-        return now < lastAct + Self.unanswered + 0.1 || looksOn || readsOn && now < start + 0.3 ? now + 0.1 : .infinity
+        return now < lastAct + Self.unanswered + 0.1 || looksOn || readsOn && now < start + 1.2 ? now + 0.1 : .infinity
     }
 
     // MARK: - Acting

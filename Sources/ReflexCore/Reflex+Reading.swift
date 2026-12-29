@@ -76,7 +76,7 @@ extension Reflex {
 
     /// As many as in the round before means that this one went wrong.
     func counted(_ all: [SeenWords]) -> [SeenWords] {
-        pace.board(of: all.count)
+        pace.board(of: all.count, answer: lastAnswer)
         return all
     }
 
@@ -109,6 +109,19 @@ extension Reflex {
         return words.dropFirst().allSatisfy { leads.contains($0) || inGames.contains($0) }
     }
 
+    private static let begins: Set<String> = ["start", "begin", "play", "starten", "beginnen", "spielen", "los", "commencer", "jouer", "empezar", "comenzar", "jugar", "inizia", "开始", "スタート", "시작"]
+    private static let parts: Set<String> = ["level", "round", "stage", "turn", "question", "runde", "frage", "niveau", "nivel", "ronda", "pregunta", "next"]
+
+    /// Once this game has begun, "Play now" somewhere else begins another one, and mostly it is an ad. Where a button has led on before, or for the next level, it
+    /// belongs to this one.
+    func leadsOnHere(_ line: SeenWords) -> Bool { Self.leadsOn(line.text) && !beginsAnother(line) }
+
+    private func beginsAnother(_ line: SeenWords) -> Bool {
+        let words = line.text.lowercased().split { !$0.isLetter }.map(String.init)
+        guard !onward.isEmpty, let first = words.first, Self.begins.contains(first), !words.contains(where: Self.parts.contains) else { return false }
+        return !onward.contains { $0.box.padded(by: $0.box.height * 2).containsMiddle(of: line.box) }
+    }
+
     /// What came of looking for a button that leads on.
     enum Onward {
         case none, pressed
@@ -132,24 +145,33 @@ extension Reflex {
         let there = onward.filter { picture.shows($0) }
         guard let look = there.first(where: { !isStale($0.box, in: picture) }) else { return there.isEmpty ? .none : .waits }
         try click([look.box])
+        pressedOnward = look
         return .pressed
     }
 
     /// Reads what is there to find one. Not twice in pictures that look the same.
     func readOnward(in picture: ColorPicture, _ place: PixelRect? = nil) throws -> Onward {
         let area = place ?? self.area, most = 6
-        if !isPageAhead, let nothingThere, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return .none }
+        if !isPageAhead, let nothingThere, isSureOfNothing || now - lookedForNothing < 0.5, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return .none }
         let lines = words.lines(picture, in: area, isLate: isPageAhead)
         readIn = picture.serial
         offersRestart = actions > 1 && lines.contains { Self.beginsAnew($0.text) }
-        let there = lines.filter { Self.leadsOn($0.text) }, all = there.filter { !isStale($0.box, in: picture) }
+        let there = lines.filter(leadsOnHere)
+        // The page names it before it can be seen, as long as it comes in slowly, and what it looks like then is only the ground.
+        let all = there.filter { !isStale($0.box, in: picture) && (isPageAhead || WordBoxes.canBeSeen(picture, in: $0.box)) }
         guard let found = all.first(where: \.isButton) ?? all.last else {
-            if there.isEmpty, !isPageAhead { nothingThere = picture }
+            if there.isEmpty, !isPageAhead {
+                // A busy page may still have said what stood there before, so the same picture is read once more a little later.
+                isSureOfNothing = nothingThere.map { !LookFinder.hasChanged($0, picture, in: area) } ?? false
+                (nothingThere, lookedForNothing) = (picture, now)
+            }
             return there.isEmpty ? .none : .waits
         }
         offersRestart = false
         if !isPageAhead { onward = onward.suffix(most - 1) + [picture.patch(found.box)] }
+        let look = picture.patch(found.box)
         try click([found.box], called: found.text)
+        if !isPageAhead { pressedOnward = look }
         return .pressed
     }
 }

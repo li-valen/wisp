@@ -57,6 +57,20 @@ enum WordBoxes {
         return PixelColor(red: (most >> 8) * 16 + 8, green: (most >> 4 & 15) * 16 + 8, blue: (most & 15) * 16 + 8)
     }
 
+    /// Whether anything stands out from the ground there, however small it is. What comes in slowly does not at first.
+    static func canBeSeen(_ picture: ColorPicture, in box: PixelRect) -> Bool {
+        guard let part = box.intersection(picture.frame) else { return false }
+        let ground = mostlyThere(picture, part), enough = 20
+        var count = 0
+        for y in part.y..<part.maxY {
+            for x in part.x..<part.maxX where picture.color(x, y).distance(to: ground) > 150 {
+                count += 1
+                if count >= enough { return true }
+            }
+        }
+        return false
+    }
+
     /// Whether there is something in the middle of a box, and not only one color: a number that the page names has to be seen there as well.
     static func hasInk(_ picture: ColorPicture, in box: PixelRect) -> Bool {
         let inner = PixelRect(x: box.x + box.width * 15 / 100, y: box.y + box.height * 15 / 100, width: box.width * 7 / 10, height: box.height * 7 / 10)

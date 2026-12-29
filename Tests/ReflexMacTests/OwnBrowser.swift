@@ -38,6 +38,11 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
         try connect(port: try launch())
         for name in ["Page.enable", "Runtime.enable"] { call(name) }
         call("Emulation.setDeviceMetricsOverride", ["width": Self.size.width, "height": Self.size.height, "deviceScaleFactor": 1, "mobile": false])
+        // Ads are seen, as in any browser, and a click on one of them goes nowhere: a trial must not cost anybody money.
+        call("Page.addScriptToEvaluateOnNewDocument", ["source": """
+        new MutationObserver((_, me) => { if (!document.documentElement) return; me.disconnect(); const style = document.createElement("style");
+          style.textContent = "iframe, ins, [id*=google_ads], a[target=_blank] { pointer-events: none !important }"; document.documentElement.append(style) }).observe(document, { childList: true })
+        """])
         call("Page.navigate", ["url": page.absoluteString])
         Thread.sleep(forTimeInterval: 0.5)
         call("Page.startScreencast", ["format": "jpeg", "quality": 100, "everyNthFrame": 1])
@@ -73,12 +78,35 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
 
     func close() {
         send("Browser.close")
-        let limit = Date(timeIntervalSinceNow: 4)
-        while process.isRunning, Date() < limit { Thread.sleep(forTimeInterval: 0.05) }
-        if process.isRunning { process.terminate() }
-        process.waitUntilExit()
+        // `waitUntilExit` has no limit, and has waited for ever.
+        if !hasEnded(within: 4) { process.terminate() }
+        if !hasEnded(within: 2) { kill(process.processIdentifier, SIGKILL) }
+        if !hasEnded(within: 2) { print("Chrome still runs: \(process.processIdentifier)") }
+        if let trace = Self.trace { try? notes.map(\.what).joined(separator: "\n").write(to: trace.appendingPathComponent("trace.txt"), atomically: true, encoding: .utf8) }
         do { try FileManager.default.removeItem(at: folder) } catch { print("The profile stayed: \(folder.path)") }
     }
+
+    private func hasEnded(within seconds: TimeInterval) -> Bool {
+        let limit = Date(timeIntervalSinceNow: seconds)
+        while process.isRunning, Date() < limit { Thread.sleep(forTimeInterval: 0.05) }
+        return !process.isRunning
+    }
+
+    // MARK: - Traces
+
+    private static let trace = ProcessInfo.processInfo.environment["WISP_REFLEX_TRACE"].map { URL(fileURLWithPath: $0) }
+
+    /// What happened when, in milliseconds since the first line, and the pictures beside it.
+    private func note(_ what: @autoclosure () -> String, _ picture: Data? = nil) {
+        guard let folder = Self.trace else { return }
+        condition.withLock {
+            let now = clock.now(), begin = notes.first?.at ?? now
+            notes.append((now, "\(Int((now - begin) * 1_000))\t\(what())"))
+            guard let picture, notes.count < 4_000 else { return }
+            try? picture.write(to: folder.appendingPathComponent("\(Int((now - begin) * 1_000)).jpg"))
+        }
+    }
+    private var notes: [(at: Double, what: String)] = []
 
     // MARK: - DevTools
 
@@ -104,6 +132,7 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
         let age = max(0, Date().timeIntervalSince1970 - drawn), at = clock.now() - age
         guard let text = facts["data"] as? String, let data = Data(base64Encoded: text), let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil), let picture = ColorPicture(image, whole: Self.size, frame: area, at: at, serial: serial + 1) else { return }
+        note("picture \(picture.serial), \(Int(age * 1_000)) ms old", data)
         condition.withLock { hear }?(picture)
         condition.withLock {
             (self.picture, serial) = (picture, picture.serial)
@@ -156,6 +185,7 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
     // MARK: - EventPosting
 
     func post(_ event: InputEvent) throws {
+        note("\(event)")
         switch event {
         case let .move(point): mouse("mouseMoved", point, [:])
         case let .buttonDown(_, point, clicks): mouse("mousePressed", point, ["button": "left", "clickCount": clicks])

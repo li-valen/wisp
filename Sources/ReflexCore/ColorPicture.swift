@@ -59,12 +59,15 @@ public final class ColorPicture: @unchecked Sendable {
     }
 
     /// The same, but at those places it shows what the other one shows there.
-    func showing(_ other: ColorPicture, at places: [PixelRect]) -> ColorPicture {
+    /// - Parameter kept: These stay as they are, also where the places cover them.
+    func showing(_ other: ColorPicture, at places: [PixelRect], but kept: [PixelRect] = []) -> ColorPicture {
         ColorPicture(frame: frame, at: at, serial: serial) { copy in
             copy.update(from: bytes, count: frame.area * 4)
-            for place in places.compactMap({ $0.intersection(frame) }) {
-                for y in place.y..<place.maxY {
-                    (copy + (y - frame.y) * stride + (place.x - frame.x) * 4).update(from: other.pixel(place.x, y), count: place.width * 4)
+            for (places, source) in [(places, other), (kept, self)] {
+                for place in places.compactMap({ $0.intersection(frame) }) {
+                    for y in place.y..<place.maxY {
+                        (copy + (y - frame.y) * stride + (place.x - frame.x) * 4).update(from: source.pixel(place.x, y), count: place.width * 4)
+                    }
                 }
             }
         }
@@ -136,6 +139,10 @@ extension PixelRect {
     var midX: Int { x + width / 2 }
     var midY: Int { y + height / 2 }
     func containsMiddle(of other: PixelRect) -> Bool { contains(x: other.midX, y: other.midY) }
+    /// Whether the other one can be the same thing a moment later: many come in from their middle, or turn around like a card.
+    func grows(into other: PixelRect) -> Bool {
+        abs(width - other.width) <= 8 || abs(height - other.height) <= 8 || abs(midX - other.midX) * 4 <= other.width && abs(midY - other.midY) * 4 <= other.height
+    }
     /// Around a place that has no size of its own.
     static func around(_ x: Int, _ y: Int, _ side: Int = 4) -> PixelRect { PixelRect(x: x - side / 2, y: y - side / 2, width: side, height: side) }
 }

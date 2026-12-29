@@ -54,4 +54,17 @@ final class ReflexAroundTests: XCTestCase {
         XCTAssertGreaterThan(asked.withLock { $0.count }, 10)
         XCTAssertTrue(asked.withLock { $0 }.allSatisfy { $0 % 3 == 0 && $0 < 9 || $0 >= 120 }, "before the first click of the burst, or after its last: \(asked.withLock { $0 })")
     }
+
+    /// The next board has a number in the same place half a second later.
+    func testTheNextBurstDoesNotLiveOnOldAnswers() {
+        let world = GameWorld(AimGame()), place = CGPoint(x: 100, y: 100), asked = OSAllocatedUnfairLock(initialState: 0)
+        let around = ReflexSurroundings(floating: [CGRect(x: 0, y: 40, width: 800, height: 200)])
+        let lookout = ReflexLookout(ReflexScene(area: world.area, eyes: world, around: { around }, reaches: { _ in asked.withLock { $0 += 1 }; return true }), world)
+        lookout.getReady(for: [place])
+        world.sleep(until: world.time + 0.45)
+        lookout.getReady(for: [place])
+        world.sleep(until: world.time + 0.1)
+        XCTAssertNil(lookout.refusal(at: place))
+        XCTAssertEqual(asked.withLock { $0 }, 2, "nobody is asked within the burst")
+    }
 }

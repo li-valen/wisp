@@ -19,11 +19,12 @@ struct Look: Sendable {
     /// Yes or no for each of 32 x 32 x 32 colors, so that a pixel costs one look.
     let table: [Bool]
 
-    private static let near = 48
+    static let near = 48
 
-    init(color: PixelColor, size: Size? = nil, isGuess: Bool = false) {
+    /// - Parameter near: How far another color may be off. The squares of many a board are hardly darker than the ground.
+    init(color: PixelColor, size: Size? = nil, isGuess: Bool = false, near: Int = Self.near) {
         (self.color, name, self.size, self.isGuess) = (color, ColorName(of: color), size, isGuess)
-        table = Self.table { $0.distance(to: color) < Self.near }
+        table = Self.table { $0.distance(to: color) < near }
     }
 
     init(name: ColorName) {
@@ -125,6 +126,14 @@ enum LookFinder {
         if let part, fill(of: part) >= solid, min(part.box.width, part.box.height) >= smallestSolid { return Look(color: picture.color(x, y), size: size(of: part)) }
         if let figure = figure(picture, x, y, in: area) { return figure }
         return part.map { Look(color: picture.color(x, y), size: size(of: $0)) } ?? look
+    }
+
+    /// Whether what is at that pixel has others beside it that look just like it, as the squares of a board. What has no edge is ground.
+    static func isOneOfMany(_ picture: ColorPicture, _ box: PixelRect, in area: PixelRect) -> Bool {
+        guard picture.frame.contains(x: box.midX, y: box.midY) else { return false }
+        let look = Look(color: picture.color(box.midX, box.midY), near: 24), parts = parts(picture, look, in: area)
+        guard let own = parts.filter({ $0.box.containsMiddle(of: box) }).min(by: { $0.box.area < $1.box.area }), own.box.area <= box.area * 3, own.box.area * 2 >= box.area else { return false }
+        return things(picture, Look(color: picture.color(box.midX, box.midY), size: size(of: own), near: 24), in: area).count > 1
     }
 
     /// What fills most of its box is a thing of one color. A line, a ring or a bit of a pattern is only a part of one.
