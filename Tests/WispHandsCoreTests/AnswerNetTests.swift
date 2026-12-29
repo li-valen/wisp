@@ -45,11 +45,21 @@ final class AnswerNetTests: XCTestCase {
         XCTAssertFalse(turns[1].isSecondTry)
     }
 
-    /// Later on, too: the page is there, and "I can't see the time" is no answer either.
-    func testAfterAStepItCounts() async throws {
-        let (_, turns) = try await run(["Let me see.\n@do key cmd+n\n", "I can't see the time here.", "Ninety minutes."])
-        XCTAssertEqual(kit.stage.heard, "Let me see.\n||Ninety minutes.|")
-        XCTAssertTrue(turns[2].isSecondTry)
+    /// "I couldn't confirm it went out. Should I send it once more?" was held back, and Claude then sent the message a second time.
+    func testAReportAfterAStepIsHeard() async throws {
+        let report = "I couldn't confirm that it went out. Should I try sending it once more?"
+        let (outcome, turns) = try await run(["On it.\n@do key cmd+n\n", report, "Never asked for."])
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.stage.heard, "On it.\n|\(report)|")
+        XCTAssertEqual(turns.count, 2)
+        XCTAssertEqual(kit.performed.count, 1)
+    }
+
+    /// "Did Sofia send me the address?" ends with a true "no" once Claude has looked.
+    func testATrueNoAfterReadingIsHeard() async throws {
+        let (_, turns) = try await run(["@do read page\n", "No, I don't see an address from Sofia here.", "Never asked for."])
+        XCTAssertEqual(kit.stage.heard, "|No, I don't see an address from Sofia here.|")
+        XCTAssertEqual(turns.count, 2)
     }
 
     func testAnswersThatMayNotActAndGuestsWithoutWordsAreLeftAlone() async throws {

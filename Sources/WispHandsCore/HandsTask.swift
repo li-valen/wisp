@@ -99,7 +99,8 @@ final class HandsTask {
         var earlier: [TurnRecord] = []
         var reflex: ReflexReport?
         var (failedInARow, disturbedInARow, again) = (0, 0, SameAgain())
-        var hasTriedAgain = false, isSecondTry = false
+        // Only the first reply can be an excuse. What Claude says once it has read or done something is a report, and nobody may lose that.
+        var isSecondTry = false
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
             var turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0, isSecondTry: isSecondTry)
@@ -108,7 +109,7 @@ final class HandsTask {
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                reading: reading, overlap: overlap, ending: ending, net: catchesExcuses && !hasTriedAgain ? AnswerNet(for: reading.words) : nil
+                reading: reading, overlap: overlap, ending: ending, net: catchesExcuses && number == 1 ? AnswerNet(for: reading.words) : nil
             )
             runner.begin(on: look)
             reading.saw(look)
@@ -123,10 +124,7 @@ final class HandsTask {
             (results, reflex) = (player.results, player.reflex)
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
             isSecondTry = player.isExcuse
-            if isSecondTry {
-                hasTriedAgain = true
-                continue
-            }
+            if isSecondTry { continue }
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
             if !player.hasOnlyRead {
                 look = try await overlap.nextLook()
