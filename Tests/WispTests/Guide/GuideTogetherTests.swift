@@ -115,6 +115,23 @@ final class GuideTogetherTests: GuideTestCase {
         await app.shutdown()
     }
 
+    // MARK: Without a key
+
+    /// Both hands are free for the step, and one word is enough.
+    func testAGuideHearsItsWordsWithoutAKey() async throws {
+        let app = try await atExport()
+        ears.turns = [HandsFreeTestCase.says("again")]
+        app.startHandsFree()
+        XCTAssertEqual(label(app), "Export To", "The ring stays")
+        try await eventually("it says the step again", within: 6) { self.count(of: "Now Export To, further down.") == 2 && app.phase == .idle }
+        XCTAssertTrue(app.isHandsFree)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        try await cutter.clicks(Layout.export)
+        try await shows("GIF", app)
+        app.endHandsFree()
+        await app.shutdown()
+    }
+
     // MARK: Escape
 
     /// Once for the voice, and never for the ring: a menu is closed with the same key.

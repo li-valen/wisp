@@ -185,6 +185,7 @@ final class RestingTaskTests: DoorTogetherCase {
         app.ask("Where are both buttons? And write it down")
         try await eventually("the first mark, and it writes") { self.marks(app) == ["Share"] && self.lineCount >= 1 }
         for _ in 1 ... 5 {
+            app.shortcuts.tapIsSpent()  // each is one tap, and not three in a row
             app.beginListening()
             let (said, shown) = (heard.all.count, marks(app))
             try await Task.sleep(for: .milliseconds(170))

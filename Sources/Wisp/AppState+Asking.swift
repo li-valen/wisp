@@ -52,11 +52,13 @@ extension AppState {
     /// does on the Mac rests at once, whatever the keys turn out to be for. A click is always meant, so then nothing waits for a longer hold.
     func beginListening(by way: Press.Way = .keys) {
         guard !isShutDown, !isTalking else { return }
+        if press?.way == .handsFree { abandonListening() }  // they hold the keys in the middle of a sentence, and begin anew
+        if way != .handsFree { handsFree.isEarOpen = false }  // the microphone is for this now
         hands.isResting = true  // first, because opening the microphone takes a moment
         let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
-        let problem = setupProblem(for: .speaking) ?? openMicrophone()
+        let problem = way == .handsFree ? nil : setupProblem(for: .speaking) ?? openMicrophone()  // that one is open
         let takeover = problem == nil ? Task {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
             if way == .keys {
@@ -75,7 +77,7 @@ extension AppState {
         trail.begin()
         if !isActing { connector.warm(model: model, system: system) }  // a task keeps its process, which has its pictures
         hands.getReady()
-        cues.play(.listen)
+        if way != .handsFree { cues.play(.listen) }
         if way == .click { takeOver() } else if !isAnswering { phase = .listening }
         beginHeadStart(found: displays)
     }
@@ -86,7 +88,7 @@ extension AppState {
     func finishListening() {
         guard let press = pressAtRelease() else { return }  // stopped while the keys were down
         mark(.released)
-        let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way == .click)
+        let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way != .keys)
         guard isHold || isClick else { return finishTap(press) }
         // The circle of the last question fades, and this one's stays until the answer begins.
         if !hasTaskWaiting, paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
@@ -96,9 +98,9 @@ extension AppState {
         record.begin(isSpoken: true, besideAnswer: paused != nil)
         if let problem = press.problem { return hasTaskWaiting ? leaveTaskAlone(saying: problem.message) : fail(problem) }
         if !isClick { onHold?() }  // the timer can be a moment later than the keys
-        cues.play(.heard)
+        if press.way != .handsFree { cues.play(.heard) }
         phase = .thinking
-        let traced = Traced(marks, on: drawings.boards)
+        let live = handsFree.turn.text, traced = Traced(marks, on: drawings.boards)
         let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
         // Looking ahead ends whatever still goes on, and an answer that waits may go on.
         let isWaiting = paused != nil, list = isWaiting ? hands.peek() : hands.lookAhead()
@@ -107,7 +109,8 @@ extension AppState {
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
             guard let transcript = try await transcript(askedIn: askedIn?.app) else { return }
             mark(.transcript)
-            let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            let heard = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let question = press.way == .handsFree ? wordsForHandsFree(heard, after: live) : heard else { return leavesTheRoomAlone(press) }
             var sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,

@@ -39,7 +39,7 @@ extension AppState {
 enum IdleMessage {
     @MainActor
     static func text(
-        permissions: Permissions, shortcut: HotkeyGate.Status, connection: ConnectionState, shortcutName: String = TalkShortcut.standard.name
+        permissions: Permissions, shortcut: HotkeyGate.Status, connection: ConnectionState, shortcutName: String = TalkShortcut.standard.name, isRoomy: Bool = false
     ) -> String {
         guard connection.missing == nil, permissions.screen else { return "Finish the setup below to start." }
         if connection.kind == .apiKey, case .unreadable = connection.key {
@@ -59,7 +59,7 @@ enum IdleMessage {
         guard shortcut == .ready else {
             return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
         }
-        return "Hold \(shortcutName), and ask."
+        return "Hold \(shortcutName), and ask." + (isRoomy ? " Tap three times to talk without holding." : "")
     }
 }
 
@@ -72,6 +72,7 @@ enum StatusMark: Equatable {
         switch state.phase {
         case .listening, .thinking, .speaking: self = .active
         case .failed: self = .failed
+        case .idle where state.isHandsFree: self = .active
         case .idle:
             if state.connection.kind == .apiKey, case .unreadable = state.connection.key {
                 self = .failed

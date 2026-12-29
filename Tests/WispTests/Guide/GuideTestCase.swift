@@ -11,7 +11,7 @@ class GuideTestCase: HandsTestCase {
 
     lazy var cutter = MadeUpCutter()
     private var watching: Task<Void, Never>?
-    let companion = NotedCompanion()
+    let companion = NotedCompanion(), ears = ScriptedEars()
     var makeVoice: () -> AVSpeechSynthesizer = { SilentSynthesizer() }
 
     override func tearDown() async throws {
@@ -31,7 +31,7 @@ class GuideTestCase: HandsTestCase {
         try connector.loadKey()
         connector.choose(connection)
         let app = AppState(connector: connector, senses: Senses(
-            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(SpokenScript())), speaker: Speaker(makeSynthesizer: makeVoice),
+            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ears), speaker: Speaker(makeSynthesizer: makeVoice),
             camera: Camera(find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero }, windows: { [cutter] in cutter.windows }),
             drawings: Drawings(displays: { TwoDisplays.all }, pointer: { [weak self] in self?.pointer ?? .zero }), tutor: Tutor(window: { 7 }), clipboard: Clipboard(write: { _ in true }),
             hands: { [cutter] in cutter.tools }, clicks: cutter.hearing, confirmRisk: { [weak self] question, _ in

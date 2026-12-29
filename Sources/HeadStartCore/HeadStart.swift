@@ -61,6 +61,9 @@ public final class HeadStart<Work: HeadStartWork> {
     /// Whether something may go out early in the hold that is going on.
     public var mayGuess: Bool { hold != nil && work.canGuess && record.mayGuessAtAll }
 
+    /// Whether Claude was asked just these words already, in the hold that is going on.
+    public var isAsked: Bool { hold?.isAsked ?? false }
+
     /// The live transcript changed. Hand in all of it, not only what is new. Go on after the release until the final one is
     /// there, and say so: the last words often come then, and Claude can be asked as soon as they have rested.
     public func heard(_ transcript: String, afterRelease: Bool = false) {

@@ -62,6 +62,21 @@ question, it drops them and sends nothing.
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still
 the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
 
+## Hands-free
+
+After [three quick taps](using-wisp.md#hands-free) the microphone is open without a key: from then on
+until you end it, whenever Wisp itself does not talk, and only while the ring around the ember is
+there. A short sound tells the beginning and the end.
+
+- What it hears is turned into text on your Mac, and only there: in a language that macOS would send
+  to Apple, hands-free does not begin. The sound is in memory only, for about a minute at most, and
+  is dropped with the text.
+- A sentence goes to Anthropic like a question that you ask with the keys, with pictures of your
+  screens. With "Head start" on, that can happen in a pause of yours before the sentence is over.
+- A sound, a single word that Wisp does not know, and a voice that is much softer than yours go
+  nowhere. But Wisp cannot tell who is meant, so what somebody next to you says can be sent, too.
+- It ends after 20 seconds without a word, with a lock, sleep, Esc and one tap.
+
 ## While Wisp does something for you
 
 It sends Anthropic another picture of the screens it works on after each round of steps, until it is

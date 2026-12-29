@@ -16,6 +16,8 @@ final class HotkeyGate: NSObject, ObservableObject {
     let hotkey: Hotkey
     /// Called when the Mac is locked or another user takes over the screen.
     var onLock: (() -> Void)?
+    /// Called right before the Mac sleeps.
+    var onSleep: (() -> Void)?
 
     private var isOpen = false
     private var isLocked = false
@@ -49,6 +51,7 @@ final class HotkeyGate: NSObject, ObservableObject {
         workspace.notificationCenter.addObserver(
             self, selector: #selector(unlock), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil
         )
+        workspace.notificationCenter.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         workspace.publisher(for: \.isVoiceOverEnabled)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refresh() }
@@ -106,6 +109,8 @@ final class HotkeyGate: NSObject, ObservableObject {
         refresh()
         onLock?()
     }
+
+    @objc private func sleep() { onSleep?() }
 
     @objc private func unlock() {
         isLocked = false

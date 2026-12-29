@@ -1,6 +1,7 @@
 /// The shortcut being held, or a talk that a click in the panel began. The microphone is open for exactly as long as this exists.
 struct Press {
-    enum Way { case keys, click }
+    /// The keys are held, the microphone in the panel was clicked, or somebody has begun to talk while Wisp listens by itself.
+    enum Way { case keys, click, handsFree }
 
     let way: Way
     let startedAt: ContinuousClock.Instant

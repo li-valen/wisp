@@ -126,7 +126,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         XCTAssertNil(SetupStep.next(permissions: app.permissions, isShortcutBroken: false, connection: app.connection))
         XCTAssertEqual(StatusMark(app), .ready)
         let texts = texts(in: window)
-        XCTAssertTrue(texts.contains("Hold Control and Space, and ask."))
+        XCTAssertTrue(texts.contains("Hold Control and Space, and ask. Tap three times to talk without holding."))
         XCTAssertFalse(texts.contains { $0.contains("Accessibility") || $0.contains("To notice") })
         app.shortcuts.choose(.rightOption)
         XCTAssertFalse(app.isShortcutUsable)

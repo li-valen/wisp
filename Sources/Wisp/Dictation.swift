@@ -81,6 +81,7 @@ private final class DictationSession {
         self.onLive = onLive
     }
 
+    var loudness: Double? { speechEnd.loudness }
     private var isFinishing: Bool { releasedAt != nil }
     private var isListening: Bool { !isFinishing && outcome == nil }
 
@@ -259,6 +260,11 @@ final class Dictation: ObservableObject {
     init(ears: any Ears = SystemEars()) {
         self.ears = ears
     }
+
+    /// Whether it listens now.
+    var isListening: Bool { session != nil }
+    /// How loud whoever talks is, on the scale of `level`. Nil as long as hardly anything was heard.
+    var loudness: Double? { session?.loudness }
 
     /// What was chosen counts from the next `start()` on.
     func use(_ choice: EarChoice) { ears.use(choice) }

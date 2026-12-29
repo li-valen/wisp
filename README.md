@@ -72,6 +72,7 @@ how to remove it all again.
 | Esc | silences it and takes its marks away |
 | Esc twice | stops what it is doing |
 | Control+Option twice, quickly | opens the panel, where you can type instead |
+| Control+Option three times, quickly | Wisp listens [without the keys](docs/using-wisp.md#hands-free) until you tap once more |
 
 ## Ten good things to say
 
@@ -102,8 +103,8 @@ took. [What Wisp costs](docs/cost.md)
 - When you ask something, pictures of **every display in full** go to Anthropic with your words.
   Only password managers are left out. Hide what you would not want to send.
 - While it guides you or does something for you, it sends new pictures in between.
-- With "Head start" on, which it is at first, a question can go out before you let go of the keys. You can
-  turn it off in the panel.
+- With "Head start" on, which it is at first, a question can go out before you let go of the keys.
+  You can turn it off in the panel.
 - Your voice becomes text on your Mac, in 25 languages with a model of Wisp's own. Only for a
   language that neither Wisp nor your Mac knows does macOS send the audio to Apple.
 - Boards and what Wisp is to remember are kept in files on your Mac. What it remembers goes to

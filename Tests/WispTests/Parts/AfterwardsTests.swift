@@ -91,7 +91,7 @@ final class AfterwardsTests: PlanTestCase {
             XCTAssertEqual(app.phase, message, "The panel opens to show it")
             try await Task.sleep(for: .milliseconds(60))
         }
-        XCTAssertEqual(opened, 1)
+        try await eventually("the panel opens") { opened == 1 }
         app.beginListening()
         app.abandonListening()  // another app's shortcut
         XCTAssertEqual(app.phase, message)

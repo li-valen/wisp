@@ -46,6 +46,13 @@ struct SpokenScript {
         }
     }
 
+    /// Nobody says a word.
+    static var silence: SpokenScript {
+        var script = SpokenScript()
+        script.timedWords = []
+        return script
+    }
+
     /// What the meter shows for one piece of sound.
     func level(ofBuffer number: Int) -> Double {
         let start = bufferLength * number, end = start + bufferLength

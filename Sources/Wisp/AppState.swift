@@ -49,6 +49,9 @@ final class AppState: ObservableObject {
     var whereItIs: String?, endNote: EndNote?
     /// How a task ended, once it can hang beside the companion.
     let endNotes = PassthroughSubject<CompanionNote, Never>()
+    /// Whether Wisp listens by itself, see AppState+HandsFree.swift.
+    @Published var isHandsFree = false
+    let handsFree = HandsFree()
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false {
         didSet { if oldValue, !isShowingMore { dropSmallQuestions() } }
@@ -238,6 +241,7 @@ final class AppState: ObservableObject {
         isShutDown = true
         gate.close()
         door.close()
+        endHandsFree()
         cancel()
         tutor.close()
         guide.end()

@@ -18,7 +18,7 @@ extension AppState {
         if !headStart.isOn { connector.endEarly() }
         followLanguage()
         // Without it nobody has to work out where the voice ends.
-        dictation.onVoice = headStart.isOn ? { [weak self] in self?.headStart.voice(quietFor: $0) } : nil
+        followVoice()
         headStart.pressed()
     }
 
@@ -35,6 +35,7 @@ extension AppState {
     /// The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is stopped for good, Claude Code takes no
     /// other question.
     func hear(_ soFar: String, isReleased: Bool) {
+        if hearsHandsFree(soFar, isReleased: isReleased) { return }
         heardWhilePaused(soFar)
         if isHeld, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { ownTutor.cut() }
         headStart.heard(soFar, afterRelease: isReleased)
@@ -42,6 +43,8 @@ extension AppState {
 
     /// The words have stayed the same for a while, by a recognizer that says so.
     func settled(on words: String) {
+        settlesHandsFree()
+        guard isHeld else { return }
         if isActing { heardInTask(words, isSettled: true) }
         headStart.settled()
     }

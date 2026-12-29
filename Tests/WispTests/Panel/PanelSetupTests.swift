@@ -24,7 +24,7 @@ final class PanelSetupTests: ShortcutAppCase {
         XCTAssertTrue(texts(in: window).contains("Open the Claude Console"))
         let isSaved = await app.checkAndSaveKey("sk-ant-new")
         XCTAssertTrue(isSaved)
-        for text in [Self.keyIsSaved, Self.permissionsAreOn, "Hold Control and Option, and ask."] { XCTAssertTrue(texts(in: window).contains(text), text) }
+        for text in [Self.keyIsSaved, Self.permissionsAreOn, "Hold Control and Option, and ask. Tap three times to talk without holding."] { XCTAssertTrue(texts(in: window).contains(text), text) }
         app.isShowingMore = true
         let more = texts(in: window)
         XCTAssertEqual(more.filter { $0 == Self.keyIsSaved }.count, 1, "Not twice")

@@ -65,7 +65,7 @@ In the panel, grant the four permissions:
 | Permission | What Wisp uses it for |
 | --- | --- |
 | Screen Recording | taking the picture that goes with each question, and following the screen while Wisp does something for you |
-| Microphone | hearing you while you hold the keys, or after you click the microphone in the panel |
+| Microphone | hearing you while you hold the keys, after you click the microphone in the panel, or [hands-free](using-wisp.md#hands-free) |
 | Speech Recognition | turning what you said into text until Wisp's own model is here, and in languages that it does not know |
 | Accessibility | noticing your shortcut while you are in another app, clicking and typing for you, reading the web page in front when your question needs it, and reading the text you selected while Wisp checks a proof |
 

@@ -70,6 +70,7 @@ final class HoldRun<Work: HeadStartWork> {
     }
 
     func settled() { note(.settled) }
+    var isAsked: Bool { machine.isAsked }
 
     /// Which apps there are takes a moment to find out, and hardly any question needs it.
     private func findApps(for words: String) {

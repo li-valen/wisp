@@ -98,10 +98,15 @@ private struct StatusSection: View {
                 .padding(.vertical, Self.inset)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let action {
-                Button(action, action: isAway ? { state.showCompanion() } : state.cancel).buttonStyle(PillStyle(seed: action))
+                Button(action, action: act).buttonStyle(PillStyle(seed: action))
             }
         }
     }
+
+    private func act() { if isHandsFree { state.endHandsFree() } else if isAway { state.showCompanion() } else { state.cancel() } }
+
+    /// It listens by itself, and nothing else is going on.
+    private var isHandsFree: Bool { state.isHandsFree && state.phase == .idle }
 
     /// Hidden, and nothing is going on.
     private var isAway: Bool { state.isHidden && state.phase == .idle }
@@ -109,8 +114,9 @@ private struct StatusSection: View {
     private var message: String {
         switch state.phase {
         case .idle:
+            if isHandsFree { return state.wordsForListening }
             return state.notice ?? (state.isHidden && state.canAsk ? "Wisp is hidden." : nil) ?? IdleMessage.text(
-                permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
+                permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName, isRoomy: !state.isShowingMore
             )
         case .listening: return state.isTalking ? "Listening. Click again to ask." : "Listening"
         case .thinking where state.isActing, .speaking where state.isActing:
@@ -123,7 +129,7 @@ private struct StatusSection: View {
 
     private var action: String? {
         switch state.phase {
-        case .idle: return isAway ? "Come back" : nil
+        case .idle: return isHandsFree ? "Stop" : isAway ? "Come back" : nil
         case .listening where state.isTalking: return "Cancel"
         case .listening, .thinking, .speaking: return "Stop"
         case .failed: return "Dismiss"

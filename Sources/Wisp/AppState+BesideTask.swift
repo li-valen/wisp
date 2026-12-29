@@ -72,6 +72,11 @@ extension AppState {
     func besideTask(_ sentence: Sentence) -> Beside? {
         let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken, askedIn: sentence.askedIn?.app)
         guard command?.wish != .stop else { return nil }
+        // "That's all" is about whoever listens then, and not about the task.
+        if isHandsFree, HandsFreeWords.endsIt(sentence.text) {
+            endHandsFree()
+            return { nil }
+        }
         if command == nil, InstantWords.leavesTaskAlone(sentence.text) {
             let words = hands.log.openQuestion == nil ? nil : Self.wordsForYes
             return { words.map { .shows($0) } }

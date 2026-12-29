@@ -9,7 +9,7 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, pace, captions, memory, marks, plane, motion, presence, instant, handover, guide }
+    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, pace, captions, memory, marks, plane, motion, presence, instant, handover, guide, handsFree }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
@@ -17,6 +17,7 @@ final class OneOwnerTests: TogetherTestCase {
         (.latex, ["Copy that as LaTeX", "What's the LaTeX for this?"]),
         (.copy, ["Copy that", "Copy it", "Copy that board", "Copy the reply"]),
         (.tutor, ["Another hint", "Show me the answer", "Turn hints first on"]),
+        (.handsFree, ["Stop listening", "You can stop listening", "That's all", "That's all for now", "Goodbye", "Nothing else", "Hands-free off"]),
         (.voice, ["Write your answers", "Talk to me again", "Answer out loud from now on"]),
         (.pace, [
             "Speak slower", "Talk faster", "Speak a bit faster", "You talk too fast", "Slow down", "Speed up a bit", "Say that again", "Say it once more", "Repeat that", "What did you say?",
@@ -50,6 +51,9 @@ final class OneOwnerTests: TogetherTestCase {
 
     private static let whileGuided: Set = ["Stop", "Stop that", "Never mind", "Go back", "Keep going"]
 
+    /// While Wisp listens by itself, and nothing else goes on that it could be about.
+    private static let whileListening: Set = ["Never mind", "I'm done"]
+
     private static let names = OpenNames(apps: { [AppName(name: "Notes", isRunning: true)] }, folders: { [] })
 
     private func owners(of sentence: String) -> Set<Owner> {
@@ -61,7 +65,7 @@ final class OneOwnerTests: TogetherTestCase {
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
             (.plane, PlayAgain.isAsked(in: sentence)), (.motion, MotionRequest(sentence) != nil), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
             (.instant, InstantWords.wish(in: sentence, isSpoken: true, among: Self.names) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
-            (.guide, GuideWords.wish(in: sentence) != nil),
+            (.guide, GuideWords.wish(in: sentence) != nil), (.handsFree, HandsFreeWords.endsIt(sentence)),
         ]
         return Set(isTaken.filter(\.1).map(\.0))
     }
@@ -69,7 +73,7 @@ final class OneOwnerTests: TogetherTestCase {
     func testNoTwoFeaturesKnowTheSameSentence() {
         for (owner, sentences) in Self.sentences {
             // While a guide goes on, "stop" and "go back" are about that.
-            for sentence in sentences { XCTAssertEqual(owners(of: sentence).subtracting(Self.whileGuided.contains(sentence) ? [.guide] : []), [owner], sentence) }
+            for sentence in sentences { XCTAssertEqual(owners(of: sentence).subtracting(Self.whileGuided.contains(sentence) ? [.guide] : []).subtracting(Self.whileListening.contains(sentence) ? [.handsFree] : []), [owner], sentence) }
         }
         // Some sentences that two know. A board comes first, as long as it was shown last or has just moved, and so do the switch for the voice and a text
         // on a board.

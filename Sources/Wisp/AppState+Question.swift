@@ -69,6 +69,8 @@ extension AppState {
             KnownSentences(answer: guideAnswer) { [guide] in guide.mayMean($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
+            // "Stop listening", "that's all", while Wisp listens by itself. A guide and hints come first, because "never mind" is about them.
+            KnownSentences(answer: handsFreeAnswer) { [self] in isHandsFree && HandsFreeWords.mayEndIt($0) },
             // "Write your answers", "talk to me again".
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
             // "Speak slower", "say that again".

@@ -113,6 +113,9 @@ final class Overlay {
         state.dictation.$isReady
             .sink { [weak self] isReady in self?.model.isMicrophoneReady = isReady }
             .store(in: &subscriptions)
+        state.handsFree.$isEarOpen
+            .sink { [weak self] in self?.model.isEarOpen = $0 }
+            .store(in: &subscriptions)
         state.trail.$marks
             .sink { [weak self] marks in
                 self?.circled = marks.map(\.frame)
@@ -139,7 +142,7 @@ final class Overlay {
     private func phaseChanged(to phase: AppState.Phase) {
         model.phase = phase
         if !isActing, phase == .listening || phase == .thinking { aside.newQuestion() }
-        if phase != .listening { model.level = 0 }
+        if phase != .listening, !model.isEarOpen { model.level = 0 }
         if case .failed(let message) = phase {
             note = nil
             returnHome()
@@ -158,7 +161,7 @@ final class Overlay {
     }
 
     private func levelChanged(to level: Double) {
-        guard model.phase == .listening, model.level != level else { return }
+        guard model.phase == .listening || model.isEarOpen, model.level != level else { return }
         model.level = level
     }
 

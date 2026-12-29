@@ -32,7 +32,7 @@ extension AppState {
         // Escape belongs to the app in front for all the rest of the time, also while the marks are still there. It is taken a moment later,
         // because the first sentence shall not wait for that. While Wisp thinks, pressing it twice is the only way to say that it understood something else.
         // For a guest it thinks for as long as the answer takes, and that is nobody's to stop with one key.
-        $phase.map { [weak self] in $0 == .speaking || $0 == .thinking && self?.door.guest == nil }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
+        $phase.map { [weak self] in $0 == .speaking || $0 == .thinking && self?.door.guest == nil }.combineLatest($isHandsFree) { $0 || $1 }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
         speaker.onMove = { [weak self, weak drawings] in
             drawings?.voiceMoved()
             self?.worksOn()
@@ -47,7 +47,10 @@ extension AppState {
 
     /// `phase` waits a moment longer than the voice, for a sentence that may still come. Nobody can hear that, so an Esc is for the boards then.
     private func silence() -> Bool {
-        guard phase == .speaking, speaker.isSpeaking || draft != nil else { return false }
+        // Whoever wants quiet wants it from all of it.
+        let wasHandsFree = isHandsFree
+        endHandsFree()
+        guard phase == .speaking, speaker.isSpeaking || draft != nil else { return wasHandsFree }
         cancel()
         return true
     }

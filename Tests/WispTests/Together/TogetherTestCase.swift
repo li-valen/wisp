@@ -26,6 +26,9 @@ class TogetherTestCase: HandsTestCase {
     /// Reads the words on a picture. Nil if nothing can.
     var reader: Drawings.Reader?
     private(set) var copied: [String] = []
+    /// What `wisp()` hears with.
+    private(set) var ears = ScriptedEars()
+    let cues = NotedCues()
     /// What stood on slips of paper beside the ember because nobody could hear it, in order, and what stood there while it was said.
     private(set) var written: [String] = [], captioned: [String] = []
     private var watching: Set<AnyCancellable> = []
@@ -63,14 +66,15 @@ class TogetherTestCase: HandsTestCase {
     private func senses(
         _ hands: NotedHands, _ script: SpokenScript, _ pages: any PageReading, _ natural: NaturalVoice?, _ defaults: UserDefaults
     ) -> Senses {
-        Senses(
-            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(script)),
+        ears = ScriptedEars(script)
+        return Senses(
+            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ears),
             speaker: Speaker(natural: natural, makeSynthesizer: voice),
             camera: Camera(
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero },
                 windows: { [desk] in desk.withLock { $0 } }
             ),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { [weak self] in self?.pointer ?? .zero }, reader: reader), tutor: Tutor(window: { 7 }),
+            cues: cues, drawings: Drawings(displays: { TwoDisplays.all }, pointer: { [weak self] in self?.pointer ?? .zero }, reader: reader), tutor: Tutor(window: { 7 }),
             shelf: BoardShelf(folder: folder.appending(path: "boards", directoryHint: .isDirectory)),
             diary: Diary(folder: folder.appending(path: "questions", directoryHint: .isDirectory)),
             memory: Memory(file: folder.appending(path: "memory.json", directoryHint: .notDirectory), apps: { [weak self] in

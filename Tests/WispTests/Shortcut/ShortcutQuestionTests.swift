@@ -69,7 +69,7 @@ final class ShortcutQuestionTests: ShortcutAppCase {
                 fake.play(down + [.wait(80)] + up + [.wait(100)], on: app.gate.hotkey)
                 if !shortcut.isLone { try await Task.sleep(for: .milliseconds(50)) }
             }
-            XCTAssertEqual(opened, 1, shortcut.name)
+            try await eventually("\(shortcut.name) opens it") { opened == 1 }  // a third tap may still come
             if shortcut.isLone { XCTAssertEqual(ears.microphones.count, 0, shortcut.name) }
             XCTAssertEqual(app.phase, .idle)
             await app.shutdown()

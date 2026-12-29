@@ -6,6 +6,8 @@ import WispCore
 @MainActor
 final class ScriptedEars: Ears {
     var script: SpokenScript
+    /// What is heard each time that the microphone opens, one after the other, and nothing more after the last one. Without this it is the same every time.
+    var turns: [SpokenScript]?
     private(set) var recognitions: [ScriptedRecognition] = []
     private(set) var microphones: [ScriptedMicrophone] = []
 
@@ -15,6 +17,7 @@ final class ScriptedEars: Ears {
     func check() throws {}
 
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition {
+        if let turns { (script, self.turns) = (turns.first ?? .silence, Array(turns.dropFirst())) }
         let recognition = ScriptedRecognition(script, onHeard: onHeard)
         recognitions += [recognition]
         return recognition

@@ -13,8 +13,9 @@ This page is about asking and hearing the answer. Three others go on from here:
 On this page:
 
 - [Asking](#asking): [out loud](#ask-out-loud), [head start](#head-start), [circle it](#circle-it),
-  [looking things up](#what-the-screen-does-not-show), [without the keys](#talk-without-the-keys), [typing](#type-instead), [what it
-  understood](#what-it-understood), [following up](#follow-up)
+  [looking things up](#what-the-screen-does-not-show), [hands-free](#hands-free), [without the
+  keys](#talk-without-the-keys), [typing](#type-instead), [what it understood](#what-it-understood),
+  [following up](#follow-up)
 - [Hearing the answer](#hearing-the-answer): [silence it](#silence-it-or-interrupt-it),
   [pace](#faster-slower-again), [captions](#captions), [written
   answers](#in-a-lecture-written-answers), [quiet or plain](#quiet-or-plain), [hide the
@@ -82,10 +83,33 @@ defaults write com.valen.wisp way.route "https://maps.apple.com/?daddr={}"
 
 The others are `way.weather`, `way.near`, `way.search` and `way.video`.
 
+### Hands-free
+
+Tap your shortcut three times quickly, and you need not hold it. Wisp listens, and your question goes
+out by itself when you stop talking, after a bit more than a second. A pause behind "and then" or a
+comma may be longer. If you go on right after it went out, both halves are asked as one. After the
+answer Wisp listens again.
+
+- **The ring around the ember is there for exactly as long as the microphone is open.** While Wisp
+  talks it is closed, so that Wisp does not hear itself.
+- **To end it,** tap the shortcut once, press Esc, or say "stop listening" or "that's all". It ends
+  by itself after 20 seconds without a word, when you lock the Mac or it goes to sleep, and when
+  nothing comes from the microphone.
+- One tap while it talks silences it, and it listens at once.
+- While Wisp does something for you, what you say [goes into the
+  task](tasks.md#talk-to-it-while-it-works), and "stop" ends the task but not the listening.
+- You can hold the keys or type in between, and it goes on afterwards.
+- A single word that Wisp does not know, "thank you" and voices that are much softer than yours are
+  left alone. But it cannot know who is meant: a film or somebody next to you can still ask it
+  something. Then tap once.
+- It works only in a language that your Mac understands by itself. With a wireless headset each
+  change between listening and talking takes about a second.
+
 ### Talk without the keys
 
-Click the microphone in the panel, talk as long as you like, and click it again or press Return. The
-panel stays open meanwhile, also when you click into another app.
+To end each question yourself, click the microphone in the panel, talk as long as you like, and
+click it again or press Return. The panel stays open meanwhile, also when you click into another
+app.
 
 - On the panel the pointer means nothing: to ask "what is this?", leave it on the thing and press
   Return, or circle it.

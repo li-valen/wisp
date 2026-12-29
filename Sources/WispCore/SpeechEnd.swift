@@ -74,6 +74,9 @@ public struct SpeechEnd: Equatable, Sendable {
         return lastVoice?.time.duration(to: time)
     }
 
+    /// The loudest that lasted, which is the voice if there was one. Nil as long as hardly anything was heard.
+    public var loudness: Double? { stretches.isEmpty ? nil : loudest }
+
     /// Notes that the recognized text has changed.
     public func reading(at time: Instant) -> SpeechEnd {
         SpeechEnd(arrivals: arrivals, firstSoundAt: firstSoundAt, firstTextAt: firstTextAt ?? time, lastTextAt: time)
@@ -107,11 +110,14 @@ public struct SpeechEnd: Equatable, Sendable {
 
     /// The loudest that silence gets here, or nil while voice and room cannot be told apart.
     private var silence: Double? {
-        let levels = arrivals.map(\.sound.level)
-        guard levels.count >= Self.sustained else { return nil }
-        let stretches = (Self.sustained...levels.count).map { levels[($0 - Self.sustained)..<$0] }
-        let voice = stretches.compactMap { $0.min() }.max() ?? 0
         let room = stretches.compactMap { $0.max() }.min() ?? 0
-        return voice - room >= Self.clearDifference ? room + Self.aboveRoom : nil
+        return !stretches.isEmpty && loudest - room >= Self.clearDifference ? room + Self.aboveRoom : nil
+    }
+
+    private var loudest: Double { stretches.compactMap { $0.min() }.max() ?? 0 }
+
+    private var stretches: [ArraySlice<Double>] {
+        let levels = arrivals.map(\.sound.level)
+        return levels.count < Self.sustained ? [] : (Self.sustained...levels.count).map { levels[($0 - Self.sustained)..<$0] }
     }
 }

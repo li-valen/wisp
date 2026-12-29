@@ -41,7 +41,7 @@ final class ShortcutStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let keyboard: Keyboard
-    private var taps = DoublePress()
+    private var taps = TapsInARow()
     private var isPanelOpen = false
     private var statusWatch: AnyCancellable?
     private var settingsWatch: Task<Void, Never>?
@@ -108,12 +108,15 @@ final class ShortcutStore: ObservableObject {
 
     // MARK: - Using it
 
-    /// Whether this tap is the second of two quick ones, which open the panel.
-    func isSecondTap(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> Bool {
-        let (next, isDouble) = taps.tapped(from: start, to: end)
+    /// How many quick taps there are in a row with this one, see `TapsInARow`.
+    func tapsInARow(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> Int {
+        let (next, count) = taps.tapped(from: start, to: end)
         taps = next
-        return isDouble
+        return count
     }
+
+    /// The last tap has done something by itself, so what follows at once belongs to it.
+    func tapIsSpent() { taps = taps.spent }
 
     /// Call this when the panel opens and closes. Closing it ends recording, and what the panel had to say has been said.
     func panelChanged(isOpen: Bool) {

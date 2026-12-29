@@ -68,6 +68,8 @@ public struct HeadStartMachine: Equatable, Sendable {
 
     public var isHolding: Bool { hold != nil }
     public var isReleased: Bool { hold?.isReleased ?? false }
+    /// Whether a guess with the words as they are now is under way.
+    public var isAsked: Bool { hold.map { hold in hold.guess?.words == hold.words } ?? false }
 
     public func handling(_ event: Event, at now: Moment) -> (machine: HeadStartMachine, effects: [Effect]) {
         if case .pressed(let start) = event { return pressing(start, at: now) }

@@ -89,6 +89,8 @@ final class CompanionModel: ObservableObject {
     @Published var level = 0.0
     /// Whether the microphone is on yet. Only matters while listening.
     @Published var isMicrophoneReady = false
+    /// Whether Wisp listens without a key, see HandsFree.swift. The ring is there for exactly as long, whatever else goes on.
+    @Published var isEarOpen = false
     @Published var pose = Pose(rotation: 0)
     /// Whether it sits beside a thing and points at it, draws, or is on its way to that.
     @Published var isPointing = false
@@ -121,6 +123,7 @@ struct CompanionView: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
+        .animation(.easeOut(duration: 0.18), value: model.isEarOpen)
         .animation(.easeOut(duration: 0.18), value: model.isAsking)
         .animation(.easeOut(duration: 0.18), value: model.isPointing)
         .animation(.easeOut(duration: 0.18), value: model.spot)
@@ -139,11 +142,11 @@ struct CompanionView: View {
 
     @ViewBuilder private var aura: some View {
         switch model.phase {
-        case .idle, .failed:
-            EmptyView()
-        case .listening:
+        case _ where model.isEarOpen, .listening:
             ListeningRing(isReady: model.isMicrophoneReady, level: model.level, isMotionReduced: model.isMotionReduced)
                 .transition(.opacity)
+        case .idle, .failed:
+            EmptyView()
         case .thinking:
             // As below, and it may be drawing while Claude still writes for somebody else.
             if !model.isPointing, !model.isAsking { ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity) }

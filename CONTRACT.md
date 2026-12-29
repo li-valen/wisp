@@ -329,8 +329,8 @@ Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // Joining recognized stretches, which audio input has the voice, which failures to retry (at most twice, and once for an overload when another model can answer), which language to
   // listen for and speak (NaturalLanguage, on this Mac). An answer that does not say clearly which language it is, such as its first
   // words, is spoken in the language of the question.
-DoublePress.swift
-  struct DoublePress: Equatable { init(); func tapped(from:, to:) -> (state: DoublePress, isDouble: Bool) }  // two taps too short for a question, at most 400 ms apart
+HandsFree/TapsInARow.swift
+  struct TapsInARow: Equatable { init(); func tapped(from:, to:) -> (state: TapsInARow, count: Int); spent }  // taps too short for a question, at most 400 ms apart. Two open the panel, a quarter of a second later, and three begin hands-free
 ListeningLanguage.swift
   struct ListeningLanguage { id, name, locales; static func all(offered:preferred:current:), name(of:), name(ofID:) }  // one entry for each language that can be chosen, with the person's
   // own region first. Only Chinese has one for each region, because they sound different. SpokenLanguage.user(chosen:preferred:current:) is who the person is then.
@@ -603,6 +603,12 @@ Hotkey.swift, ModifierTap.swift, RegisteredKey.swift   final class Hotkey { init
   // registered through Carbon, which reports that one key, and given back in stop(). Every Carbon handler of the app gets every
   // registered key, so each looks for its own HotKeyNumber.
 Keyboard.swift        struct Keyboard { watchModifiers, register, keyPresses, keyPressesByHand (for the hold: what Wisp types is no other key), mouseUse, sessionFlags, isFnNeededForF1, openSettings, ...; static let mac }; enum SystemShortcuts { read() }  // all that Wisp asks the Mac about keys. Tests replace it: they never make a tap or register a key
+HandsFree/HandsFree.swift, HandsFree/AppState+HandsFree.swift   final class HandsFree: ObservableObject { timing, isEarOpen, turn, ... }; extension AppState { startHandsFree(), endHandsFree(saying:), wordsForListening, hearsHandsFree(_:isReleased:), wordsForHandsFree(_:after:), handsFreeAnswer(to:), tapInHandsFree(), opensPanelSoon() }
+  // Three quick taps (`TapsInARow`), and then the microphone is open whenever Wisp itself is quiet. A loop looks around every 50 ms while it is on: `mayListen` says whether the ear may be open, and `isEarOpen` draws the ring, so there is never one without the other.
+  // Nothing happens until there are words that somebody can have said to Wisp (`HandsFreeWords.saySomething`, or a sentence that Wisp knows by itself): no task rests, no picture is taken. With them a `Press` of the way `.handsFree` begins, and from there on it is a hold like any other, head start and steering included.
+  // `SpokenTurn` (WispCore) says when it is over: 1.2 s of quiet, 0.9 if Claude was asked these words already, 0.6 behind a command, 2.5 where the sentence plainly goes on, and never before the words have settled. In a room that is never quiet only the words count.
+  // The final reading has to agree with what was heard live, or nobody is asked. A voice some 15 dB softer than the person's is somebody else. 45 s without a pause are no question, and twice that ends it. Never in a language that macOS sends to Apple.
+  // Right after a question the ear is open for 2 s more, and what comes then is asked together with the first half. `noteTap`, `gate.onLock`, `gate.onSleep` and `silence()` (Escape) end it.
 HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked, refused }; status, hotkey, onLock, open(), refresh(), close(), pause(), resume(), use(_:) -> Bool }  // off while the Mac is locked, and while VoiceOver is on if the shortcut has Control and Option
 ShortcutStore.swift, ShortcutHint.swift, AppState+Shortcut.swift   final class ShortcutStore: ObservableObject { shortcut, stage, recorder, refusal, hint, wasReset, needsUser, gate; change(), record(), hear(_:), choose(_:), cancel(), panelChanged(isOpen:), onChange, refreshHint(), openSettings(), isWaitingForUser }  // UserDefaults "talkShortcut". The old keys stay the shortcut until new ones are settled, but are paused while recording. AppState turns `permissions.isAccessibilityNeeded` off for an ordinary key
 PanelShortcut.swift, KeyCaps.swift, ShortcutField.swift   the row in the panel, under More. ShortcutField hears keys only while the panel has the keyboard. Texts anywhere in the panel take the name from @Environment(\.shortcutName)
