@@ -86,6 +86,15 @@ final class TaskSlipTests: HandsTestCase {
         await app.shutdown()
     }
 
+    func testThePanelSaysTheSame() async throws {
+        let app = try await working(patience: .milliseconds(400))
+        app.notice = nil
+        XCTAssertEqual(app.wordsAtWork, "Working. Press Esc twice to stop.")
+        try await eventually("the slip is there") { self.words(app) != nil }
+        XCTAssertEqual(app.wordsAtWork, "Typing into Mail.")
+        await app.shutdown()
+    }
+
     func testShortStepsDoNotFlicker() async throws {
         let app = try await working()
         try await eventually("the slip is there") { self.words(app) == "Typing into Mail" }

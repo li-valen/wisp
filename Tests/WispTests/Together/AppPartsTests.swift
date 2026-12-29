@@ -76,6 +76,8 @@ final class AppPartsTests: XCTestCase {
             "StatusItem": [
                 "state.onHold = { [weak self] in self?.hidePanel() }", "state.onCommand = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {",
                 "state.onAct = { [weak self] in if let self, !self.panel.isBeingTypedIn { self.hidePanel() } }", "self?.panel.ignoresMouseEvents = $0", "OutsideClicks.watch {",
+                "state.$isActing.removeDuplicates().sink { [weak self] in self?.item.button?.image = $0 ? Self.iconAtWork : Self.icon }",
+                "state.drawings.workSlips.panel = state.drawings.panelFrame()", "panel.orderOut(nil)\n        tellWhereItIs()",
             ],
             // Also the steps of somebody at the door are on the slip.
             "DoorHands": ["door?.state?.taskSlip.note($0)"],

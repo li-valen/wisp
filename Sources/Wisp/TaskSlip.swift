@@ -123,6 +123,12 @@ final class TaskSlip {
 extension AppState {
     func connectTaskSlip() { taskSlip.onStop = { [weak self] in self?.stopTask() } }
 
+    /// What the panel says during a task. The slip is not to be seen then, if the panel lies where it hangs.
+    var wordsAtWork: String {
+        if isAsking { return "Waiting for your answer." }
+        return notice ?? drawings.workSlips[.task].map { $0.words + "." } ?? "Working. Press Esc twice to stop."
+    }
+
     /// The same as Esc twice, at any moment of a task: also while it asks, waits, or rests because somebody talks.
     func stopTask() { if isActing { stoppedByThem() } }
 }

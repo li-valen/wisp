@@ -31,7 +31,7 @@ final class StatusItem: NSObject {
         self.state = state
         super.init()
 
-        item.button?.image = Self.icon
+        state.$isActing.removeDuplicates().sink { [weak self] in self?.item.button?.image = $0 ? Self.iconAtWork : Self.icon }.store(in: &subscriptions)
         item.button?.toolTip = "Wisp"
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
@@ -79,6 +79,7 @@ final class StatusItem: NSObject {
             if let content = panel.contentView { place(contentSize: content.fittingSize) }
             panel.makeKeyAndOrderFront(nil)
         }
+        tellWhereItIs()
         watchOutsideClicks()
     }
 
@@ -86,6 +87,7 @@ final class StatusItem: NSObject {
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
         panel.orderOut(nil)
+        tellWhereItIs()
         state.drawings.isPanelTyping = false
         state.isPanelOpen = false
     }
@@ -163,7 +165,11 @@ final class StatusItem: NSObject {
         guard let frame = place?.frame(for: contentSize, left: leftEdge), panel.frame != frame else { return }
         panel.setFrame(frame, display: true)
         panel.invalidateShadow()
+        tellWhereItIs()
     }
+
+    /// The slip under the menu bar makes way for it.
+    private func tellWhereItIs() { state.drawings.workSlips.panel = state.drawings.panelFrame() }
 
     /// Nil when macOS has no room for the icon. It then puts it outside of the menu bar.
     private var iconFrame: CGRect? {
@@ -175,20 +181,32 @@ final class StatusItem: NSObject {
     // MARK: - Icon
 
     /// The ember in ink with its core, as a template image so that macOS colors it for the menu bar.
-    static let icon: NSImage = {
+    static let icon = drawIcon(isWorking: false)
+    /// The same ember with a small dot at its lower right, for as long as a task goes on.
+    static let iconAtWork = drawIcon(isWorking: true)
+
+    private static func drawIcon(isWorking: Bool) -> NSImage {
         let ember = EmberDrawing(size: CGSize(width: 12, height: 15.5), weight: 1.55)
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.saveGState()
             context.translateBy(x: (bounds.width - ember.size.width) / 2, y: (bounds.height - ember.size.height) / 2)
             context.addPath(ember.outline.cgPath)
             context.addPath(ember.core.cgPath)
             context.fillPath()
+            context.restoreGState()
+            guard isWorking else { return true }
+            let dot = CGRect(x: bounds.maxX - 5, y: bounds.maxY - 5, width: 4.6, height: 4.6)
+            context.setBlendMode(.clear)
+            context.fillEllipse(in: dot.insetBy(dx: -1.2, dy: -1.2))
+            context.setBlendMode(.normal)
+            context.fillEllipse(in: dot)
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Wisp"
+        image.accessibilityDescription = isWorking ? "Wisp is working" : "Wisp"
         return image
-    }()
+    }
 }
 
 /// A borderless panel that accepts typing. Wisp has no menus, so the usual editing shortcuts are handled here.

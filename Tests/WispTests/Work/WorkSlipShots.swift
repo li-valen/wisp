@@ -45,6 +45,17 @@ final class WorkSlipShots: XCTestCase {
         }
     }
 
+    func testRenderTheIcon() throws {
+        try write(HStack(spacing: 0) {
+            ForEach([Color(white: 0.93), Color(white: 0.2)], id: \.self) { bar in
+                HStack(spacing: 14) {
+                    ForEach([StatusItem.icon, StatusItem.iconAtWork], id: \.self) { Image(nsImage: $0) }
+                }
+                .foregroundStyle(bar == Color(white: 0.2) ? .white : .black).padding(10).background(bar)
+            }
+        }, "menu-bar-icon", scale: 8)
+    }
+
     /// The same browser on the display of a laptop with a camera, and on a large one.
     func testRenderWhereItHangs() throws {
         let laptop = Display(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), visibleFrame: CGRect(x: 0, y: 70, width: 1512, height: 874), notch: 38)
