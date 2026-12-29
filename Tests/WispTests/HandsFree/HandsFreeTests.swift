@@ -125,6 +125,16 @@ final class HandsFreeTests: HandsFreeTestCase {
         await app.shutdown()
     }
 
+    /// "Yeah", to somebody else, does not stand in front of the next question.
+    func testWhatWasLeftAloneIsForgotten() async throws {
+        answer("In the toolbar.")
+        let app = try await listening(to: "yeah okay", "where is the chart button")
+        try await eventually("it was answered", within: 8) { self.heard.all.last == "In the toolbar." && app.phase == .idle }
+        XCTAssertEqual(app.conversation.exchanges.map(\.user), ["where is the chart button"])
+        app.endHandsFree()
+        await app.shutdown()
+    }
+
     /// A film at the other end of the room, once it is known how loud the person is.
     func testSomebodyFarAwayIsNotAsked() async throws {
         answer("In the toolbar.")

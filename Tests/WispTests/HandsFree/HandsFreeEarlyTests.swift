@@ -29,10 +29,9 @@ final class HandsFreeEarlyTests: EarlyTestCase {
 
     func testAPauseAsksEarlyTwiceAtMostAndTheWholeSentenceCounts() async throws {
         let app = try listening([("where is the chart button", 100), ("in the second window", 1_900), ("of my old Mac", 3_600), ("in the hall", 5_200)])
-        answer("There.")
-        try await eventually("it was answered", within: 12) { app.lastReply == "There." && app.phase == .idle }
-        XCTAssertLessThanOrEqual(StubAPI.questions.count, 4)
-        XCTAssertLessThanOrEqual(app.headStart.record.right, 1)
+        try await eventually("it was answered", within: 12) { !app.lastReply.isEmpty && app.phase == .idle }
+        XCTAssertEqual(app.lastQuestion, "where is the chart button in the second window of my old Mac in the hall")
+        XCTAssertLessThanOrEqual(StubAPI.questions.count, 3, "Two in vain, and the one that counts")
         app.endHandsFree()
         await app.shutdown()
     }

@@ -120,7 +120,9 @@ extension AppState {
         if dictation.isReady { state.soundAt = now } else if state.soundAt.duration(to: now) > state.timing.gone { return endHandsFree(saying: Self.wordsForNoSound) }
         if isActing { state.silentSince = now }  // they look on
         if state.silentSince.duration(to: now) > state.timing.silence, !state.turn.isVoiceHeard || state.silentSince.duration(to: now) > state.timing.silence * 2 { return endHandsFree() }
-        if state.openedAt.duration(to: now) > state.timing.stretch, !state.turn.isVoiceHeard { opensEar() }
+        // Words that were for nobody here are forgotten, or they would stand in front of the next question.
+        let isPast = state.turn.isOver(at: now, .init(tellsSettled: dictation.tellsSettled))
+        if isPast || state.openedAt.duration(to: now) > state.timing.stretch && !state.turn.isVoiceHeard { opensEar() }
     }
 
     private func looksAtTurn(at now: HandsFree.Instant) {
