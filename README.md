@@ -1,8 +1,8 @@
 # Wisp
 
-<a href="https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4"><picture><source type="image/avif" srcset="docs/media/wisp-film.avif"><img src="docs/media/wisp-loop.gif" width="100%" alt="The film without its sound. Somebody asks a Mac out loud how long the drive from Philly to Harvard takes, and a small flame opens Google Maps, rings the time and traces the road. Then it explains a chart and a part of a cell, reads a poker bot's numbers, proves why S4 is the rotations of a cube, plays the Chimp Test and shows where to download Wisp."></picture></a>
+https://github.com/user-attachments/assets/ea401e50-a7f5-46c7-8676-050636d6931c
 
-**[Watch it with sound](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4)**, 76 seconds. It shows real websites as they were on
+**The film**, 76 seconds with sound, also [as a file](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4). It shows real websites as they were on
 29 December 2026, with Claude's real answers, some of them shortened. The rank was put on the poker page
 for the film and is from 27 December. Wisp's own code draws the marks. Waits are cut out where you see a
 cut. The chimp test is one take in real time.
