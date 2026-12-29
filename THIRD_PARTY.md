@@ -3,6 +3,8 @@
 Math uses SwiftMath, the natural voice and the hearing FluidAudio, and the hands are adapted from Freefall. Each has its part below. This file goes into
 the app.
 
+`Sources/WispCanvas` and `Sources/WispMath` were made for Wisp in projects of their own, by the same author. What they hold of others is listed here.
+
 `Sources/WispMath` uses one package. Its version is pinned in `Package.swift` and `Package.resolved`.
 
 | Package | Version | Commit | License | Source |

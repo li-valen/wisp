@@ -42,7 +42,7 @@ final class DiaryForgettingTests: DiaryTestCase {
         await next.shutdown()
     }
 
-    /// Whoever unlocks the Mac may be somebody else. README says that it is forgotten.
+    /// Whoever unlocks the Mac may be somebody else. docs/privacy.md says that it is forgotten.
     func testALockTakesTheNoteOutOfTheFileAsWell() async throws {
         let hands = NotedHands()
         let app = try await app(hands, keeps: true)

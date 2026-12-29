@@ -135,7 +135,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - **The person's own list of questions.** `Diary` gets a question in `respond`, when it goes out, and its end from `AppState.writeDown`, which only counts once: from `remember` with what was heard, and from
   `keepInterruptedReply` for all that got no answer. How it ended comes from `TaskLog`, so a new way to end a task has to end that first. An answer that is told later, or taken back, says so beside the change of `conversation`. A new
   `TaskTrace.End` or `HandsLimit` gets its `DiaryEntry.Ending`: the compiler names the place. With the switch off nothing of it is kept, and no file may exist.
-  What Wisp answers by itself is no question to Claude and is not in it. Neither is a question with a password in it (`Secrets.isOne`) or an answer that shows one (`Secrets.isShown`), because the list is a file. A board that shows one is kept once it is pinned. Nothing new may go into the file that README does not name. Whatever goes into it and may repeat a typed text passes `TypedText` first. What is
+  What Wisp answers by itself is no question to Claude and is not in it. Neither is a question with a password in it (`Secrets.isOne`) or an answer that shows one (`Secrets.isShown`), because the list is a file. A board that shows one is kept once it is pinned. Nothing new may go into the file that docs/privacy.md does not name. Whatever goes into it and may repeat a typed text passes `TypedText` first. What is
   forgotten in memory (a lock, Forget conversation) is forgotten in the file as well, and whatever Claude would hear of again after a restart goes with the question that it came from. With the switch off each of these ways may cost one check
   and nothing more: ask `isOn` or `isWaiting` before anything is put together.
 - What an answer that acted says last is shown as well (`notice`), because the panel had to go: there at once, and beside the companion only what nobody has just heard or read (`EndNote`).
@@ -426,7 +426,7 @@ Adopted from a part of its own, together with its tests, but in another order: t
 LiveWatchFakes has a made-up feed and clock and does not go into the app.
 
 ## WispCanvas (the drawing engine; no app code) and CanvasShots (its pictures and timing, not in the app)
-A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, its contract. Never edit these files here: a newer
+Made for Wisp in a project of its own, by the same author, together with Tests/WispCanvasTests and CANVAS.md, its contract. The files here are a copy. Never edit these files here: a newer
 copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, but
 keep WispCanvas/Math and WispCanvas/SheetDrawing.swift, then run the tests: they notice a command that Wisp does not know or does not teach.
 These differ from the original because of the owner's rules, and a newer copy has to get the changes again:
@@ -456,7 +456,7 @@ finished sheet with its paper on any thread, for pictures and PDFs.
   the way only what is still there when a mark comes, and that never changes later, so nothing moves.
 
 ## WispMath, WispCanvas/Math (math on boards and in every label) and MathShots (its pictures, not in the app)
-A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
+Made for Wisp in another project of its own, by the same author, and copied here together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
 here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds three kinds of board, and is the only part
 of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
 math is shown as plain text. THIRD_PARTY.md has the licenses.

@@ -1,0 +1,226 @@
+# Using Wisp
+
+[Back to the README](../README.md)
+
+This page is about asking and hearing the answer. Three others go on from here:
+
+- [Wisp does things for you](tasks.md): tasks, short commands, opening and typing, and what it asks
+  first.
+- [Marks and boards](marks-and-boards.md): what Wisp draws on the screen and on paper, texts,
+  mathematics, animations and videos.
+- [Wisp and web pages](web-pages.md): whole pages, and the code behind them.
+
+On this page:
+
+- [Asking](#asking): [out loud](#ask-out-loud), [head start](#head-start), [circle it](#circle-it),
+  [looking things up](#what-the-screen-does-not-show), [without the keys](#talk-without-the-keys), [typing](#type-instead), [what it
+  understood](#what-it-understood), [following up](#follow-up)
+- [Hearing the answer](#hearing-the-answer): [silence it](#silence-it-or-interrupt-it),
+  [pace](#faster-slower-again), [captions](#captions), [written
+  answers](#in-a-lecture-written-answers), [quiet or plain](#quiet-or-plain), [hide the
+  ember](#hide-it)
+- [Learning](#learning): [hints first](#hints-first), [check a proof](#check-a-proof)
+- [What Wisp keeps](#what-wisp-keeps): [your questions](#your-questions-from-before), [what it
+  remembers](#remember)
+- [When Claude is wrong](#when-claude-is-wrong)
+
+## Asking
+
+### Ask out loud
+
+Hold Control+Option, or [the keys you chose](setup.md#your-own-shortcut), wait for the ring around
+the ember to turn solid, speak, let go. The ring is dotted while the microphone starts, which can
+take a second with a Bluetooth headset. The question is about what is on the screen when you let go.
+
+### Head start
+
+Wisp does not wait for you to let go. As soon as you pause, it looks at the screens and asks Claude,
+and when you let go, the answer may already be there. You see and hear nothing of it before, and
+nothing is clicked or typed. If you go on talking, circle something, or anything on the screen
+changes, that answer is thrown away and Wisp asks again.
+
+If you begin with "open Notes and ...", Notes comes to the front while you are still talking, and
+what was on the screen before goes along if you may be talking about it.
+
+Turn off "Head start" under More in the panel if you don't want this. Then nothing happens before
+you let go. What it can cost is in [What Wisp costs](cost.md#head-start), and what it sends in
+[Privacy](privacy.md#before-you-let-go-of-the-keys).
+
+### Circle it
+
+While you hold the keys and talk, go around something with the pointer, without clicking. A coral
+line shows that Wisp took it, and "this" then means that place. Going to and fro under a line of
+text, twice, marks that line. Up to three places count in one question, also on Wisp's own boards.
+Holding the keys and moving the mouse otherwise means nothing.
+
+### What the screen does not show
+
+Ask for something that you would have to look up, and Wisp goes and looks without being told to:
+"how long to the airport?" opens a map in your browser, and then the time and the road are marked on
+it. If you have gone on with something else meanwhile, nothing comes in front of you, and the answer
+stands on a board. For a question Wisp only looks. What that means on a web page is in [Tricks on
+web pages](web-pages.md#tricks-on-web-pages).
+
+### Talk without the keys
+
+Click the microphone in the panel, talk as long as you like, and click it again or press Return. The
+panel stays open meanwhile, also when you click into another app.
+
+- On the panel the pointer means nothing: to ask "what is this?", leave it on the thing and press
+  Return, or circle it.
+- Esc in the panel or Cancel drops what you said, and so do closing the panel and locking the Mac.
+- Tapping your shortcut asks as well.
+- This also works while VoiceOver is on.
+
+### Type instead
+
+Open the panel and type, because the cursor is in the question field already. This needs only Screen
+Recording and a connection. To do things for you, Wisp also needs Accessibility. If you are typing
+the next question when Wisp begins to act, it goes on, the panel stays open, and only a step that
+needs the real keyboard waits. If the question fails, it is in the field again.
+
+The panel also shows what Wisp says by itself, such as what came of a copy, for when the sound is
+off.
+
+### What it understood
+
+After you spoke, your words stand beside the ember until the answer begins, and later above the last
+answer in the panel.
+
+### Follow up
+
+Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation.
+When you interrupt an answer, it remembers the part it had started to say.
+
+## Hearing the answer
+
+### Silence it, or interrupt it
+
+- **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay,
+  and the next Esc closes one. While Wisp talks or thinks about what you asked, Esc goes to it and
+  not to the app in front.
+- **It has understood something else?** Press Esc twice while it still thinks: nothing of it is said
+  or done.
+- **Interrupt it:** hold the shortcut again. Wisp stops talking and listens. Only after a [short
+  command](tasks.md#short-commands) such as "scroll down" the answer goes on, and what you have open
+  in the panel stays as it was.
+
+How to stop Wisp while it does something is in [Stop it](tasks.md#stop-it).
+
+### Faster, slower, again
+
+"Speak slower" and "talk a bit faster" move the slider for the speed under More by two steps, and
+"say that again" says the last answer once more. Change the pace in the middle of an answer, and the
+last few words come once more in the new one, and then the rest.
+
+### Captions
+
+While Wisp talks and has nothing to show you, its words stand beside the ember, sentence by
+sentence. As soon as it marks something, points at it or draws a board, they make way. Say "captions
+off" or turn off "Captions" under More if you only want to listen.
+
+### In a lecture: written answers
+
+Mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip
+of paper beside the ember, long enough to read. If you mute it in the middle of an answer, the rest
+is written.
+
+To have that always, say "write your answers" or turn off "Speak answers" in the panel, and "talk to
+me again" turns the voice back on.
+
+### Quiet or plain
+
+Under More, the panel has a switch for the sounds and one for drawing while talking. With drawing
+off, the ember still flies to what the answer is about, and a question about something else closes
+the boards that are not pinned.
+
+### Hide it
+
+For a talk, say "hide yourself". The ember beside the pointer goes, and so do captions. Answers,
+marks and boards still come, and what the ember would fly to is marked with the pen, also with
+drawing off.
+
+What goes wrong, why a task stopped and notes such as "I'll copy it when it is all there." are said
+aloud. With the sound off, answers are still written, on slips without the ember.
+
+"Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a
+switch for it under More, too.
+
+## Learning
+
+### Hints first
+
+Turn it on in the panel, or say "tutor mode on". For an exercise, a proof or a bug, Wisp then gives
+you one nudge. Say "another hint" for the next one or "show me" for the rest, or press the buttons
+in the panel. The small gray embers show how many are left. The last one is the solution, which only
+"show me" tells.
+
+Say "just give me the answers" to turn it off and hear the rest. A check of a proof and a question
+for LaTeX are answered as usual.
+
+### Check a proof
+
+Put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first
+step that does not follow and says what is missing, but does not write the proof.
+
+Then say "next gap", "why is that a gap", "how do I fix it", "show me the gap again" or what you
+changed, such as "I added the base case". Any other question ends the check, and so do 15 minutes
+without a word.
+
+The mark stays while you think, for up to five minutes. It goes with your next question, or once you
+scroll there or switch to another app, because it would then sit on the wrong line. Esc removes it,
+too, until 20 seconds after Wisp stops talking. After that, Esc goes to the app in front again.
+
+## What Wisp keeps
+
+Everything that is kept, and where, is in [Privacy](privacy.md).
+
+### Your questions from before
+
+Turn on "Keep my questions" under More in the panel, which is off at first. Wisp then keeps your
+last 200 questions by day, with the answers, what it did and how it ended. Click them beside Kept in
+the panel to see and search them.
+
+- Click one, and it stands in the question field again, so that you can change it before you ask. If
+  you were writing something there, it is put aside: Undo brings it back at once, and otherwise it
+  is there again when you have asked.
+- The arrow shows all of the answer and each step, and the buttons beside it copy or delete one.
+- Wisp also still knows the conversation after you quit and open it again, if your last question is
+  less than a day old. The text that it wrote last is closed then, and "make it shorter" or "copy
+  that" opens it again.
+- Forget conversation deletes its questions, says so when the pointer rests on it, and has an Undo.
+  Turning the switch off deletes all of them, after asking.
+
+### Remember
+
+Say "remember that I use Arc", "remember that Anna works at Google", "call me Sam", "from now on
+answer in French" or "never use emojis". Wisp says back what it understood, and goes by it from then
+on, also after a restart.
+
+**For one app.** "Remember that in Mail I sign with Best, Sam" only counts in Mail: while Mail is in
+front, when you name it, as in "open Mail and write to Anna" or "mail Anna", and once Wisp works in
+it. "In this app" is the one in front.
+
+**To take something off,** say "forget that" right after it, or later "forget that I use Arc", "stop
+answering in French", "forget the notes for Mail" or "forget everything about me". Wisp says what it
+took off, and "undo that" right after brings it back. If it can't tell what you mean, or you ask
+"what do you know about me?", it opens the list, which is under More in the panel. The cross takes
+something off, and Undo brings it back until you close the list.
+
+- There is room for 12 things, and for 5 more in each of 10 apps, with up to 200 characters each.
+- Say it as a sentence of its own. If you ask something behind it, Claude answers that, and nothing
+  is kept. When in doubt, Wisp takes it for a question.
+- What belongs to the exercise or only to today is not kept: "remember that V is
+  finite-dimensional", "my deadline is tomorrow". Claude knows that for the last 10 questions. With
+  "my exam is on Friday", Wisp also writes down on which day you said it.
+- What sounds like a password, a code, a key or a card number is neither kept nor sent to Claude,
+  and a question or an answer with one in it is left out of the list of your questions.
+- Which voice Wisp has and whether it asks before a risky step is set in the panel and not by a
+  sentence.
+- Forget conversation leaves the list alone.
+
+## When Claude is wrong
+
+Claude can misread a screen, a formula included, or point at or click the wrong thing, so check
+before you click something you can't undo, and watch while it works on something that matters. "You
+marked the wrong one" works, too.

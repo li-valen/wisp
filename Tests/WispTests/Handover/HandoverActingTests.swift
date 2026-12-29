@@ -63,7 +63,7 @@ final class HandoverActingTests: HandsTestCase {
         }
     }
 
-    /// The words of the README, and those that answer an offer. The click was refused, Claude asked once more, and so it went on.
+    /// The words of docs/tasks.md, and those that answer an offer. The click was refused, Claude asked once more, and so it went on.
     func testEveryWayToHandItOverSendsAfterOneQuestion() async throws {
         saysYes = true
         for words in ["Do the next step", "Do step one", "Can you do that for me?", "Do the rest", "Please do"] {
