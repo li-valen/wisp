@@ -13,6 +13,7 @@ struct EarsBench {
     EarsBench texts <folder>           the texts of ever longer beginnings, to try rules on
     EarsBench start <folder> [gpu]     how long the model takes to load, and its memory
     EarsBench nothing                  what is written when nobody speaks
+    EarsBench room <folder>            what goes out without a key: of rooms where nobody talks, and of soft voices
     """
 
     static func main() async throws {
@@ -30,6 +31,7 @@ struct EarsBench {
             try await LiveTrial(folder: folder, conditions: conditions.isEmpty ? [.clean] : conditions, pace: .init(every: .seconds(words.compactMap(Double.init).first ?? 0.2), share: 0.5)).run()
         case ("texts", let folder?): try await PrefixTrial(folder: folder).run()
         case ("ahead", let folder?): try AheadTrial(usesSettled: !words.contains("unsettled"), folder: folder).run()
+        case ("room", let folder?): try await RoomTrial(folder: folder).run()
         case ("nothing", _): try await NothingTrial().run()
         case ("start", let folder?): try await StartTrial(folder: folder).run(units: words.contains("gpu") ? .cpuAndGPU : .cpuAndNeuralEngine)
         default: print(usage)
