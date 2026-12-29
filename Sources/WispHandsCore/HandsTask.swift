@@ -96,10 +96,10 @@ final class HandsTask {
         var look = first
         var results: [StepResult] = []
         var earlier: [TurnRecord] = []
-        var (failedInARow, disturbedInARow, again) = (0, 0, SameAgain())
-        for number in 1...max(limits.turns, 1) {
+        var tally = TurnTally(limits)
+        while true {
             try stop.gate.check()
-            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
+            let turn = HandsTurn(number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain)
             let overlap = overlap(on: look.screens)
             defer { overlap.stop() }
             let player = ReplyPlayer(
@@ -110,23 +110,17 @@ final class HandsTask {
             reading.saw(look)
             if let outcome = try await player.play(turn) { return outcome }
 
-            failedInARow = player.hasFailed ? failedInARow + 1 : 0
-            if failedInARow >= limits.failedTurnsInARow { return .gaveUp(.failures) }
-            disturbedInARow = player.isDisturbed ? disturbedInARow + 1 : 0
-            if disturbedInARow >= limits.disturbedTurnsInARow { return .gaveUp(.busy) }
-            runner.isOftenDisturbed = disturbedInARow > 0
-            if number >= limits.turns { break }
+            if let limit = tally.ends(player) { return .gaveUp(limit) }
+            runner.isOftenDisturbed = tally.isDisturbed
             results = player.results
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
             if !player.hasOnlyRead {
                 look = try await overlap.nextLook()
-                again = again.after(player.commands, look: look)
-                if again.count >= limits.sameInARow { return .gaveUp(.circles) }
+                if tally.goesInCircles(player.commands, look) { return .gaveUp(.circles) }
             }
             if let wish = player.wish { results = results.bringing(await reading.answer(to: wish, on: look, isActing: runner.isActing)) }
         }
-        return .gaveUp(.turns)
     }
 
     // MARK: - Looking
