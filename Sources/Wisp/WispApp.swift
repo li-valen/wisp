@@ -105,11 +105,11 @@ enum SelfTest {
             .map { "the resource \($0.0) is missing" }
     }
 
-    /// The list of voice files is long and written by a script, so it is read here before anybody needs it.
+    /// The lists of files to fetch are written by scripts, so they are read here before anybody needs them.
     private static func voiceProblems() -> [String] {
         do {
-            let count = try VoiceFileList.parse(VoiceFileList.text).count
-            return count > 0 ? [] : ["the list of voice files is empty"]
+            let isEmpty = try VoiceFileList.parse(VoiceFileList.text).isEmpty || EarFileList.parse().isEmpty
+            return isEmpty ? ["a list of files to fetch is empty"] : []
         } catch {
             return [error.localizedDescription]
         }
