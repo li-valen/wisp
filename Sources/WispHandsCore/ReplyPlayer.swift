@@ -215,32 +215,7 @@ final class ReplyPlayer {
             if case let .done(sentence) = step.command {
                 return try await runner.hasLostWhatItTyped() ? fail(.notFilledIn) : finish(saying: sentence)
             }
-            let asks = runner.settings.askBeforeRisky, leave = reading?.leave(for: step.command, asks: asks) ?? .free
-            guard leave != .refused else { return fail(.onlyAsked) }
-            guard leave != .strange else { return fail(.strangeAddress) }
-            var hasAsked = false
-            do {
-                // The person has done something in the window of the task.
-                if !step.command.standsAlone, try await mustLook() {
-                    close()
-                    return nil
-                }
-                overlap?.stepBegins()
-                hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked(asks: asks) ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
-            } catch let refusal as StepRunner.CannotStart {
-                throw refusal.reason
-            } catch let look as StepRunner.HasToLook {
-                isDisturbed = look.isTheirDoing && stepsDone == 0
-                close()
-                return nil
-            } catch {
-                guard let failure = HandsFailure(stepError: error) else { throw error }
-                return fail(failure)
-            }
-            stepsDone += 1
-            if hasAsked { reading?.wasAllowed() }
-            try await runner.settle(.after(step.command))
-            overlap?.stepLanded(isLast: stepsDone == stepsRead)
+            if case let .ends(outcome) = try await run(step) { return outcome }
         }
         try Task.checkCancellation()
         if isBrokenOff { throw TheySpoke() }
@@ -251,14 +226,44 @@ final class ReplyPlayer {
         return stepsRead == 0 && !isExcuse ? .answered : nil
     }
 
-    private enum AfterReflex {
+    private enum After {
         /// With whatever stands behind it in the reply.
         case goesOn
         /// The task with an outcome, or only the reply, and Claude looks again.
         case ends(HandsOutcome?)
     }
 
-    private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> AfterReflex {
+    private func run(_ step: HandStep) async throws -> After {
+        let asks = runner.settings.askBeforeRisky, leave = reading?.leave(for: step.command, asks: asks) ?? .free
+        guard leave != .refused else { return .ends(fail(.onlyAsked)) }
+        guard leave != .strange else { return .ends(fail(.strangeAddress)) }
+        var hasAsked = false
+        do {
+            // The person has done something in the window of the task.
+            if !step.command.standsAlone, try await mustLook() {
+                close()
+                return .ends(nil)
+            }
+            overlap?.stepBegins()
+            hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked(asks: asks) ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
+        } catch let refusal as StepRunner.CannotStart {
+            throw refusal.reason
+        } catch let look as StepRunner.HasToLook {
+            isDisturbed = look.isTheirDoing && stepsDone == 0
+            close()
+            return .ends(nil)
+        } catch {
+            guard let failure = HandsFailure(stepError: error) else { throw error }
+            return .ends(fail(failure))
+        }
+        stepsDone += 1
+        if hasAsked { reading?.wasAllowed() }
+        try await runner.settle(.after(step.command))
+        overlap?.stepLanded(isLast: stepsDone == stepsRead)
+        return .goesOn
+    }
+
+    private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> After {
         // A program can come from a page as any other step can. And only one for each reply: Claude has to see what came of it.
         guard reading?.mayReflex(asks: runner.settings.askBeforeRisky) ?? true else { return .ends(fail(.onlyAsked)) }
         guard reflex == nil else {

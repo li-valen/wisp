@@ -72,7 +72,7 @@ final class SeeingWordsTests: XCTestCase {
         for words in [
             "Put milk on my list", "We're out of milk, so put it on my list", "I'm running late, tell Ben", "I'm late, can you let Ann know", "When is the exam? Put it in my calendar", "Tell Ben the door is open", "Do it for me", "Yes", "",
             "Find out when the shop opens and put it in my notes", "Is it Friday? Then remind me to call Ann", "Reply to Ann that I'm late", "Fill in this form", "Make it bold", "Book a table for two", "Cancel my booking",
-            "Schreib Milch auf meine Liste", "Ajoute du lait à ma liste", "Pon leche en mi lista", "把牛奶加到清单",
+            "Schreib Milch auf meine Liste", "Ajoute du lait à ma liste", "Pon leche en mi lista", "把牛奶加到清单", "Aggiungi il latte alla lista", "Zet melk op mijn lijst", "Any chance you can turn off the wifi",
         ] { XCTAssertEqual(SeeingWords.showing(for: words), .atTheEnd, words) }
     }
 
@@ -80,7 +80,7 @@ final class SeeingWordsTests: XCTestCase {
     func testATaskIsNoQuestion() {
         for words in [
             "Put milk on my list", "Can you put milk on my list?", "When is the exam? Put it in my calendar", "Find out when the shop opens and put it in my notes", "Tell Ben the door is open",
-            "Reply to Ann that I'm late", "Do it for me", "Yes", "",
+            "Reply to Ann that I'm late", "Do it for me", "Yes", "", "Any chance you can turn off the wifi", "Check in for my flight",
         ] { XCTAssertFalse(SeeingWords.asksToKnow(words), words) }
     }
 }
