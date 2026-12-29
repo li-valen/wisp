@@ -234,6 +234,8 @@ ClaudeModel.swift
 ModelSettings.swift
   struct ModelSettings { thinking: Thinking?; hasFallbacks }; ClaudeModel.settings  // the table of what the API is told about each model: one line to change, and `ModelSettingsTests` has the
   // very request for each. Sonnet 5.5 takes thinking "between_tools" and no other field with it, Haiku 5.5 "disabled", Sonnet 5.6 and Opus 5.6 neither: they answer with error 400. The plan knows none of it.
+HasteNote.swift
+  enum HasteNote { static func text(for: String, model:) -> String? }  // asks Sonnet 5.6 to begin at once, for a wish that needs no thought. Not for what is explained, shown or found: there it missed the word it was to mark
 ClaudeRequest.swift
   struct ScreenImage { jpeg: Data; label: String; size: PixelSize }
   struct Exchange: Equatable { user: String; assistant: String }
