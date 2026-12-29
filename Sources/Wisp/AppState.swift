@@ -154,6 +154,8 @@ final class AppState: ObservableObject {
     var setupTask: Task<Void, Never>?
     /// Asks Claude how something moves, see AppState+Motion.swift.
     var stepsTask: Task<Void, Never>?
+    /// Notes when the first thing of an answer can be seen, see FirstInk.swift.
+    var inkTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {

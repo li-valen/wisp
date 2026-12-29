@@ -125,7 +125,7 @@ extension Drawings {
     /// Shows the text at hand.
     private func bringsText(isWhole: Bool = false) {
         answer.textSince = nil
-        willShow()
+        showsNow()
         show(answer.board, isDone: isWhole)
     }
 

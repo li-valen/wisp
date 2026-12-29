@@ -5,7 +5,7 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// Times the way from letting go of the keys to the first spoken word, through the app's own code. The microphone, the
+/// Times the way from letting go of the keys to the first thing to see and the first spoken word, through the app's own code. The microphone, the
 /// recognizer, the screen, Claude and the loudspeaker are stand-ins. `scripts/bench.sh` runs it; `swift test` skips it.
 @MainActor
 final class SpeedBench: PlanTestCase {
@@ -25,6 +25,8 @@ final class SpeedBench: PlanTestCase {
         let making = number("MAKING", -1), hasHints = number("HINTS", 0) > 0
         /// Assumed: how long it takes to read the controls of the window in front, of which there are as many as a list holds.
         let list = number("LIST", 60)
+        /// Assumed: how long it takes to read the words on a picture. A mark on words waits for that and for its sentence.
+        let reading = number("READING", 300)
         /// Whether the switch "Head start" is on. Off is Wisp as it was before there was one.
         let hasHeadStart = number("HEADSTART", 1) > 0
         let output = environment["WISP_BENCH_OUT"]
@@ -130,14 +132,27 @@ final class SpeedBench: PlanTestCase {
             permissions: Permissions(defaults: defaults, reader: .allGranted),
             dictation: Dictation(ears: ears),
             speaker: Speaker(natural: rig?.natural, makeSynthesizer: { SilentSynthesizer() }),
-            camera: camera(),
+            camera: camera(), drawings: drawings(),
             early: EarlyMac(mark: { ScreenMark(front: "1", displays: [], pointer: .zero, inputs: 0) }), hands: { [plan] in NotedHands(readTime: .milliseconds(plan.list), controls: 80).tools }
         ), defaults: defaults)
+        app.overlay = PacedCompanion(beside: Self.pointer, on: Self.screen)
         app.permissions.pictureAttempted(isAllowed: true)  // macOS has asked its question before the first picture
         // The stand-in for the macOS voice says itself when there is sound, which is later than what macOS reports.
         let hasNatural = rig != nil
         app.onMilestone = { if $0 != .firstSound || hasNatural { note($0.title) } }
         return app
+    }
+
+    private static let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), pointer = CGPoint(x: 10, y: 10)
+
+    /// With the words of the one reply that marks some.
+    private func drawings() -> Drawings {
+        let wait = plan.reading / 1000, words = "The build failed because a closing brace is missing on line 42".split(separator: " ")
+        let line = words.enumerated().map { ReadWord(String($1), CGRect(x: 300 + 75 * CGFloat($0), y: 642, width: 68, height: 18)) }
+        return Drawings(displays: { [Display(frame: Self.screen, visibleFrame: Self.screen)] }, pointer: { Self.pointer }) { picture in
+            Thread.sleep(forTimeInterval: wait)
+            return ReadPage(size: CGSize(width: picture.size.width, height: picture.size.height), lines: [line])
+        }
     }
 
     /// It makes a piece as a whole before it is heard, like the real one, so a longer first piece is heard later.
@@ -159,7 +174,7 @@ final class SpeedBench: PlanTestCase {
     private func camera() -> Camera {
         let picture = SyntheticScreen.picture()
         let capture = Duration.milliseconds(plan.capture)
-        let frames = (0..<Int(plan.screens)).map { CGRect(x: $0 * 1512, y: 0, width: 1512, height: 982) }
+        let frames = (0..<Int(plan.screens)).map { Self.screen.offsetBy(dx: CGFloat($0) * Self.screen.width, dy: 0) }
         let shots = frames.map { frame in
             Shot(displayFrame: frame, hidesWisp: true) {
                 try await Task.sleep(for: capture)
@@ -172,7 +187,7 @@ final class SpeedBench: PlanTestCase {
                 try await Task.sleep(for: lookup)
                 return shots
             },
-            displayFrames: { frames }, pointer: { CGPoint(x: 10, y: 10) },
+            displayFrames: { frames }, pointer: { Self.pointer },
             feed: { FakeFeed() }  // there, as in the app, and never asked: no question here acts
         )
     }
@@ -192,6 +207,7 @@ private extension Milestone {
         case .pictures: "pictures encoded"
         case .asked: "handed over"
         case .firstText: "first text"
+        case .firstInk: "first ink"
         case .firstSpeech: "first words to voice"
         case .firstSound: "first sound"
         }

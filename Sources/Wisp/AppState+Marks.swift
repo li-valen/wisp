@@ -5,6 +5,7 @@ extension AppState {
     /// Marks come with the voice, and the companion draws them.
     func connectMarks() {
         (drawings.voice, drawings.given) = ({ [speaker] in speaker.place }, { [speaker] in speaker.given })
+        drawings.onInk = { [weak self] in self?.inkComes(in: $0) }
         connectPen { [weak self] in self?.overlay }
     }
 

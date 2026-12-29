@@ -23,6 +23,12 @@ extension Drawings {
         return hasBegunBoard || answer.queue.hasDrawnLast ? .drawing : answer.splitter.nextLine
     }
 
+    /// Something of the answer is there now, without a flight before it.
+    func showsNow() {
+        willShow()
+        onInk?(0)
+    }
+
     /// The ember flies to something that the answer is about.
     func showsPlace() {
         willShow()

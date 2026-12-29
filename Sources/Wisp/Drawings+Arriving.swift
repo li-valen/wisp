@@ -21,7 +21,7 @@ extension Drawings {
     /// A line has changed the board at hand. It is shown, or kept until its words come.
     func brings(_ piece: VisualPiece?) {
         guard isToldBoard else {
-            willShow()
+            showsNow()
             return show(answer.board, isDone: false)
         }
         answer.isReplyOver = false
@@ -170,7 +170,7 @@ extension Drawings {
         answer.coming = answer.coming.filter { $0.id != coming.id }
         answer.dueSince = nil
         guard coming.isNew || boards.contains(where: { $0.id == coming.id }) else { return }  // somebody has closed it meanwhile
-        willShow()
+        showsNow()
         let hand = answer.boardID
         writing(on: coming.id, coming.board, continues: coming.continues, lostLines: coming.lostLines) {
             show(picture(on: coming.id), isDone: !answer.isRunning || answer.isReplyOver || coming.id != hand)

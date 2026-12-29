@@ -175,6 +175,7 @@ extension Drawings {
             answer.isPointing = false
             let span = span(of: staging, on: screen, haste, at: now)
             answer.queue.begins(job, until: span.end, hasLabel: staging.hasLabel)
+            onInk?(max(0, span.start.timeIntervalSince(now)))
             makeRoom(for: job.place, drawing: (layer, index, span))
             keeper.changed(to: screens)  // Claude only hears of what was seen
             keeper.leavesPoint()

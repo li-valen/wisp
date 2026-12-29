@@ -40,6 +40,8 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Called right before something of an answer can be seen on a screen, see `Captions`.
     var willShow: () -> Void = {}
+    /// Called when something new of an answer can be seen in so many seconds.
+    var onInk: ((TimeInterval) -> Void)?
     /// Lets the companion draw a mark. Returns how long it flies there, in seconds.
     var onDraw: ((PenJob) -> TimeInterval)?
     /// What it draws now has to be done in so many seconds.

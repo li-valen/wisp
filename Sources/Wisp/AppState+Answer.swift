@@ -205,6 +205,7 @@ extension AppState {
         drawings.showsPlace()
         let flight = overlay?.fly(to: destination, label: target.label, tint: drawings.tint(at: destination), within: Drawings.pointTime) ?? 0
         drawings.answer.arrival = drawings.now().addingTimeInterval(flight)
+        inkComes(in: flight)
         speaker.paper.flies(for: flight)
     }
 }

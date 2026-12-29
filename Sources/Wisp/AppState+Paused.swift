@@ -43,6 +43,7 @@ extension AppState {
         guard let work = replyTask else { return }
         guard paused == nil else { return work.cancel() }
         (paused, replyTask) = (PausedAnswer(work: work, phase: phase), nil)
+        inkTask?.cancel()  // what it was flying to comes once more
         speaker.pause()
         drawings.pause()
     }
