@@ -217,3 +217,18 @@ struct RecallGame: MadeUpGame {
         if page == .start || page == .right, Self.button("").box.contains(x: x, y: y) { show(at: now) }
     }
 }
+
+/// The same game on a page where something else never stands still, such as an advertisement.
+struct BesideAnAd<Game: MadeUpGame>: MadeUpGame {
+    var game: Game, step = 0
+    init(_ game: Game) { self.game = game }
+    var ground: PixelColor { game.ground }
+    var shapes: [Shape] { game.shapes + [Shape(box: PixelRect(x: 20 + step % 40 * 8, y: 425, width: 40, height: 26), color: .scarlet)] }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) { game.pressed(x, y, at: now) }
+    mutating func typed(_ text: String, at now: Double) { game.typed(text, at: now) }
+    mutating func cameTooEarly() { game.cameTooEarly() }
+    mutating func tick(at now: Double) {
+        game.tick(at: now)
+        step += 1
+    }
+}

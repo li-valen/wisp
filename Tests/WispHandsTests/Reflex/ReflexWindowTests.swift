@@ -7,9 +7,9 @@ final class ReflexWindowTests: XCTestCase {
     private let frame = CGRect(x: 100, y: 50, width: 900, height: 700), area = CGRect(x: 100, y: 150, width: 900, height: 600)
     private let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
 
-    private func trouble(_ others: [WindowOrder.Window], now: CGRect? = nil, below: [WindowOrder.Window] = [], clicked: CGPoint? = nil) -> ReflexRefusal? {
+    private func trouble(_ others: [WindowOrder.Window], now: CGRect? = nil, below: [WindowOrder.Window] = [], clicked: CGPoint? = nil, getsIt: pid_t? = 7) -> ReflexRefusal? {
         let own = WindowOrder.Window(app: 5, layer: 0, frame: now ?? frame, number: 9)
-        return ReflexWindow.trouble(number: 9, frame: frame, area: area, clickedAt: clicked, in: others + [own] + below, screens: [screen], without: 1)
+        return ReflexWindow.trouble(number: 9, frame: frame, area: area, clickedAt: clicked, in: others + [own] + below, screens: [screen], without: 1, whoGets: { _ in getsIt })
     }
 
     private func window(_ x: Double, _ y: Double, _ width: Double, _ height: Double, app: pid_t = 7, layer: Int = 0, opacity: Double = 1) -> WindowOrder.Window {
@@ -33,9 +33,18 @@ final class ReflexWindowTests: XCTestCase {
         XCTAssertEqual(trouble([notice], clicked: CGPoint(x: 800, y: 200)), .covered)
     }
 
+    /// An app around the camera of the Mac has an invisible window of 640 x 210 points, and clicks go through nearly all of it.
+    func testAWindowThatLetsClicksThroughIsNotInTheWay() {
+        let notch = window(300, 0, 640, 210, layer: 27), place = CGPoint(x: 500, y: 180)
+        XCTAssertNil(trouble([notch], clicked: place, getsIt: 5), "the click reaches the app below")
+        XCTAssertEqual(trouble([notch], clicked: place, getsIt: 7), .covered)
+        XCTAssertEqual(trouble([notch], clicked: place, getsIt: nil), .covered, "nobody knows")
+        XCTAssertEqual(trouble([window(200, 100, 640, 210)], clicked: place, getsIt: 5), .covered, "an ordinary window is always in the way")
+    }
+
     func testEndsWhenItMovesOrIsGone() {
         XCTAssertEqual(trouble([], now: frame.offsetBy(dx: 30, dy: 0)), .moved)
-        XCTAssertEqual(ReflexWindow.trouble(number: 9, frame: frame, area: area, clickedAt: nil, in: [], screens: [], without: 1), .covered)
+        XCTAssertEqual(ReflexWindow.trouble(number: 9, frame: frame, area: area, clickedAt: nil, in: [], screens: [], without: 1, whoGets: { _ in nil }), .covered)
     }
 
     // MARK: - The person's mouse

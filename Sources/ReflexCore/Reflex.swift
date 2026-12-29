@@ -148,6 +148,8 @@ final class Reflex {
                 return found
             }
             let idle = offersRestart ? max(0.5, longest * 1.5) : actions > 1 && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
+            // Something beside the game may move for ever, and then there is always another picture.
+            if offersRestart, now >= start + idle { throw Over(end: .quiet) }
             if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {
                 (picture, isPageAhead) = (next, false)
             } else if now >= start + idle {

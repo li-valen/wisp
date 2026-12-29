@@ -81,7 +81,8 @@ public final class Reflexes: ReflexRunning {
         }
         let report = await run(order, at: place, way, in: scene)
         await scene.close()
-        Self.log.notice("A reflex ran \(report.seconds, format: .fixed(precision: 1)) s: \(report.clicks) clicks, \(report.keys) keys")
+        // Only what kind of end it was: a sentence of the program could hold words of the page.
+        Self.log.notice("A reflex ran \(report.seconds, format: .fixed(precision: 1)) s: \(report.clicks) clicks, \(report.keys) keys, \(report.end.kind, privacy: .public)")
         return report
     }
 

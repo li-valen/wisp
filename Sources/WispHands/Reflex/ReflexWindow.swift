@@ -55,23 +55,37 @@ public struct ReflexWindow: Sendable {
 
     public func trouble(clickedAt place: CGPoint?) -> ReflexRefusal? {
         if IsSecureEventInputEnabled() { return .typingIsProtected }
-        return Self.trouble(number: number, frame: frame, area: area, clickedAt: place, in: WindowOrder.windows(), screens: MacDesktop().screens(), without: getpid())
+        return Self.trouble(
+            number: number, frame: frame, area: area, clickedAt: place, in: WindowOrder.windows(), screens: MacDesktop().screens(), without: getpid(), whoGets: Self.whoGets
+        )
+    }
+
+    /// The app that a click at this place would reach. Nil if macOS does not say.
+    private static func whoGets(_ place: CGPoint) -> pid_t? {
+        var found: AXUIElement?, app: pid_t = 0
+        let screen = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(screen, 0.1)
+        guard AXUIElementCopyElementAtPosition(screen, Float(place.x), Float(place.y), &found) == .success, let found else { return nil }
+        return AXUIElementGetPid(found, &app) == .success ? app : nil
     }
 
     /// Ordinary windows count wherever they lie over it. Whatever floats, such as a notice in the corner, only where something is clicked.
     static func trouble(
-        number: Int, frame: CGRect, area: CGRect, clickedAt place: CGPoint?, in windows: [WindowOrder.Window], screens: [CGRect], without own: pid_t
+        number: Int, frame: CGRect, area: CGRect, clickedAt place: CGPoint?, in windows: [WindowOrder.Window], screens: [CGRect], without own: pid_t,
+        whoGets: (CGPoint) -> pid_t?
     ) -> ReflexRefusal? {
         guard let index = windows.firstIndex(where: { $0.number == number }) else { return .covered }
-        let now = windows[index].frame
+        let now = windows[index].frame, app = windows[index].app
         guard isSame(now, frame) else { return .moved }
         let isInTheWay = windows[..<index].contains { window in
             guard window.app != own, window.opacity > 0 else { return false }
             let part = window.frame.intersection(area)
             guard !part.isNull, part.width > overlap, part.height > overlap else { return false }
             // The Dock and drawing tools have windows as large as a screen that let clicks through.
-            if window.layer != 0 { return place.map(window.frame.contains) ?? false && !screens.contains { window.frame.contains($0) } }
-            return true
+            guard window.layer != 0 else { return true }
+            guard let place, window.frame.contains(place), !screens.contains(where: { window.frame.contains($0) }) else { return false }
+            // Apps around the camera, and widgets, have a window much larger than what one sees of it, and clicks go through the rest.
+            return whoGets(place) != app
         }
         return isInTheWay ? .covered : nil
     }

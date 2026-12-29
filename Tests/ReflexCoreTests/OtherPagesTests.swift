@@ -41,6 +41,15 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertLessThan(world.time - (world.clicks.last?.at ?? 0), 1.5)
     }
 
+    /// Pictures go on coming then, although nothing of the game does.
+    func testAGameIsOverAlsoWhileAnAdMovesBesideIt() {
+        let world = GameWorld(BesideAnAd(OrderGame(from: 4, to: 12)))
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.game.rounds, 9)
+        XCTAssertEqual(world.game.game.strikes, 0)
+        XCTAssertLessThan(world.time - (world.clicks.last?.at ?? 0), 2)
+    }
+
     /// The whole row changes when something gets free, and its middle is no button.
     func testTheButtonOfARowIsClickedAndNotItsMiddle() {
         let row = PixelRect(x: 60, y: 160, width: 680, height: 60), button = PixelRect(x: 610, y: 172, width: 110, height: 36)

@@ -10,6 +10,18 @@ public enum ReflexEnd: Equatable, Sendable {
     case refused(ReflexRefusal)
     /// A mistake in the program. Only its kind: the text could hold words of the page.
     case broken(String)
+
+    /// For the log, without any word of the program or the page.
+    public var kind: String {
+        switch self {
+        case .finished: "finished"
+        case .quiet: "nothing came any more"
+        case .timeIsUp: "time is up"
+        case .stopped: "stopped"
+        case let .refused(why): "refused, \(why.kind)"
+        case let .broken(kind): "broken, \(kind)"
+        }
+    }
 }
 
 /// Why it did not begin, or had to end at once.
@@ -30,6 +42,13 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
     case noPictures
     /// More clicks or letters than anything needs.
     case limit
+
+    var kind: String {
+        switch self {
+        case .risky: "risky"
+        default: String(describing: self)
+        }
+    }
 
     var words: String {
         switch self {
