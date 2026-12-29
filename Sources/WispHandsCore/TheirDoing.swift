@@ -58,6 +58,15 @@ struct TheirDoing {
         }
     }
 
+    /// They have said something to the task, and the keys for that were meant for Wisp.
+    /// - Parameter asksToSee: Whether they want something shown. What they did until then is no sign any more that they are busy.
+    func spoke(at moment: ContinuousClock.Instant, asksToSee: Bool) -> TheirDoing {
+        changed {
+            $0.spokeAt = moment
+            if asksToSee { $0.askedAt = moment }
+        }
+    }
+
     func withCursor(isTheirs: Bool) -> TheirDoing { changed { $0.isCursorTheirs = isTheirs } }
 
     /// Before a step, right after it, and once the screen has settled. Whoever has pressed or clicked something since the last time may have copied it,

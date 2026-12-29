@@ -10,6 +10,9 @@ final class TaskLog {
     /// The same while it waits for an answer.
     private(set) var openQuestion: RiskQuestion?
 
+    /// What they have said to it last, until a step has come of that. It may hold anything, so it is for their own eyes only.
+    private(set) var said: String?
+
     /// The step that began last, and the window that it was for.
     private(set) var lastStep: (command: HandCommand, app: WispHandsCore.FrontApp?)?
 
@@ -21,22 +24,27 @@ final class TaskLog {
 
     /// A question goes to Claude. What came before is told with it. If nothing comes of that, as when they say it again at once, the next
     /// question tells it again.
-    func begin() { (told, trace, lastStep, lastQuestion) = (note, TaskTrace(), nil, nil) }
+    func begin() { (told, trace, lastStep, lastQuestion, said) = (note, TaskTrace(), nil, nil, nil) }
     /// From before Wisp was started again.
     func recall(_ note: String?) { told = note }
-    func forget() { (told, trace, lastStep, lastQuestion) = (nil, TaskTrace(), nil, nil) }
+    func forget() { (told, trace, lastStep, lastQuestion, said) = (nil, TaskTrace(), nil, nil, nil) }
 
     func note(_ news: HandsNews) {
         switch news {
         case let .began(command, aim):
             trace = trace.beginning(command, at: aim)
-            lastStep = (command, aim.context.app)
+            (lastStep, said) = ((command, aim.context.app), nil)
         case let .ended(hasWorked): trace = trace.ending(hasWorked: hasWorked)
         case .postponed: trace = trace.postponing()
         }
     }
 
-    func answered(_ question: RiskQuestion, isYes: Bool) { (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil) }
+    func answered(_ question: RiskQuestion, isYes: Bool) {
+        guard openQuestion != nil else { return }  // they have said something else instead, which is no "no"
+        (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil)
+    }
+    /// They have said this to the task that goes on, and `said` keeps it until the next step begins.
+    func heard(_ words: String) { (said, openQuestion) = (words, nil) }
     func asked(_ question: RiskQuestion) { (lastQuestion, openQuestion) = (question, question) }
     func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
     func end(_ end: TaskTrace.End) {
@@ -108,7 +116,7 @@ private extension HandsFailure {
         case .sentTooEarly: "the first line went out by itself"
         case .unwantedLoss: "it would have lost something for good"
         case .system: "macOS did not let me"
-        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked, .strangeAddress: nil
+        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked, .strangeAddress, .theySpoke, .notAnswered: nil
         }
     }
 }

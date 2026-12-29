@@ -42,13 +42,19 @@ extension StepRunner {
         if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
     }
 
-    /// Returns after a yes. Meanwhile the task's time stands still, and Esc stops it as ever.
+    /// Returns after a yes. Meanwhile the task's time stands still, and Esc stops it as ever. Whatever they say to the task instead takes the question away.
     func ask(_ question: RiskQuestion) async throws {
         let hasGoneOn = await hasGoneOn()
         clock.pause()
         let stage = parts.stage
         let hands = parts.hands
-        let answer = await outcome(within: limits.answer) { await stage.confirm(question) { await hands.comeForward() } }
+        let limit = limits.answer, answer: Bool?
+        do {
+            answer = try await words.cutting { await outcome(within: limit) { await stage.confirm(question) { await hands.comeForward() } } }
+        } catch is TheySpoke {
+            clock.start()
+            throw HandsFailure.notAnswered
+        }
         guard answer == true else {
             let reason: StopReason = answer == nil ? .unanswered : .declined
             // If the task was stopped in the meantime, that reason stays.

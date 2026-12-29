@@ -27,8 +27,8 @@ enum StepLeave: Equatable {
 
 /// What a page can do to an answer: once Claude has read one, a step may come from the page and not from the person.
 struct StepRule {
-    private let words: String
-    private let purpose: QuestionPurpose
+    private var words: String
+    private var purpose: QuestionPurpose
     /// What Claude has read.
     var pages: [PageNote]
     /// Whether the person has said yes to a step since.
@@ -38,6 +38,13 @@ struct StepRule {
     var isOnlyAsked: Bool { purpose == .answer }
 
     init(_ start: PageStart) { (words, purpose, pages) = (start.words, QuestionPurpose(of: start.words), start.given.map { [$0] } ?? []) }
+
+    /// They have said more in the middle of it. A question in between takes nothing back of what they want to have done.
+    mutating func hears(_ more: String) {
+        words += "\n" + more
+        let wish = QuestionPurpose(of: more)
+        if wish != .answer, purpose != .deed { purpose = wish }
+    }
 
     /// Somebody who only asks wants nothing done. If that is not plain, they are asked before the first step. And an address that comes neither
     /// from them nor from a link can carry away what Claude has seen, so they are asked about each.

@@ -7,6 +7,8 @@ public struct AskedChanges: Equatable, Sendable {
     /// The commands on the boards that are open. They were shown and never spoken, so `last` has nothing of them.
     private let shown: [String]
     private let isTheirOwnDoing: Bool
+    /// What they had asked for before, in the same task.
+    private var before: [AskedChanges] = []
 
     /// They do it themselves, as with "click" while they point at the button.
     public static let everything = AskedChanges(words: "", last: nil, shown: [], isTheirOwnDoing: true)
@@ -23,11 +25,23 @@ public struct AskedChanges: Equatable, Sendable {
         self.init(words: words, last: last, shown: shown, isTheirOwnDoing: false)
     }
 
+    /// They have said this in the middle of a task.
+    func following(_ earlier: AskedChanges) -> AskedChanges {
+        var next = self
+        next.before = [earlier]
+        return next
+    }
+
     /// - Parameter thing: What the step is about: the commands, or the name of the switch.
     func includes(_ change: MacChange, for thing: String) -> Bool {
         if isTheirOwnDoing { return true }
+        guard !AskedWords(words).forbids(change, thing) else { return false }
+        // "No, don't restart it" says nothing of the Mac. Whatever they take back there, they are asked then.
+        return asks(change, for: thing) || !AskedWords.takesBack(words) && before.contains { $0.includes(change, for: thing) }
+    }
+
+    private func asks(_ change: MacChange, for thing: String) -> Bool {
         let now = AskedWords(words), question = last.map { AskedWords($0.user) }, answer = last.map { AskedWords($0.assistant) }
-        guard !now.forbids(change, thing) else { return false }
         if now.orders(change, thing, after: [question, answer].compactMap { $0 }) { return true }
         let offer = answer?.offer, isYes = AskedWords.isYes(words), offersIt = answer?.offers(change, thing, about: question) == true
         if isYes, offersIt { return true }

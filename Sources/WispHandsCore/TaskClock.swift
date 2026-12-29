@@ -3,11 +3,12 @@
 final class TaskClock {
     private(set) var isOver = false
     private let stop: TaskStop
+    private let limit: Duration
     private var left: Duration
     private var lap: (start: ContinuousClock.Instant, alarm: Task<Void, Error>)?
 
     init(limit: Duration, stop: TaskStop) {
-        left = limit
+        (left, self.limit) = (limit, limit)
         self.stop = stop
     }
 
@@ -28,6 +29,14 @@ final class TaskClock {
         lap.alarm.cancel()
         left -= lap.start.duration(to: .now)
         self.lap = nil
+    }
+
+    /// All of the time is there again.
+    func startAnew() {
+        let isRunning = lap != nil
+        pause()
+        left = limit
+        if isRunning { start() }
     }
 
     private func end() {

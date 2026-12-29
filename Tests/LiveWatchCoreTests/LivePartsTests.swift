@@ -197,7 +197,7 @@ final class LivePartsTests: XCTestCase {
             )
             _ = try await brain.reply(to: HandsTurn(
                 number: number, request: "Do it", look: look, results: [StepResult(number: 1, status: .ok)],
-                earlier: [TurnRecord(message: "a", reply: "b")], isAgain: true, said: ["Use Tuesday."]
+                earlier: [TurnRecord(message: "a", reply: "b")], isAgain: true, said: [TheirWords("Use Tuesday.")]
             ))
             guard number == 1 else { break }
             try await live.watch().open(on: [display.numbered(1)])
@@ -215,7 +215,7 @@ final class LivePartsTests: XCTestCase {
             XCTAssertEqual(turn.results.count, 1)
             XCTAssertEqual(turn.earlier.count, 1)
             XCTAssertTrue(turn.isAgain)
-            XCTAssertEqual(turn.said, ["Use Tuesday."])
+            XCTAssertEqual(turn.said.map(\.text), ["Use Tuesday."])
         }
     }
 }

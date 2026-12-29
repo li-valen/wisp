@@ -27,6 +27,8 @@ final class TaskReading {
     /// The person has said yes to a step that was in doubt.
     func wasAllowed() { rule.isAllowed = true }
 
+    func hears(_ words: String) { rule.hears(words) }
+
     /// What Claude gets with the next turn.
     /// - Parameter isActing: Whether the task has begun to act on the Mac.
     func answer(to wish: PageWish, on look: ScreenLook, isActing: Bool) async -> String {

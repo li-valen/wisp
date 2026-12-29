@@ -74,10 +74,10 @@ public final class InputGate: @unchecked Sendable {
         if isLent?() == false { throw HandsFailure.interrupted }
     }
 
-    /// Call it before the next letters of a text: the person may have begun to talk to Wisp. Not in a loan, which cannot last.
+    /// Call it before the next letters of a text: the person may have begun to talk to Wisp, and what they have said may end it. Not in a loan, which cannot last.
     public func waitsForRest() async throws {
         guard lock.withLock({ isLent == nil }) else { return }
-        try await rest.waits { try check() }
+        do { try await rest.waits { try check() } } catch is TheySpoke { throw HandsFailure.theySpoke }
     }
 
     /// Call it around whatever opens something and holds their keys for that. Nil if the hands rest, and then nothing of it was done.

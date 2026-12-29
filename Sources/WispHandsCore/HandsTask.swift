@@ -15,6 +15,7 @@ final class HandsTask {
     private let openConnection: @MainActor () -> Void
     private let clock: TaskClock
     private let runner: StepRunner
+    private let words: TaskWords
     private var work: Task<HandsOutcome, Error>?
     /// Tells the reader what numbers mean in this task. Nobody waits for it but the first step.
     private var opening: Task<Void, Never>?
@@ -31,10 +32,20 @@ final class HandsTask {
         self.canAct = canAct
         stop = TaskStop(gate: InputGate(poster: parts.poster, rest: parts.rest))
         clock = TaskClock(limit: limits.time, stop: stop)
-        runner = StepRunner(parts: parts, settings: settings, limits: limits, stop: stop, clock: clock, canAct: canAct)
+        words = TaskWords(rest: parts.rest)
+        runner = StepRunner(parts: parts, settings: settings, limits: limits, stop: stop, clock: clock, words: words, canAct: canAct)
     }
 
     var isActing: Bool { runner.isActing }
+
+    /// They say something to it. False if it has not begun to act, or is over: then it is no part of it.
+    func hear(_ theirs: TheirWords, _ settings: HandsSettings) -> Bool {
+        guard isActing, words.hear(theirs) else { return false }
+        runner.hears(settings)
+        reading.hears(theirs.text)
+        clock.startAnew()
+        return true
+    }
 
     /// `list` is one that was read ahead of time, and `takenAt` the moment that it and the pictures show.
     func begin(
@@ -93,13 +104,13 @@ final class HandsTask {
     // MARK: - Turns
 
     private func takeTurns(_ request: String, on first: ScreenLook) async throws -> HandsOutcome {
-        var look = first
-        var results: [StepResult] = []
-        var earlier: [TurnRecord] = []
-        var tally = TurnTally(limits)
+        defer { words.close() }
+        var (look, tally) = (first, TurnTally(limits))
+        var results: [StepResult] = [], earlier: [TurnRecord] = [], said: [TheirWords] = []
         while true {
             try stop.gate.check()
-            let turn = HandsTurn(number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain)
+            if words.areNew { (said, tally) = (said + words.take(), tally.anew) }
+            let turn = HandsTurn(number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain, said: said)
             let overlap = overlap(on: look.screens)
             defer { overlap.stop() }
             let player = ReplyPlayer(
@@ -108,16 +119,20 @@ final class HandsTask {
             )
             runner.begin(on: look)
             reading.saw(look)
-            if let outcome = try await player.play(turn) { return outcome }
+            let outcome = try await words.during { try await player.play(turn) } orElse: { player.breaksOff() }
+            if let outcome, !words.areNew { return outcome }
 
-            if let limit = tally.ends(player) { return .gaveUp(limit) }
+            if let limit = tally.ends(player, isBrokenOff: words.areNew) { return .gaveUp(limit) }
             runner.isOftenDisturbed = tally.isDisturbed
-            results = player.results
-            earlier += [HandsPrompt.record(of: turn, reply: player.text)]
+            let isUnheard = player.isUnheard, keepsLook = isUnheard ? turn.hasOnlyRead : player.hasOnlyRead
+            if !isUnheard {
+                (results, said) = (player.results, [])
+                earlier += [HandsPrompt.record(of: turn, reply: player.text)]
+            }
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
-            if !player.hasOnlyRead {
+            if !keepsLook {
                 look = try await overlap.nextLook()
-                if tally.goesInCircles(player.commands, look) { return .gaveUp(.circles) }
+                if tally.goesInCircles(player.commands, look), !words.areNew { return .gaveUp(.circles) }
             }
             if let wish = player.wish { results = results.bringing(await reading.answer(to: wish, on: look, isActing: runner.isActing)) }
         }
