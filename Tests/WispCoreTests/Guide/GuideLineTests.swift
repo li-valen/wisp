@@ -58,6 +58,7 @@ final class GuideLineTests: XCTestCase {
     func testAStepWithoutAWay() {
         check("@next item \"PDF\" \"And PDF.\"", .next(ForeseenStep(ends: [.click], kind: "item", name: "PDF", words: "And PDF.")))
         check("@next field \"Name\" \"Type a name.\"", .next(ForeseenStep(ends: [.type], kind: "field", name: "Name", words: "Type a name.")))
+        check("@next slider \"Warmth\" \"Drag it to your liking.\"", .next(ForeseenStep(ends: [.hand], kind: "slider", name: "Warmth", words: "Drag it to your liking.")))
     }
 
     func testAStepWithoutANameOrWordsIsNone() {
