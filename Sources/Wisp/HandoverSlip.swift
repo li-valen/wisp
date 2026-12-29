@@ -9,14 +9,12 @@ import WispCore
 struct HandoverSlip: View {
     /// Its window has exactly this size, with room for the rim and the shadow.
     static let size = CGSize(width: 137, height: 40)
-    /// From the edges of the window to the paper.
-    static let edges = NSEdgeInsets(top: 3.5, left: 3.5, bottom: 5.5, right: 4.5)
 
     var isHovered = false
     var isPressed = false
 
     private static let ember = EmberDrawing(size: CGSize(width: 11, height: 14.5), weight: 1.3)
-    static let shadow = CGSize(width: 1.5, height: 2.5)
+    static let paper = TornPaper(size: size, seed: "handover")
 
     /// The pointer and a press only change the color of the paper. Nothing of it moves, grows or changes its shape.
     var body: some View {
@@ -29,11 +27,9 @@ struct HandoverSlip: View {
 
     private var paper: some View {
         ZStack {
-            TornPaper.rim.fill(Theme.cream)
-            TornPaper.sheet.fill(Theme.plum.opacity(0.5)).offset(Self.shadow)
-            TornPaper.sheet.fill(Theme.cream)
-            if isHovered || isPressed { TornPaper.sheet.fill(Theme.apricot).opacity(isPressed ? 1 : 0.55) }
-            TornPaper.line.fill(Theme.plum)
+            TornPaperView(paper: Self.paper)
+            if isHovered || isPressed { Self.paper.sheet.fill(Theme.apricot).opacity(isPressed ? 1 : 0.55) }
+            Self.paper.line.fill(Theme.plum)
         }
     }
 
@@ -47,38 +43,6 @@ struct HandoverSlip: View {
                 .overlay(alignment: .bottom) { InkSwash().fill(Theme.coral).frame(height: 4).offset(y: 3) }
         }
         .offset(y: -2.5)
-    }
-}
-
-/// Round at the top, and torn off by hand at the bottom. There is only one, so it is drawn once and kept.
-enum TornPaper {
-    private static let pen = Pen(weight: 1.6, wobble: 0.5, entry: 0.6, exit: 0.4, drift: 0.8, detail: 3)
-    private static let radius: CGFloat = 9
-    /// How far the tear is above the lower edge, in points, from the right to the left.
-    private static let tear: [CGFloat] = [0.4, 3.0, 1.4, 3.6, 2.0, 0.2, 2.6, 1.0, 3.4, 1.6, 2.8, 0.6]
-    private static let outline: CGPath = {
-        let rect = CGRect(origin: .zero, size: HandoverSlip.size).inset(by: HandoverSlip.edges)
-        let corners = [rect.minX, rect.maxX].map { CGPoint(x: $0, y: rect.minY) }
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY - 1))
-        path.addArc(tangent1End: corners[0], tangent2End: corners[1], radius: radius)
-        path.addArc(tangent1End: corners[1], tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: radius)
-        let step = rect.width / CGFloat(tear.count - 1)
-        for (index, height) in tear.enumerated() { path.addLine(to: CGPoint(x: rect.maxX - CGFloat(index) * step, y: rect.maxY - height)) }
-        path.closeSubpath()
-        return path
-    }()
-    private static let stroke = PenStroke(around: outline, pen: pen, seed: "handover")
-
-    static let sheet = Path(outline)
-    static let line = Path(stroke.path)
-    /// The edge on a dark app.
-    static let rim = Path(stroke.widened(by: 3).path)
-}
-
-private extension CGRect {
-    func inset(by edges: NSEdgeInsets) -> CGRect {
-        CGRect(x: minX + edges.left, y: minY + edges.top, width: width - edges.left - edges.right, height: height - edges.top - edges.bottom)
     }
 }
 

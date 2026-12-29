@@ -23,7 +23,7 @@ final class HandoverSlipTests: XCTestCase {
         let perch = Perch(target: CGPoint(x: 700, y: 500), label: "Share", screen: TwoDisplays.laptop.frame)
         let label = SlipPlacement.label(of: perch)
         XCTAssertEqual(label.midY, perch.center.y - CompanionMetrics.labelClearance, accuracy: 1, "clear of the words beside the place")
-        XCTAssertEqual(slip.minX + HandoverSlip.edges.left, label.minX, accuracy: 1)
+        XCTAssertEqual(slip.minX + TornPaper.edges.left, label.minX, accuracy: 1)
         XCTAssertLessThan(slip.maxY, label.minY)
         XCTAssertLessThan(label.minY - slip.maxY, 10)
     }
@@ -184,11 +184,13 @@ final class HandoverSlipTests: XCTestCase {
 
     /// What reaches over the edge of a window is cut off.
     func testTheWholeSlipFitsIntoItsWindow() {
-        let window = CGRect(origin: .zero, size: HandoverSlip.size)
-        XCTAssertTrue(window.contains(TornPaper.rim.boundingRect), "\(TornPaper.rim.boundingRect)")
-        for part in [TornPaper.sheet, TornPaper.line] {
-            let shadow = part.boundingRect.offsetBy(dx: HandoverSlip.shadow.width, dy: HandoverSlip.shadow.height)
-            XCTAssertTrue(window.contains(shadow), "\(shadow)")
+        for (paper, size) in [(HandoverSlip.paper, HandoverSlip.size)] {
+            let window = CGRect(origin: .zero, size: size)
+            XCTAssertTrue(window.contains(paper.rim.boundingRect), "\(paper.rim.boundingRect)")
+            for part in [paper.sheet, paper.line] {
+                let shadow = part.boundingRect.offsetBy(dx: TornPaper.shadow.width, dy: TornPaper.shadow.height)
+                XCTAssertTrue(window.contains(shadow), "\(shadow)")
+            }
         }
     }
 
