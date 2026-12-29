@@ -24,7 +24,9 @@ public struct ReflexWindow: Sendable {
     /// In Quartz points.
     public let area: CGRect
     public let page: ReflexPage?
-    private let number: Int, process: pid_t, frame: CGRect
+    /// All of the window. The person's mouse counts anywhere in it.
+    public let frame: CGRect
+    private let number: Int, process: pid_t
 
     /// Nil if macOS does not say which window it is, or it is too small.
     public static func find(_ app: FrontApp) async -> ReflexWindow? {
@@ -33,7 +35,7 @@ public struct ReflexWindow: Sendable {
         let window = CGRect(x: frame.minX, y: frame.minY + (kind == nil ? titleBar : toolbar), width: frame.width, height: frame.height - (kind == nil ? titleBar : toolbar))
         let area = (page?.view ?? window).intersection(frame)
         guard !area.isNull, area.width >= smallest, area.height >= smallest else { return nil }
-        return ReflexWindow(area: area, page: page, number: number, process: process, frame: frame)
+        return ReflexWindow(area: area, page: page, frame: frame, number: number, process: process)
     }
 
     private static func page(of app: FrontApp) async -> ReflexPage? {

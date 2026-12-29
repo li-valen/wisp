@@ -20,7 +20,7 @@ public struct ReflexPlace: Sendable {
 public struct ReflexWay: Sendable {
     public let gate: InputGate
     public let rest: HandsRest
-    /// The person has moved their mouse in the area.
+    /// The person has moved their mouse in the window.
     public let onTheirMouse: @Sendable () -> Void
     /// The controls that are there now. Nil when nobody can say.
     public let list: @Sendable () async -> ElementList?

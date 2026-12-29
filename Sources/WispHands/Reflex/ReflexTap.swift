@@ -2,7 +2,7 @@ import ApplicationServices
 import os
 import WispHandsCore
 
-/// Notices when the person takes their mouse back while a reflex runs: a press, or a move of more than a nudge, in the area that it works in. It only listens, on
+/// Notices when the person takes their mouse back while a reflex runs: a press, or a move of more than a nudge, in the window that it works in. It only listens, on
 /// a thread of its own, and does not take Wisp's own clicks for theirs.
 public final class ReflexTap: Sendable {
     private let close: @Sendable () -> Void

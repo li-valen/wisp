@@ -49,7 +49,7 @@ public struct MacReflexes: ReflexOpening {
         let display = LiveDisplay(id: 0, pixelWidth: place.screen.pixelWidth, pixelHeight: place.screen.pixelHeight, frame: place.screen.frame)
         guard let area = display.pixels(of: window.area), let content = await asked.value else { throw ReflexRefusal.noPictures }
         let closed = await closed(), pointer = CGEvent(source: nil)?.location
-        guard let tap = ReflexTap(in: window.area, onMove: way.onTheirMouse) else { throw ReflexRefusal.noPictures }
+        guard let tap = ReflexTap(in: window.frame, onMove: way.onTheirMouse) else { throw ReflexRefusal.noPictures }
         let eyes = ReflexStream(area: area)
         do { try await eyes.start(content, at: display.place(of: area)) } catch {
             tap.stop()
