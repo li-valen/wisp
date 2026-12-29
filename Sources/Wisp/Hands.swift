@@ -282,6 +282,7 @@ final class HandsLink: HandsBrain, HandsStage {
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
+        state.taskSlip.looks(at: turn)
         sees(turn.look.list)
         notePage(turn.look.list.app)
         return try await state.reply(to: turn)
@@ -311,6 +312,7 @@ final class HandsLink: HandsBrain, HandsStage {
     func note(_ news: HandsNews) {
         log.note(news)
         state?.diary.note(news)
+        state?.taskSlip.note(news)
         // A Return at the end of a text is a step of its own, and nobody flies to that.
         if case let .began(command, aim) = news, command != approached, case .type(_, nil) = command { state?.screenChanges(with: command, at: nil, aim.context) }
         if case let .ended(hasWorked) = news { state?.drawings.handover.tried(hasWorked: hasWorked) }

@@ -24,7 +24,7 @@ public struct MarkFit: Equatable, Sendable {
     /// A row across the whole window is too wide for a ring around one place on it.
     private static let widestRing: CGFloat = 320
 
-    private let controls: [CGRect]
+    public let controls: [CGRect]
     private let fixed: [CGRect]
 
     /// All of these in the same coordinates, whichever those are.

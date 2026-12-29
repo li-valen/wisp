@@ -32,6 +32,7 @@ extension AppState {
         drawings.handover.forget()
         drawings.keeper.forget()
         hands.log.forget()
+        taskSlip.forget()
         diary.forgetNote()
     }
 }

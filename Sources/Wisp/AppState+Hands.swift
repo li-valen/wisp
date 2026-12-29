@@ -165,7 +165,7 @@ extension AppState {
         guard drawings.isLending != isLending else { return }
         let places = [aim.point, aim.end].compactMap { $0.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) } }
         let isCovered = isLending && drawings.covers(places)
-        drawings.isLending = isLending
+        (drawings.workSlips.aims, drawings.isLending) = (isLending ? places : [], isLending)
         guard isCovered else { return }
         // Being cancelled is no error here: the loop notices it by itself.
         do { try await Task.sleep(for: Self.lettingThrough) } catch { return }
@@ -176,6 +176,7 @@ extension AppState {
 
     /// Shown beside the companion, and not said: they are busy.
     func waits(for wait: HandsWait?) {
+        taskSlip.waits(wait != nil)
         if door.waits(for: wait) { return }
         let words: String? = switch wait {
         case .window: "Go on. I wait until you pause."
@@ -215,9 +216,13 @@ extension AppState {
     /// Whatever has ended a task, the screens are not watched for a moment longer. If nobody said how it ended, it was stopped.
     func actingChanged() {
         (drawings.isActing, isWaitNoticeShown) = (isActing, false)
-        guard !isActing else { return worksOn() }
+        guard !isActing else {
+            taskSlip.begins()
+            return worksOn()
+        }
         drawings.isLending = false
         hands.log.end(.stopped(.app))
+        taskSlip.ends(hands.log.trace)
         hands.stopWatching()
     }
 
@@ -225,6 +230,7 @@ extension AppState {
     /// stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
+        taskSlip.approaches(command, aim)
         let isInFront = isInFront(command, aim.context)
         let target = aim.point.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) }
         if command.changesScreen, !aim.isAskedAbout { screenChanges(with: command, at: target, aim.context) }
@@ -257,7 +263,9 @@ extension AppState {
         cues.play(.ask)
         hands.log.asked(question)
         Announcer.announce(question.text)
+        taskSlip.waits(true)
         let isYes = await door.asking { await confirmRisk(question, show) }
+        taskSlip.waits(false)
         hands.log.answered(question, isYes: isYes)
         return isYes
     }
@@ -289,6 +297,7 @@ extension AppState {
     /// - Parameter words: What Wisp says about it by itself.
     func noteEnd(_ end: HandsOutcome, saying words: String?) {
         record.ended(end)
+        taskSlip.comes(to: end)
         drawings.isStoppedByEscape = end == .stopped(.escape)
         switch end {
         case .answered, .done: hands.log.end(words == nil ? .finished : .nothingDone)

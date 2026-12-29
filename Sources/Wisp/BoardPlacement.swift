@@ -7,10 +7,12 @@ struct Display: Equatable, Sendable {
     let frame: CGRect
     /// The part without the menu bar and the Dock.
     let visibleFrame: CGRect
+    /// How far the camera reaches down from the upper edge. 0 on most displays.
+    var notch: CGFloat = 0
 
     @MainActor
     static func all() -> [Display] {
-        NSScreen.screens.map { Display(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        NSScreen.screens.map { Display(frame: $0.frame, visibleFrame: $0.visibleFrame, notch: $0.safeAreaInsets.top) }
     }
 }
 

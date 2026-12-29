@@ -14,7 +14,7 @@ struct PanelTop: View {
             PanelHeader(state: state, onClose: onClose)
             VStack(alignment: .leading, spacing: 9) {
                 AskSection(state: state, typed: state.typed, isEnabled: state.canAsk)
-                StatusSection(state: state, permissions: permissions)
+                StatusSection(state: state, permissions: permissions, slips: state.drawings.workSlips)
             }
         }
     }
@@ -83,6 +83,8 @@ private struct AskSection: View {
 private struct StatusSection: View {
     @ObservedObject var state: AppState
     @ObservedObject var permissions: Permissions
+    /// `wordsAtWork` changes with it.
+    @ObservedObject var slips: WorkSlips
 
     /// Above and below the text, so that a line is as high as a button, and nothing moves when one comes or goes.
     private static let inset: CGFloat = 5
@@ -112,7 +114,7 @@ private struct StatusSection: View {
             )
         case .listening: return state.isTalking ? "Listening. Click again to ask." : "Listening"
         case .thinking where state.isActing, .speaking where state.isActing:
-            return state.isAsking ? "Waiting for your answer." : state.notice ?? "Working. Press Esc twice to stop."
+            return state.wordsAtWork
         case .thinking: return state.notice ?? "Looking at your screen"
         case .speaking: return state.notice ?? "Answering"
         case .failed(let reason): return reason

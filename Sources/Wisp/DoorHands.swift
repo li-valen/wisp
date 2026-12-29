@@ -129,7 +129,10 @@ final class DoorHands {
 
     private weak var door: Door?
     private lazy var steps = door?.state.map { [weak door] state in
-        OwnSteps(tools: state.hands.plainTools.noting { [weak door] in door?.guest?.log.note($0) }, stage: DoorStage(state, door), isTask: true)
+        OwnSteps(tools: state.hands.plainTools.noting { [weak door] in
+            door?.guest?.log.note($0)
+            door?.state?.taskSlip.note($0)
+        }, stage: DoorStage(state, door), isTask: true)
     }
 
     /// Nil until there were any.
