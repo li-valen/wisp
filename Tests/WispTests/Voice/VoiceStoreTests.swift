@@ -161,7 +161,7 @@ final class VoiceStoreTests: XCTestCase {
     }
 }
 
-private final class Shares: @unchecked Sendable {
+final class Shares: @unchecked Sendable {
     private let lock = NSLock()
     private var shares: [Double] = []
     var last: Double? { lock.withLock { shares.max() } }
