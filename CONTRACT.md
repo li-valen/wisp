@@ -388,6 +388,10 @@ Guide/GuideWords.swift
   enum GuideWish { next, goOn, back, again, stuck, doThis, howMany, stop }; enum GuideWords { static mayBeGuide(_ question:) -> Bool; wish(in:isBrowserInFront:) -> GuideWish?; mayBecomeWish(_:) -> Bool }
   // Whole sentences in English. mayBeGuide: whether Claude is told with this question how to write a guide. Yes when in doubt, the other way round than `HowTo`, but not about mathematics or what somebody says, knows or thinks. The wishes only count while a guide goes on: "next", "done" and "where?" can be anything otherwise.
   // "Go back" is the page before in a browser, "back" and "one step back" are not. "Do it for me" and "do step two" are for `HandoverWords`, and no sentence is in both.
+Guide/GuideNote.swift, Guide/GuideSayings.swift
+  enum GuideNote { static let rules, system; static underway(_ course:) -> String; look(_ why: Why, _ course:, did:, controls:) -> String }; enum GuideNote.Why { onward, check, astray, stuck, back, more }; enum GuideSayings { atTheFirstStep, howMany(in:) }
+  // rules goes with a question that `mayBeGuide` picks while no guide goes on, underway with every question while one does. system is all that the helper is told which looks for the guide, and look is what it is asked. Goal, steps and what they did are material, on one line each, because a name may have come from a page. `did` never has a text that somebody typed.
+  // Tried with Claude on made-up pages. It writes a guide where there is more than one click, and none for one click or for boiling an egg. Names ahead are guesses: `ForeseenStep.find` is what makes them safe.
 HoldSplitter.swift, HintLadder.swift, TutorWords.swift
   struct HoldSplitter { func appending(_: String) -> (HoldSplitter, [HoldPiece]); func finish() -> [HoldPiece] }  // takes lines with only @hold out of the stream, wherever it was cut
   struct HintLadder: Equatable { left, heard, isArriving, isCut, hasUnheard; adding(_:), endingRung(), arrived(), cut(), next() }  // the rungs that wait. Its description never names one

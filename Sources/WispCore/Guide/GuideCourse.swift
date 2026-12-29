@@ -88,7 +88,8 @@ public struct GuideCourse: Equatable, Sendable {
     }
 
     /// Claude has written all of it.
-    /// - Parameter hasMarked: Whether it has marked something on a screen. Then it was a step, also if Claude has forgotten to say how it ends.
+    /// - Parameter hasMarked: Whether it has marked something on a screen. Then it was a step, also if Claude has forgotten to say how it ends. Always false for an answer to
+    ///   something that they asked in between: that marks whatever it is about.
     public func heardAll(hasMarked: Bool) -> GuideCourse {
         let isStep = !reply.hasStep && !isFinished && !reply.words.isEmpty && (hasMarked || steps.isEmpty)
         return (isStep ? beginning([]) : self).hearing()
