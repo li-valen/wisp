@@ -95,6 +95,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         return effect
     }
 
+    /// See `AppLauncher.openAhead`.
+    func openAhead(_ address: String, mayBeSeen: Bool) async { await apps.openAhead(address, mayBeSeen: mayBeSeen) }
+
     /// An app that is still starting stays behind.
     func dropStarting() { starting.isOver() }
 

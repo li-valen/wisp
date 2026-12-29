@@ -96,7 +96,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   question, and it only counts if it is the same as the real one to the last word. If it is left out there, nothing goes wrong, but no early
   answer is ever used. `EarlySameQuestionTests` gets a case for it: the same, and thrown away when it changes.
 - Nothing may act on, show, say, count or remember an answer before `EarlyReply.take(for:)` has handed it out. Until then it is
-  text that nobody has read. The one thing done early on the Mac is `EarlyMac.bringForward`, for an app that the person named.
+  text that nobody has read. Two things are done early on the Mac: `EarlyMac.bringForward`, for an app that the person named, and `HandsTools.opensAhead`, for a page behind their window.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
 - What somebody wants to read or copy goes on a board of text (`@board text`), and Wisp says one sentence about it. No other place shows long text.
   A text can be on several boards. Whoever does something with one asks `ContinuedText.sheets(of:among:)` for all of it, and never goes by the title.
@@ -128,6 +128,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - **The net under every answer** (`AnswerNet`, `ExcuseWords`). A reply without a step that begins by saying what Claude lacks ("I don't have your starting point", "which airport do you mean?", "you could check ...") is neither said nor drawn. Claude gets
   `HandsPrompt.secondTry` with the same pictures, once for each question, and what it says then counts, also if it asks again. It is decided with the first sentence, which the voice needs as a whole anyway, so an answer that is fine waits for nothing. Whoever wants something done may be asked which one, but not for a free table or a room: Claude can look first, and booking asks anyway.
   It goes by the meaning of such sentences in six groups, taken from real answers. A sentence that Wisp's own words teach Claude to begin with must not fit any of them.
+- **Pages that open ahead** (`ReadyWay`, AppState+Ready.swift). For a few whole sentences that always lead to the same kind of page, how far or how long, directions, the weather, what is near, a search, a video, Wisp opens it with the early question or, at the latest, with the last word.
+  It never comes to the front by itself: `AppLauncher.openAhead` opens it behind, and into a browser that is in front only once the pictures are taken and the title of that window says nothing about it. The question goes to Claude at the same moment, with a note that names the address. Claude's step brings that page up
+  (`ReadyPage`), and without one nobody hears of it. A new kind is a row in `ReadyWays.table`, with the sentences that must not fit in `ReadyWayTests`: a wrong page is harmless but a nuisance. Which site it is, is a setting (`way.route` and so on). Never for a guest, a circle or an answer that may not act.
 - **What asks.** Four things and no more: sending, paying, deleting for good, handing in personal details, to which a signature belongs (`Risk`). Something else that should not happen by itself becomes a `MacChange`: it asks only if the
   person's own words did not ask for it (`AskedChanges`), and once in a task. What macOS asks is refused (`PermissionQuestion`). A new word for any of these comes with its harmless twin, and into `OrdinarySteps`, none of which may ask.
   A new way to order something (`AskedWords`) comes with the ban, the complaint and the report that have the same words in them: "don't restart", "my Mac won't restart", "it says I have to restart".
@@ -411,6 +414,7 @@ simulated ones. Neither goes into the app. The rules, in `HeadStartMachine`, `Ho
 - **Open early** one app, if the request begins with opening it and `EarlyLeave.mayOpen`: "open Notes and". A name at the end waits like a question. One that
   runs comes forward while the person talks, one that does not is started when the keys are up, because some start differently while Option is
   down. Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.
+- **With an early question** `HeadStartWork.willAsk` hears its words, for what nobody minds if it was wrong: a page that opens behind.
 - **Between two turns** of a task `TurnOverlap` looks while the screen settles, once the reply has ended and its last step has landed. It counts if the app in
   front reports what changes and has reported nothing since. An app that reports nothing costs one picture more, unless the live view is on and says it.
 Not noticed: a change on the screen that is smaller than about a word and in no control, title or value of the list.

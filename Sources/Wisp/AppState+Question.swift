@@ -165,6 +165,7 @@ extension AppState {
             marked.note(on: screens),  // what was circled, on them and on the screens
             marksNote(for: question, check: check, on: screens),  // what Wisp marked last for them, and what is kept
             page,  // the whole web page, if it is about that
+            readyNote(for: question, marked: marked, check: check),  // the page that Wisp opens for it by itself
             hands.log.note,  // what became of the last task, if it did not end by itself
             memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer

@@ -154,6 +154,9 @@ public struct HandsTools {
     public let dropsStarting: @Sendable () -> Void
     /// What `HandsLoop.getReady` does. Must not block.
     public let prepare: @Sendable () -> Void
+    /// Opens a web page behind their window, before Claude asks for it. The step that does finds it there. Returns at once. The second value says whether it may
+    /// go into the window that they are looking at, if that is one of the browser.
+    public var opensAhead: @Sendable (String, Bool) -> Void = { _, _ in }
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
@@ -176,10 +179,12 @@ public struct HandsTools {
     public func with(
         listing: (any ElementListing)? = nil, hands: (any HandsActing)? = nil, settling: (any ScreenSettling)? = nil, rest: HandsRest? = nil
     ) -> HandsTools {
-        HandsTools(
+        var tools = HandsTools(
             listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
             person: person, rest: rest ?? self.rest, didForThem: didForThem, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, prepare: prepare
         )
+        tools.opensAhead = opensAhead
+        return tools
     }
 }
 

@@ -461,6 +461,7 @@ quietly, never prompt.
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
 | SpokenApps | which app a name in a sentence means, such as "in VS Code". Stricter than `AppFinder`, which it uses. For Wisp's memory, not for steps |
 | AppFinder, AppLauncher, OwnWindow, Workspace, FrontSwitch | names of apps, bringing one to the front, a page beside the window that the person is using, what macOS does for that, giving the front back |
+| ReadyPage | a page that was opened behind before a step asked for it, and that the step only brings up: `HandsTools.opensAhead` |
 | Pages | reading web pages: PAGES.md |
 | ScreenSettler, ScreenEvents, StopWatcher, PersonWatch | hearing when the screen has reacted; Esc, and when the person did something; whose input it was |
 

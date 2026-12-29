@@ -232,6 +232,7 @@ final class HoldRun<Work: HeadStartWork> {
         guard let looking, looking.number == lookNumber, let look = looking.look else {
             return follow(.guessFailed(number, isTurnedAway: false))
         }
+        work.willAsk(words)
         let reply = HeldReply<Work.Request>()
         let task = Task { [work] in
             do {

@@ -88,6 +88,8 @@ public protocol HeadStartWork: AnyObject {
     /// The question as it would go out now, with the pictures of `look` and everything else as it is in `now`. Must change nothing
     /// anywhere, because the question may never be asked.
     func request(for words: String, with look: Look, asOf now: Look) async throws -> Request
+    /// Claude is about to be asked early: the words have rested, and nothing speaks against them. Only what nobody would mind may begin with it.
+    func willAsk(_ words: String)
     /// Asks Claude and hands on what comes. Returns when the reply is complete. Cancelling the task ends the request. It must
     /// not try again by itself: the question itself does.
     func ask(_ request: Request, hear: @escaping @MainActor (ReplyNews) -> Void) async throws
@@ -107,4 +109,8 @@ public enum HeadStartTrouble {
     case look(any Error)
     case guess(any Error)
     case app(any Error)
+}
+
+public extension HeadStartWork {
+    func willAsk(_ words: String) {}
 }
