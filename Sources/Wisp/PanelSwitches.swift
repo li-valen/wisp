@@ -45,6 +45,8 @@ extension Switch {
         switch self {
         case .watchTasks:
             "While Wisp does something for you, it follows what happens on the screen. macOS shows that the screen is shared until the task is over."
+        case .lookAlong:
+            "While Wisp guides you, it notices what you have clicked, and may show Claude one picture after that to find the next step. With this off, say “next”."
         case .headStart: Self.headStartTip(in: defaults)
         case .speakAnswers:
             "With this off, or while the sound of your Mac is, every sentence stands beside the ember instead. You can also say “write your answers” or “talk to me again”."

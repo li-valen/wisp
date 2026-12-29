@@ -589,6 +589,21 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 62. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 63. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
 
+**Guides.** In this order: if the first two do not work, nothing after them does.
+
+64. "How do I export this as a PDF?" in Pages. A ring around File, one sentence, and a slip under the menu bar. Click on File: does the ring go at once, with a small green tick, and is the next one in the open menu within a second? **If nothing happens until the menu has closed**, macOS does not
+    hand on clicks while a menu of another app is open: `OutsideClicks.follow`. **If the ring in the menu comes only after two seconds and more**, its items cannot be read while it is open, and Claude has to look: `Hands.controlsInFront`.
+65. The same, and close the menu instead of going on. After two seconds the ring is around File again, and nobody says a word.
+66. Somewhere in the middle go to another app for a minute, and come back. No word, no ring over the other app, and then the ring is there again.
+67. Scroll the marked thing away and back, and drag its window. The ring goes at once and is drawn anew where the thing is, once all of it rests. It must never lie on something else.
+68. "Walk me through cutting a clip" in DaVinci Resolve or a crop in Preview: something that is dragged. After letting go Wisp takes one picture. Does it say what is missing in one short sentence, or go on? How long does that take?
+69. Do nothing for five minutes in the middle of it. Nothing may be said, and the line about the last answer under Claude in the panel may not grow.
+70. Click the wrong thing, and wait. One sentence that leads back, or on from there. Do it again and again: after two such looks Wisp has to wait for a word.
+71. In the middle: "what does that mean?", then "next", "one step back", "where?", "I'm stuck", "how many more?", "do this one for me", "stop the guide".
+72. A step where you type a name. Is it done when you press Return, and not while you think of a name? And one with a password: it is only done once you leave the field.
+73. The same with "Look along during a guide" off: only "next" and the button on the slip go on, and no picture is taken by itself.
+74. In System Settings, on a page in Chrome, and in Terminal, which names nothing. Write down for each step whether the ring was right, whether it was noticed without a word, and whether it was "done" too early, which must never happen.
+
 ## 9. Speed
 
 What the runner itself costs, without the apps, the flight and the pauses. `OverheadTests`, release build, Apple M5 Pro under

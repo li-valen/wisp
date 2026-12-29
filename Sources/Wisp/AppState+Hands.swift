@@ -128,6 +128,7 @@ extension AppState {
         draft = next
         sentences.forEach(say)
         answering = answering?.ending(reply.text)
+        guide.heardAll(reply.text)
     }
 
     // MARK: - Acting
@@ -140,6 +141,7 @@ extension AppState {
         (isActing, whereItIs, drawings.isStoppedByEscape) = (true, nil, false)
         showHowToStop()
         drawings.handover.willAct()
+        guide.willAct()
         drawings.arrive()
         trail.fade()
         onAct?()

@@ -60,6 +60,7 @@ extension AppState {
         memory.movedOn()
         proofs.close()
         tutor.close()
+        guide.end()
         diary.forgetConversation()
         forgetBoards()
         hands.log.forget()

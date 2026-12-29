@@ -46,7 +46,7 @@ final class AppPartsTests: XCTestCase {
     func testTheWindowsAreConnected() throws {
         for (file, lines) in [
             "DrawingWindows": [
-                "workSlip = WorkSlipWindow(drawings)",
+                "workSlip = WorkSlipWindow(drawings)", "tick = GuideTickWindow(drawings)",
                 "$0.look(after: $0.drawings.screens, kept: $0.drawings.keeper.kept, watchers: watchers)",
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
@@ -63,7 +63,9 @@ final class AppPartsTests: XCTestCase {
                 "drawings.$isAhead.removeDuplicates().sink", "watch.set(isOn: isNeeded)", "scrolling.set(isOn: isNeeded)", "drawings.isDark(on: screens)",
             ],
             // A click of Wisp's own closes nothing, and one on a board is no use of the window that a task works in.
-            "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()"],
+            "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()", "guide.connect(to: self, hearing: senses.clicks)"],
+            // Without these a guide would wait for "next" after each step.
+            "Senses": ["clicks: .mac"],
             // With the sound off, this is all that anybody gets of an answer.
             "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "words.flatMap { state?.besideCompanion($0) }", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
             "WispApp": [

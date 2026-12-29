@@ -235,6 +235,9 @@ final class Hands {
         return smallest.map { QuartzSpace.flipped($0, mainHeight: height) }
     }
 
+    /// The controls as they are now, for marks that no turn of a task is about.
+    func sees(_ list: ElementList) { link.sees(list) }
+
     /// What a mark can sit on: the controls of that list, in AppKit global coordinates. Nothing for an answer that got none.
     var fit: MarkFit {
         let height = TaskCamera.mainHeight
@@ -267,10 +270,13 @@ final class HandsLink: HandsBrain, HandsStage {
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
-        let list = turn.look.list
-        (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
-        notePage(list.app)
+        sees(turn.look.list)
+        notePage(turn.look.list.app)
         return try await state.reply(to: turn)
+    }
+
+    func sees(_ list: ElementList) {
+        (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
     }
 
     private func notePage(_ app: WispHandsCore.FrontApp?) {

@@ -45,6 +45,8 @@ struct Senses {
     /// The window of an app that lies on top. Finds none, for the same reason.
     var frontWindow: FrontWindowLook = { _ in nil }
     typealias FrontWindowLook = (pid_t) -> FrontWindow.Seen?
+    /// Clicks in other apps, while a guide waits for one.
+    var clicks = ClickHearing.none
     /// The volume. There is none, so that no test ever changes the sound of the Mac that it runs on.
     var knob = SoundKnob.none
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
@@ -69,7 +71,7 @@ struct Senses {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
                 )
-            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowser: FrontApp.isBrowser, frontWindow: FrontWindow.seen, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
+            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowser: FrontApp.isBrowser, frontWindow: FrontWindow.seen, clicks: .mac, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
         )
     }
 }

@@ -10,6 +10,7 @@ enum Switch: String, CaseIterable {
     case hintsFirst
     case askBeforeRisky
     case watchTasks
+    case lookAlong
     case headStart
 
     var title: String {
@@ -22,6 +23,7 @@ enum Switch: String, CaseIterable {
         case .hintsFirst: "Hints first"
         case .askBeforeRisky: "Ask before risky steps"
         case .watchTasks: "Watch the screen during tasks"
+        case .lookAlong: "Look along during a guide"
         case .headStart: "Head start"
         }
     }
@@ -35,7 +37,7 @@ enum Switch: String, CaseIterable {
         case .sounds, .captions: .hearing
         case .drawings: .talking
         case .boards: .keeping
-        case .askBeforeRisky, .watchTasks, .headStart: .tasks
+        case .askBeforeRisky, .watchTasks, .lookAlong, .headStart: .tasks
         }
     }
 
@@ -44,7 +46,7 @@ enum Switch: String, CaseIterable {
     /// What it is until the user chose. A new switch has to say so here.
     var isOnAtFirst: Bool {
         switch self {
-        case .sounds, .speakAnswers, .captions, .drawings, .boards, .askBeforeRisky, .watchTasks, .headStart: true
+        case .sounds, .speakAnswers, .captions, .drawings, .boards, .askBeforeRisky, .watchTasks, .lookAlong, .headStart: true
         case .hintsFirst: false
         }
     }
