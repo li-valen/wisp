@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import WispCore
+import WispEars
 
 /// Which microphone Wisp listens with and for which language, and what there is to choose from.
 @MainActor
@@ -59,6 +60,11 @@ final class EarSettings: ObservableObject {
 
     /// What Wisp hears with by itself. Nil if only macOS hears, as in tests.
     var model: EarModel? { dictation.model }
+
+    /// Whether that language would be heard on this Mac alone, by whoever listens now.
+    func staysHere(_ language: OfferedLanguage) -> Bool {
+        language.isOnThisMac || !choice.hearsWithMac && model?.canHear == true && Parakeet.languages.contains(language.id)
+    }
 
     /// The language that counts now, or nil if nobody has looked or macOS knows none of them.
     var listensFor: Locale? {

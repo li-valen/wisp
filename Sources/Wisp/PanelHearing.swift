@@ -55,8 +55,8 @@ struct LanguageItems: View {
         if !elsewhere.isEmpty { Section("Goes to Apple") { ForEach(elsewhere) { line($0.name, $0.id) } } }
     }
 
-    private var here: [OfferedLanguage] { ears.languages.filter(\.isOnThisMac) }
-    private var elsewhere: [OfferedLanguage] { ears.languages.filter { !$0.isOnThisMac } }
+    private var here: [OfferedLanguage] { ears.languages.filter(ears.staysHere) }
+    private var elsewhere: [OfferedLanguage] { ears.languages.filter { !ears.staysHere($0) } }
 
     private func line(_ title: String, _ id: String?) -> some View {
         MenuLine(title: title, isChosen: ears.choice.language == id) { ears.listen(for: id) }
