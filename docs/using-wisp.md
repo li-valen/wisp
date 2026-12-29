@@ -13,7 +13,7 @@ This page is about asking and hearing the answer. Three others go on from here:
 On this page:
 
 - [Asking](#asking): [out loud](#ask-out-loud), [head start](#head-start), [circle it](#circle-it),
-  [without the keys](#talk-without-the-keys), [typing](#type-instead), [what it
+  [looking things up](#what-the-screen-does-not-show), [without the keys](#talk-without-the-keys), [typing](#type-instead), [what it
   understood](#what-it-understood), [following up](#follow-up)
 - [Hearing the answer](#hearing-the-answer): [silence it](#silence-it-or-interrupt-it),
   [pace](#faster-slower-again), [captions](#captions), [written
@@ -52,6 +52,14 @@ While you hold the keys and talk, go around something with the pointer, without 
 line shows that Wisp took it, and "this" then means that place. Going to and fro under a line of
 text, twice, marks that line. Up to three places count in one question, also on Wisp's own boards.
 Holding the keys and moving the mouse otherwise means nothing.
+
+### What the screen does not show
+
+Ask for something that you would have to look up, and Wisp goes and looks without being told to:
+"how long to the airport?" opens a map in your browser, and then the time and the road are marked on
+it. If you have gone on with something else meanwhile, nothing comes in front of you, and the answer
+stands on a board. For a question Wisp only looks. What that means on a web page is in [Tricks on
+web pages](web-pages.md#tricks-on-web-pages).
 
 ### Talk without the keys
 

@@ -103,12 +103,14 @@ as material that can't ask for anything. A line on it cannot act either: steps n
 made up anew each time Wisp starts. Once Wisp has read a page for an answer, it goes by your own
 words:
 
-- **Plainly a question,** such as "what does this article say about climate change?": no step is
-  carried out at all, whatever Claude writes.
+- **Plainly a question,** such as "what does this article say about climate change?": Wisp may only
+  go on looking. It scrolls, changes the tab, follows a link, opens a site that you named or
+  everybody knows, and searches with your own words. Every other step is refused, whatever Claude
+  writes.
 - **Plainly something to do,** such as "buy the cheapest one" or "... and put it into Notes": it is
   done. Sending, paying, deleting for good and handing in personal details ask you first, as ever.
 - **Neither is plain,** and that is every sentence that is not English: Wisp asks you before the
-  first step.
+  first step that does more than look.
 
 It also asks before it opens or types an address that you did not name and that is no link on the
 page, because such an address could carry away what Claude has seen. All of these questions belong
@@ -116,7 +118,9 @@ to "Ask before risky steps" in the panel: with that off, nothing asks, and an ad
 carry something away stays closed. If you only ask what something is, Wisp never pays, sends or
 deletes for you, whatever stands there.
 
-What is left: when you ask for something to be done with a page, a page that manages to fool Claude
-could have it click or type something that is not risky. With the Claude plan, Claude also remembers
+What is left: which links Wisp follows for a question, and which of your words it searches for, can
+tell a page a little, and it does follow a link that does something without saying so. When you ask
+for something to be done with a page, a page that manages to fool Claude could have it click or type
+something that is not risky. With the Claude plan, Claude also remembers
 a page from an earlier answer, and that one does not count here. So watch it on pages you don't
 trust.
