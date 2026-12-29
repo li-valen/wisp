@@ -46,6 +46,8 @@ final class Drawings: ObservableObject {
     var onHurry: ((TimeInterval) -> Void)?
     /// What the companion stands beside cannot be seen any more, because another window covers it or it has moved.
     var onCovered: (() -> Void)?
+    /// For a guide: where all windows are, and that something was scrolled. Both are called once the marks know.
+    var onLook: ([DeskWindow]) -> Void = { _ in }, onScroll: () -> Void = {}
     /// How far the voice is, see `PenQueue`. Without one, nothing waits.
     var voice: (() -> Int)?
     /// All that it was given so far, in the same letters. Something may be left to say from before an answer.

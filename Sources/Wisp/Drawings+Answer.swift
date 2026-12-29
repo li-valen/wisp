@@ -109,7 +109,7 @@ extension Drawings {
 
         /// What `resume(isDrawing:)` needs to go on with it.
         var stopped: Answer {
-            Answer(board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, hasDrawn: hasDrawn, lostLines: lostLines)
+            Answer(isStep: isStep, board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, hasDrawn: hasDrawn, lostLines: lostLines)
         }
     }
 }

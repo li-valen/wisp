@@ -112,7 +112,10 @@ extension Drawings {
     func looked(at windows: [DeskWindow]) {
         let wereSeen = hasNewMarks
         let next = keeper.look(at: windows, under: screens)
-        defer { if wereSeen, !hasNewMarks { onCovered?() } }
+        defer {
+            if wereSeen, !hasNewMarks { onCovered?() }
+            onLook(windows)
+        }
         guard next != screens else { return }
         screens = next
         keeper.changed(to: next)

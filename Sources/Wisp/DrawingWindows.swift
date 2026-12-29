@@ -24,7 +24,8 @@ final class DrawingWindows {
     init(_ drawings: Drawings) {
         self.drawings = drawings
         slip = SlipWindow(drawings.handover)
-        (workSlip, tick) = (WorkSlipWindow(drawings), GuideTickWindow(drawings))
+        workSlip = WorkSlipWindow(drawings)
+        tick = GuideTickWindow(drawings)
         escape.onPress = { [weak self] in self.map { $0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc) } }
         scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
         watch.numbers = { [drawings] in drawings.keeper.windows }

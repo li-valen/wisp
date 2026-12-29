@@ -17,11 +17,13 @@ extension Drawings {
     }
 
     /// The ring that can be seen now, or is out of sight with its window. Nil before the pen has begun it.
-    var guideMark: GuideMark? { (keeper.guides?.screen ?? (answer.isStep ? stepScreen : nil)).flatMap(Self.mark(on:)) }
+    var guideMark: GuideMark? { ((answer.isStep ? stepScreen(\.seen) : nil) ?? keeper.guides?.screen).flatMap(Self.mark(on:)) }
+    /// The ring of the step that this answer shows, also while it still waits for its words.
+    var comingGuideMark: GuideMark? { answer.isStep ? stepScreen(\.left).flatMap(Self.mark(on:)) : nil }
 
     /// The first thing that this answer has marked. A step has one ring, so whatever else it has drawn is not it.
-    private var stepScreen: DrawnScreen? {
-        guard let screen = screens.first(where: { !$0.seen.isEmpty }), let first = screen.seen.min() else { return nil }
+    private func stepScreen(_ places: (DrawnScreen) -> Set<Int>) -> DrawnScreen? {
+        guard let screen = screens.first(where: { !places($0).isEmpty }), let first = places(screen).min() else { return nil }
         return screen.erasing(screen.left.subtracting([first]))
     }
 
@@ -33,7 +35,7 @@ extension Drawings {
 
     /// The answer that showed a step is over, or was stopped. Nothing moves: the ring only belongs to the guide from now on.
     func keepGuideMark() {
-        guard answer.isStep, let screen = stepScreen else { return }
+        guard answer.isStep, let screen = stepScreen(\.seen) else { return }
         keeper.keepForGuide(screen)
         screens = screens.map { $0.cleared() }
     }
@@ -41,7 +43,7 @@ extension Drawings {
     /// The ring goes at once.
     /// - Parameter isDone: Its step is done, so a tick stands there for a moment.
     func dropGuideMark(isDone: Bool = false) {
-        guard let mark = guideMark else { return }
+        guard let mark = guideMark ?? comingGuideMark else { return }
         if isDone { tick = GuideTick(beside: mark) }
         keeper.dropGuides()
         if answer.isStep, screens.hasMarks { screens = screens.map { $0.cleared() } }

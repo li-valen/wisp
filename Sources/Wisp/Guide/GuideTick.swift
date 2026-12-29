@@ -30,12 +30,12 @@ struct GuideTickView: View {
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
 
     private static let line = [CGPoint(x: 8.4, y: 18.4), CGPoint(x: 14.4, y: 24.6), CGPoint(x: 26, y: 9.4)]
-    private static let stroke = PenStroke(along: line, pen: Pen(weight: 3.6, wobble: 0.3, entry: 0.8, exit: 0.6, taper: 4, overshoot: 0, drift: 0.4, detail: 4), seed: "tick")
+    private static let stroke = PenStroke(along: line, pen: Pen(weight: 2.9, wobble: 0.3, entry: 0.8, exit: 0.6, taper: 4, overshoot: 0, drift: 0.4, detail: 4), seed: "tick")
 
     var body: some View {
         ZStack {
-            Path(Self.stroke.widened(by: 6).path).fill(Theme.cream)
-            Path(Self.stroke.widened(by: 2.2).path).fill(Theme.plum)
+            Path(Self.stroke.widened(by: 5).path).fill(Theme.cream)
+            Path(Self.stroke.widened(by: 1.8).path).fill(Theme.plum)
             Path(Self.stroke.path).fill(Theme.sage)
         }
         .frame(width: Self.side, height: Self.side)
