@@ -97,6 +97,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   Whatever a question is made of must have a way to be looked up that changes nothing, and `AppState.wouldAsk` has to use it: that is the early
   question, and it only counts if it is the same as the real one to the last word. If it is left out there, nothing goes wrong, but no early
   answer is ever used. `EarlySameQuestionTests` gets a case for it: the same, and thrown away when it changes.
+  A question about several things ("what do all of these do", "any tips") gets `ManyThings.note` (WispCore): one mark after the other, and more than five or three tips at the end on a board as well. At the end, because a board that opens before the marks are known may have to move for them. It goes along only with such a question, because the instructions for every question are full.
 - Nothing may act on, show, say, count or remember an answer before `EarlyReply.take(for:)` has handed it out. Until then it is
   text that nobody has read. The one thing done early on the Mac is `EarlyMac.bringForward`, for an app that the person named.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
