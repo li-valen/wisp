@@ -150,6 +150,7 @@ public struct FakeListing: ElementListing {
         log.add("aim \(command)")
         guard case let .click(target, _) = command else { return Aim(context: context) }
         switch target {
+        case .named: throw HandsFailure.notThere
         case let .pixel(pixel):
             guard let point = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { throw HandsFailure.offScreen }
             return Aim(point: point, context: context)

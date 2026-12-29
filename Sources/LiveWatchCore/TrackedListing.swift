@@ -39,6 +39,7 @@ public struct TrackedListing: ElementListing {
     /// The task is over. Neither lists nor pictures are kept.
     public func forget() async { await told.forget() }
 
+    public func number(of name: String, for command: HandCommand) async throws -> ElementID { try await listing.number(of: name, for: command) }
     public func inFront() async -> FrontApp? { await listing.inFront() }
     public func workplace() async -> FrontApp? { await listing.workplace() }
     public func work(in app: FrontApp?) async { await listing.work(in: app) }

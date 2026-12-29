@@ -75,6 +75,8 @@ public struct StepResult: Equatable, Sendable {
 public enum HandsFailure: Error, Equatable, Sendable {
     case unreadable
     case gone
+    /// Claude has named something that nobody could see yet, and it did not come, or there are several of that name.
+    case notThere
     case covered
     case offScreen
     /// The pixel is on a screen of which this turn brought no picture.
@@ -93,6 +95,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case noFocus
     /// Something else took the focus in the middle of a text.
     case focusLeft
+    /// Claude was done, and a field does not hold what was typed into it.
+    case notFilledIn
     case noSuchApp
     case noSuchMenu
     case refusedAddress
@@ -126,6 +130,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         switch self {
         case .unreadable: return "not a valid step line"
         case .gone: return "no longer there"
+        case .notThere: return "nothing there is called that, or more than one thing is: look at the list"
         case .covered: return "something is in front of it"
         case .offScreen: return "outside the picture"
         case .noPicture: return "no picture of that screen now, its number is in the note under the picture"
@@ -137,6 +142,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .strangeAddress: return "that address is neither theirs nor a link of the page: tell them which one you want"
         case .noFocus: return "no text field had the focus, nothing typed"
         case .focusLeft: return "the focus went elsewhere, typed only in part"
+        case .notFilledIn: return "a field doesn't hold what you typed: look which one"
         case .noSuchApp: return "no such app"
         case .noSuchMenu: return "no such menu item"
         case .refusedAddress: return "only http, https and mailto addresses open"

@@ -36,6 +36,38 @@ final class EarlyQuestionTests: EarlyTestCase {
         XCTAssertEqual(riskQuestions, 0, line: line)
     }
 
+    // MARK: - A page
+
+    /// It comes up while they still talk, once, and what Claude is asked about is the screen with it.
+    func testAPageThatTheyHaveNamedIsThereBeforeTheyAreDone() async throws {
+        let app = try app("open Overleaf and compile my thesis")
+        answer("It is compiling.")
+        try await hold(app) { XCTAssertEqual(hands.openedEarly, ["https://overleaf.com"]) }
+        XCTAssertEqual(hands.openedEarly.count, 1)
+        XCTAssertEqual(mac.opened, [])
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
+
+    func testNoPageComesUpForAnythingElse() async throws {
+        for words in ["open Overleaf and search for my thesis", "how do I open Overleaf and compile it", "open Overleaf and no wait", "open Google Maps and tell me the way"] {
+            let app = try app(words)
+            answer("Sure.")
+            try await hold(app)
+            XCTAssertEqual(hands.openedEarly, [], words)
+            await app.shutdown()
+            forgetQuestions()
+        }
+    }
+
+    func testNoPageComesUpWithTheSwitchOff() async throws {
+        let app = try app("open Overleaf and compile my thesis", isOn: false)
+        answer("Sure.")
+        try await hold(app)
+        XCTAssertEqual(hands.openedEarly, [])
+        await app.shutdown()
+    }
+
     // MARK: - Right ones
 
     func testAnEarlyAnswerHasNoEffectAtAllBeforeTheKeysAreUp() async throws {

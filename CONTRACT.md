@@ -96,7 +96,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   question, and it only counts if it is the same as the real one to the last word. If it is left out there, nothing goes wrong, but no early
   answer is ever used. `EarlySameQuestionTests` gets a case for it: the same, and thrown away when it changes.
 - Nothing may act on, show, say, count or remember an answer before `EarlyReply.take(for:)` has handed it out. Until then it is
-  text that nobody has read. The one thing done early on the Mac is `EarlyMac.bringForward`, for an app that the person named.
+  text that nobody has read. The one thing done early on the Mac is `EarlyWork.bringForward`, for an app or a page that the person named. The page is opened by the hands (`HandsTools.opensEarly`), so that a step of Claude's that opens it again finds it.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
 - What somebody wants to read or copy goes on a board of text (`@board text`), and Wisp says one sentence about it. No other place shows long text.
   A text can be on several boards. Whoever does something with one asks `ContinuedText.sheets(of:among:)` for all of it, and never goes by the title.
@@ -239,14 +239,19 @@ Geometry.swift
   // image is top-left origin; result is AppKit global, bottom-left origin; clamps to the image.
   struct FlightPath { init(from: CGPoint, to: CGPoint, within: Double = .infinity); let duration: Double; func point(at t: Double) -> CGPoint; func angle(at t: Double) -> Double }
 ClaudeModel.swift
-  enum ClaudeModel: String, CaseIterable { case haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-6", opus = "claude-opus-5-6"; static let standard = .sonnet; init(saved: String?); var displayName: String; var supportsFallbacks: Bool }
-  // Shown as Fast, Balanced and Deep. haiku has no fallbacks. A choice the user saved is kept.
+  enum ClaudeModel: String, CaseIterable { case haiku = "claude-haiku-5-5", brisk = "claude-sonnet-5-5", sonnet = "claude-sonnet-5-6", opus = "claude-opus-5-6"; static let standard = .sonnet; init(saved: String?); var displayName: String; var isInAHurry: Bool }
+  // Shown as Fast, Brisk, Balanced and Deep. A choice the user saved is kept. `isInAHurry`: a proof is better read by Deep.
+ModelSettings.swift
+  struct ModelSettings { thinking: Thinking?; hasFallbacks }; ClaudeModel.settings  // the table of what the API is told about each model: one line to change, and `ModelSettingsTests` has the
+  // very request for each. Sonnet 5.5 takes thinking "between_tools" and no other field with it, Haiku 5.5 "disabled", Sonnet 5.6 and Opus 5.6 neither: they answer with error 400. The plan knows none of it.
+HasteNote.swift
+  enum HasteNote { static func text(for: String, model:) -> String? }  // asks Sonnet 5.6 to begin at once, for a wish that needs no thought. Not for what is explained, shown or found: there it missed the word it was to mark
 ClaudeRequest.swift
   struct ScreenImage { jpeg: Data; label: String; size: PixelSize }
   struct Exchange: Equatable { user: String; assistant: String }
   enum ClaudeRequestBuilder { static func urlRequest(apiKey: String, model: ClaudeModel, system: String, history: [Exchange], images: [ScreenImage], prompt: String) throws -> URLRequest }
   // POST https://api.anthropic.com/v1/messages, x-api-key, anthropic-version 2026-10-21, stream true, max_tokens 16000,
-  // output_config.effort "low". No thinking, temperature or prefill fields. If supportsFallbacks: fallbacks "default" plus
+  // output_config.effort "low". No temperature or prefill fields, and thinking only as `ModelSettings` says. If hasFallbacks: fallbacks "default" plus
   // header anthropic-beta: server-side-fallback-2026-07-01. Image block, then its text label, then the prompt last.
   // The image label states the pixel size. system is one block with cache_control ephemeral: it is the same for every question, and early ones and the
   // looks of a task send it many times. Whatever changes from question to question must stay out of it. Never seen with a real key: rest the pointer on the line under the last answer once, "kept from before" should be more than zero from the second question on.
@@ -408,15 +413,15 @@ simulated ones. Neither goes into the app. The rules, in `HeadStartMachine`, `Ho
   hold, and always one at the release, which is the app's own (`released(lookingWith:)`).
 - **Ask early** when the live words are four or more, have rested for 250 ms, the voice is quiet, and `EarlyLeave.mayAsk`. Without text after the last
   sound it waits 600 ms, and at most 900 ms if something can still be heard. Also after the release, until the transcript is final: people mostly let go
-  right after the last word. Not while the pointer moves, not once something is or is being circled (`ScreenMark.isCircled`), and not once another key is down.
+  right after the last word. From then on nobody says anything more, so 80 ms are enough behind a text that came after the last sound, and 300 ms behind the last sound without one, unless a question went out early already: with the plan the next one would need a new process. Not while the pointer moves, not once something is or is being circled (`ScreenMark.isCircled`), and not once another key is down.
 - **Use it** if the final words are the same but for case, punctuation and filler, the front window, displays, clicks, scrolling and pointer (10 points
   of slack) were the same at the release, the pictures look the same (`ScreenSketch`), and `request(for:with:asOf:)` gives the very same question
   now. Anything older than 8 s is not used. Otherwise `takeBack(_:)`, and nobody ever sees it.
 - **At most two** in a hold, one at a time, and none after a failed one. More than half of the last 8 holds wrong (at least 6): none for 10 questions, then one
-  try, and then 20 and 40. Also 10 without after the API turned one away. The counters are in UserDefaults under `headStartRecord`, numbers only.
+  try, and then 20 and 40. Questions that only went out after the release are counted for themselves (`Caution`), because a pause in mid-sentence says nothing about them. Also 10 without after the API turned one away. The counters are in UserDefaults under `headStartRecord`, numbers only.
 - **Open early** one app, if the request begins with opening it and `EarlyLeave.mayOpen`: "open Notes and". A name at the end waits like a question. One that
   runs comes forward while the person talks, one that does not is started when the keys are up, because some start differently while Option is
-  down. Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.
+  down. A page comes up in the same way (`AppName.address`), but only once the word after the "and" is there and is no search: "open Overleaf and compile". Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.
 - **Between two turns** of a task `TurnOverlap` looks while the screen settles, once the reply has ended and its last step has landed. It counts if the app in
   front reports what changes and has reported nothing since. An app that reports nothing costs one picture more, unless the live view is on and says it.
 Not noticed: a change on the screen that is smaller than about a word and in no control, title or value of the list.
@@ -750,7 +755,7 @@ FittedMark.swift, WispCore/MarkFit.swift   extension DrawCommand { fitted(to:on:
 MarkFinder.swift, WispCore/ReadPage.swift   struct MarkFinder { place(of: Thing, on: CGRect), places(of:on:) async -> CGRect? }; struct ReadPage { onlyPlace(of words:) }; extension AppState { markFinder }  // where a marked thing is now. What is there twice is not found
 WindowWatch.swift, MarkWindows.swift, WispCore/MarkFooting.swift, MarkWords.swift, MarkNames.swift, MarkNote.swift   final class WindowWatch { init(clock:look:); onLook, numbers, set(isOn:), lookAgain(); static desk(asking:) }  // twice a second while something is marked or `Drawings.watchers` has somebody, and never otherwise, off the main thread; needs no permission. Titles only of the windows with marks. MarkWindows: one click-through window per layer of marks. MarkFooting: which window each mark stands on, and whether that is as it was. MarkWords takes only what cannot well be an answer to Claude: "keep it" while old marks are up, "leave it on" and "don't delete that" are not for Wisp
   // Tests: WispTests/Marks, with made-up windows; `--filter MarkShots` renders marks over a made-up notebook.
-TaskLog.swift   final class TaskLog { trace: TaskTrace, note, lastQuestion; begin(), note(_: HandsNews), asked(_:), answered(_:isYes:), failed(_:), end(_:), forget(); recall(_:) (what was still to be told before a restart), wordsForStop, words(forNoAnswerTo:), words(forGivingUp:) }  // Hands.log: what was done for the last answer. Never what was typed
+TaskLog.swift   final class TaskLog { trace: TaskTrace, note, lastQuestion; begin(), note(_: HandsNews), asked(_:), answered(_:isYes:), failed(_:), end(_:), forget(); recall(_:) (what was still to be told before a restart), wordsForStop, words(forNoAnswerTo:), words(forGivingUp:); ways: KnownWays, asks(for:), looksAgain() }  // Hands.log: what was done for the last answer. Never what was typed. `ways`: how tasks went that took more than one look, for the next one like it. In memory, and gone with the conversation
 Switch.swift, SoundCues.swift   enum Cue { listen, heard, ask }, made by scripts/make-sounds.py; enum Switch: String { case sounds, speakAnswers, captions, drawings, boards, hintsFirst, askBeforeRisky, watchTasks, headStart; var place: Place (everyday, talking, keeping, tasks); var isOnAtFirst; func isOn(in:) }  // UserDefaults keys. hintsFirst is off by default. askBeforeRisky covers four things: sending, paying, deleting for good, handing in personal details. Restarts, `sudo`, scripts straight from the internet and privacy switches ask as well unless the person has asked for them (`AskedChanges`). Everything else is done without asking. watchTasks is the live view during a task, and counts at once, also in the middle of one. headStart counts from the next hold on, and the line shows how often early questions were right when the pointer rests on it
 AppState+SetupWatch.swift   extension AppState { refreshSetup(), checkSetup() }  // from AppState.swift, which had no more room
 AppState+Talk.swift, PanelTalk.swift   extension AppState { isTalking, clickMicrophone(withMouse:), endTalk() -> Bool, dropTalk() -> Bool }; struct TalkButton: View

@@ -72,7 +72,8 @@ final class GuessRecordTests: HeadStartTestCase {
     }
 
     func testARestingRecordKeepsTheHoldFromGuessing() async throws {
-        start(record: record(Array(repeating: .wordsChanged, count: 6)))
+        let wrong = Array(repeating: GuessOutcome.wordsChanged, count: 6)
+        start(record: wrong.reduce(record(wrong)) { $0.judging([$1], onceReleased: true) })
         headStart.pressed()
         let last = await say("what is the capital of France", from: 300)
         assertFresh(try await finish(at: last + 1500, with: "what is the capital of France"))

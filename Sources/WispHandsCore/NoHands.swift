@@ -16,6 +16,7 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func read() -> ElementList { .nothing }
     func preview(isNew: Bool) -> ElementList { .nothing }
     func adopt(_ list: ElementList) {}
+    func number(of name: String, for command: HandCommand) throws -> ElementID { throw reason }
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) throws -> Aim { throw reason }
     func inFront() -> FrontApp? { nil }
     func workplace() -> FrontApp? { nil }

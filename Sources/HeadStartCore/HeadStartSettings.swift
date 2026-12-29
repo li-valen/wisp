@@ -9,6 +9,9 @@ public struct HeadStartSettings: Equatable, Sendable {
     static let steady: Duration = .milliseconds(250)
     /// So long after the last sound the recognizer may still come up with another word.
     static let recognizerLag: Duration = .milliseconds(600)
+    /// The same two once the keys are up. Nobody says anything more then, and a wrong question costs no time: the right one goes out when it always does.
+    static let steadyOnceReleased: Duration = .milliseconds(80)
+    static let lagOnceReleased: Duration = .milliseconds(300)
     /// Words that have rested this long count although something can still be heard. In a noisy room, or next to a soft voice,
     /// everything sounds like a voice, so the sound may only ever delay things.
     static let restWhileHeard: Duration = .milliseconds(900)

@@ -15,6 +15,7 @@ final class ReplyPlayer {
     private let reading: TaskReading?
     /// Looks for the next turn while this one ends.
     private let overlap: TurnOverlap<ScreenLook>?
+    private let ending: ReplyEnding
     /// The reply as far as it was read.
     private(set) var text = ""
     private var stepsRead = 0
@@ -35,8 +36,9 @@ final class ReplyPlayer {
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
-        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil
+        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil, ending: ReplyEnding
     ) {
+        self.ending = ending
         self.reading = reading
         self.overlap = overlap
         self.brain = brain
@@ -66,6 +68,7 @@ final class ReplyPlayer {
         let (steps, queue) = AsyncStream.makeStream(of: HandsPiece.self)
         async let reading: Void = readReply(to: turn, into: queue)
         let outcome = try await carryOut(steps, of: turn)
+        if stepsDone < stepsRead { ending.breaksOff() }
         if isBroken { try await reading }
         // If it is still reading, a step failed. Returning cancels it, which ends the question, and waits until it is over.
         return outcome ?? (stage.isHoldingBack ? .answered : nil)
@@ -114,6 +117,7 @@ final class ReplyPlayer {
             if case let .step(step) = piece { commands.append(step.command) }
             // "done" does nothing on the Mac, and refusing it would only cost another turn.
             let isWithinLimit = stepsRead <= stepLimit || piece.isDone
+            ending.reads(piece, counts: isWithinLimit)
             if isWithinLimit { queue.yield(piece) }
             guard isWithinLimit, !piece.endsReply else {
                 close()
@@ -133,7 +137,8 @@ final class ReplyPlayer {
     // MARK: - Acting
 
     private func carryOut(_ steps: AsyncStream<HandsPiece>, of turn: HandsTurn) async throws -> HandsOutcome? {
-        for await piece in steps {
+        var arriving = steps.makeAsyncIterator()
+        while let piece = await ending.next({ await arriving.next() }) {
             // The connection failed halfway, so it is not known what the steps still waiting would have been part of.
             if isBroken { return nil }
             // What was opened is not there yet, so this step would hit what was there before.
@@ -151,7 +156,9 @@ final class ReplyPlayer {
                 if isOpen { continue } else { return nil }
             }
             guard case let .step(step) = piece else { return fail(.unreadable) }
-            if case let .done(sentence) = step.command { return try finish(saying: sentence) }
+            if case let .done(sentence) = step.command {
+                return try await runner.hasLostWhatItTyped() ? fail(.notFilledIn) : finish(saying: sentence)
+            }
             let leave = reading?.leave(for: step.command, asks: runner.settings.askBeforeRisky) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
             guard leave != .strange else { return fail(.strangeAddress) }
@@ -180,6 +187,10 @@ final class ReplyPlayer {
             overlap?.stepLanded(isLast: stepsDone == stepsRead)
         }
         try Task.checkCancellation()
+        if ending.isWait {
+            stepsDone += 1
+            overlap?.stepLanded(isLast: true)
+        }
         return stepsRead == 0 ? .answered : nil
     }
 

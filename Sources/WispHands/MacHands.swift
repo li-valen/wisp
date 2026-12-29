@@ -1,5 +1,6 @@
 // The order of the checks follows Freefall's Executor.swift (MIT, see THIRD_PARTY.md).
 import CoreGraphics
+import Foundation
 import WispHandsCore
 
 /// Carries out commands: through accessibility where that does the same as the mouse or keyboard, else with events.
@@ -28,7 +29,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     private(set) var probe: ScreenProbe<Desktop>
     let pauseInputMethod: Typist<Desktop>.PauseInputMethod
     private let findNode: FindNode
-    private let apps: any AppOpening
+    private let apps: EarlyPage
     private let starting: StillStarting
     let loan: FrontLoan<Desktop>
     private let waking: any WindowWaking
@@ -50,7 +51,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     ) {
         probe = ScreenProbe(desktop: desktop, sleep: sleep)
         findNode = node
-        (self.apps, self.starting) = (apps, starting)
+        (self.apps, self.starting) = (EarlyPage(apps, sinceUse: lender.sinceUse), starting)
         loan = FrontLoan(probe: probe, fronts: fronts, mac: lender)
         starting.isWatched(by: loan.late)
         self.waking = waking
@@ -97,6 +98,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     /// An app that is still starting stays behind.
     func dropStarting() { starting.isOver() }
+
+    /// The person has just named this page and goes on talking.
+    func open(early page: URL) async throws { try await apps.open(early: page) }
 
     /// Whatever was opened behind may come to the front from now on.
     func mayStay() {

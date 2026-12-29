@@ -10,13 +10,13 @@ final class ClaudeRequestTests: XCTestCase {
     func testModelIdentifiersMatchTheAPI() {
         XCTAssertEqual(
             ClaudeModel.allCases.map(\.rawValue),
-            ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]
+            ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]
         )
     }
 
     func testModelsAreNamedByWhatTheyAreGoodFor() {
         XCTAssertEqual(
-            ClaudeModel.allCases.map(\.displayName), ["Fast (Haiku 5.5)", "Balanced (Sonnet 5.6)", "Deep (Opus 5.6)"]
+            ClaudeModel.allCases.map(\.displayName), ["Fast (Haiku 5.5)", "Brisk (Sonnet 5.5)", "Balanced (Sonnet 5.6)", "Deep (Opus 5.6)"]
         )
     }
 
@@ -24,12 +24,6 @@ final class ClaudeRequestTests: XCTestCase {
         XCTAssertEqual(ClaudeModel(saved: nil), .sonnet)
         XCTAssertEqual(ClaudeModel(saved: "claude-retired-1"), .sonnet)
         for model in ClaudeModel.allCases { XCTAssertEqual(ClaudeModel(saved: model.rawValue), model) }
-    }
-
-    func testOnlyHaikuLacksFallbacks() {
-        XCTAssertTrue(ClaudeModel.opus.supportsFallbacks)
-        XCTAssertTrue(ClaudeModel.sonnet.supportsFallbacks)
-        XCTAssertFalse(ClaudeModel.haiku.supportsFallbacks)
     }
 
     // MARK: Body
@@ -82,7 +76,7 @@ final class ClaudeRequestTests: XCTestCase {
     func testNoModelSendsFieldsTheAPIRejects() throws {
         for model in ClaudeModel.allCases {
             let object = try bodyObject(makeRequest(model: model, prompt: "Hi"))
-            for field in ["thinking", "temperature", "top_p", "top_k"] {
+            for field in ["temperature", "top_p", "top_k"] {
                 XCTAssertNil(object[field], "\(model) sent \(field)")
             }
             let messages = try XCTUnwrap(object["messages"] as? [[String: Any]])

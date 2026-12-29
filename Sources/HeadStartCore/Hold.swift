@@ -3,12 +3,15 @@ public struct HoldStart: Equatable, Sendable {
     public let mark: ScreenMark
     /// False when the connection is not made for early requests, or while they rest.
     public let mayGuess: Bool
+    /// The same once the keys are up, when the words are mostly complete.
+    public let mayGuessOnceReleased: Bool
     /// The apps that may be opened early, if they are known already.
     public let apps: [AppName]
 
-    public init(mark: ScreenMark, mayGuess: Bool, apps: [AppName] = []) {
+    public init(mark: ScreenMark, mayGuess: Bool, mayGuessOnceReleased: Bool? = nil, apps: [AppName] = []) {
         self.mark = mark
         self.mayGuess = mayGuess
+        self.mayGuessOnceReleased = mayGuessOnceReleased ?? mayGuess
         self.apps = apps
     }
 }
@@ -87,13 +90,17 @@ struct Hold: Equatable, Sendable {
     /// Whether the words as they are now are worth an early request.
     var wantsGuess: Bool {
         if case .underWay = opening { return false }
-        return start.mayGuess && leave.mayAsk && !isDoneGuessing && guessesSent < HeadStartSettings.guessesPerHold
+        return (isReleased ? start.mayGuessOnceReleased : start.mayGuess) && leave.mayAsk && !isDoneGuessing && guessesSent < HeadStartSettings.guessesPerHold
             && words.count >= HeadStartSettings.leastWords && guess?.words != words
     }
 
     /// When the words will have rested.
     var guessIsDue: Moment {
-        sooner(complete(max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)))
+        let begin = startedAt + HeadStartSettings.shortestHold, asEver = sooner(complete(max(changedAt + HeadStartSettings.steady, begin)))
+        // With the plan a second one needs a new process, while the one for the question itself stands ready.
+        guard isReleased, guessesSent == 0, case let .quiet(since) = voice else { return asEver }
+        let heardAll = changedAt >= since ? begin : since + HeadStartSettings.lagOnceReleased
+        return min(asEver, max(changedAt + HeadStartSettings.steadyOnceReleased, heardAll))
     }
 
     /// When to look for that guess, so that the picture is there when it goes out. A quick tap or another app's shortcut never takes one.

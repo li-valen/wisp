@@ -75,6 +75,22 @@ extension HandCommand {
         return nil
     }
 
+    /// What it acts on, if Claude has only named it.
+    var nameOfTarget: String? {
+        for case let .named(name) in targets { return name }
+        return nil
+    }
+
+    /// The same step, now that it is known which element that is.
+    func aimed(at element: ElementID) -> HandCommand {
+        switch self {
+        case let .click(_, kind): return .click(.element(element), kind)
+        case let .type(text, _?): return .type(text: text, into: .element(element))
+        case let .scroll(direction, steps, _?): return .scroll(direction, steps: steps, at: .element(element))
+        case .type, .scroll, .drag, .key, .open, .wait, .menu, .focus, .done: return self
+        }
+    }
+
     /// Never logged.
     var typedText: String {
         if case let .type(text, _) = self { return text }

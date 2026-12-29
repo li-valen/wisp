@@ -67,6 +67,7 @@ final class TaskReading {
     private static func place(of target: HandTarget, on look: ScreenLook) -> CGPoint? {
         switch target {
         case let .pixel(pixel): return look.screens.lazy.compactMap { $0.point(of: pixel) }.first
+        case .named: return nil
         case let .element(id):
             return look.list.elements.first { $0.id == id }.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
         }

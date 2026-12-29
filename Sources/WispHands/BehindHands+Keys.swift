@@ -44,6 +44,7 @@ extension BehindHands {
         case let .element(id):
             let node = try await node(id)
             control = (node, try await probe.usable(node))
+        case .named: throw HandsFailure.notThere
         case .pixel:
             guard let point = step.aim.point, let hit = try await probe.answer({ try probe.desktop.node(at: point) }) else { throw NeedsHands() }
             control = try await probe.control(around: hit).0

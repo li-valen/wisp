@@ -31,6 +31,8 @@ public enum HandTarget: Equatable, Sendable {
     /// From the element list. Exact, and still right when the element has moved since.
     case element(ElementID)
     case pixel(PicturePixel)
+    /// Something that Claude has not seen, by what it is called there. `StepRunner.withNumber` finds the element once it is there.
+    case named(String)
 }
 
 /// The number of a listed element, written e12. During one task a number is never given to a second element.

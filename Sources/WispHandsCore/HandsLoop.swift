@@ -1,3 +1,4 @@
+import Foundation
 /// Answers one request at a time: asks Claude, carries out the "@do" lines while the reply is still being written, looks
 /// again, and goes on until the task is over. Questions with nothing to do go through it as well.
 @MainActor
@@ -154,6 +155,8 @@ public struct HandsTools {
     public let letsStay: @Sendable () -> Void
     /// Call it when they stop everything. An app that they have asked for before, and that is still starting, stays behind then.
     public let dropsStarting: @Sendable () -> Void
+    /// Opens a page that they have named, while they go on talking. A step that opens the same one a moment later finds it.
+    public let opensEarly: @Sendable (URL) async throws -> Void
     /// What `HandsLoop.getReady` does. Must not block.
     public let prepare: @Sendable () -> Void
     /// What carries out a program of Claude's by itself.
@@ -163,10 +166,11 @@ public struct HandsTools {
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
         poster: any EventPosting, person: Person = .away, rest: HandsRest = HandsRest(),
         didForThem: @escaping @Sendable (Person.Deed) -> Void = { _ in }, clickedWisp: @escaping @Sendable () -> Void = {},
-        letsStay: @escaping @Sendable () -> Void = {}, dropsStarting: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
+        letsStay: @escaping @Sendable () -> Void = {}, dropsStarting: @escaping @Sendable () -> Void = {},
+        opensEarly: @escaping @Sendable (URL) async throws -> Void = { _ in throw HandsFailure.noSuchApp }, prepare: @escaping @Sendable () -> Void = {}
     ) {
         (self.rest, self.didForThem) = (rest, didForThem)
-        (self.clickedWisp, self.letsStay, self.dropsStarting) = (clickedWisp, letsStay, dropsStarting)
+        (self.clickedWisp, self.letsStay, self.dropsStarting, self.opensEarly) = (clickedWisp, letsStay, dropsStarting, opensEarly)
         self.listing = listing
         self.hands = hands
         self.settling = settling
@@ -183,7 +187,8 @@ public struct HandsTools {
     ) -> HandsTools {
         var next = HandsTools(
             listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
-            person: person, rest: rest ?? self.rest, didForThem: didForThem, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, prepare: prepare
+            person: person, rest: rest ?? self.rest, didForThem: didForThem, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, opensEarly: opensEarly,
+            prepare: prepare
         )
         next.reflexes = reflexes ?? self.reflexes
         return next

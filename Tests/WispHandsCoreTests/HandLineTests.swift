@@ -109,7 +109,7 @@ final class HandLineTests: XCTestCase {
 
     func testTooLittleOrTooMuchIsRefused() {
         let lines = [
-            "", "click", "click e12 e13", "click e12 s2", "click 640", "click 640 312 5", "click \"Send\"", "click e0",
+            "", "click", "click e12 e13", "click e12 s2", "click 640", "click 640 312 5", "click \"Send\" \"Now\"", "click e0",
             "click e12\"x\"", "click -5 3", "click +5 3", "click nan 3", "click inf 3", "click 0x10 3", "click 1e3 3",
             "click ٣ 4", "click . 4", "click 640 312 s0", "click 640 312 s17", "click 640 312 s", "click 640 312 s+2",
             "type", "type text", "type \"\"", "type e12", "type \"a\" e12", "type \"a\"\"b\"", "type \"a\"b", "type e12\"a\"", "type \"a\"sends",

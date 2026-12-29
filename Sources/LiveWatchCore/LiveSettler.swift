@@ -114,7 +114,7 @@ private extension SettleMoment {
     /// Here Claude looks next or asked to wait, so a page that is still loading is worth the time.
     var mayTakeLong: Bool {
         switch self {
-        case .endOfTurn, .after(.wait(.none)): return true
+        case .endOfTurn, .endOfWait, .after(.wait(.none)): return true
         default: return false
         }
     }

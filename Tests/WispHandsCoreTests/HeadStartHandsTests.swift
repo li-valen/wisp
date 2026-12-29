@@ -143,12 +143,12 @@ final class HeadStartHandsTests: XCTestCase {
     // MARK: Between the turns
 
     func testTheNextLookBeginsWhileTheScreenSettles() async throws {
-        for looksAhead in [true, false] {
+        for (reply, looksAhead) in [("@do click e1\n", true), ("@do click e1\n@do wait\n", true), ("@do click e1\n", false), ("@do click e1\n@do wait\n", false)] {
             let kit = LoopKit()
             let window = tree.window()
             _ = row("New", 0, in: window)
             let listing = CountingReader(ElementReader(desktop: TreeDesktop(window: window)), log: kit.log)
-            let brain = ScriptedBrain(["@do click e1\n", "That is all."], pieceLength: 500)
+            let brain = ScriptedBrain([reply, "That is all."], pieceLength: 500)
             let loop = HandsLoop(
                 brain: brain, pictures: FakePictures(log: kit.log), listing: listing, hands: FakeHands(log: kit.log),
                 settling: SlowSettling(log: kit.log), watcher: kit.watcher, stage: kit.stage, poster: kit.poster,
@@ -156,7 +156,9 @@ final class HeadStartHandsTests: XCTestCase {
             )
             _ = try await loop.run()
             let order = kit.log.all.filter { ["preview", "quiet", "adopt"].contains($0) }
-            XCTAssertEqual(order, looksAhead ? ["preview", "quiet", "adopt"] : ["quiet", "preview", "adopt"])
+            XCTAssertEqual(order, looksAhead ? ["preview", "quiet", "adopt"] : ["quiet", "preview", "adopt"], reply)
+            let turns = await brain.turns
+            XCTAssertTrue(turns[1].results.allSatisfy { $0.status == .ok }, "The wait counts as done")
         }
     }
 
@@ -235,7 +237,7 @@ private actor SlowSettling: ScreenSettling {
     func lastChange() -> ContinuousClock.Instant? { last }
 
     func settle(_ moment: SettleMoment) async throws {
-        guard moment == .endOfTurn else { return last = .now }
+        guard [.endOfTurn, .endOfWait].contains(moment) else { return last = .now }
         try await Task.sleep(for: .milliseconds(120))
         log.add("quiet")
     }

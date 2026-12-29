@@ -25,8 +25,12 @@ final class HoldRun<Work: HeadStartWork> {
     private var machine: HeadStartMachine
     private var looking: Looking?
     private var guesses: [Int: RunningGuess<Work>] = [:]
-    /// How the guesses of this hold went.
-    private var outcomes: [GuessOutcome] = []
+    /// How a guess of this hold went, and whether it only went out once the keys were up.
+    private struct Try {
+        let outcome: GuessOutcome, isLate: Bool
+    }
+    private var tries: [Try] = []
+    private var lateGuesses: Set<Int> = []
     private var opening: (number: Int?, task: Task<Void, Never>)?
     /// Named clearly in the final words, and not on its way yet.
     private var appToOpen: AppName?
@@ -38,21 +42,23 @@ final class HoldRun<Work: HeadStartWork> {
     /// The latest news about the voice.
     private var isTalking: Bool?
     /// Whether this hold goes without a guess because too many were wrong.
-    private let isResting: Bool
+    private let isResting: (early: Bool, late: Bool)
     /// The count of key presses when the hold began.
     private let keyPresses: UInt32
 
     var hasLookInMemory: Bool { looking?.look != nil }
 
-    init(work: Work, clock: any HeadStartClock, settings: HeadStartSettings, mayGuess: Bool, reports: Reports) {
+    init(work: Work, clock: any HeadStartClock, settings: HeadStartSettings, record: GuessRecord, reports: Reports) {
         self.work = work
         self.clock = clock
         self.reports = reports
         machine = HeadStartMachine(settings: settings)
         keyPresses = work.keyPresses
         let canGuess = work.canGuess
-        isResting = canGuess && !mayGuess
-        follow(.pressed(HoldStart(mark: work.mark(), mayGuess: canGuess && mayGuess)))
+        isResting = (canGuess && !record.mayGuess, canGuess && !record.mayGuessOnceReleased)
+        follow(.pressed(HoldStart(
+            mark: work.mark(), mayGuess: canGuess && record.mayGuess, mayGuessOnceReleased: canGuess && record.mayGuessOnceReleased
+        )))
     }
 
     // MARK: - News
@@ -91,7 +97,7 @@ final class HoldRun<Work: HeadStartWork> {
         appToOpen = nil
         follow(.dropped)
         forgetLook()
-        judge(takeOutcomes())
+        judge(takeTries())
     }
 
     /// News from the hold. If another key went down, it is another app's shortcut. Whoever watches the keys says so a moment
@@ -111,9 +117,10 @@ final class HoldRun<Work: HeadStartWork> {
         guard let decision, let looking else { return nil }
         // From here on this belongs to the answer.
         let guess = decision.guess.flatMap { guesses.removeValue(forKey: $0) }
-        let earlier = takeOutcomes()
+        let earlier = takeTries()
         (self.looking, appToOpen) = (nil, decision.app)
-        if isResting { reports.count { $0.afterQuestionWithoutGuess() } }
+        if isResting.early { reports.count { $0.afterQuestionWithoutGuess() } }
+        if isResting.late { reports.count { $0.afterQuestionWithoutGuess(onceReleased: true) } }
         if let guess { return try await settle(guess, against: looking, after: earlier) }
         judge(earlier)
         return .fresh(try await work.handingOver(try await value(of: looking.task)))
@@ -122,7 +129,7 @@ final class HoldRun<Work: HeadStartWork> {
     /// The words of this guess were right. What changes on the screen by itself leaves no mark, so the picture from the release
     /// has to look like the one that Claude got.
     private func settle(
-        _ guess: RunningGuess<Work>, against looking: Looking, after earlier: [GuessOutcome]
+        _ guess: RunningGuess<Work>, against looking: Looking, after earlier: [Try]
     ) async throws -> Settled<Work> {
         do {
             let look = try await value(of: looking.task)
@@ -136,12 +143,12 @@ final class HoldRun<Work: HeadStartWork> {
             let outcome = isLost(guess) ? GuessOutcome.failed : isSame ? .right : .screenChanged
             let chosen = try await work.handingOver(outcome == .right ? guess.look : look)
             end(guess, outcome)
-            judge(earlier + [outcome])
+            judge(earlier + [Try(outcome: outcome, isLate: lateGuesses.contains(guess.number))])
             return outcome == .right ? .early(guess) : .fresh(chosen)
         } catch {
             let outcome = Task.isCancelled ? GuessOutcome.abandoned : .screenChanged
             end(guess, outcome)
-            judge(earlier + [outcome])
+            judge(earlier + [Try(outcome: outcome, isLate: lateGuesses.contains(guess.number))])
             throw error
         }
     }
@@ -198,7 +205,7 @@ final class HoldRun<Work: HeadStartWork> {
         case let .guess(number, words, look): guess(number, words: words, look: look)
         case let .settle(number, outcome):
             let guess = guesses.removeValue(forKey: number)
-            if guess?.isUnsent != true || outcome.isFailure { outcomes += [outcome] }
+            if guess?.isUnsent != true || outcome.isFailure { tries += [Try(outcome: outcome, isLate: lateGuesses.contains(number))] }
             end(guess, outcome)
         }
     }
@@ -234,6 +241,7 @@ final class HoldRun<Work: HeadStartWork> {
         guard let looking, looking.number == lookNumber, let look = looking.look else {
             return follow(.guessFailed(number, isTurnedAway: false))
         }
+        if machine.isReleased { lateGuesses.insert(number) }
         let reply = HeldReply<Work.Request>()
         let task = Task { [work] in
             do {
@@ -251,7 +259,7 @@ final class HoldRun<Work: HeadStartWork> {
                 note(.guessFailed(number, isTurnedAway: meaning == .turnedAway))
             }
         }
-        guesses[number] = RunningGuess<Work>(words: words, look: look, lookNumber: lookNumber, reply: reply, task: task)
+        guesses[number] = RunningGuess<Work>(number: number, words: words, look: look, lookNumber: lookNumber, reply: reply, task: task)
     }
 
     // MARK: - Opening an app
@@ -310,13 +318,16 @@ final class HoldRun<Work: HeadStartWork> {
         if let request { work.takeBack(request) }
     }
 
-    private func takeOutcomes() -> [GuessOutcome] {
-        defer { outcomes = [] }
-        return outcomes
+    private func takeTries() -> [Try] {
+        defer { tries = [] }
+        return tries
     }
 
-    private func judge(_ outcomes: [GuessOutcome]) {
-        if !outcomes.isEmpty { reports.count { $0.judging(outcomes) } }
+    private func judge(_ tries: [Try]) {
+        for isLate in [false, true] {
+            let outcomes = tries.filter { $0.isLate == isLate }.map(\.outcome)
+            if !outcomes.isEmpty { reports.count { $0.judging(outcomes, onceReleased: isLate) } }
+        }
     }
 
     private func forgetLook() {
