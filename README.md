@@ -6,6 +6,9 @@
 own code on made-up pages, with Claude's real answers, some of them shortened. The waits for Claude,
 a few seconds each, are cut out.
 
+**[Download Wisp](https://github.com/li-valen/wisp/releases/latest)** for a Mac with Apple silicon. [How to open it the first
+time](#download-and-set-up)
+
 Wisp is a companion for your Mac that can see your screen. Hold Control+Option, ask out loud, and
 let go: it answers by voice, draws on the screen what it means, and does things in your apps when
 you ask it to. Claude, the AI from Anthropic, does the thinking.
@@ -39,26 +42,21 @@ you ask it to. Claude, the AI from Anthropic, does the thinking.
 It asks before it sends, pays, deletes for good or hands in your details. Claude can still misread a
 screen or click the wrong thing, so watch while it works on something that matters.
 
-## Set up
+## Download and set up
 
-You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 14.5), and an API key
-from Anthropic. There is no finished app to download.
+You need a Mac with Apple silicon, macOS 14.2 or later, and an API key from Anthropic.
 
-1. Build and install it:
+1. Go to the [latest release](https://github.com/li-valen/wisp/releases/latest), click `Wisp-….zip` under Assets, open it, and move Wisp to your
+   Applications.
+2. Open Wisp. **macOS stops it the first time**, because Apple has not checked it. Go to System
+   Settings, Privacy & Security, scroll down and click "Open Anyway".
+3. In Wisp's panel, allow the four permissions it asks for.
+4. Paste [a key that belongs to one workspace](https://platform.claude.com/keys/api-keys) and click
+   Save.
+5. Hold Control+Option, ask something about what you see, and let go.
 
-   ```sh
-   git clone https://github.com/li-valen/wisp.git
-   cd wisp
-   scripts/build.sh --install
-   ```
-
-   This signs the app with your "Apple Development" certificate. If you have none, a free Apple
-   Account can create one in Xcode's account settings, under Manage Certificates.
-
-2. Open Wisp from Applications. In its panel, allow the four permissions it asks for.
-3. Choose "API key" there, paste [a key that belongs to one
-   workspace](https://platform.claude.com/keys/api-keys) and click Save.
-4. Hold Control+Option, ask something about what you see, and let go.
+You can also [build it yourself](docs/setup.md#build-it-yourself), which takes Xcode and three lines
+in Terminal.
 
 [Setting up Wisp](docs/setup.md) has what each permission is for, other keys, voices, languages and
 how to remove it all again.
@@ -114,10 +112,10 @@ took. [What Wisp costs](docs/cost.md)
 
 ## A key of your own
 
-Wisp is a personal project, and everybody uses an API key of their own. It can also run on the
-sign-in of a Claude plan, but [only for your own personal
-use](docs/setup.md#claude-plan-only-for-yourself) on your own Mac. Nobody hands out a build of Wisp
-with a plan sign-in in it, so please don't do that either.
+Wisp is a personal project, and everybody uses an API key of their own. A Wisp that
+you build yourself can also run on the sign-in of a Claude plan, but [only for your own personal
+use](docs/setup.md#claude-plan-only-for-yourself) on your own Mac. The download does not have that,
+and please don't hand out a build that does.
 
 ## Build and test
 

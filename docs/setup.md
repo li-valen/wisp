@@ -3,7 +3,8 @@
 [Back to the README](../README.md)
 
 - [What you need](#what-you-need)
-- [Build and install](#build-and-install)
+- [Download](#download)
+- [Build it yourself](#build-it-yourself)
 - [Permissions](#permissions)
 - [The connection to Claude](#the-connection-to-claude)
 - [Your own shortcut](#your-own-shortcut)
@@ -19,13 +20,30 @@
 ## What you need
 
 - macOS 14.2 or later.
-- Xcode 16 or later to build it (which needs macOS 14.5).
+- A Mac with Apple silicon for the download. To build Wisp yourself, Xcode 16 or later (which needs
+  macOS 14.5).
 - An Anthropic API key of your own. For your own personal use there is also the sign-in of a Claude
-  plan, see [below](#claude-plan-only-for-yourself).
+  plan, if you build Wisp yourself, see [below](#claude-plan-only-for-yourself).
 
-## Build and install
+## Download
 
-There is no finished app to download. Build and install from the project folder:
+1. Go to the [latest release](https://github.com/li-valen/wisp/releases/latest) and click `Wisp-….zip` under Assets. The number under it is the
+   file's SHA-256, if you want to check it.
+2. Open the file and move Wisp to your Applications.
+3. Open Wisp. macOS says that it cannot check it, because Wisp is not in Apple's paid developer
+   program. Click Done, not "Move to Trash".
+4. Go to System Settings, Privacy & Security, scroll down to Security, and click "Open Anyway" next
+   to Wisp. On macOS 14 you can also Control-click Wisp in Applications and choose Open.
+
+Wisp does not update itself. When you put a newer one in its place, macOS takes it for a new app: do
+step 4 again. If a permission is on but Wisp says that it is missing, take Wisp out of that list in
+System Settings with the minus button, and add it again.
+
+The download works with an API key only.
+
+## Build it yourself
+
+From the project folder:
 
 ```sh
 git clone https://github.com/li-valen/wisp.git
