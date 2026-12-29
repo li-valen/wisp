@@ -498,6 +498,8 @@ Ink/Contours.swift   where a round form turns away from the eye, for each view a
 Model.swift  struct Model { parts: [ModelPart], view, ground, zoom }; struct ModelPart { id, name, paint, apart, moves }; struct ModelPose { apart, handles }: whatever moves is a function of the pose, so a key lifts its pins; struct ModelPaint
 Ink/Strokes.swift    StrokeMaker makes strokes of contours and creases: heavier away from the light and near by, uneven by places of the model (`Hand`), so nothing trembles while it turns
 Metal/       ModelRenderer draws which part is where and how far, then on the paper the shadow as one wash, the paint with its hatching, and the strokes. Each corner of a stroke looks up in the first picture whether something stands before it, and there the pen is lifted. The shaders are text and compiled at run time, so the app has no file for them
+PartMap.swift   the same picture as numbers, one for every second point and without Metal: which part is under a click, and where the line to a name ends, well inside of what can be seen of it
+Play/        struct Turning (a value without a clock: the one turn when it comes, the hand, the way back, a new pose), ModelDesk (clicks, the lit part and its name, `onPart` for whoever says more about it), ModelSheet (the view, which draws only while something changes), ModelName
   // The same picture for the same view, to the byte. Whoever adds a solid gets its volume, its normals and its number of edges checked in SolidTests.
 
 ## Wisp (app, @MainActor unless noted)
