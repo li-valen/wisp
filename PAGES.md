@@ -83,10 +83,10 @@ So `.answer` has to be certain. Whoever hands something over ("do the next step"
 
 | Step | Goes on | Does not |
 | --- | --- | --- |
-| scroll, wait, cmd+[, page up and down | always | any other key or menu item |
-| click | a link, a tab, a radio button as in the ways of a map | buttons, boxes, choices; a name that says that it does something ("Accept", "Add to cart"), or a link whose address does ("/cart/checkout", a program); a radio button beside their personal details |
+| scroll, wait, page up and down, and cmd+[ in a browser | always | any other key or menu item |
+| click | a link, a tab, a radio button that names a way to travel | buttons, boxes, choices, other radio buttons; a name that says that it does something ("Accept", "Click here to unsubscribe"), or a link whose address does ("/cart/checkout", "/logout?next=...", a program, a call, a script), also if only the link itself has the address (`linkAddress`) |
 | open an address | a link of a page that was read, by the same rule; or one on a site that they named or everybody knows, if each word of it is theirs or one that any search has ("near", "hours") | everything else: another word, number, port or sign-in in it, a redirect, a mail, an app, a file |
-| type, Return | into a search or filter, with the same words | everything else. The page reads its own fields, also without Return |
+| type, Return | into a search or filter, with the same words, and one Return at the end | everything else. The page reads its own fields, also without Return |
 
 So neither an address nor a text holds anything that Claude has read. Risky steps fail before any of this, as ever.
 
