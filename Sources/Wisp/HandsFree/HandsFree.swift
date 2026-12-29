@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 import WispCore
 
 /// What is known while somebody talks to Wisp without holding a key. `AppState+HandsFree.swift` does what follows from it.
@@ -13,6 +14,8 @@ final class HandsFree: ObservableObject {
         var echo: Duration = .milliseconds(300)
         /// Nobody has said anything to Wisp for so long, so it ends by itself.
         var silence: Duration = .seconds(20)
+        /// A bit more, if there is something to be heard right then.
+        var lastWord: Duration = .seconds(3)
         /// Whoever goes on right after a question went out has only paused for thought.
         var secondThought: Duration = .seconds(2)
         /// No sound at all comes from the microphone.
@@ -25,7 +28,7 @@ final class HandsFree: ObservableObject {
         var thirdPress: Duration = .milliseconds(250), thirdTap: Duration = .milliseconds(350)
     }
 
-    /// How much softer than the person somebody may be, on the scale of the meter: some 15 dB, as from the other end of a room.
+    /// How much softer than the person somebody may be, on the scale of the meter: some 10 dB, as from the other end of a room.
     static let farther = 0.25
     /// So many endless talks, and it stops listening.
     static let mostEndless = 2
@@ -47,6 +50,10 @@ final class HandsFree: ObservableObject {
     var unanswered: (text: String, at: Instant)?
     /// How loud the person is.
     var loudness: Double?
+    /// How loud the room is. It is the same one the next time, or learnt within a second.
+    var room = RoomLevel()
+    /// What they have talked or typed while it was certain that they meant it. In memory only.
+    var languages: [Locale] = []
     var endless = 0
     /// Whether it listened when the shortcut went down.
     var wasListening = false
@@ -57,6 +64,12 @@ final class HandsFree: ObservableObject {
     }
 
     func earOpens() { (isEarOpen, turn, openedAt, soundAt) = (true, SpokenTurn(), .now, .now) }
+
+    /// Only what somebody asks with the keys down, or types.
+    func learnsLanguage(of words: String, own: Locale) {
+        let found = SpokenLanguage.locale(of: words, user: own)
+        if !languages.contains(where: { SpokenLanguage.isSameLanguage($0, found) }) { languages += [found] }
+    }
 
     /// Somebody at the other end of the room, or a film.
     func isFarAway(_ loudness: Double?) -> Bool {

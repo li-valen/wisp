@@ -13,7 +13,10 @@ private final class CountingReader: SpeechReading {
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let time: Duration
 
-    init(time: Duration = .zero) { self.time = time }
+    /// Of the first piece, and of another one.
+    private let sure: [Double]
+
+    init(time: Duration = .zero, sure: [Double] = []) { (self.time, self.sure) = (time, sure) }
 
     var lengths: [Int] { state.withLock { $0.lengths } }
     var most: Int { state.withLock { $0.most } }
@@ -41,7 +44,7 @@ private final class CountingReader: SpeechReading {
         defer { state.withLock { $0.running -= 1 } }
         try await Task.sleep(for: time)
         if isBroken { throw Broken() }
-        return ReadSpeech(text: (0..<(sound.filter { $0 != 0 }.count / 1000)).map { "w\($0)" }.joined(separator: " "), pieces: [])
+        return ReadSpeech(text: (0..<(sound.filter { $0 != 0 }.count / 1000)).map { "w\($0)" }.joined(separator: " "), pieces: sure.map { .init(text: "", start: 0, end: 0, confidence: $0) })
     }
 }
 
@@ -101,6 +104,17 @@ final class LiveReaderTests: XCTestCase {
         try await wait(for: "another reading") { source.lengths.count == 3 }
         XCTAssertEqual(news, [.init(text: "w0", isFinal: false)])
         live.cancel()
+    }
+
+    func testItSaysHowSureTheModelIs() async throws {
+        let live = reader(CountingReader(sure: [0.4, 0.8]))
+        try await say(live)
+        try await wait(for: "the first word") { !news.isEmpty }
+        XCTAssertEqual(try XCTUnwrap(news.last?.certainty), 0.6, accuracy: 0.001)
+        live.end()
+        try await wait(for: "the final text") { news.last?.isFinal == true }
+        XCTAssertEqual(try XCTUnwrap(news.last?.certainty), 0.6, accuracy: 0.001)
+        XCTAssertNil(ReadSpeech(text: "", pieces: []).certainty)
     }
 
     /// The same text is told once more when it has stayed the same for long enough.

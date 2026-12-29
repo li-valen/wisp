@@ -74,8 +74,12 @@ there. A short sound tells the beginning and the end.
 - A sentence goes to Anthropic like a question that you ask with the keys, with pictures of your
   screens. With "Head start" on, that can happen in a pause of yours before the sentence is over.
 - A sound, a single word that Wisp does not know, and a voice that is much softer than yours go
-  nowhere. But Wisp cannot tell who is meant, so what somebody next to you says can be sent, too.
-- It ends after 20 seconds without a word, with a lock, sleep, Esc and one tap.
+  nowhere. Neither do words for which no voice was heard, or of which the recognizer is not sure:
+  it can make whole sentences out of a silent room. No picture is taken for any of that. But Wisp
+  cannot tell who is meant, so what somebody next to you says can be sent, too.
+- To tell a voice from the room, Wisp keeps in memory how loud the last minute was, and which
+  languages you have asked in. Neither is saved.
+- It ends after 20 seconds without a question, with a lock, sleep, Esc and one tap.
 
 ## While Wisp does something for you
 

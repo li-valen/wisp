@@ -7,13 +7,16 @@ public struct SpeechEnd: Equatable, Sendable {
 
     /// A stretch of sound from the microphone.
     public struct Sound: Equatable, Sendable {
-        /// Loudness from 0 to 1.
+        /// Loudness from 0 to 1, for the meter.
         public let level: Double
+        /// The same as it is, also where the meter shows nothing any more.
+        public let decibels: Double
         /// When the last of it was said. It arrives later than that, and much later from a wireless microphone.
         public let until: Instant
 
-        public init(level: Double, until: Instant) {
+        public init(level: Double, decibels: Double? = nil, until: Instant) {
             self.level = level
+            self.decibels = decibels ?? -50 + 38 * level
             self.until = until
         }
     }

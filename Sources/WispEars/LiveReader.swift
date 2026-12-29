@@ -9,8 +9,12 @@ public final class LiveReader {
         public let isFinal: Bool
         /// This may well be all that they want to say: see `LiveText`. Always false for the final text, where nobody has to guess.
         public let isSettled: Bool
+        /// How sure the model was of what it read last, see `ReadSpeech.certainty`.
+        public let certainty: Double?
 
-        public init(text: String, isFinal: Bool, isSettled: Bool = false) { (self.text, self.isFinal, self.isSettled) = (text, isFinal, isSettled) }
+        public init(text: String, isFinal: Bool, isSettled: Bool = false, certainty: Double? = nil) {
+            (self.text, self.isFinal, self.isSettled, self.certainty) = (text, isFinal, isSettled, certainty)
+        }
     }
 
     public struct Pace: Equatable, Sendable {
@@ -75,10 +79,10 @@ public final class LiveReader {
             while !Task.isCancelled {
                 let started = ContinuousClock.now, samples = sound.samples
                 if samples.count > readUpTo {
-                    let text = try await read(samples, with: reader)
+                    let speech = try await read(samples, with: reader)
                     try Task.checkCancellation()
-                    live = live.reading(text, after: Double(samples.count) / Parakeet.sampleRate)
-                    let news = News(text: live.told, isFinal: false, isSettled: live.isSettled)
+                    live = live.reading(speech.text, after: Double(samples.count) / Parakeet.sampleRate)
+                    let news = News(text: live.told, isFinal: false, isSettled: live.isSettled, certainty: speech.certainty)
                     if news != last { onNews(.success(news)) }
                     (last, readUpTo) = (news, samples.count)
                 }
@@ -92,18 +96,18 @@ public final class LiveReader {
 
     private func finish() async {
         do {
-            let text = try await read(sound.samples, with: try await find())
-            if !Task.isCancelled { onNews(.success(News(text: text, isFinal: true))) }
+            let speech = try await read(sound.samples, with: try await find())
+            if !Task.isCancelled { onNews(.success(News(text: speech.text, isFinal: true, certainty: speech.certainty))) }
         } catch {
             if !Task.isCancelled { onNews(.failure(error)) }
         }
         await forget()
     }
 
-    private func read(_ samples: [Float], with reader: any SpeechReading) async throws -> String {
-        let text = try await reader.text(of: samples, in: language, expecting: words, hasHeard: hasHeard)
-        hasHeard = hasHeard || !text.isEmpty
-        return text
+    private func read(_ samples: [Float], with reader: any SpeechReading) async throws -> ReadSpeech {
+        let speech = try await reader.speech(of: samples, in: language, expecting: words, hasHeard: hasHeard)
+        hasHeard = hasHeard || !speech.text.isEmpty
+        return speech
     }
 
     private func forget() async {

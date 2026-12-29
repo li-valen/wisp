@@ -45,6 +45,17 @@ public enum SpokenLanguage {
         return isSameLanguage(found, user) ? user : found
     }
 
+    /// Whether these are plainly words of another language than all of those. A few words say too little, and names are in every language.
+    public static func isForeign(_ text: String, to known: [Locale]) -> Bool {
+        guard text.spokenWords.count >= fewWords else { return false }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        let guesses = recognizer.languageHypotheses(withMaximum: hypotheses).map { (locale: Locale(identifier: $0.key.rawValue), share: $0.value) }
+        let own = guesses.filter { guess in known.contains { isSameLanguage($0, guess.locale) } }.reduce(0) { $0 + $1.share }
+        return (guesses.map(\.share).max() ?? 0) > likely && own < unlikely
+    }
+    private static let fewWords = 3, likely = 0.6, unlikely = 0.1
+
     /// Compares languages without region or script. Cantonese counts as Chinese, because macOS lists it both ways.
     public static func isSameLanguage(_ one: Locale, _ other: Locale) -> Bool {
         code(of: one) == code(of: other)

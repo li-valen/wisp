@@ -26,6 +26,8 @@ struct SpokenScript {
     /// What the recognizer had heard by then, if it is not the words that reached it.
     var finalText: String?
     var error: DictationError?
+    /// How sure the recognizer is of what it writes.
+    var certainty: Double? = 0.95
     var isOnDevice = true
     /// The recognizer says by itself when words have settled. A test says it for it.
     var tellsSettled = false
@@ -54,10 +56,12 @@ struct SpokenScript {
     }
 
     /// What the meter shows for one piece of sound.
-    func level(ofBuffer number: Int) -> Double {
+    func level(ofBuffer number: Int) -> Double { MicrophoneFeed.meterLevel(of: Float(pow(10, decibels(ofBuffer: number) / 20))) }
+
+    func decibels(ofBuffer number: Int) -> Double {
         let start = bufferLength * number, end = start + bufferLength
         let voiced = spoken.map { max(min($0.end, end) - max($0.start, start), .zero) }.reduce(.zero, +)
         let voicePower = pow(10, (voice + Self.swing[number % Self.swing.count]) / 10) * (voiced / bufferLength)
-        return MicrophoneFeed.meterLevel(of: Float((voicePower + pow(10, room / 10)).squareRoot()))
+        return 10 * log10(voicePower + pow(10, room / 10))
     }
 }

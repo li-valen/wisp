@@ -1,3 +1,4 @@
+import Foundation
 import HeadStartCore
 import WispCore
 import WispHandsCore
@@ -82,6 +83,7 @@ extension AppState {
 
     /// Who wants to know how long nobody was heard.
     func followVoice() {
+        dictation.onSound = isHandsFree ? { [handsFree] in handsFree.room = handsFree.room.hearing($0.decibels, until: $0.until) } : nil
         guard headStart.isOn || isHandsFree else { return dictation.onVoice = nil }
         dictation.onVoice = { [weak self] quiet in
             guard let self else { return }
@@ -119,7 +121,12 @@ extension AppState {
         }
         if dictation.isReady { state.soundAt = now } else if state.soundAt.duration(to: now) > state.timing.gone { return endHandsFree(saying: Self.wordsForNoSound) }
         if isActing { state.silentSince = now }  // they look on
-        if state.silentSince.duration(to: now) > state.timing.silence, !state.turn.isVoiceHeard || state.silentSince.duration(to: now) > state.timing.silence * 2 { return endHandsFree() }
+        // The words can be there before it is certain that somebody has said them.
+        if !state.turn.text.isEmpty { hear(state.turn.text, isReleased: false) }
+        guard press == nil else { return }
+        // Whatever was left alone meanwhile changes nothing of that, or a room could keep it open for good.
+        let silent = state.silentSince.duration(to: now) - state.timing.silence
+        if silent > (state.room.isLoud(at: now, within: .seconds(1)) ? state.timing.lastWord : .zero) { return endHandsFree() }
         // Words that were for nobody here are forgotten, or they would stand in front of the next question.
         let isPast = state.turn.isOver(at: now, .init(tellsSettled: dictation.tellsSettled))
         if isPast || state.openedAt.duration(to: now) > state.timing.stretch && !state.turn.isVoiceHeard { opensEar() }
@@ -151,13 +158,23 @@ extension AppState {
         handsFree.turn = handsFree.turn.hearing(soFar, at: .now)
         guard press == nil else { return false }
         // Two readings in a row have these words, or macOS has them. A sound, a word in passing or somebody far away disturbs nothing.
-        guard handsFree.isEarOpen, knows(soFar) || HandsFreeWords.saySomething(soFar) && !handsFree.isFarAway(dictation.loudness) else { return true }
+        // Until then nothing is asked early either, and no picture is taken.
+        guard handsFree.isEarOpen, isSaid(soFar), knows(soFar) || HandsFreeWords.saySomething(soFar) && !handsFree.isFarAway(dictation.loudness) else { return true }
         if phase != .thinking || isActing { handsFree.unanswered = nil }  // that one has got its answer
         beginListening(by: .handsFree)
         return false
     }
 
     func settlesHandsFree() { if isHandsFree { handsFree.turn = handsFree.turn.settling() } }
+
+    /// Whether somebody was heard saying it. A recognizer writes whole sentences out of a silent room.
+    private func isSaid(_ words: String) -> Bool {
+        let proof = SpokenProof(voice: handsFree.room.voice(since: handsFree.openedAt), certainty: dictation.certainty)
+        return proof.isEnough(for: words, isKnownLanguage: !SpokenLanguage.isForeign(words, to: ownLanguages + handsFree.languages))
+    }
+
+    /// The languages of the Mac, and the one that is listened for.
+    private var ownLanguages: [Locale] { Locale.preferredLanguages.map(Locale.init(identifier:)) + [Locale.current, dictation.language].compactMap { $0 } }
 
     /// Something that Wisp does or answers by itself, so one word is enough.
     private func knows(_ words: String) -> Bool {
@@ -170,12 +187,17 @@ extension AppState {
     /// - Parameter live: What was heard while they talked.
     func wordsForHandsFree(_ final: String, after live: String) -> String? {
         let isKnown = knows(final)
-        guard isKnown || HandsFreeWords.saySomething(final) && HandsFreeWords.agree(live, final) else { return nil }
+        guard isSaid(final), isKnown || HandsFreeWords.saySomething(final) && HandsFreeWords.agree(live, final) else { return nil }
         (handsFree.endless, handsFree.silentSince) = (0, .now)
         // They have paused in the middle of a sentence, and the first half was on its way already.
         let words = isKnown ? final : [handsFree.unanswered?.text, final].compactMap { $0 }.joined(separator: " ")
         handsFree.unanswered = isKnown ? nil : (words, .now)
         return words
+    }
+
+    /// With the keys down, or typed: then it was meant, and so was its language.
+    func notesLanguage(of question: String) {
+        if !question.isEmpty, door.guest == nil { handsFree.learnsLanguage(of: question, own: SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current)) }
     }
 
     /// It was no question, so everything is as it was before.

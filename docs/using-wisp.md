@@ -93,15 +93,20 @@ answer Wisp listens again.
 - **The ring around the ember is there for exactly as long as the microphone is open.** While Wisp
   talks it is closed, so that Wisp does not hear itself.
 - **To end it,** tap the shortcut once, press Esc, or say "stop listening" or "that's all". It ends
-  by itself after 20 seconds without a word, when you lock the Mac or it goes to sleep, and when
+  by itself after 20 seconds without a question, when you lock the Mac or it goes to sleep, and when
   nothing comes from the microphone.
 - One tap while it talks silences it, and it listens at once.
 - While Wisp does something for you, what you say [goes into the
   task](tasks.md#talk-to-it-while-it-works), and "stop" ends the task but not the listening.
 - You can hold the keys or type in between, and it goes on afterwards.
 - A single word that Wisp does not know, "thank you" and voices that are much softer than yours are
-  left alone. But it cannot know who is meant: a film or somebody next to you can still ask it
-  something. Then tap once.
+  left alone. So is everything that no voice was heard for, or that Wisp is not sure to have
+  understood: rather than answer nobody, it misses a word now and then. If nothing happens, say it
+  again a bit louder, or hold the keys.
+- In a language that is not one of your Mac's, Wisp has to hear you more clearly, until you have
+  asked something in it with the keys or by typing.
+- Wisp cannot know who is meant: a film or somebody next to you can still ask it something. Then tap
+  once.
 - It works only in a language that your Mac understands by itself. With a wireless headset each
   change between listening and talking takes about a second.
 

@@ -23,6 +23,9 @@ public struct ReadSpeech: Equatable, Sendable {
     public let pieces: [Piece]
 
     public init(text: String, pieces: [Piece]) { (self.text, self.pieces) = (text, pieces) }
+
+    /// How sure the model was of all of it, from 0 to 1. Nil without any words.
+    public var certainty: Double? { pieces.isEmpty ? nil : pieces.map(\.confidence).reduce(0, +) / Double(pieces.count) }
 }
 
 /// Reads a whole recording at once.

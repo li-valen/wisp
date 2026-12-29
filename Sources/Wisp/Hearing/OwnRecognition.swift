@@ -21,7 +21,7 @@ final class OwnRecognition: Recognition, @unchecked Sendable {
         let rescue = Rescue()
         live = LiveReader(in: language, expecting: words, with: { try await loading.value }, onNews: { [weak model] result in
             switch result {
-            case .success(let news): onHeard(Heard(text: news.text, isFinal: news.isFinal, isAll: true, isSettled: news.isSettled))
+            case .success(let news): onHeard(Heard(text: news.text, isFinal: news.isFinal, isAll: true, isSettled: news.isSettled, certainty: news.certainty))
             case .failure(let error):
                 model?.gaveUp()
                 onHeard(Heard(text: "", isAll: true))  // or macOS's words would be put behind the ones from before

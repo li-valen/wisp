@@ -52,12 +52,12 @@ final class ScriptedRecognition: Recognition, @unchecked Sendable {
         received += .seconds(Double(buffer.frameLength) / format.sampleRate)
         let before = known
         known = script.spoken.prefix { $0.end <= received }.count
-        if known > before { tell(Heard(text: text), after: script.wordLag) }
+        if known > before { tell(Heard(text: text, certainty: script.certainty), after: script.wordLag) }
     }
 
     func endAudio() {
         let final = script.finalText ?? (known == 0 ? "" : text + "?")
-        let news = script.error.map { Heard(error: $0) } ?? Heard(text: final, isFinal: true)
+        let news = script.error.map { Heard(error: $0) } ?? Heard(text: final, isFinal: true, certainty: script.certainty)
         tell(news, after: script.finalLag)
     }
 
@@ -107,7 +107,7 @@ final class ScriptedMicrophone: Microphone {
                     onAudio(buffer)
                     if !hasAudio { onLive(true) }
                     hasAudio = true
-                    onSound(.init(level: script.level(ofBuffer: number), until: end))
+                    onSound(.init(level: script.level(ofBuffer: number), decibels: script.decibels(ofBuffer: number), until: end))
                 }
             }
         }

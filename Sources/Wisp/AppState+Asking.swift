@@ -9,6 +9,7 @@ extension AppState {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
+        notesLanguage(of: question)
         // A guest's words say nothing of what the person has just done with their hands.
         let askedAt = door.guest == nil ? ContinuousClock.now : .now - HandsTiming.rest
         let (askedIn, hadTask, hadAnswer, hadCommand, opening) = (frontPlace, isActing, isAnswering, instant.isAtWork, instant.opening)
@@ -111,6 +112,8 @@ extension AppState {
             mark(.transcript)
             let heard = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let question = press.way == .handsFree ? wordsForHandsFree(heard, after: live) : heard else { return leavesTheRoomAlone(press) }
+            // Also in a hold it can be a guess, if nobody has said anything.
+            if press.way != .handsFree, dictation.certainty ?? 1 >= SpokenProof.certain { notesLanguage(of: question) }
             var sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,

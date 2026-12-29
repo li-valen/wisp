@@ -46,7 +46,7 @@ private final class DictationSession {
     private let onLevel: @MainActor (Double) -> Void
     private let onText: @MainActor (String, Bool) -> Void
     private let onSettled: @MainActor (String) -> Void
-    private let onSpeech: @MainActor (SpeechEnd) -> Void
+    private let onSpeech: @MainActor (SpeechEnd, SpeechEnd.Sound) -> Void
     private let onLive: MicrophoneFeed.LiveHandler
     private let startedAt = ContinuousClock.now
     /// Read by the audio thread for every buffer.
@@ -57,6 +57,8 @@ private final class DictationSession {
     private var hasTaskEnded = false
     private var recognitionError: DictationError?
     private var transcript = Transcript()
+    private(set) var certainty: Double?
+    private var settledText: String?
     private var speechEnd = SpeechEnd()
     /// Set once the keys are up.
     private var releasedAt: ContinuousClock.Instant?
@@ -71,7 +73,7 @@ private final class DictationSession {
 
     init(
         ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onText: @escaping @MainActor (String, Bool) -> Void,
-        onSettled: @escaping @MainActor (String) -> Void, onSpeech: @escaping @MainActor (SpeechEnd) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSettled: @escaping @MainActor (String) -> Void, onSpeech: @escaping @MainActor (SpeechEnd, SpeechEnd.Sound) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         self.onSpeech = onSpeech
         self.ears = ears
@@ -128,7 +130,7 @@ private final class DictationSession {
         speechEnd = speechEnd.hearing(sound, at: .now)
         guard !isFinishing else { return closeMicrophoneOnceHeard() }
         onLevel(sound.level)
-        onSpeech(speechEnd)
+        onSpeech(speechEnd, sound)
     }
 
     private func recognize() throws -> any Recognition {
@@ -143,6 +145,7 @@ private final class DictationSession {
     private func receive(_ news: Heard, from number: Int) {
         guard number == taskNumber, !hasTaskEnded, outcome == nil else { return }
         if let text = news.text {
+            certainty = news.certainty
             let before = transcript.text
             let heard = (news.isAll ? Transcript() : transcript).hearing(text)
             transcript = news.isFinal || news.endsStretch ? heard.settling() : heard
@@ -150,7 +153,9 @@ private final class DictationSession {
                 speechEnd = speechEnd.reading(at: .now)
                 onText(transcript.text, isFinishing)
             }
-            if news.isSettled, !isFinishing { onSettled(transcript.text) }
+            // Once for each text, also if the recognizer grows more certain of it.
+            if news.isSettled, !isFinishing, settledText != transcript.text { onSettled(transcript.text) }
+            settledText = news.isSettled ? transcript.text : nil
         }
         guard news.isFinal || news.error != nil else { return isFinishing ? endOnceSettled() : () }
         hasTaskEnded = true
@@ -252,6 +257,8 @@ final class Dictation: ObservableObject {
     var onSettled: ((String) -> Void)?
     /// Called with each piece of sound while the person talks: how long only the room was heard, or nil while it may be the voice.
     var onVoice: ((Duration?) -> Void)?
+    /// Called right before that, with the sound itself.
+    var onSound: ((SpeechEnd.Sound) -> Void)?
 
     private let ears: any Ears
     /// The one that is listening. One that only waits for its text belongs to the call of `finish()`.
@@ -265,6 +272,10 @@ final class Dictation: ObservableObject {
     var isListening: Bool { session != nil }
     /// How loud whoever talks is, on the scale of `level`. Nil as long as hardly anything was heard.
     var loudness: Double? { session?.loudness }
+
+    /// How sure the recognizer is of what it has told last, also of the final text. Nil if it does not say.
+    var certainty: Double? { session.map(\.certainty) ?? lastCertainty }
+    private var lastCertainty: Double?
 
     /// What was chosen counts from the next `start()` on.
     func use(_ choice: EarChoice) { ears.use(choice) }
@@ -300,7 +311,10 @@ final class Dictation: ObservableObject {
                 self.level = loudness > 0 ? max(loudness, self.level * Self.decay) : 0
             },
             onText: { [weak self] in self?.onText?($0, $1) }, onSettled: { [weak self] in self?.onSettled?($0) },
-            onSpeech: { [weak self] in self?.onVoice?($0.quiet(at: .now)) },
+            onSpeech: { [weak self] in
+                self?.onSound?($1)
+                self?.onVoice?($0.quiet(at: .now))
+            },
             onLive: { [weak self] isLive in
                 self?.isReady = isLive
                 if !isLive { self?.level = 0 }
@@ -314,7 +328,9 @@ final class Dictation: ObservableObject {
         guard let finishing = session else { return "" }
         session = nil
         resetMeter()
-        return try await finishing.finish(isWhole: isWhole)
+        let text = try await finishing.finish(isWhole: isWhole)
+        lastCertainty = finishing.certainty
+        return text
     }
 
     /// Stops listening and throws away what was heard since `start()`.

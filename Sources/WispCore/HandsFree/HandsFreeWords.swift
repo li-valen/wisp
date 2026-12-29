@@ -37,6 +37,9 @@ public enum HandsFreeWords {
         return words.contains { !sounds.contains($0) }
     }
 
+    /// How many words there are. Where they stand without spaces between them, two signs count as one.
+    public static func count(in text: String) -> Int { max(text.spokenWords.count, text.unicodeScalars.count(where: isDense) / 2) }
+
     /// Whether what was read of the whole sound in the end is what was read while they talked. If hardly a word is in both, both were guesses.
     public static func agree(_ live: String, _ final: String) -> Bool {
         let (before, after) = (Set(live.spokenWords), Set(final.spokenWords))

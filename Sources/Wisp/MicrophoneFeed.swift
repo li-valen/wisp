@@ -79,6 +79,14 @@ final class MicrophoneFeed: @unchecked Sendable {
         return min(max((decibels - quiet) / (loud - quiet), 0), 1)
     }
 
+    /// How loud it is where voices are, for whoever has to tell one from the room.
+    static func voiceLevel(of buffer: AVAudioPCMBuffer, in band: inout VoiceBand?) -> Double {
+        guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return -.infinity }
+        var next = band ?? VoiceBand(sampleRate: buffer.format.sampleRate)
+        defer { band = next }
+        return next.decibels(of: (0..<Int(buffer.format.channelCount)).map { UnsafeBufferPointer(start: channels[$0], count: Int(buffer.frameLength)) })
+    }
+
     /// When the last sound in a buffer was made. `time` is when the device had its first frame, and `latency` is how much
     /// older the sound was by then. Without a time it arrived just now.
     static func end(of buffer: AVAudioPCMBuffer, at time: AVAudioTime, latency: TimeInterval) -> ContinuousClock.Instant {
@@ -154,10 +162,10 @@ final class MicrophoneFeed: @unchecked Sendable {
         self.source = source
         changes = source.watch { [weak self] in self?.rebuildSoon() }
 
-        var converter: AVAudioConverter?
+        var converter: AVAudioConverter?, band: VoiceBand?
         // The node of a microphone that was asked for can still have the format of the other one.
         source.tap(frames: Self.tapFrames, format: picked.isAskedFor ? formats.hardware : nil) { [weak self] buffer, time in
-            self?.receive(buffer, until: Self.end(of: buffer, at: time, latency: latency), converter: &converter)
+            self?.receive(buffer, until: Self.end(of: buffer, at: time, latency: latency), converter: &converter, band: &band)
         }
         guard !isStopped else { return }  // released already, so do not light the microphone indicator
         try source.start()
@@ -181,7 +189,7 @@ final class MicrophoneFeed: @unchecked Sendable {
         }
     }
 
-    private func receive(_ buffer: AVAudioPCMBuffer, until end: ContinuousClock.Instant, converter: inout AVAudioConverter?) {
+    private func receive(_ buffer: AVAudioPCMBuffer, until end: ContinuousClock.Instant, converter: inout AVAudioConverter?, band: inout VoiceBand?) {
         guard !isStopped else { return }
         do {
             let levels = Self.channelLevels(of: buffer)
@@ -191,7 +199,7 @@ final class MicrophoneFeed: @unchecked Sendable {
                 (report.isLive, report.hasAudio, report.beginnings) = (true, true, report.beginnings + 1)
                 return true
             }
-            let sound = SpeechEnd.Sound(level: Self.meterLevel(of: levels.max() ?? 0), until: end)
+            let sound = SpeechEnd.Sound(level: Self.meterLevel(of: levels.max() ?? 0), decibels: Self.voiceLevel(of: buffer, in: &band), until: end)
             DispatchQueue.main.async {
                 if isFirst { self.onLive(true) }
                 self.onSound(sound)

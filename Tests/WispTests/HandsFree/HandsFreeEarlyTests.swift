@@ -27,6 +27,25 @@ final class HandsFreeEarlyTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    /// It costs money, and a picture of the screen goes along.
+    func testAGuessOutOfASilentRoomIsNotAskedEarly() async throws {
+        let app = try app("")
+        var guess = HandsFreeTestCase.says([("En la señora se enfocó en la ciudad de la primera", 100)], voice: -90)
+        guess.certainty = 0.35
+        ears.turns = [guess, guess]
+        app.startHandsFree()
+        let before = mac.picturesTaken
+        for _ in 0 ..< 40 {
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertFalse(app.isHeld)
+        }
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        XCTAssertEqual(mac.picturesTaken, before)
+        XCTAssertEqual(app.headStart.record, GuessRecord())
+        app.endHandsFree()
+        await app.shutdown()
+    }
+
     func testAPauseAsksEarlyTwiceAtMostAndTheWholeSentenceCounts() async throws {
         let app = try listening([("where is the chart button", 100), ("in the second window", 1_900), ("of my old Mac", 3_600), ("in the hall", 5_200)])
         try await eventually("it was answered", within: 12) { !app.lastReply.isEmpty && app.phase == .idle }

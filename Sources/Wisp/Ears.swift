@@ -39,6 +39,8 @@ struct Heard {
     var isAll = false
     /// The words have not changed for a while, so they may well be all. Only a recognizer that knows says so.
     var isSettled = false
+    /// How sure the recognizer is of the text, from 0 to 1. Nil if it does not say.
+    var certainty: Double?
     /// A pause came after this text, so the next text may start over.
     var endsStretch = false
     var error: Error?
