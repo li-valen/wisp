@@ -14,6 +14,9 @@ final class RestlessPageTests: XCTestCase {
             let numbers = GameWorld(Restless(OrderGame(from: 4, to: 9), startsAfter: seconds))
             XCTAssertEqual(numbers.run("order()"), .quiet, "\(seconds)")
             XCTAssertEqual(numbers.game.game.rounds, 6, "\(seconds)")
+            let recall = GameWorld(Restless(RecallGame(4), startsAfter: seconds))
+            recall.run("recall()")
+            XCTAssertEqual(recall.game.game.rounds, 4, "\(seconds)")
         }
     }
 
@@ -26,6 +29,14 @@ final class RestlessPageTests: XCTestCase {
             XCTAssertFalse(world.game.game.isLost, "\(after)")
             XCTAssertEqual(world.game.onAd, 0, "\(after)")
         }
+    }
+
+    /// "Play" stands on it, and every move presses by itself what leads on.
+    func testNobodyBeginsAnotherGameInAnAd() {
+        let recall = GameWorld(Restless(RecallGame(4), adAfter: 0.05))
+        recall.run("recall()")
+        XCTAssertEqual(recall.game.game.rounds, 4)
+        XCTAssertEqual(recall.game.onAd, 0)
     }
 
     func testAnAdThatBlinksIsNoLight() {
