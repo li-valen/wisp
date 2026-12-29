@@ -35,8 +35,10 @@ struct StepRule {
     var pages: [PageNote]
     /// Whether the person has said yes to a step since.
     var isAllowed = false
+    /// Of the page that was in front when they asked: "this place" is what it says there.
+    var title = ""
 
-    var looking: LookingStep { LookingStep(words: words, pages: pages) }
+    var looking: LookingStep { LookingStep(words: words, pages: pages, title: title) }
 
     /// Whether they plainly only want to know something. Then nothing risky is done for them, page or not. Without the question before a risky step nobody can
     /// say no to it, so "check if my package is here" is meant like that as well.

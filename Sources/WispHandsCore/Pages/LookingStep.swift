@@ -11,6 +11,8 @@ struct LookingStep {
     let words: String
     /// What Claude has read.
     let pages: [PageNote]
+    /// Of the page that they had in front.
+    var title = ""
 
     /// Whether it can be more than a look also before anything was read: a picture can fool Claude, and "price is shown in your cart" did.
     static func mayDoSomething(_ command: HandCommand) -> Bool {
@@ -103,14 +105,25 @@ struct LookingStep {
 
     /// Whether every word of it is one of theirs, or one that any search has. Signs that nobody sees could carry something as well.
     func isTheirs(_ text: String, isAddress: Bool = false) -> Bool {
-        let theirs = RiskText(words).words, said = RiskText(text).words
-        guard text.count <= Self.longest, isAddress || !said.isEmpty, text.allSatisfy({ $0.isLetter || $0.isNumber || " \n.,:;?!'\"&/()-_=#".contains($0) }) else { return false }
+        let theirs = RiskText(words).words, all = RiskText(text).words, said = withoutPlace(all)
+        guard text.count <= Self.longest, isAddress || !all.isEmpty, text.allSatisfy({ $0.isLetter || $0.isNumber || " \n.,:;?!'\"&/()-_=#".contains($0) }) else { return false }
         let more = said.filter { word in !theirs.contains { Self.isSame(word, $0) } }
         guard more.allSatisfy({ Self.usual.contains($0) || isAddress && Self.numbers.contains($0) }) else { return false }
         // How often a word comes, and which ones of a hundred, can say something as well.
         return isAddress || more.count <= Self.mostUsual && said.allSatisfy { word in
             said.filter { $0 == word }.count <= max(1, theirs.filter { $0 == word }.count)
         }
+    }
+
+    /// Without the name of what they had in front: "does this place have a gym?" is searched for with that. Only one run of words, as they stand in the title, or a
+    /// page could spell something with them.
+    private func withoutPlace(_ said: [String]) -> [String] {
+        let there = RiskText(title).words
+        let runs = said.indices.flatMap { start in
+            there.indices.map { first in start..<(start + zip(said[start...], there[first...]).prefix { $0 == $1 && !CodeWords.isOne($0) }.count) }
+        }
+        guard let longest = runs.max(by: { $0.count < $1.count }), !longest.isEmpty else { return said }
+        return Array(said[..<longest.lowerBound] + said[longest.upperBound...])
     }
 
     /// "Library" and "libraries" are the same one. Only these endings: three letters of their own choice for each word could spell out a code.
