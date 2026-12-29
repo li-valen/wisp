@@ -98,7 +98,7 @@ extension StepRunner {
     /// - Returns: Whether it comes forward.
     @discardableResult
     func showWhatWasOpened() async -> Bool {
-        guard let openedBehind, !(openedBehind.isSeen && settings.showing == .atTheEnd) else { return false }
+        guard let openedBehind, !(openedBehind.isSeen && settings.showing != .atOnce) else { return false }
         let app = openedBehind.app, sight = await parts.listing.sight()
         guard [.behind, .elsewhere, .hidden].contains(sight) else { return false }
         if sight == .behind, await mayShow(app) {

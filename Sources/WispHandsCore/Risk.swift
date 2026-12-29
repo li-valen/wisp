@@ -35,6 +35,9 @@ public struct HandsSettings: Equatable, Sendable {
 public enum Showing: Equatable, Sendable {
     /// Their words ask to see it: `SeeingWords`.
     case atOnce
+    /// They want to know something: `SeeingWords.asksToKnow`. It comes for somebody who looks on, and is marked there. Whoever has gone on with something else
+    /// gets a board, and it stays behind.
+    case ifTheyRest
     /// It is only a tool for what they want, so it is used behind. If opening it turns out to be all, it comes forward at the end.
     case atTheEnd
     /// Nobody at the Mac has asked for it.

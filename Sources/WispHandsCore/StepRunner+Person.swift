@@ -10,7 +10,7 @@ extension StepRunner {
 
     /// For `open` and `focus`, whether the app may come forward and stay there. For all others, whether their hands are at rest.
     func mayTakeFront(for command: HandCommand, isInFront: Bool, hasGoneOn: Bool) -> Bool {
-        command.standsAlone ? settings.showing == .atOnce && !hasGoneOn : rested(for: command) >= Self.rest(for: command, isInFront: isInFront)
+        command.standsAlone ? [.atOnce, .ifTheyRest].contains(settings.showing) && !hasGoneOn : rested(for: command) >= Self.rest(for: command, isInFront: isInFront)
     }
 
     /// How long they have touched nothing that the step is in the way of.
