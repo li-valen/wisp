@@ -40,6 +40,12 @@ public enum ClaudeRequestBuilder {
         images: [ScreenImage],
         prompt: String
     ) throws -> URLRequest {
+        try urlRequest(apiKey: apiKey, model: model, settings: model.settings, system: system, history: history, images: images, prompt: prompt)
+    }
+
+    static func urlRequest(
+        apiKey: String, model: ClaudeModel, settings: ModelSettings, system: String, history: [Exchange], images: [ScreenImage], prompt: String
+    ) throws -> URLRequest {
         let key = try headerSafeKey(apiKey)
         let body = RequestBody(
             model: model.rawValue,
@@ -47,8 +53,9 @@ public enum ClaudeRequestBuilder {
             stream: true,
             system: [SystemBlock(text: system)],
             outputConfig: OutputConfig(effort: effort),
-            fallbacks: model.supportsFallbacks ? "default" : nil,
-            messages: messages(history: history, images: images, prompt: prompt)
+            fallbacks: settings.hasFallbacks ? "default" : nil,
+            messages: messages(history: history, images: images, prompt: prompt),
+            thinking: settings.thinking.map { ThinkingChoice(type: $0.rawValue) }
         )
 
         var request = URLRequest(url: endpoint)
@@ -56,7 +63,7 @@ public enum ClaudeRequestBuilder {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue(apiVersion, forHTTPHeaderField: "anthropic-version")
-        if model.supportsFallbacks {
+        if settings.hasFallbacks {
             request.setValue(fallbackBeta, forHTTPHeaderField: "anthropic-beta")
         }
         request.httpBody = try encoder().encode(body)
@@ -114,6 +121,12 @@ private struct RequestBody: Encodable {
     let outputConfig: OutputConfig
     let fallbacks: String?
     let messages: [Message]
+    let thinking: ThinkingChoice?
+}
+
+/// The API takes no other field beside this one.
+private struct ThinkingChoice: Encodable {
+    let type: String
 }
 
 /// The instructions are the same from question to question, and an early question, a task and the one that counts all send them. The mark

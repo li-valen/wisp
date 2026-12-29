@@ -229,14 +229,17 @@ Geometry.swift
   // image is top-left origin; result is AppKit global, bottom-left origin; clamps to the image.
   struct FlightPath { init(from: CGPoint, to: CGPoint, within: Double = .infinity); let duration: Double; func point(at t: Double) -> CGPoint; func angle(at t: Double) -> Double }
 ClaudeModel.swift
-  enum ClaudeModel: String, CaseIterable { case haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-6", opus = "claude-opus-5-6"; static let standard = .sonnet; init(saved: String?); var displayName: String; var supportsFallbacks: Bool }
-  // Shown as Fast, Balanced and Deep. haiku has no fallbacks. A choice the user saved is kept.
+  enum ClaudeModel: String, CaseIterable { case haiku = "claude-haiku-5-5", brisk = "claude-sonnet-5-5", sonnet = "claude-sonnet-5-6", opus = "claude-opus-5-6"; static let standard = .sonnet; init(saved: String?); var displayName: String; var isInAHurry: Bool }
+  // Shown as Fast, Brisk, Balanced and Deep. A choice the user saved is kept. `isInAHurry`: a proof is better read by Deep.
+ModelSettings.swift
+  struct ModelSettings { thinking: Thinking?; hasFallbacks }; ClaudeModel.settings  // the table of what the API is told about each model: one line to change, and `ModelSettingsTests` has the
+  // very request for each. Sonnet 5.5 takes thinking "between_tools" and no other field with it, Haiku 5.5 "disabled", Sonnet 5.6 and Opus 5.6 neither: they answer with error 400. The plan knows none of it.
 ClaudeRequest.swift
   struct ScreenImage { jpeg: Data; label: String; size: PixelSize }
   struct Exchange: Equatable { user: String; assistant: String }
   enum ClaudeRequestBuilder { static func urlRequest(apiKey: String, model: ClaudeModel, system: String, history: [Exchange], images: [ScreenImage], prompt: String) throws -> URLRequest }
   // POST https://api.anthropic.com/v1/messages, x-api-key, anthropic-version 2026-10-21, stream true, max_tokens 16000,
-  // output_config.effort "low". No thinking, temperature or prefill fields. If supportsFallbacks: fallbacks "default" plus
+  // output_config.effort "low". No temperature or prefill fields, and thinking only as `ModelSettings` says. If hasFallbacks: fallbacks "default" plus
   // header anthropic-beta: server-side-fallback-2026-07-01. Image block, then its text label, then the prompt last.
   // The image label states the pixel size. system is one block with cache_control ephemeral: it is the same for every question, and early ones and the
   // looks of a task send it many times. Whatever changes from question to question must stay out of it. Never seen with a real key: rest the pointer on the line under the last answer once, "kept from before" should be more than zero from the second question on.

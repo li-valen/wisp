@@ -43,7 +43,7 @@ final class ProofDesk: ObservableObject {
             endTip()
             return (nil, screens)
         }
-        (isFast, isStandIn) = (model == .haiku, false)
+        (isFast, isStandIn) = (model.isInAHurry, false)
         return try await material(for: check, on: screens, via: connection, isDrawing: isDrawing)
     }
 
@@ -76,7 +76,7 @@ final class ProofDesk: ObservableObject {
 
     /// What the panel says about it under the model.
     func tip(whileOn model: ClaudeModel) -> String? {
-        guard hasCheckedWithFast, isStandIn || model == .haiku else { return nil }
+        guard hasCheckedWithFast, isStandIn || model.isInAHurry else { return nil }
         return isStandIn ? "Fast checked this one. Deep is more careful." : "Deep reads proofs more carefully."
     }
 
