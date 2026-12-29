@@ -25,7 +25,7 @@ public enum ReflexPrompt {
     next such thing, all(look) those there now, lights() and numbers() lists in order, texts() the lines there now, read() the new text there as one string. see, text, change, lights, numbers, read \
     and the whole moves take an area at the end. A thing has x and y, its middle, w and h, one with text also text. click(thing, list or x,y), key("left"), type("word\\n"), pause(1).
     It ends by itself when nothing comes any more, when the time is up or when they stop it. return "words" says that and ends the task, without it you see new \
-    pictures afterwards. If you can't tell how it will look once it runs, only click its start button and write this after the next picture. Not for buying, \
+    pictures afterwards. If it isn't in the picture yet, or you can't tell how it will look once it runs, only open or start it and write this after the next picture. Not for buying, \
     sending, signing in, or proving that somebody is human.
     """
 }
