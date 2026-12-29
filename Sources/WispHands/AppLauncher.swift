@@ -5,7 +5,7 @@ import WispHandsCore
 /// Opens apps, pages and folders. Returns when they are there.
 protocol AppOpening: Sendable {
     /// Opens a page behind before a step asks for it.
-    func openAhead(_ address: String, mayBeSeen: Bool) async
+    func openAhead(_ address: String) async
     /// - Parameter mayComeForward: Whether that may be in front. Not once the person has gone on with something else.
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect
     /// Only for an app that is running.

@@ -10,15 +10,9 @@ extension AppState {
         return (way, address)
     }
 
-    /// While they still talk: nothing may change what they look at.
-    func openReady(for soFar: String) {
-        if let page = readyPage(for: soFar) { hands.plainTools.opensAhead(page.address, false) }
-    }
-
-    /// All of the words are known, and the pictures are taken. The answer may be in front of them already, as on a map, and then that stays.
-    func openReady(for question: String, marked: Traced) {
-        guard marked.items.isEmpty, let page = readyPage(for: question) else { return }
-        hands.plainTools.opensAhead(page.address, frontPlace?.title.map { !page.way.isPerhaps(in: $0) } ?? false)
+    /// Mostly while they still talk, and once more with all of the words. Nothing changes what they look at. With something marked it is about that.
+    func openReady(for words: String, marked: Traced = .nothing) {
+        if marked.items.isEmpty, let page = readyPage(for: words) { hands.plainTools.opensAhead(page.address) }
     }
 
     func readyNote(for question: String, marked: Traced, check: String?) -> String? {

@@ -51,7 +51,7 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
             listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person, didForThem: { [self] in didForThem($0) },
             opensEarly: { [self] page in lock.withLock { early += [page.absoluteString] } }
         )
-        tools.opensAhead = { [self] address, mayBeSeen in lock.withLock { ahead += [(mayBeSeen ? "seen " : "") + address] } }
+        tools.opensAhead = { [self] address in lock.withLock { ahead += [address] } }
         return tools
     }
 

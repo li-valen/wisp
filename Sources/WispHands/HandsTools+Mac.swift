@@ -22,7 +22,7 @@ extension HandsTools {
             poster: try EventPoster(layout: KeyboardLayout(), person: watch), person: person, didForThem: { watch.didForThem($0) },
             clickedWisp: { watch.clickWasForWisp() }, letsStay: { hands.mayStay() }, dropsStarting: { hands.dropStarting() }, opensEarly: { try await hands.open(early: $0) }, prepare: { MacDesktop.prepare() }
         )
-        tools.opensAhead = { address, mayBeSeen in Task { await hands.openAhead(address, mayBeSeen: mayBeSeen) } }
+        tools.opensAhead = { address in Task { await hands.openAhead(address) } }
         return tools
     }
 }

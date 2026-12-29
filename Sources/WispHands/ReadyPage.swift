@@ -42,12 +42,11 @@ final class ReadyPage: @unchecked Sendable {  // everything is guarded by `lock`
 
 extension AppLauncher {
     /// Opens a web page without bringing it to the front, and tells nobody whether it worked: whoever wants it opens it with a step.
-    /// - Parameter mayBeSeen: Whether it may go into the very window that they are looking at. macOS puts it there if the browser is in front.
-    func openAhead(_ address: String, mayBeSeen: Bool) async {
+    /// With the browser in front it is left to the step: macOS would put it into the very window that they are looking at, which may hold the answer.
+    func openAhead(_ address: String) async {
         // One that has to start could come to the front by itself.
         guard let url = Self.link(address), await !workspace.hasToStart(.link(url)), let app = await workspace.opener(.link(url)) else { return }
-        let isInFront = await workspace.frontApp() == app
-        guard mayBeSeen || !isInFront, ready.begins(ReadyPage.Page(url: url, app: app, before: workspace.view(app))) else { return }
+        guard await workspace.frontApp() != app, ready.begins(ReadyPage.Page(url: url, app: app, before: workspace.view(app))) else { return }
         await workspace.open(.link(url), false) { [ready] answer in
             if case .failure = answer { ready.failed(url) }
         }

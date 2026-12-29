@@ -50,12 +50,6 @@ public struct ReadyWay: Equatable, Sendable {
         """
     }
 
-    /// Whether a window with this title may show the answer already. Then it stays as it is.
-    public func isPerhaps(in title: String) -> Bool {
-        let there = Set(title.spokenWords), own = words.spokenWords.filter { $0.count > 2 }
-        return own.contains(where: there.contains) || service == .route && there.contains("maps")
-    }
-
     private static func escaped(_ words: String) -> String {
         let plain = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~ ")
         return (words.addingPercentEncoding(withAllowedCharacters: plain) ?? "").replacingOccurrences(of: " ", with: "+")

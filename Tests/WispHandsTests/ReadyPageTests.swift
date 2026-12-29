@@ -33,7 +33,7 @@ final class ReadyPageTests: XCTestCase {
     }
 
     func testTheStepFindsThePageThere() async throws {
-        await launcher.openAhead(Self.map, mayBeSeen: false)
+        await launcher.openAhead(Self.map)
         XCTAssertEqual(desk.opened, ["behind \(Self.map)"])
         XCTAssertEqual(desk.front, 1, "They still look at what they have asked about")
         let effect = try await open()
@@ -43,7 +43,7 @@ final class ReadyPageTests: XCTestCase {
     }
 
     func testItIsUsedOnceAndOnlyForThatAddress() async throws {
-        await launcher.openAhead(Self.map, mayBeSeen: false)
+        await launcher.openAhead(Self.map)
         _ = try await open("https://other.example/")
         XCTAssertEqual(desk.opened.last, "front https://other.example/")
         desk.front = 1
@@ -54,25 +54,23 @@ final class ReadyPageTests: XCTestCase {
 
     /// The early question and the real one both ask for it.
     func testTheSamePageIsNotOpenedAheadTwice() async {
-        await launcher.openAhead(Self.map, mayBeSeen: false)
-        await launcher.openAhead(Self.map, mayBeSeen: true)
+        await launcher.openAhead(Self.map)
+        await launcher.openAhead(Self.map)
         XCTAssertEqual(desk.opened.count, 1)
     }
 
-    /// Before all of the words are there, nothing changes what they look at.
-    func testAPageInFrontOfThemWaitsUntilItMayBeSeen() async throws {
+    /// "How far is the beach?" about a hotel's page that says so: the map would cover the answer. It would also be opened a second time by a step that may not come
+    /// forward. So the step opens it, if Claude wants it at all.
+    func testNothingEverCoversThePageThatTheyLookAt() async throws {
         desk.front = 7
-        await launcher.openAhead(Self.map, mayBeSeen: false)
+        await launcher.openAhead(Self.map)
         XCTAssertEqual(desk.opened, [])
-        await launcher.openAhead(Self.map, mayBeSeen: true)
-        XCTAssertEqual(desk.opened, ["behind \(Self.map)"])
-        let effect = try await open()
-        XCTAssertEqual(effect, .opened(7))
-        XCTAssertEqual([desk.opened.count, desk.brought], [1, 0])
+        _ = try await open()
+        XCTAssertEqual(desk.opened, ["front \(Self.map)"])
     }
 
     func testItStaysBehindForSomebodyWhoHasGoneOn() async throws {
-        await launcher.openAhead(Self.map, mayBeSeen: false)
+        await launcher.openAhead(Self.map)
         let effect = try await open(mayComeForward: false)
         XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual([desk.front, pid_t(desk.brought)], [1, 0])
@@ -81,7 +79,7 @@ final class ReadyPageTests: XCTestCase {
 
     /// They may have gone to another tab there.
     func testWhoeverUsesTheBrowserNowGetsItAsEver() async throws {
-        await launcher.openAhead(Self.map, mayBeSeen: false)
+        await launcher.openAhead(Self.map)
         (desk.front, desk.sinceInput) = (7, .zero)
         do {
             _ = try await open()
@@ -91,15 +89,15 @@ final class ReadyPageTests: XCTestCase {
 
     func testABrowserThatHasToStartAndWhatMayNotBeOpenedAreLeftToTheStep() async {
         desk.isRunning = false
-        await launcher.openAhead(Self.map, mayBeSeen: true)
+        await launcher.openAhead(Self.map)
         desk.isRunning = true
-        for address in ["file:///etc/hosts", "Notes", "mailto", ""] { await launcher.openAhead(address, mayBeSeen: true) }
+        for address in ["file:///etc/hosts", "Notes", "mailto", ""] { await launcher.openAhead(address) }
         XCTAssertEqual(desk.opened, [])
     }
 
     func testWhatMacOSCouldNotOpenIsOpenedByTheStep() async throws {
         desk.fails = true
-        await launcher.openAhead(Self.map, mayBeSeen: false)
+        await launcher.openAhead(Self.map)
         desk.fails = false
         _ = try await open()
         XCTAssertEqual(desk.opened, ["behind \(Self.map)", "front \(Self.map)"])

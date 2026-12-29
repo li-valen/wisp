@@ -31,7 +31,7 @@ extension AppState {
         phase = .thinking
         run { [self, page = hands.pageAhead(seenIn: hands.lookAhead())] in
             let screens = try await captureScreens()
-            openReady(for: question, marked: .nothing)
+            openReady(for: question)
             try await respond(to: question, on: screens, pointingAt: pointedAt, page: page)
         }
     }
