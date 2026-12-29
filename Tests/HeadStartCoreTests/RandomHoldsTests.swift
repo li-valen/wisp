@@ -84,6 +84,7 @@ final class RandomHoldsTests: XCTestCase {
         case 10...24: return .looked(Int.random(in: 0..<4, using: &dice) > 0 ? seen.lastLook : number, mark)
         case 25...46: return .woke(mark)
         case 47: return .voice(quietSince: nil)
+        case 51: return .settled
         case 48...50: return .voice(quietSince: now - .milliseconds(Int.random(in: 0..<400, using: &dice)))
         default: return .heard(texts.randomElement(using: &dice) ?? "")
         }

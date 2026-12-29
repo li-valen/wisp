@@ -15,6 +15,9 @@ public struct HeadStartMachine: Equatable, Sendable {
         case found([AppName])
         /// The live transcript, all of it. It may go on after the release, until the final one is there.
         case heard(String, EarlyLeave = .all)
+        /// What was heard last has not changed for a while, by a recognizer that knows how much of the sound it has read. Then nobody has to wait for
+        /// the words to rest, or to work out where the voice ends.
+        case settled
         /// Since when the user cannot be heard any more, or nil while they can. Optional: without it only the transcript counts.
         case voice(quietSince: Moment?)
         /// It is `wakesAt`.

@@ -67,6 +67,10 @@ public final class HeadStart<Work: HeadStartWork> {
         (afterRelease ? asked : hold)?.heard(transcript)
     }
 
+    /// What `heard` got last has not changed for a while, and nothing more is on its way. Only call it if the recognizer knows. Not after the release:
+    /// then the final transcript is as near.
+    public func settled() { hold?.settled() }
+
     /// How long the user has not been heard talking, or nil while they can be heard. Call it whenever that may have changed, as
     /// often as you like. It keeps guesses from going out between two words.
     public func voice(quietFor: Duration?) { hold?.voice(quietFor: quietFor) }
