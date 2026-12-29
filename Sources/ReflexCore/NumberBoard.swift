@@ -14,6 +14,11 @@ enum NumberBoard {
         return (groups.max { ($0.count, height($0)) < ($1.count, height($1)) } ?? [], false)
     }
 
+    /// The same numbers at the same places.
+    static func isSame(_ one: [SeenWords], _ other: [SeenWords]) -> Bool {
+        one.count == other.count && zip(one, other).allSatisfy { $0.text == $1.text && $0.box.padded(by: 4).containsMiddle(of: $1.box) }
+    }
+
     static func isLike(_ one: SeenWords, _ other: SeenWords, by play: Double = play) -> Bool {
         abs(Double(one.box.height - other.box.height)) <= play * Double(max(one.box.height, other.box.height))
     }

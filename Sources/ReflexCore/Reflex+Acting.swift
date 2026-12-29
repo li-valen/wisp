@@ -102,6 +102,7 @@ extension Reflex {
     /// Clicks numbers in order, all of them at once, round after round.
     func order(in area: PixelRect) throws {
         (goesOnByItself, readsOn) = (true, true)
+        var done: [SeenWords] = []
         while true {
             var doubted: [String] = []
             let board: [SeenWords] = try wait { picture in
@@ -110,7 +111,8 @@ extension Reflex {
                 if known != .none { return known == .pressed ? [] : nil }
                 let isEarly = now - lastAct < Self.settles, board = NumberBoard.find(in: words.numbers(picture, in: area, isLate: isPageAhead))
                 // "NUMBERS 5, STRIKES 0 of 3" is no board, and there is something to press below it.
-                if board.isRow { return counted(board.numbers) }
+                // Nor is the one that was just clicked, in a picture from before the page has drawn what came of it.
+                if board.isRow { return isEarly && NumberBoard.isSame(board.numbers, done) ? nil : counted(board.numbers) }
                 // Half of the clicks may show by now, and reading that picture takes longer than the rest needs to come. The button is known from the last round.
                 if isEarly, !onward.isEmpty, !isPageAhead { return nil }
                 let found = try readOnward(in: picture, area)
@@ -121,7 +123,7 @@ extension Reflex {
                 guard texts.count > 2, texts == doubted else { doubted = texts; return nil }
                 return counted(board.numbers)
             }
-            if !board.isEmpty { try click(board.map(\.box)) }
+            if !board.isEmpty { (done, _) = (board, try click(board.map(\.box))) }
         }
     }
 

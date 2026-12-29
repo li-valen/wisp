@@ -41,6 +41,16 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertLessThan(world.time - (world.clicks.last?.at ?? 0), 1.5)
     }
 
+    /// A picture from just before the page has drawn shows the same board once more. No click was lost.
+    func testABoardThatIsNotDrawnYetIsNotClickedAgain() {
+        let world = GameWorld(SlowToDraw(OrderGame(from: 4, to: 20)))
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.game.rounds, 17)
+        XCTAssertEqual(world.game.game.strikes, 0)
+        XCTAssertEqual(world.clicks.count, (4...20).reduce(0, +) + 17, "each number once, and each button")
+        XCTAssertLessThan(world.time, 6, "it goes on as quickly as it began")
+    }
+
     /// Pictures go on coming then, although nothing of the game does.
     func testAGameIsOverAlsoWhileAnAdMovesBesideIt() {
         let world = GameWorld(BesideAnAd(OrderGame(from: 4, to: 12)))

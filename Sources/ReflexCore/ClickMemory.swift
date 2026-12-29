@@ -63,7 +63,9 @@ final class ClickMemory: @unchecked Sendable {  // everything mutable is guarded
     }
 
     private static func hasChangedElsewhere(_ picture: ColorPicture, _ last: (box: PixelRect, picture: ColorPicture)) -> Bool {
-        LookFinder.changes(picture, last.picture, in: picture.frame).contains { $0.count >= 3 && !last.box.padded(by: 8).containsMiddle(of: $0.box) }
+        // What was clicked by its words is larger than they are, and many a button gets a ring around it once it is pressed.
+        let button = last.box.padded(by: max(8, last.box.height * 3 / 2))
+        return LookFinder.changes(picture, last.picture, in: picture.frame).contains { $0.count >= 3 && !button.containsMiddle(of: $0.box) }
     }
 
     /// Where something was clicked within that time.

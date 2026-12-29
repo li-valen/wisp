@@ -232,3 +232,21 @@ struct BesideAnAd<Game: MadeUpGame>: MadeUpGame {
         step += 1
     }
 }
+
+/// A page that rings what was pressed at once, and shows only a moment later what has come of it.
+struct SlowToDraw<Game: MadeUpGame>: MadeUpGame {
+    private static var lag: Double { 0.045 }
+    var game: Game, waiting: [(x: Int, y: Int, at: Double)] = [], ring: PixelRect?
+    init(_ game: Game) { self.game = game }
+    var ground: PixelColor { game.ground }
+    var shapes: [Shape] { game.shapes + (ring.map { [Shape(box: $0, color: .white)] } ?? []) }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+        if waiting.isEmpty { ring = PixelRect(x: x - 24, y: y - 27, width: 48, height: 3) }
+        waiting.append((x, y, now))
+    }
+    mutating func tick(at now: Double) {
+        guard let first = waiting.first, now - first.at >= Self.lag else { return }
+        for one in waiting { game.pressed(one.x, one.y, at: now) }
+        (waiting, ring) = ([], nil)
+    }
+}
