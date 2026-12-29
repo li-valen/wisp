@@ -3,13 +3,13 @@ import WispHandsCore
 import XCTest
 @testable import Wisp
 
-/// The places where a guide meets the rest. As long as there is none, nobody may notice them.
+/// The places where a guide meets the rest. As long as nobody is guided, nobody may notice them.
 @MainActor
 final class GuideSeamTests: XCTestCase {
-    func testAReplyPassesAsItIs() {
-        let desk = GuideDesk(), pieces = ["@cir", "cle 1 2 3 4 \"A\"\nOpen ", "", "the File menu.\n@", "until"]
+    func testAReplyPassesWithoutTheLinesOfAGuide() {
+        let desk = GuideDesk(), pieces = ["@cir", "cle 1 2 3 4 \"A\"\nOpen ", "", "the File menu.\n", "@un", "til click"]
         desk.replyBegins()
-        XCTAssertEqual(pieces.map(desk.words(in:)).joined() + desk.lastWords(), pieces.joined())
+        XCTAssertEqual(pieces.map(desk.words(in:)).joined() + desk.lastWords(), pieces.dropLast(2).joined(), "Only the line of a guide is taken out")
         XCTAssertNil(desk.course)
         XCTAssertFalse(desk.mayMean("next"))
     }

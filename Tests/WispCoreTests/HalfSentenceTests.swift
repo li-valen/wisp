@@ -46,6 +46,13 @@ final class HalfSentenceTests: XCTestCase {
         }
     }
 
+    func testEveryBeginningOfASentenceForAGuideIsNoticed() {
+        for sentence in GuideWordsTests.wishes.flatMap(\.1) {
+            for soFar in beginnings(of: sentence) { XCTAssertTrue(GuideWords.mayBecomeWish(soFar), soFar) }
+        }
+        for soFar in ["What is on", "How do I export", "Next tab", "Open Notes", "Stop the music"] { XCTAssertFalse(GuideWords.mayBecomeWish(soFar), soFar) }
+    }
+
     func testEveryBeginningOfASentenceForTheShelfIsNoticed() {
         for sentence in [
             "Show me all my boards", "Wisp, show me my boards please", "Can you open my boards?", "Open the board shelf", "Where are my boards?", "Show my board",
