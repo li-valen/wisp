@@ -160,6 +160,8 @@ public enum SettleMoment: Equatable, Sendable {
     case after(HandCommand)
     /// Before the next look.
     case endOfTurn
+    /// The same if the reply ends with a wait without a number.
+    case endOfWait
 }
 
 /// Watches for Esc while a task is acting, and never at other times.
@@ -284,7 +286,7 @@ public enum HandsTiming {
             return (.milliseconds(120), .seconds(3))
         case .after(.click), .after(.key), .after(.drag), .after(.menu):
             return (.milliseconds(60), .milliseconds(600))
-        case .after(.wait(.none)):
+        case .after(.wait(.none)), .endOfWait:
             return (.milliseconds(300), .seconds(10))
         case .endOfTurn:
             return (.milliseconds(120), .milliseconds(1500))

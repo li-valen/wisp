@@ -62,11 +62,9 @@ final class HandsLoopTests: XCTestCase {
         XCTAssertEqual(turns[1].results, [StepResult(number: 1, status: .ok), StepResult(number: 2, status: .ok)])
         XCTAssertEqual(turns[1].earlier.map(\.reply), [first])
         XCTAssertEqual(turns[1].look.pictures.count, 1)
-        let end = "settle \(SettleMoment.endOfTurn)"
-        let wait = "settle \(SettleMoment.after(.wait()))"
         let look = Set(["read", "pictures 1"])
-        XCTAssertEqual(Array(kit.log.all.dropFirst(5).prefix(2)), [wait, end])
-        XCTAssertEqual(Set(kit.log.all.dropFirst(7).prefix(2)), look)
+        XCTAssertEqual(kit.log.all.dropFirst(5).first, "settle \(SettleMoment.endOfWait)")
+        XCTAssertEqual(Set(kit.log.all.dropFirst(6).prefix(2)), look)
         XCTAssertEqual(kit.stage.heard, "Let me look.\n|That is all.|")
     }
 

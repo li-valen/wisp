@@ -100,11 +100,11 @@ final class HandsTask {
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
             let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
-            let overlap = overlap(on: look.screens)
+            let ending = ReplyEnding(), overlap = overlap(on: look.screens, after: ending)
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                reading: reading, overlap: overlap
+                reading: reading, overlap: overlap, ending: ending
             )
             runner.begin(on: look)
             reading.saw(look)
@@ -156,11 +156,11 @@ final class HandsTask {
     }
 
     /// For the look after one turn: settles and looks, and with the setting both at once where that is safe.
-    private func overlap(on screens: [ScreenFrame]) -> TurnOverlap<ScreenLook> {
+    private func overlap(on screens: [ScreenFrame], after ending: ReplyEnding) -> TurnOverlap<ScreenLook> {
         let clock = SystemClock()
         let (settling, listing, runner) = (parts.settling, parts.listing, runner)
         return TurnOverlap(
-            isOn: looksAhead, clock: clock, settle: { try await runner.settle(.endOfTurn) },
+            isOn: looksAhead, clock: clock, settle: { try await runner.settle(ending.isWait ? .endOfWait : .endOfTurn) },
             lastChange: { await settling.lastChange().map(clock.moment(of:)) },
             look: { [self] in try await lookAgain(on: screens) },
             adopt: { await listing.adopt($0.list) }, openConnection: openConnection

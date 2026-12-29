@@ -187,7 +187,7 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
 6. `done` counts only if everything before it worked, and if every field of one line that this reply has typed into, with nothing done since but more fields, pop-ups and boxes, holds that text (`FilledFields`: letters and digits only, because pages write numbers their own way). Otherwise it fails as `.notFilledIn`, and Claude looks. A form needs no look only to see that it is full. It is not aimed, shown or settled. Its text goes to `stage.hear` with a
    line break, after `replyEnded`, and still has to be spoken; the task ends with `.done`. What follows it is ignored.
 7. A reply without steps ends the task with `.answered`, and so does one after which `stage.isHoldingBack`: the rest is help that waits
-   until the user asks for it. Otherwise settle `.endOfTurn`, look, next turn, within
+   until the user asks for it. Otherwise settle `.endOfTurn`, look, next turn (after a click, key, menu, text or drag a last `wait` without a number is no step of its own but how the turn settles, `.endOfWait`, with the look taken meanwhile: `ReplyEnding`), within
    `HandsLimits`. With `HandsSettings.looksAhead` (the switch "Head start") `TurnOverlap` looks while the screen settles, once the reply has ended and
    the last step has landed. That look counts if the app in front reports what changes (`ScreenSettling.lastChange`) and has reported nothing since. If not,
    there is another one when it would have been taken anyway. If the steps of a reply are those of the reply before and neither the list nor the picture has changed either time (`SameAgain`), Claude is told so, and the second time in a row the task ends as `.gaveUp(.circles)`. Waiting alone does not count. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
@@ -426,7 +426,7 @@ quietly, never prompt.
 | FrontApp, Person, TheirDoing, UnusedYes | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
-| HandsLoop, HandsTask, ReplyPlayer, SameAgain, StepRunner, StepRunner+Aim, StepRunner+Asking, StepRunner+Place, StepRunner+Person, StepRunner+Names, StepRunner+Filled, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; whether Claude goes round in circles; one step; where it acts and whether Claude has seen that; whether it is asked about, or left alone; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
+| HandsLoop, HandsTask, ReplyPlayer, ReplyEnding, SameAgain, StepRunner, StepRunner+Aim, StepRunner+Asking, StepRunner+Place, StepRunner+Person, StepRunner+Names, StepRunner+Filled, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; how it ends; whether Claude goes round in circles; one step; where it acts and whether Claude has seen that; whether it is asked about, or left alone; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
 | KnownWays | how a task was done that took more than one look, by apps, keys and names, for the next one like it: never what was typed, nor the name of a row, a link or a tab |
 | TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
@@ -634,6 +634,9 @@ steps goes out as soon after its words as it did before there were hands.
 | a message to somebody in the list | 3.7 s, 2 looks | 2.1 to 2.3 s, 1 look (3 answers) |
 
 Of 31 requests 15 were done in one reply, and 7 before. The note that asks for less thought brought the first whole step 0.56 s sooner in the middle of 29 pairs, in 24 of them at all. None of it was measured in a real app.
+
+From a click with a `wait` behind it to the next question, with a picture that takes 100 ms, on the made-up Mac (29 December, the middle one of 15): 479 ms with the wait as a step, 310 with the look taken meanwhile. After a click alone it is 173 to 184 ms. So asking Claude about an early look as well
+would win less than 0.1 s there, and about 0.2 behind a wait, for one more question of about 0.6 cents each time: left out.
 
 ## 10. Known limits
 

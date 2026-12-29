@@ -123,7 +123,7 @@ it is not in the protocol.
 `LiveSettler` wraps the settler of HANDS.md, which listens to accessibility events. Pictures add what events miss: apps
 without events, sheets that are still sliding, pages that are still loading. `settle(moment)`:
 
-1. For `.after(_)`, the step is now. For `.endOfTurn` it stays the last step (or `begin`).
+1. For `.after(_)`, the step is now. For `.endOfTurn` and `.endOfWait` it stays the last step (or `begin`).
 2. `events.settle(moment)`. Its errors go through.
 3. After `type`, `done` and `wait` with a number: finished. Text with a Return in it counts as a key, here and for the times below.
    HANDS.md sees it the same way.
@@ -131,7 +131,7 @@ without events, sheets that are still sliding, pages that are still loading. `se
    show anything, and the next step would come too early. `open` and `focus` wait for a window anyway.
 5. `quiet(for: max(quiet, still), since: step, until: end)` with `quiet` and `limit` from `HandsTiming.settle(moment)`. `end`
    is `step + limit`; between the steps of a reply no later than `longestMotion` from now, so a page that loads for long
-   holds up only `.endOfTurn` and a `wait` without a number.
+   holds up only `.endOfTurn`, `.endOfWait` and a `wait` without a number.
 
 **The first sign** is `appearance` until `step + firstSign`, but not any change is one. What lights up under the mouse comes with
 the next picture, long before the app does what was asked of it. Up to four areas no larger than a control (800 x 80) are taken for
