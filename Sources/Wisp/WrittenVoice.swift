@@ -12,7 +12,7 @@ final class WrittenVoice: ObservableObject {
     struct Slip: Equatable, Identifiable {
         var id = UUID()
         let text: SlipText
-        /// These are the words of the person, as Wisp understood them.
+        /// These are the words of the person, as Wisp understood them, or what goes on while they wait.
         var isQuestion = false
         /// Somebody else uses the Mac. Whoever has hidden the companion has to see that as well.
         var isTask = false
@@ -74,6 +74,16 @@ final class WrittenVoice: ObservableObject {
     /// - Parameter question: What the person said, as it was understood.
     func show(heard question: String) {
         if case .empty = stage { stage = .heard(question) }
+    }
+
+    /// What goes on takes the place of their words, see `LongWait`. It is theirs alone to read, like those, and goes with the first word of the answer.
+    func show(work words: String) {
+        switch stage {
+        case .empty, .heard, .question:
+            slip = SlipText.pieces(of: words).first.map { Slip(text: $0, isQuestion: true) }
+            stage = .question
+        case .caption, .reading, .read, .task: break
+        }
     }
 
     /// The first word of the answer is here.

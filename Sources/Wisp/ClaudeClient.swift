@@ -95,6 +95,7 @@ struct ClaudeClient: Sendable {
                 guard retries, !hasEmitted, let wait = wait(beforeRetry: retry, after: error, hasStandIn: hasStandIn) else {
                     throw (error as? Rejection)?.reason ?? error
                 }
+                meter?.asksAgain()
                 try await Task.sleep(for: .seconds(wait))
             }
         }

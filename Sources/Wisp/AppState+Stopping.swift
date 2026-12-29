@@ -25,6 +25,7 @@ extension AppState {
         let isForGuest = door.isBeginning || door.isStopping
         if !isForGuest { stepsTask?.cancel() }
         inkTask?.cancel()
+        longWait.ends()
         (isActing, copyWhenDone, endNote) = (false, nil, nil)
         let isTheirs = door.isStopping && notice == door.current?.noticeBefore  // what the person was told before, or meanwhile
         if notice != nil, !door.isBeginning, !isTheirs { notice = nil }

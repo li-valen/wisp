@@ -29,12 +29,14 @@ extension AppState {
         isForMore: Bool = false, covered: CoveredScreen? = nil, early: EarlyReply? = nil, page: PageAhead? = nil
     ) async throws {
         showWhatEnded()
+        waitBegins(for: question, marked: marked)
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
             question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing,
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
         let pageNote = try await pageNote(for: question, in: page, covered: covered, marked: marked, pointingAt: pointedAt, check: check)
+        if check != nil { longWait.goesOn(with: .lookingCloser) } else if pageNote == nil, marked.closeUps.isEmpty { longWait.goesOn(with: nil) }
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)
         let isHinting = wantsHints(for: question, check: check, marked: marked), latex = LaTeXWords.wish(in: question)
@@ -163,6 +165,7 @@ extension AppState {
     /// Speaks this after everything that waits already.
     func say(_ sentence: String) {
         if door.hears(sentence) { return }
+        longWait.ends()
         let isFirst = phase != .speaking
         if isFirst, paused == nil { phase = .speaking }
         speaker.enqueue(sentence)

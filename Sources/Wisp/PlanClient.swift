@@ -225,6 +225,7 @@ actor PlanClient {
         }
         var question = turn.question
         question.isRetry = true
+        question.meter?.asksAgain()
         waiting = question
     }
 

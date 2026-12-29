@@ -10,6 +10,7 @@ final class TokenMeter: Equatable, Sendable {
         var tally = TokenTally()
         var early: TokenMeter?
         var onEnd: (@Sendable () -> Void)?
+        var onRetry: (@Sendable () -> Void)?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -42,6 +43,10 @@ final class TokenMeter: Equatable, Sendable {
         }
         early?.whenWhole(call)
     }
+
+    /// The question goes out once more, because nothing came of the first time.
+    func asksAgain() { state.withLock { $0.onRetry }?() }
+    func whenAskedAgain(_ call: @escaping @Sendable () -> Void) { state.withLock { $0.onRetry = call } }
 
     static func == (_: TokenMeter, _: TokenMeter) -> Bool { true }
 }

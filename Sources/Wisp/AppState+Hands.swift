@@ -28,6 +28,8 @@ extension AppState {
         if !isFirst { lookAgain(at: turn.look, isNew: !turn.hasOnlyRead) }
         let question = screenQuestion(for: turn, answering)
         record.asked(question)
+        question.meter.whenAskedAgain { [weak self] in Task { @MainActor in self?.longWait.goesOn(with: .askingAgain) } }
+        if turn.hasOnlyRead { longWait.goesOn(with: .readingPage) }
         let reply = try await arrivingReply(to: question, early: isFirst ? answering.early : nil)
         reply.question = question
         try await waitWhilePaused()  // or this would count for what is said meanwhile
@@ -85,7 +87,7 @@ extension AppState {
         } catch {
             if !(error is CancellationError) { try await waitWhilePaused() }  // nobody wants to hear of it in the middle of a sentence
             let failure = connector.failure(from: error) as? ClaudeError
-            if failure != .refused, !(error is CancellationError), try await reply.beginsAnew() { return try await nextPiece(of: reply) }
+            if failure != .refused, !(error is CancellationError), try await asksAnew(reply) { return try await nextPiece(of: reply) }
             if failure == .overloaded, try await standsIn(for: reply) { return try await nextPiece(of: reply) }
             switch failure {
             case .cutOff: throw ReplyCutOff()
@@ -95,12 +97,18 @@ extension AppState {
         }
     }
 
+    private func asksAnew(_ reply: ArrivingReply) async throws -> Bool {
+        if reply.isNew { longWait.goesOn(with: .askingAgain) }
+        return try await reply.beginsAnew()
+    }
+
     /// The one place where lines are taken out of a reply before anything of it is drawn, spoken or carried out.
     private func forNow(_ piece: String) -> String { tutor.words(in: guide.words(in: piece)) }
     private func lastForNow(of reply: ArrivingReply) -> String { tutor.words(in: guide.lastWords()) + restForNow(readingOn: reply.pieces) }
 
     private func firstPiece(of reply: ArrivingReply) {
         reply.isNew = false
+        longWait.goesOn(with: nil)
         if door.guest == nil { recalled?.last = nil }
         mark(.firstText)
         speaker.answerBegins()

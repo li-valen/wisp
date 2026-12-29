@@ -156,6 +156,8 @@ final class AppState: ObservableObject {
     var stepsTask: Task<Void, Never>?
     /// Notes when the first thing of an answer can be seen, see FirstInk.swift.
     var inkTask: Task<Void, Never>?
+    /// Says what goes on if the answer lets wait for itself.
+    let longWait = LongWait()
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
@@ -192,6 +194,7 @@ final class AppState: ObservableObject {
         connectMotion()
         connectVoice(senses.hearing)
         connectMarks()
+        connectLongWait()
         // They have asked for it, so a task that goes on does not paste it for something of its own.
         clipboard.noting { [weak self] in if self?.isActing == true { self?.hands.didForThem(.copy) } }
     }
