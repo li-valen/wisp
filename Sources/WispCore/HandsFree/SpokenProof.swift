@@ -20,6 +20,12 @@ public struct SpokenProof: Equatable, Sendable {
     /// In a language that nobody has used here, both have to be well above that. And where the recognizer does not say how sure it is, the voice has to do.
     static let certainAbroad = 0.9, longer = 1.5
 
+    /// What it was judged by, for the log.
+    public func numbers(for text: String) -> String {
+        let seconds = voice.length / .seconds(1)
+        return String(format: "%d words, %.2f s of voice, swing %.1f dB, certainty ", HandsFreeWords.count(in: text), seconds, voice.swing) + (certainty.map { String(format: "%.2f", $0) } ?? "unknown")
+    }
+
     /// - Parameter isKnownLanguage: They use that language, as far as anybody knows.
     public func isEnough(for text: String, isKnownLanguage: Bool = true) -> Bool {
         let least = max(Self.least, Self.perWord * HandsFreeWords.count(in: text)) * (isKnownLanguage && certainty != nil ? 1 : Self.longer)

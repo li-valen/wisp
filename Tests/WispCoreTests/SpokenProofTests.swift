@@ -82,4 +82,11 @@ final class SpokenProofTests: XCTestCase {
         for text in ["Where is the chart button", "Open Overleaf and compile my thesis", "Scroll down", "Hola", "Play La Vida by Coldplay", ""] { XCTAssertFalse(SpokenLanguage.isForeign(text, to: english), text) }
         XCTAssertFalse(SpokenLanguage.isForeign("Wo ist denn der Knopf für das Diagramm", to: english + [Locale(identifier: "de-DE")]))
     }
+
+    /// The log shows why something was left alone, and never what was said.
+    func testTheLogHasNumbersOnly() {
+        let voice = RoomLevel.Voice(length: .milliseconds(1800), swing: 1.52)
+        XCTAssertEqual(SpokenProof(voice: voice, certainty: 0.987).numbers(for: "Call Sam at noon"), "4 words, 1.80 s of voice, swing 1.5 dB, certainty 0.99")
+        XCTAssertEqual(SpokenProof(voice: .none, certainty: nil).numbers(for: ""), "0 words, 0.00 s of voice, swing 0.0 dB, certainty unknown")
+    }
 }

@@ -2,6 +2,7 @@ import Foundation
 import HeadStartCore
 import WispCore
 import WispHandsCore
+import os
 
 /// Talking without holding a key. Three quick taps of the shortcut begin it. Then the microphone is open whenever Wisp itself is quiet, a question goes out once
 /// its sentence is over, and after the answer Wisp listens again. For everything behind the first word it is a hold like any other: the same head start, the same
@@ -170,8 +171,17 @@ extension AppState {
     /// Whether somebody was heard saying it. A recognizer writes whole sentences out of a silent room.
     private func isSaid(_ words: String) -> Bool {
         let proof = SpokenProof(voice: handsFree.room.voice(since: handsFree.openedAt), certainty: dictation.certainty)
-        return proof.isEnough(for: words, isKnownLanguage: !SpokenLanguage.isForeign(words, to: ownLanguages + handsFree.languages))
+        let isKnownLanguage = !SpokenLanguage.isForeign(words, to: ownLanguages + handsFree.languages)
+        let isEnough = proof.isEnough(for: words, isKnownLanguage: isKnownLanguage)
+        if handsFree.judged != words {
+            handsFree.judged = words
+            Self.listeningLog.info("\(isEnough ? "Heard" : "Left alone", privacy: .public): \(proof.numbers(for: words), privacy: .public), \(isKnownLanguage ? "own" : "other", privacy: .public) language")
+        }
+        return isEnough
     }
+
+    /// Numbers only, never a word of what was said in the room.
+    private static let listeningLog = Logger(subsystem: "com.valen.wisp", category: "hands-free")
 
     /// The languages of the Mac, and the one that is listened for.
     private var ownLanguages: [Locale] { Locale.preferredLanguages.map(Locale.init(identifier:)) + [Locale.current, dictation.language].compactMap { $0 } }

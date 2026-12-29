@@ -78,7 +78,8 @@ there. A short sound tells the beginning and the end.
   it can make whole sentences out of a silent room. No picture is taken for any of that. But Wisp
   cannot tell who is meant, so what somebody next to you says can be sent, too.
 - To tell a voice from the room, Wisp keeps in memory how loud the last minute was, and which
-  languages you have asked in. Neither is saved.
+  languages you have asked in. Neither is saved. The Mac's own log gets numbers only, such as how many
+  words and how sure, and never a word.
 - It ends after 20 seconds without a question, with a lock, sleep, Esc and one tap.
 
 ## While Wisp does something for you

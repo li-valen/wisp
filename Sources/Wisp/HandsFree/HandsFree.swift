@@ -54,6 +54,8 @@ final class HandsFree: ObservableObject {
     var room = RoomLevel()
     /// What they have talked or typed while it was certain that they meant it. In memory only.
     var languages: [Locale] = []
+    /// The words that were judged last, so the log has one line for each.
+    var judged = ""
     var endless = 0
     /// Whether it listened when the shortcut went down.
     var wasListening = false
