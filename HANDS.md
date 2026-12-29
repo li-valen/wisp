@@ -772,6 +772,7 @@ Nobody has to choose anything, and Claude never knows.
 **What it may do.** One area: the visible page in a browser, otherwise the window without its title bar.
 - It does not begin when the words did not ask for it, when the window is not in front or something lies over it, while typing is protected, when Claude has read a page that could have asked for it, on a page that checks whether somebody is human, that asks for a payment, or that sells something against others in a queue (`ReflexGuard`). One for each reply, three for each task, and five minutes for all of them. The clock of the task stands still meanwhile.
 - Whatever sends, deletes, hands in or signs in, and password fields, are out of bounds with 6 points around them (`ReflexFence`). A click there ends the program before it is posted. So does a button whose words say something like that, and Return where a chat or a form with personal details has the focus (`GateHands`). No shortcuts.
+- Right before each click and key `ReflexLookout` asks whether the window is still in front and nothing lies over it. What macOS said up to 16 ms ago counts, so a burst pays for one click in five. Where something floats over the place, the app that would get the click is asked, for a burst before it begins.
 - Beside it `ReflexWatch` looks every 100 ms whether the window is still on top and in its place, twice a second at the controls, and every two seconds at the words in the picture.
 - 400 clicks a second, 5,000 in a program, 2,000 keys.
 

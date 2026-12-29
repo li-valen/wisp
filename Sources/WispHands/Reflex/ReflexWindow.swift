@@ -53,12 +53,17 @@ public struct ReflexWindow: Sendable {
     /// Whether it lies elsewhere than in the picture that Claude had. Then its pixels mean something else.
     public func hasMoved(since seen: CGRect?) -> Bool { seen.map { !Self.isSame($0, frame) } ?? false }
 
-    public func trouble(clickedAt place: CGPoint?) -> ReflexRefusal? {
-        if IsSecureEventInputEnabled() { return .typingIsProtected }
-        return Self.trouble(
-            number: number, frame: frame, area: area, clickedAt: place, in: WindowOrder.windows(), screens: MacDesktop().screens(), without: getpid(), whoGets: Self.whoGets
+    public func surroundings() -> ReflexSurroundings {
+        if IsSecureEventInputEnabled() { return ReflexSurroundings(refusal: .typingIsProtected) }
+        return Self.surroundings(
+            number: number, frame: frame, area: area, in: WindowOrder.windows(), screens: MacDesktop().screens(), without: getpid(),
+            front: MacDesktop.frontProcess()?.processIdentifier
         )
     }
+
+    /// Whether a click there reaches this app, below something that floats: apps around the camera, and widgets, have a window much larger than what one sees of it,
+    /// and clicks go through the rest.
+    public func reaches(_ place: CGPoint) -> Bool { Self.whoGets(place) == process }
 
     /// The app that a click at this place would reach. Nil if macOS does not say.
     private static func whoGets(_ place: CGPoint) -> pid_t? {
@@ -70,23 +75,20 @@ public struct ReflexWindow: Sendable {
     }
 
     /// Ordinary windows count wherever they lie over it. Whatever floats, such as a notice in the corner, only where something is clicked.
-    static func trouble(
-        number: Int, frame: CGRect, area: CGRect, clickedAt place: CGPoint?, in windows: [WindowOrder.Window], screens: [CGRect], without own: pid_t,
-        whoGets: (CGPoint) -> pid_t?
-    ) -> ReflexRefusal? {
-        guard let index = windows.firstIndex(where: { $0.number == number }) else { return .covered }
-        let now = windows[index].frame, app = windows[index].app
-        guard isSame(now, frame) else { return .moved }
-        let isInTheWay = windows[..<index].contains { window in
+    /// - Parameter front: The app that has the keys, whose window may lie beside this one. Nil for Wisp itself, or if nobody says.
+    static func surroundings(
+        number: Int, frame: CGRect, area: CGRect, in windows: [WindowOrder.Window], screens: [CGRect], without own: pid_t, front: pid_t?
+    ) -> ReflexSurroundings {
+        guard let index = windows.firstIndex(where: { $0.number == number }) else { return ReflexSurroundings(refusal: .covered) }
+        guard isSame(windows[index].frame, frame) else { return ReflexSurroundings(refusal: .moved) }
+        let over = windows[..<index].filter { window in
             guard window.app != own, window.opacity > 0 else { return false }
             let part = window.frame.intersection(area)
-            guard !part.isNull, part.width > overlap, part.height > overlap else { return false }
-            // The Dock and drawing tools have windows as large as a screen that let clicks through.
-            guard window.layer != 0 else { return true }
-            guard let place, window.frame.contains(place), !screens.contains(where: { window.frame.contains($0) }) else { return false }
-            // Apps around the camera, and widgets, have a window much larger than what one sees of it, and clicks go through the rest.
-            return whoGets(place) != app
+            return !part.isNull && part.width > overlap && part.height > overlap
         }
-        return isInTheWay ? .covered : nil
+        if over.contains(where: { $0.layer == 0 }) { return ReflexSurroundings(refusal: .covered) }
+        if let front, front != windows[index].app { return ReflexSurroundings(refusal: .notInFront) }
+        // The Dock and drawing tools have windows as large as a screen that let clicks through.
+        return ReflexSurroundings(floating: over.map(\.frame).filter { window in !screens.contains { window.contains($0) } })
     }
 }

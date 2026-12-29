@@ -16,6 +16,7 @@ extension Reflex {
             isRepeating = false
             try clickWhenReady(first)
         }
+        parts.hands.getReady(for: Array(rest))
         before = newest
         let picture = newest, start = now, gap = pace.seconds
         for (index, box) in rest.enumerated() {

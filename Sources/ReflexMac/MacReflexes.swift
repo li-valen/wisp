@@ -45,7 +45,7 @@ public struct MacReflexes: ReflexOpening {
         }
         guard let window = await ReflexWindow.find(place.app) else { throw ReflexRefusal.notInFront }
         if window.hasMoved(since: place.app.frame) { throw ReflexRefusal.moved }
-        if let trouble = window.trouble(clickedAt: nil) { throw trouble }
+        if let trouble = window.surroundings().refusal { throw trouble }
         let display = LiveDisplay(id: 0, pixelWidth: place.screen.pixelWidth, pixelHeight: place.screen.pixelHeight, frame: place.screen.frame)
         guard let area = display.pixels(of: window.area), let content = await asked.value else { throw ReflexRefusal.noPictures }
         let closed = await closed(), pointer = CGEvent(source: nil)?.location
@@ -58,7 +58,7 @@ public struct MacReflexes: ReflexOpening {
         let others = Self.others(window, place, way)
         return ReflexScene(
             area: area, eyes: eyes, others: others, closed: closed, pointer: pointer,
-            around: { eyes.hasEnded ? .noPictures : window.trouble(clickedAt: $0) },
+            around: { eyes.hasEnded ? ReflexSurroundings(refusal: .noPictures) : window.surroundings() }, reaches: window.reaches,
             close: {
                 tap.stop()
                 others.close()

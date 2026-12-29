@@ -11,8 +11,10 @@ public struct ReflexScene: Sendable {
     public let area: PixelRect
     public let eyes: any ReflexEyes
     public let others: any SecondEyes
-    /// Why it must not go on now: something lies over the window, or it has moved. Gets the place of the last click.
-    public let around: @Sendable (CGPoint?) -> ReflexRefusal?
+    /// Whether something lies over the window by now, or it has moved or lost the front.
+    public let around: @Sendable () -> ReflexSurroundings
+    /// Whether a click below something that floats reaches the window all the same. Asks an app.
+    public let reaches: @Sendable (CGPoint) -> Bool
     /// Never to be clicked, in Quartz points.
     public let closed: [CGRect]
     /// Where the pointer was, to be put back there.
@@ -22,9 +24,16 @@ public struct ReflexScene: Sendable {
 
     public init(
         area: PixelRect, eyes: any ReflexEyes, others: any SecondEyes = NoSecondEyes(), closed: [CGRect] = [], pointer: CGPoint? = nil,
-        around: @escaping @Sendable (CGPoint?) -> ReflexRefusal? = { _ in nil }, close: @escaping @Sendable () async -> Void = {}
+        around: @escaping @Sendable () -> ReflexSurroundings = { ReflexSurroundings() }, reaches: @escaping @Sendable (CGPoint) -> Bool = { _ in false },
+        close: @escaping @Sendable () async -> Void = {}
     ) {
-        (self.area, self.eyes, self.others, self.closed, self.pointer, self.around, self.close) = (area, eyes, others, closed, pointer, around, close)
+        (self.area, self.eyes, self.others, self.closed, self.pointer, self.around, self.reaches, self.close) = (area, eyes, others, closed, pointer, around, reaches, close)
+    }
+
+    /// Why it must not go on now.
+    func trouble(clickedAt place: CGPoint?) -> ReflexRefusal? {
+        let around = around()
+        return around.refusal ?? place.flatMap { around.floats(over: $0) && !reaches($0) ? .covered : nil }
     }
 }
 
@@ -94,13 +103,13 @@ public final class Reflexes: ReflexRunning {
         fence.close(ReflexGuard.outOfBounds(in: place.list))
         let given = place.seen.flatMap { Self.given($0, in: whole) }
         return await onThread { [clock, reader] in
-            let hands = GateHands(way, screen: place.screen, area: whole, app: place.app, fence: fence, clock: clock)
+            let hands = GateHands(way, screen: place.screen, area: whole, app: place.app, fence: fence, clock: clock, lookout: ReflexLookout(scene, clock))
             let parts = ReflexParts(clock: clock, eyes: scene.eyes, reader: reader, others: scene.others, hands: hands, isAllowed: hands.checkIsAllowed)
             guard let reflex = Reflex(parts, area: whole, given: given, seconds: Double(order.seconds)), let script = ReflexScript(reflex) else {
                 return ReflexReport(end: .refused(.noPictures))
             }
             let side = Self.watch(ReflexWatch(
-                fence: fence, app: place.app, area: frame, at: clock.now(), around: { scene.around(way.gate.toScreen.pointer) },
+                fence: fence, app: place.app, area: frame, at: clock.now(), around: { scene.trouble(clickedAt: way.gate.toScreen.pointer) },
                 list: { way.listNow(within: 0.4) },
                 words: { scene.eyes.newest.map { reader.lines($0, in: whole).map(\.text) } ?? [] }
             ), clock)
