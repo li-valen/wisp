@@ -15,7 +15,7 @@ public enum SeeingWords {
     /// What they say first, as in "I'm hungry, any good pizza around here", is no task.
     public static func asksToKnow(_ words: String) -> Bool {
         if QuestionPurpose(of: words) == .answer { return true }
-        let parts = AskedWords(words).parts, knows = { (part: AskedWords.Part) in part.isQuestion || knowing.matches(part.core) }
+        let parts = AskedWords(words).parts, knows = { (part: AskedWords.Part) in part.isQuestion || wantsToKnow(part) }
         return parts.contains(where: knows) && parts.allSatisfy { knows($0) || statement.matches($0.words) && !wanting.matches($0.words) && !isTask($0) }
     }
 
@@ -29,8 +29,10 @@ public enum SeeingWords {
         let parts = AskedWords(words).parts
         // "Yes" and "do it for me" are about something that Wisp has offered. And in a script without orders that are known here, it may be one.
         return parts.isEmpty || AskedWords.isYes(words) || HandoverWords.scope(of: words, after: .howTo) != nil || words.contains { $0.isLetter && !isLatin($0) }
-            || parts.contains { !$0.isQuestion && !knowing.matches($0.core) && isTask($0) }
+            || parts.contains { !$0.isQuestion && !wantsToKnow($0) && (isTask($0) || askingUs.matches($0.core)) }
     }
+
+    private static func wantsToKnow(_ part: AskedWords.Part) -> Bool { knowing.matches(part.core) && !askingUs.matches(part.core) }
 
     private static func isTask(_ part: AskedWords.Part) -> Bool { QuestionPurpose(of: part.core) == .deed || task.matches(part.core) }
     private static func isLatin(_ letter: Character) -> Bool { letter.unicodeScalars.allSatisfy { $0.value < 0x250 || (0x1E00...0x1EFF).contains($0.value) || (0x300...0x36F).contains($0.value) } }
@@ -40,8 +42,10 @@ public enum SeeingWords {
     ^(?:(?:tell|let|ask|text|message|mail|email|call|answer|invite|notify) (?!me\\b|us\\b)[a-z]|(?:mark|turn|set|start|stop|pause|play|mute|take|move|rename|clear|restart|commit|change|log|sign|use|book|reserve|order|cancel|\
     forward|finish|archive|share|post|copy|print|export|fix|get rid of|fill|do) (?!on the\\b|is\\b|of\\b)[a-z0-9]|\
     (?:schreibe?|setze?|fuge?|stelle?|antworte|schicke?|sende|mache?|erinnere|trage?|losche?|buche|sag(?! mir)|ecris|ajoute|mets|envoie|reponds|rappelle|supprime|reserve|escribe|anade|agrega|pon|envia|\
-    responde|recuerdame|borra|elimina) )
+    responde|recuerdame|borra|elimina|aggiungi|scrivi|metti|invia|rispondi|cancella|adiciona|escreve|coloca|responde|apaga|voeg|schrijf|zet|stuur|verwijder) )
     """)
+    /// "Any chance you can turn off the wifi".
+    private static let askingUs = WordPattern("\\b(?:you (?:can|could|would|will|please)|(?:can|could|would|will) you)\\b")
     /// "I want you to send it", "it has to go out today".
     private static let wanting = WordPattern("\\b(?:you|please|must|should|(?:has|have|needs?|want|wants) (?:it|them|this|that|to be|to go))\\b")
 
