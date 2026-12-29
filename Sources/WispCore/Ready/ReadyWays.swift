@@ -85,7 +85,8 @@ enum ReadyWays {
     private static let elsewhere = WordPattern("""
     \\b(?:this|that|it|its|there|here|these|those|them|my|your|his|her|our|their|me|you|we|home|work|mars|moon|sun|and|then|if|because|when|with|than|\
     settings?|menu|page|screen|tab|window|file|folder|downloads?|desktop|documents|trash|finder|inbox|level|slide|chapter|section|line|end|top|bottom|next|last|first|meeting|\
-    christmas|easter|birthday|[a-z]+day)\\b
+    from|christmas|easter|thanksgiving|halloween|hanukkah|birthday|[a-z]+day)\\b|\
+    ^(?:the )?(?:bookmarks?|history|preferences|applications|extensions?|.* mode)$
     """)
     private static let towns = WordPattern("""
     ^(?:the |an? )?(?:nearest |closest |next )?(?:[a-z]+ ){0,3}(?:airport|station|hospital|library|museum|harbou?r|beach|zoo|stadium|mall|downtown|city cent(?:er|re)|\
@@ -99,7 +100,8 @@ enum ReadyWays {
     }
 
     private static func near(_ thing: String, _ when: String) -> ReadyWay? {
-        guard isTopic(thing), !vague.matches(thing.lowercased()) else { return nil }
+        let small = thing.lowercased()
+        guard isTopic(thing), !vague.matches(small), !remark.matches(small), !thing.contains(",") else { return nil }
         return ReadyWay(.near, thing.withoutArticle + (when.contains("open") ? " open now" : "") + " near me")
     }
 
@@ -109,7 +111,10 @@ enum ReadyWays {
     /// Whether it says by itself what is meant. "Google it" is about something that only Claude can see.
     private static func isTopic(_ words: String) -> Bool { (1...12).contains(words.spokenWords.count) && !pointing.matches(words.lowercased()) }
     private static let pointing = WordPattern("^(?:maps|docs|drive|chrome|calendar|earth|translate|photos)$|\\b(?:this|that|it|these|those|them|him|her|here|there|my|and then|and (?:tell|show|open|put|write|send|add))\\b")
-    private static let vague = WordPattern("\\b(?:files?|folders?|buttons?|links?|settings?|pages?|tabs?|apps?|words?|errors?|menus?)\\b|^(?:anything|something|what|who|people|parking spot|do|does|did|have|has|how|why|when)\\b|\\b(?:at the|do they|happened|happening)\\b")
+    private static let vague = WordPattern("\\b(?:files?|folders?|buttons?|links?|settings?|pages?|tabs?|apps?|words?|errors?|menus?|typos?|mistakes?|bugs?|match(?:es)?)\\b|^(?:anything|something|what|who|people|parking spot|do|does|did|have|has|how|why|when)\\b|\\b(?:at the|do they|happened|happening)\\b")
+
+    /// "Someone is following me around here": that asks for nothing, and must not stand in anybody's history.
+    private static let remark = WordPattern("^(?:i|im|ive|id|i'm|i've|i'd|we|we're|he|she|they|my|our|somebody|someone|nobody|no one|everybody|everyone|it|it's|there(?:'s| is| was| are| were)?)\\b")
 
     // MARK: - The sentence
 

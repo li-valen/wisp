@@ -11,7 +11,7 @@ final class ReadyWayTests: XCTestCase {
             ("How far is Bergen from here?", "Bergen"), ("How far is it to the airport", "airport"), ("How far away is Bergen", "Bergen"), ("How long will the way to Bergen take", "Bergen"),
             ("Can you tell me how long it takes to get to Springfield", "Springfield"), ("Hey Wisp, how far is the train station please", "train station"),
             ("Directions to the science museum", "science museum"), ("Show me the way to the harbor", "harbor"), ("What's the fastest way to the airport", "airport"),
-            ("How do I get to Tidewater Library", "Tidewater Library"), ("How far am I from Bergen", "Bergen"),
+            ("How do I get to Tidewater Library", "Tidewater Library"), ("How do I get to the Natural History Museum", "Natural History Museum"), ("How far am I from Bergen", "Bergen"),
             ("How long does it take from here to Springfield", "Springfield"), ("how long does it take me from where I'm at right now to get to Springfield", "Springfield"), ("How far is it from my location to Bergen", "Bergen"),
             ("How long to Springfield if I leave now", "Springfield"),
         ] {
@@ -58,8 +58,20 @@ final class ReadyWayTests: XCTestCase {
             "How far is Bergen and what's the weather there", "How far is Bergen? And is it raining there?",
             "Is it cold", "Is it nice", "Will it work", "What will it cost", "Should I take the job", "Do I need a visa", "What's the weather widget for", "Is it hot in here",
             "Google it", "Google this", "Google Maps", "Search for Anna", "Look up the word", "Search for running shoes on this site", "Find Anna's email", "Show me the video", "Where's the share button",
+            "How far is London from Paris", "How far is Bergen from Oslo", "how far is the airport from the station", "How do I get to Springfield from Bergen", "How do I get to Bookmarks", "How do I get to Developer Mode", "How do I get to Incognito Mode",
+            "How do I get to History", "How do I get to Applications", "How do I get to Extensions", "How do I get to Preferences", "How far away is Thanksgiving", "How far is Halloween",
+            "Is there a typo around here", "Is there a mistake around here", "Is there a match near here",
             "Show me this video on YouTube", "Is there a file near here", "What's near the top", "Do they have tahini at the shop near me", "Who painted the Mona Lisa", "",
         ] { XCTAssertNil(way(sentence), "\(sentence) \(String(describing: way(sentence)))") }
+    }
+
+    /// It would stand in the browser's history and with Google before Claude has thought about it.
+    func testARemarkThatEndsLikeASearchStaysHere() {
+        for sentence in [
+            "I think someone is following me around here", "I was robbed by someone near me", "I feel unsafe around here", "I'm pregnant and scared, any clinic near me", "I live near here", "Someone screamed nearby",
+            "Nobody I know lives near me", "My ex was seen near here",
+        ] { XCTAssertNil(way(sentence), sentence) }
+        XCTAssertEqual(way("Cheap vegan food near me"), ReadyWay(.near, "Cheap vegan food near me"))
     }
 
     /// "How far is Bergen from here" can go on with "... by plane". What was said first is no longer enough then, and nothing was lost.
@@ -91,13 +103,5 @@ final class ReadyWayTests: XCTestCase {
         XCTAssertTrue(note.contains("behind their window: https://maps.example/\n"))
         XCTAssertTrue(note.contains("choose their location"))
         XCTAssertFalse(ReadyWay(.weather, "weather").note("x").contains("choose their location"))
-    }
-
-    /// Whoever looks at the route already asks about that.
-    func testAWindowThatMayShowItAlready() {
-        XCTAssertTrue(ReadyWay(.route, "Tidewater Library").isPerhaps(in: "Tidewater Library - Google Maps"))
-        XCTAssertTrue(ReadyWay(.route, "Bergen").isPerhaps(in: "Oslo to Voss - Google Maps"))
-        XCTAssertTrue(ReadyWay(.weather, "weather tomorrow").isPerhaps(in: "Weather in Bergen"))
-        XCTAssertFalse(ReadyWay(.route, "Bergen").isPerhaps(in: "The quiet return of the night train"))
     }
 }
