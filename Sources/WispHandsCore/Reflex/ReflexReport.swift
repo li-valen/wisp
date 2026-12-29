@@ -61,7 +61,7 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
         case .human: return "this page checks that somebody is human: only they can do that"
         case .pays: return "this page asks for a payment"
         case .queue: return "this is a sale or a queue with others in it"
-        case .risky(nil): return "it was about to press something that signs in or changes an account"
+        case .risky(nil): return "it was about to press something that signs in, agrees, deletes or begins a purchase"
         case let .risky(risk?): return "it was about to press something that \(risk.rawValue)"
         case .noPictures: return "there are no live pictures"
         case .limit: return "it did more than anything needs"

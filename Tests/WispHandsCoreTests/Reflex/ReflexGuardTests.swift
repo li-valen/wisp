@@ -37,6 +37,21 @@ final class ReflexGuardTests: XCTestCase {
         XCTAssertEqual(ReflexGuard.outOfBounds(in: list([""], kind: .password)).count, 1)
     }
 
+    func testNeitherIsWhatBeginsAPurchaseOrAgrees() {
+        for name in ["Add to cart", "In den Warenkorb", "Checkout", "Place bet", "Continue as Maria", "Authorize app", "I agree", "Accept all", "Delete", "Remove"] {
+            XCTAssertEqual(ReflexGuard.outOfBounds(in: list([name])).count, 1, name)
+            XCTAssertEqual(ReflexGuard.refusal(ofPressing: name, in: nil), .risky(nil), name)
+        }
+        for name in ["Start", "Next", "Continue", "Skip ad", "Accept", "Book 10:30", "Undo", "Cart"] { XCTAssertNil(ReflexGuard.refusal(ofPressing: name, in: nil), name) }
+    }
+
+    func testKnowsOtherChecksForPeople() {
+        for words in ["Press & Hold to confirm you are a human (and not a bot).", "I'm not a bot", "Are you human?", "Slide to verify", "Type the characters you see in this image"] {
+            XCTAssertEqual(ReflexGuard.refusal(in: list(["Start"]), words: [words]), .human, words)
+        }
+        for words in ["Human Benchmark", "Are you smarter than a chimpanzee?", "Press and hold the space bar"] { XCTAssertNil(ReflexGuard.refusal(in: list(["Start"]), words: [words]), words) }
+    }
+
     func testAReturnIsJudgedByWhatHasTheFocus() {
         let chrome = FrontApp(name: "Chrome", bundleID: "com.google.Chrome", window: "Type along"), slack = FrontApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", window: "general")
         let enter = KeyChord(.named(.enter))
