@@ -101,8 +101,8 @@ took. [What Wisp costs](docs/cost.md)
   Only password managers are left out. Hide what you would not want to send.
 - With "Head start" on, which it is at first, that can happen before you let go of the keys. You can
   turn it off in the panel.
-- Your voice becomes text on your Mac if macOS can do that for your language. If not, macOS sends
-  the audio to Apple.
+- Your voice becomes text on your Mac, in 25 languages with a model of Wisp's own. Only for a
+  language that neither Wisp nor your Mac knows does macOS send the audio to Apple.
 - Boards and what Wisp is to remember are kept in files on your Mac. What it remembers goes to
   Anthropic with your questions, and so does the text of an open board. Your questions are kept only
   if you turn that on. Your key is in your Keychain.
@@ -146,6 +146,10 @@ Code](docs/claude-code.md) · [Cost](docs/cost.md) · [Privacy](docs/privacy.md)
   [FluidAudio](https://github.com/FluidInference/FluidAudio), both under the Apache License 2.0.
   Their notices are in [Resources/VOICE-LICENSES.txt](Resources/VOICE-LICENSES.txt) and inside the
   app, too.
+- Wisp hears with [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by moondream, made
+  from NVIDIA's Parakeet TDT 0.6B v3, in the Core ML form by FluidInference, all under [CC BY
+  4.0](https://creativecommons.org/licenses/by/4.0/). The notice is in
+  [THIRD_PARTY.md](THIRD_PARTY.md) and inside the app.
 - Formulas are set by [SwiftMath](https://github.com/mgriebling/SwiftMath), under the MIT license,
   in the font KpMath Light, under the SIL Open Font License. Both are in
   [THIRD_PARTY.md](THIRD_PARTY.md).

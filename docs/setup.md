@@ -8,6 +8,7 @@
 - [The connection to Claude](#the-connection-to-claude)
 - [Your own shortcut](#your-own-shortcut)
 - [Other apps' shortcuts](#other-apps-shortcuts)
+- [Hearing](#hearing)
 - [Microphone and language](#microphone-and-language)
 - [Voice](#voice)
 - [VoiceOver](#voiceover)
@@ -47,7 +48,7 @@ In the panel, grant the four permissions:
 | --- | --- |
 | Screen Recording | taking the picture that goes with each question, and following the screen while Wisp does something for you |
 | Microphone | hearing you while you hold the keys, or after you click the microphone in the panel |
-| Speech Recognition | turning what you said into text |
+| Speech Recognition | turning what you said into text until Wisp's own model is here, and in languages that it does not know |
 | Accessibility | noticing your shortcut while you are in another app, clicking and typing for you, reading the web page in front when your question needs it, and reading the text you selected while Wisp checks a proof |
 
 A shortcut with an ordinary key, such as Control+Space, works without Accessibility: Wisp then
@@ -124,10 +125,26 @@ key joins in, and asks nothing. A quick tap asks nothing either.
 More has an orange dot when Rectangle, Magnet or a similar app uses the same keys. It opens by
 itself when the shortcut does not work, or when the Globe key does something of its own.
 
+## Hearing
+
+Wisp hears you with Parakeet, a model that runs on your Mac. In English it gets about half as many
+words wrong as macOS does, also in a noisy room or when you talk softly. It knows 25 European
+languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German,
+Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian,
+Slovak, Slovenian, Spanish, Swedish and Ukrainian. For all others, such as Chinese and Japanese,
+macOS listens.
+
+Wisp fetches the model once, 632 MB, the first time it opens, and shows how far it is in the panel.
+If that is cut off, it goes on where it was. Until the model is here, macOS listens. It needs Apple
+silicon.
+
+Under Hearing in More you can choose macOS instead. Then the model is not fetched, and if it is here
+already, it is not used.
+
 ## Microphone and language
 
-Wisp listens in the first language in your system settings that macOS can recognize, and answers in
-the language of the question, with a voice for that language if one is installed.
+Wisp listens in the first language in your system settings that your Mac can recognize, and answers
+in the language of the question, with a voice for that language if one is installed.
 
 The microphone and the language are both under More in the panel, and both count from the next time
 you hold the keys. "Automatic" goes by your Mac.
@@ -137,9 +154,9 @@ in the middle of a question. It does the same for that question when the chosen 
 for a second and a half. A wireless one takes a second before it hears you, and the built-in one
 starts at once, so choosing that one is quicker with a headset on.
 
-Rest the pointer on Language to see that your voice stays on this Mac. If your Mac cannot turn a
-language into text by itself, the menu lists it under "Goes to Apple", and the panel says how to add
-it to your Mac.
+Rest the pointer on Language to see that your voice stays on this Mac. If neither
+Parakeet nor your Mac can turn a language into text, the menu lists it under "Goes to Apple", and the
+panel says how to add it to your Mac.
 
 ## Voice
 

@@ -261,9 +261,10 @@ could quote.
 
 ### Your voice
 
-Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio
-to Apple. Anthropic never gets it. [Microphone and language](setup.md#microphone-and-language) says
-how to see which it is.
+Turned into text on this Mac, by Parakeet or by macOS. Wisp keeps the sound in memory only, never in
+a file or a log, and lets go of it as soon as the text is there. Only for a language that neither
+Parakeet nor your Mac knows does macOS send the audio to Apple. Anthropic never gets it. [Microphone
+and language](setup.md#microphone-and-language) says how to see which it is.
 
 ### Your API key, if you use one
 
@@ -278,20 +279,23 @@ sign-in itself.
 
 ## What Wisp connects to
 
-- **With an API key,** apart from the download below, Wisp connects only to `api.anthropic.com`. It
+- **With an API key,** apart from the two downloads below, Wisp connects only to `api.anthropic.com`. It
   opens that connection as soon as you hold the keys, so your question does not wait for it. That
   alone sends neither your key nor anything you say or see.
 - **The natural voice** comes from its official place, the repository
   `FluidInference/kokoro-82m-coreml` on huggingface.co, at fixed versions. Wisp checks the size and
   SHA-256 of every file. Hugging Face sees your IP address during that one download, and nothing you
   say or hear. Speech is made on this Mac.
+- **The model for hearing** comes from `FluidInference/parakeet-ultra-coreml` on huggingface.co, at a
+  fixed version, and is checked in the same way. Hugging Face sees your IP address during that one
+  download, and nothing you say.
 - **Nothing else.** Wisp has no analytics, no auto-updater, and no login item unless you turn on
   "Open at login". macOS keeps that setting, and you can also change it in System Settings.
 
 ## With the Claude plan
 
-With the Claude plan, Wisp itself connects to nothing but the place of that voice. It hands each
-question to Claude Code, which picks the Anthropic servers it talks to. Wisp starts it without
+With the Claude plan, Wisp itself connects to nothing but the place of those two models. It hands
+each question to Claude Code, which picks the Anthropic servers it talks to. Wisp starts it without
 tools, without your Claude Code settings and memory files, without saved sessions, and with
 telemetry, error reports and self-updates turned off.
 
