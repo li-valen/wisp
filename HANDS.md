@@ -593,7 +593,7 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 
 64. "How do I export this as a PDF?" in Pages. A ring around File, one sentence, and a slip under the menu bar. Click on File: does the ring go at once, with a small green tick, and is the next one in the open menu within a second? **If nothing happens until the menu has closed**, macOS does not
     hand on clicks while a menu of another app is open: `OutsideClicks.follow`. **If the ring in the menu comes only after two seconds and more**, its items cannot be read while it is open, and Claude has to look: `Hands.controlsInFront`.
-65. The same, and close the menu instead of going on. After two seconds the ring is around File again, and nobody says a word.
+65. The same, and only point at "Export To" without a click: the next ring comes in the menu that opens. Then click through the menus faster than the rings come: none may hold you up, and none may stay behind. Then close the menu instead of going on. After two seconds the ring is around File again, and nobody says a word.
 66. Somewhere in the middle go to another app for a minute, and come back. No word, no ring over the other app, and then the ring is there again.
 67. Scroll the marked thing away and back, and drag its window. The ring goes at once and is drawn anew where the thing is, once all of it rests. It must never lie on something else.
 68. "Walk me through cutting a clip" in DaVinci Resolve or a crop in Preview: something that is dragged. After letting go Wisp takes one picture. Does it say what is missing in one short sentence, or go on? How long does that take?

@@ -8,6 +8,8 @@ import WispHandsCore
 final class GuideRing {
     /// How long a page has to stand still after it was scrolled.
     static let quiet: Duration = .milliseconds(200)
+    /// How far beside something a hand can take hold of it.
+    private static let reach: CGFloat = 24
     /// A control that is off by less has not moved.
     private static let tolerance: CGFloat = 4
 
@@ -27,6 +29,8 @@ final class GuideRing {
     private let find: (MarkFinder.Thing, CGRect) async -> CGRect?
     private let mainHeight: @MainActor () -> CGFloat
     private var thing: Thing?
+    /// What was dragged away, where it probably is.
+    private var taken: Drawings.GuideMark?
     /// The windows at the look before.
     private var before: [DeskWindow] = []
     private var finding: Task<Void, Never>?
@@ -44,7 +48,7 @@ final class GuideRing {
     /// - Parameter element: The control that it is on, if the list has one there.
     func begin(_ mark: Drawings.GuideMark, on element: ScreenElement?) {
         finding?.cancel()
-        isLost = false
+        (isLost, taken) = (false, nil)
         let middle = CGPoint(x: mark.place.midX, y: mark.place.midY), windows = drawings.keeper.latest
         thing = Thing(
             mark: mark, control: element.flatMap(NamedControl.init), spot: element.map(place), window: windows.first { $0.isOnScreen && $0.frame.contains(middle) }
@@ -54,7 +58,7 @@ final class GuideRing {
 
     func end() {
         finding?.cancel()
-        (thing, before) = (nil, [])
+        (thing, taken, before) = (nil, nil, [])
         drawings.watchers.remove(.guide)
         drawings.keeper.guidesWindow = nil
     }
@@ -68,15 +72,18 @@ final class GuideRing {
         look(after: Self.quiet)
     }
 
-    /// What was marked was dragged away, so the ring goes. Nobody can say where that is now, unless it is a control.
-    /// - Returns: Where it probably is.
+    /// What was marked was dragged away, so the ring goes. Nobody can say for sure where that is now, unless it is a control.
+    /// - Returns: Where it probably is. They may drag it further from there.
     func dragged(from start: CGPoint, to end: CGPoint) -> Drawings.GuideMark? {
-        guard let thing, thing.control == nil, thing.mark.place.contains(start), !thing.mark.place.contains(end) else { return nil }
+        let marked = thing.flatMap { $0.control == nil && $0.mark.place.contains(start) ? $0.mark : nil }
+        let mark = marked ?? taken.flatMap { $0.place.insetBy(dx: -Self.reach, dy: -Self.reach).contains(start) ? $0 : nil }
+        guard let mark, !mark.place.contains(end) else { return nil }
+        if thing != nil { drawings.dropGuideMark() }
         finding?.cancel()
-        self.thing = nil
-        drawings.dropGuideMark()
-        let place = thing.mark.place.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
-        return Drawings.GuideMark(place: place, label: thing.mark.label, display: thing.mark.display)
+        thing = nil
+        let place = mark.place.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
+        taken = Drawings.GuideMark(place: place, label: mark.label, display: mark.display)
+        return taken
     }
 
     /// Where all windows are, twice a second.

@@ -158,6 +158,8 @@ final class GuideRingTests: MarkTestCase {
         XCTAssertNotNil(guide)
         XCTAssertEqual(ring.dragged(from: start, to: CGPoint(x: 240, y: 612))?.place.minX ?? 0, 200, accuracy: 1)
         XCTAssertNil(guide)
+        let next = ring.dragged(from: CGPoint(x: 236, y: 618), to: CGPoint(x: 136, y: 618))
+        XCTAssertEqual(next?.place.minX ?? 0, 100, accuracy: 1, "They drag it further from there")
         ring.restore()
         look(chrome.moved(by: 40), slack)
         look(chrome.moved(by: 40), slack)

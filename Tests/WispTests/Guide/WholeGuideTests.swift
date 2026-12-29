@@ -37,6 +37,7 @@ final class WholeGuideTests: GuideTestCase {
         try await cutter.drags(to: 0.3)
         try await shows("Name", app)
         XCTAssertEqual(StubAPI.questions.count, 4)
+        XCTAssertEqual(try XCTUnwrap(app.drawings.tick).place.x, Layout.handle(0.3).maxX + 23, accuracy: 6, "It stands where they let go")
 
         // They look around, and type.
         try await cutter.clicks(Layout.name)
