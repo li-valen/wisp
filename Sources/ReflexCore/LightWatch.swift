@@ -35,8 +35,9 @@ struct LightWatch {
     private struct Light {
         var box: PixelRect
         let at: Double
-        /// Whether there were others that looked just like it, as the squares of a board. That is a better sign of a light than its size,
-        /// although the letters of a text do as well.
+        /// What it looked like in the middle while it was lit.
+        var color: PixelColor
+        /// Whether there were others that looked just like it, as the squares of a board. That is a better sign of a light than its size.
         var isOneOfMany: Bool
         /// When it was out again.
         var out: Double?
@@ -47,6 +48,8 @@ struct LightWatch {
     private static let bright = (by: 120, cells: 25), dim = (by: 30, cells: 8)
     /// A page lights up what is clicked as well. That is no part of the next round. So long until nobody waits for that any more: pictures may come late.
     private static let echo = 0.3
+    /// Some stay marked until the next round. What looks different for longer than that is another board.
+    private static let marked = 1.0
     private static let waits = (first: 0.8, least: 0.12, most: 1.2, stays: 1.5)
     /// A tile that turns around like a card is as thin as a line for a moment. That is not out.
     private static let turns = 0.06
@@ -86,15 +89,19 @@ struct LightWatch {
         let (bright, dim) = parts(of: picture)
         clicked = clicked.compactMap { place, wasLit in
             let isLit = dim.contains { $0.containsMiddle(of: place) }
-            return isLit || !wasLit && now - lastClick < Self.echo ? (place, isLit || wasLit) : nil
+            return isLit && now - lastClick < Self.marked || !wasLit && now - lastClick < Self.echo ? (place, isLit || wasLit) : nil
         }
         for box in bright where !clicked.contains(where: { $0.box.containsMiddle(of: box) }) {
             if let index = lights.firstIndex(where: { $0.out == nil && ($0.box.containsMiddle(of: box) || box.containsMiddle(of: $0.box)) }) {
-                if lights[index].box.grows(into: box) { lights[index].box = lights[index].box.union(box) }
+                guard lights[index].box.grows(into: box) else { continue }
+                let whole = lights[index].box.union(box)
+                (lights[index].box, lights[index].color) = (whole, picture.color(whole.midX, whole.midY))
+                // A tile that turns shows the ground above and below at first, and that is one light.
+                lights = lights.enumerated().filter { $0.offset == index || $0.element.out != nil || !whole.contains($0.element.box) }.map(\.element)
             } else if let index = lights.firstIndex(where: { $0.box.containsMiddle(of: box) && picture.at - ($0.out ?? -.infinity) < Self.turns }) {
                 lights[index].out = nil
             } else {
-                lights.append(Light(box: box, at: picture.at, isOneOfMany: false))
+                lights.append(Light(box: box, at: picture.at, color: picture.color(box.midX, box.midY), isOneOfMany: false))
             }
         }
         for index in lights.indices where lights[index].out == nil {
@@ -122,19 +129,33 @@ struct LightWatch {
         guard let old = older else { return older = (picture, now) }
         guard now - old.at >= Self.still else { return }
         older = (picture, now)
-        drops(picture, pageChange(before: old.at))
+        goesOutOnAnotherBoard(picture, old.picture)
+        drops(picture, pageChange(before: old.at, picture))
         let lit = lights.filter { $0.out == nil }.map(\.box) + clicked.map(\.box), changed = parts(of: picture).dim.filter { part in !lit.contains { $0.contains(part) || $0.containsMiddle(of: part) } }
         belongsToGround(changed.filter { picture.shows(old.picture, in: $0) }, picture)
     }
 
+    /// The next level can have another board, and then nothing goes back to what was there before. What is lit no more, stands still and looks like the others around it
+    /// is out as well.
+    private mutating func goesOutOnAnotherBoard(_ picture: ColorPicture, _ old: ColorPicture) {
+        for index in lights.indices where lights[index].out == nil {
+            let light = lights[index], (x, y) = (light.box.midX, light.box.midY)
+            guard picture.color(x, y).distance(to: light.color) > Self.bright.by, picture.shows(old, in: light.box), LookFinder.isOneOfMany(picture, light.box, in: area) else { continue }
+            (lights[index].out, lights[index].isOneOfMany) = (old.at, true)
+            belongsToGround([light.box], picture)
+        }
+    }
+
     /// Whatever came in one picture with something much larger, or with others of other sizes, was drawn by the page as it built itself. Lights that come together
     /// are as large as each other.
-    private func pageChange(before moment: Double) -> (Light) -> Bool {
-        let groups = Dictionary(grouping: lights.filter { $0.out == nil && $0.at <= moment }, by: \.at)
+    private func pageChange(before moment: Double, _ picture: ColorPicture) -> (Light) -> Bool {
+        let groups = Dictionary(grouping: lights.filter { $0.out == nil && $0.at <= moment }, by: \.at), area = area
         return { light in
             guard light.out == nil, let group = groups[light.at], let largest = group.max(by: { $0.box.area < $1.box.area }) else { return false }
             let large = group.filter { $0.box.area * 4 >= largest.box.area }
-            return light.box.area * 4 < largest.box.area || !large.allSatisfy { Size(largest.box).isLike($0.box) }
+            guard light.box.area * 4 < largest.box.area || !large.allSatisfy({ Size(largest.box).isLike($0.box) }) else { return false }
+            // A square of the board can go out in the very moment in which a text moves down.
+            return !LookFinder.isOneOfMany(picture, light.box, in: area)
         }
     }
 

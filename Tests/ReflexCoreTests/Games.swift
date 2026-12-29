@@ -88,6 +88,8 @@ struct LightsGame: MadeUpGame {
     var opensAfter = 0.2
     /// The same square again and again.
     var isAlwaysTheSame = false
+    /// From the first click to the first light.
+    var begins = 0.5
     /// In that round no click is right.
     var cheatsAt: Int?
     /// Clicks on the page that says how it went.
@@ -113,7 +115,7 @@ struct LightsGame: MadeUpGame {
     private mutating func nextRound(at now: Double) {
         guard row.count < most else { isOpen = false; showsFrom = .infinity; return }
         row.append(isAlwaysTheSame ? 4 : dice.roll(9))
-        (showsFrom, isOpen, at) = (now + 0.5, false, 0)
+        (showsFrom, isOpen, at) = (now + (row.count == 1 ? begins : 0.5), false, 0)
     }
 
     mutating func tick(at now: Double) {
