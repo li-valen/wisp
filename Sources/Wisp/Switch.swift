@@ -10,8 +10,8 @@ enum Switch: String, CaseIterable {
     case hintsFirst
     case askBeforeRisky
     case watchTasks
-    case lookAlong
     case headStart
+    case lookAlong
 
     var title: String {
         switch self {

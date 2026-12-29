@@ -116,6 +116,7 @@ final class GuideBetweenTests: GuideTestCase {
         let app = try await atGIF("Wait until it is finished.\n@until see \"Done\"", Self.done)
         try await cutter.clicks(Layout.gif)
         try await eventually("it waits", within: 8) { app.guide.watch?.step?.ends == [.see("Done")] }
+        XCTAssertTrue(app.drawings.watchers.contains(.guide), "Or nobody would look")
         cutter.scene.withLock { ($0.place, $0.changedAt) = (.saved, .now) }
         try await eventually("it is over", within: 8) { app.guide.course == nil }
         XCTAssertEqual(StubAPI.questions.count, 3)

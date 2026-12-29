@@ -93,7 +93,11 @@ final class OwnAnswerTests: LaTeXTestCase {
         let question = "Give me the LaTeX for this"
         let whole = app.prompt(for: question, board: "The open board")
         XCTAssertEqual(whole.components(separatedBy: "\n\n"), ["The open board", LaTeXNote.rules, question])
-        XCTAssertEqual(app.prompt(for: "Where is Save?", board: nil), "Where is Save?")
+        XCTAssertEqual(app.prompt(for: "What is that?", board: nil), "What is that?")
+        XCTAssertEqual(app.prompt(for: "How do I save this?", board: "The open board"), ["The open board", GuideNote.rules, "How do I save this?"].joined(separator: "\n\n"))
+        let both = "How do I write this in LaTeX?"
+        XCTAssertFalse(app.prompt(for: both, board: nil).contains(GuideNote.rules), "They want to copy it")
+        XCTAssertEqual(app.prompt(for: "How do I fix this?", board: nil, check: "The proof"), "The proof\n\nHow do I fix this?")
         await app.shutdown()
     }
 }
