@@ -56,7 +56,7 @@ extension Drawings {
         }
         // What they can read there is as good as known until somebody has looked again, and boards keep off it.
         screens = screens.map { $0.cleared() }
-        (answer.isBlind, answer.pictures, onPoint, onMark, onDraw) = (true, [], nil, nil, nil)
+        (answer.isBlind, answer.pictures, onPoint, onMark, onDraw, onSetOut) = (true, [], nil, nil, nil, nil)
     }
 
     /// What they have in front is as it was in the pictures. So what is marked there stays, and what waits for its words still comes. Only what stands in the
@@ -80,6 +80,7 @@ extension Drawings {
             case .wipe: false
             }
         }
+        comesBack()
     }
 
     /// A button is pressed there, or a text goes in, on the page that they have in front. Only what is marked on that very thing goes. As soon as the window is
@@ -98,6 +99,6 @@ extension Drawings {
     var isPenBusy: Bool {
         let now = now()
         return screens.contains { screen in screen.left.contains { screen.cues.indices.contains($0) && now < screen.cues[$0].pen?.end ?? .distantPast } }
-            || answer.isPointing && now < answer.arrival
+            || answer.isPointing && now < answer.arrival || answer.ahead != nil
     }
 }

@@ -37,7 +37,7 @@ extension Drawings {
             let texture = await Task.detached(priority: .userInitiated) { ScreenTexture(data: image.jpeg, size: size) }.value
             self?.takes(texture, of: id, look)
         }
-        guard let reader else { return }
+        guard let reader, !answer.isAgain else { return }  // whoever looks for its things reads it
         answer.reading.unread.insert(id)
         Task { [weak self] in
             let page = await Task.detached(priority: .userInitiated) { reader(image) }.value
@@ -73,6 +73,7 @@ extension Drawings {
 
     /// Whether it has to wait for its picture, or for the words that are said with it. The voice does not wait, and cannot begin before these either.
     func isTooEarly(for job: PenQueue.Job) -> Bool {
+        if answer.isSearching { return true }
         let (reading, age) = (answer.reading, now().timeIntervalSince(answer.reading.start))
         func lacksWords(on screen: Int) -> Bool {
             if reading.unread.contains(screen), age < Reading.patience.words { return true }
@@ -94,11 +95,16 @@ extension Drawings {
 
     /// Moves a mark that nobody has seen yet to the words that are said with it. One on a known button is right already.
     func aim(_ index: Int, on screen: DrawnScreen, at place: Int) -> DrawnScreen {
+        let aimed = aimed(index, on: screen, at: place)
+        if aimed != screen { screens = screens.map { $0.layer == screen.layer ? aimed : $0 } }
+        return aimed
+    }
+
+    /// The same without a change on the screen.
+    func aimed(_ index: Int, on screen: DrawnScreen, at place: Int) -> DrawnScreen {
         guard !screen.controls.contains(index), screen.notes[index] == nil, let page = answer.reading.pages[screen.id], let words = answer.queue.words(at: place),
               let better = screen.marks[index].aimed(at: page, saying: words) else { return screen }
-        let aimed = screen.replacing(index, with: better)
-        screens = screens.map { $0.layer == screen.layer ? aimed : $0 }
-        return aimed
+        return screen.replacing(index, with: better)
     }
 
     /// The same for a place in the menu bar that the companion points at.

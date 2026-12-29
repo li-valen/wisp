@@ -33,6 +33,22 @@ final class PageQuestionTests: HandsTestCase {
         XCTAssertNil(app.hands.log.note, "there was no task")
     }
 
+    /// It takes a second look, and by then it has been quiet for long.
+    func testWhoeverWaitsForThePageIsTold() async throws {
+        let app = try app(NotedHands(), pages: NotedPages(Self.help)), clock = ManualClock()
+        app.longWait.clock = clock
+        var slips: [String] = []
+        let watching = app.speaker.paper.$slip.compactMap { $0?.text.words }.sink { slips += [$0] }
+        StubAPI.pace = 0.3
+        answer("@do read page\n", "You have 30 days.")
+        app.ask("How long can I return it?")
+        try await eventually("it waits") { clock.sleeping == 1 }
+        clock.advance(by: .seconds(3))
+        try await eventually("it is over", within: 15) { app.phase == .idle }
+        watching.cancel()
+        XCTAssertEqual(slips.filter { $0 == "Reading the page" }.count, 1, "\(slips)")
+    }
+
     /// A step would take the marks away, because they could sit on the wrong thing by then.
     func testMarksAndBoardsStayWhileItReads() async throws {
         let app = try app(NotedHands(), pages: NotedPages(Self.help))

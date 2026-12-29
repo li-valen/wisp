@@ -68,7 +68,7 @@ struct Report {
 }
 
 private extension Milestone {
-    static let inOrder: [Milestone] = [.transcript, .pictures, .asked, .firstText, .firstSpeech, .firstSound]
+    static let inOrder: [Milestone] = [.transcript, .pictures, .asked, .firstText, .firstInk, .firstSpeech, .firstSound]
 
     var reportName: String {
         switch self {
@@ -77,6 +77,7 @@ private extension Milestone {
         case .pictures: "Pictures ready"
         case .asked: "Question sent"
         case .firstText: "Claude's first word"
+        case .firstInk: "First thing to see"
         case .firstSpeech: "First sentence"
         case .firstSound: "First sound"
         }

@@ -29,6 +29,9 @@ extension MarkKeeper {
     /// Whether anybody knows which windows were in the pictures.
     var knowsWindows: Bool { pictured?.isEmpty == false }
 
+    /// The window that this spot was in.
+    func window(at spot: CGPoint) -> DeskWindow? { pictured.flatMap { MarkFooting().standing(on: [spot], in: $0).window(of: 0) } }
+
     /// Whether this spot in the pictures was in that window.
     func stands(_ spot: CGPoint, in window: UInt32) -> Bool { pictured.map { MarkFooting().standing(on: [spot], in: $0).window(of: 0)?.number == window } ?? false }
 

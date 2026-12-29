@@ -51,6 +51,10 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertSameQuestion("where do I find the chart button", says: "e1 button \"Send\"")
     }
 
+    func testAQuestionAboutSeveralThings() async throws {
+        try await assertSameQuestion("what do all of these buttons do", says: "one after the other")
+    }
+
     func testAQuestionAboutAnOpenBoard() async throws {
         try await assertSameQuestion("add a second step after this", board: Self.flow, says: "The board that is open now")
     }

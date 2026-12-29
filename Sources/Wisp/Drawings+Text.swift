@@ -106,17 +106,17 @@ extension Drawings {
     }
 
     /// How long a text may keep its paper waiting, in seconds. Claude writes a short one in less, and then it opens as large as it is, where it is least in the
-    /// way. A longer one opens with room to grow.
-    private static let patienceForText: TimeInterval = 0.6
+    /// way. A longer one opens with room to grow. While there are marks to look at it can take its time, and then it never has to grow and move.
+    private var patienceForText: TimeInterval { screens.hasMarks ? 3 : 0.6 }
 
     /// Whether a text that nobody can see yet is given a moment to be whole.
     private var waitsForMore: Bool {
         guard isTold, answer.boardID == nil, answer.linked.continues == nil, !answer.isGrowing else { return false }
-        if let since = answer.textSince { return now().timeIntervalSince(since) < Self.patienceForText }
+        if let since = answer.textSince { return now().timeIntervalSince(since) < patienceForText }
         answer.textSince = now()
-        Task { [weak self, id = answer.id] in
+        Task { [weak self, id = answer.id, patience = patienceForText] in
             // Nothing cancels this. By then it may be open, or never come.
-            do { try await Task.sleep(for: .seconds(Self.patienceForText + 0.02)) } catch { return }
+            do { try await Task.sleep(for: .seconds(patience + 0.02)) } catch { return }
             if let self, answer.id == id, answer.textSince != nil { bringsText() }
         }
         return true
@@ -125,7 +125,7 @@ extension Drawings {
     /// Shows the text at hand.
     private func bringsText(isWhole: Bool = false) {
         answer.textSince = nil
-        willShow()
+        showsNow()
         show(answer.board, isDone: isWhole)
     }
 

@@ -73,6 +73,8 @@ final class AnswerFilm {
             companion = next.motion
             return next.wait
         }
+        drawings.onSetOut = { [weak self] in self?.setOut(on: $0) }
+        drawings.onCovered = { [weak self] in if let self { companion = companion.headingHome() } }
         drawings.onHurry = { [weak self] in self?.hurry(within: $0) }
         drawings.onPoint = { [weak self] in self?.point(at: $0) }
     }
@@ -94,11 +96,23 @@ final class AnswerFilm {
 
     private func hurry(within limit: TimeInterval) { companion = companion.hurrying(within: limit) }
 
+    private func place(of target: PointTarget) -> CGPoint {
+        CGPoint(x: target.x * size.width / CGFloat(sent.width), y: size.height - target.y * size.height / CGFloat(sent.height))
+    }
+
+    private func setOut(on way: Drawings.Way) {
+        let (perch, limit) = switch way {
+        case let .drawing(job): (Perch(awaiting: job), job.limit)
+        case let .pointing(target): (Perch(awaiting: place(of: target), on: display.frame), Drawings.pointTime)
+        }
+        companion = companion.settingOut(for: perch, within: limit, isMotionReduced: isMotionReduced)
+    }
+
     private func point(at target: PointTarget) {
-        let place = CGPoint(x: target.x * size.width / CGFloat(sent.width), y: size.height - target.y * size.height / CGFloat(sent.height))
+        let place = place(of: target)
         var perch = Perch(target: place, label: target.label, screen: display.frame)
         (perch.spot, perch.tint) = (place, drawings.tint(at: place))
-        companion = companion.departing(for: perch, within: Drawings.pointTime)
+        companion = companion.departing(toPoint: perch, within: Drawings.pointTime).motion
     }
 
     private static func read(_ answer: String) -> (lines: [String], sentences: [Sentence]) {

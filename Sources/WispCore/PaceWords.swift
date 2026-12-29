@@ -25,6 +25,7 @@ public enum PaceWords {
     private static let vague: [(PaceWish, [String])] = [
         (.slower, much.dropLast().map { $0 + "slower" } + ["slow down", "slow down a bit", "slow down a little"]),
         (.faster, much.dropLast().map { $0 + "faster" } + ["speed up", "speed up a bit", "speed up a little"]),
+        (.again, ["show me again", "show me that again", "show it to me again", "show it again", "show that again", "show it once more", "where was that", "where was that again"]),
     ]
 
     private static let known = sentences(plain).merging(sentences(vague)) { first, _ in first }

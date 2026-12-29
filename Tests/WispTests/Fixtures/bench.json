@@ -7,7 +7,7 @@
     "@board flow \"How a page loads\"\n@node a \"You click a link\" start\nFirst your browser asks for the address of the site.\n@node b \"Ask the server\" step\n@edge a b\nThen it asks the server for the page.\n@node c \"Page appears\" result\n@edge b c\nWhat comes back is drawn as it arrives.",
     "Air scatters blue light much more than red, so blue reaches your eyes from every part of the sky.",
     "@board math \"Sums stay in the kernel\"\n@math \"T(u + v) = T(u) + T(v)\" \"$T$ is linear\"\nSend the sum through, and each vector goes on its own.\n@math \"= 0 + 0 = 0\" \"both in $\\ker T$\"\nEach of them lands on zero, so the sum does too.",
-    "@underline 512 640 180 \"Line 42\"\nThe build failed because the file main.swift is missing a closing brace on line 42. Add it and build again.",
+    "@circle 512 640 180 22 \"here\"\nThe build failed because the file main.swift is missing a closing brace on line 42. Add it and build again.",
     "@board plane \"A shear\"\n@vector 1 2 \"v\"\n@matrix 1 1 0 1\nThe grid leans, and every area stays the same.\n@focus eigen\nOnly horizontal lines stay put.",
     "Yes. You can turn that on in System Settings under Displays, with the switch named True Tone.",
     "@board math \"What you know\"\n@math \"\\det(A - \\lambda I) = 0\" \"$\\lambda$ is an eigenvalue\"\nWhat does the determinant do when you transpose a matrix?\n@hold\nA matrix and its transpose have the same determinant.\n@hold\n@math \"\\det(A^T - \\lambda I) = 0\"\nSo both pass the same test, and the eigenvalues agree."

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Times the way from letting go of the keys to the first spoken word. Offline and silent: the microphone, the
+# Times the way from letting go of the keys to the first thing to see and the first spoken word. Offline and silent: the microphone, the
 # recognizer, the screen, Claude and the loudspeaker are stand-ins, and everything between them is Wisp's own code.
 #
 #   scripts/bench.sh launch plan|apiKey [SAMPLES]   the first question after a launch, one new process each
@@ -17,6 +17,7 @@
 #   WISP_BENCH_HEADSTART   0 without the head start (1, as in the app). With it, a question that was asked before the keys were let go
 #                      has its first text at once, and "own" times below zero mean that Claude's time was over by then
 #   WISP_BENCH_LIST    what reading the 80 controls of the window in front takes, which no question waits for (60)
+#   WISP_BENCH_READING what reading the words on a picture takes (300)
 #   WISP_BENCH_SCREENS, WISP_BENCH_LOOKUP, WISP_BENCH_CAPTURE   displays (1), finding them (40), each picture (40)
 
 set -euo pipefail

@@ -18,6 +18,8 @@ struct Perch: Equatable {
     var job: PenJob?
     /// Right beside the line that it has just drawn.
     var isAfterDrawing = false
+    /// It has set out before it was certain where exactly it is wanted, and waits here for that.
+    private(set) var isEarly = false
     /// The label that the mark has there. Its own is empty then.
     private(set) var markLabel: CGRect?
 
@@ -42,6 +44,15 @@ struct Perch: Equatable {
     /// Where the pen of this mark begins, and where the companion rests once it is drawn.
     init(drawing job: PenJob) {
         self.init(center: PenHold.center(for: job.pen.nib(at: 0)), rotation: PenHold.rotation, job: job)
+    }
+    /// The same before it is certain.
+    init(awaiting job: PenJob) {
+        self.init(drawing: job)
+        (self.job, isEarly) = (nil, true)
+    }
+    init(awaiting target: CGPoint, on screen: CGRect) {
+        self.init(target: target, label: "", screen: screen)
+        isEarly = true
     }
     init(resting job: PenJob) {
         self.init(center: job.rest, rotation: job.lean)
@@ -75,6 +86,8 @@ struct CompanionMotion: Equatable {
         case perched(Perch)
         /// On the way back to the pointer, wherever that has moved to.
         case returning
+
+        var isPerched: Bool { if case .perched = self { true } else { false } }
     }
 
     let mode: Mode
@@ -99,22 +112,22 @@ struct CompanionMotion: Equatable {
     static let hop = 0.2
     /// A flight to a mark, in seconds and points per second on top of that.
     private static let shortestFlight = 0.24, flightSpeed = 3500.0
+    /// It is there already. In points, how far beside it a place is only a small turn away.
+    private static let instant = 1.0 / 60, nearby = 24.0
     /// The last part of a flight, in which it takes the pose of a pen.
     private static let raising = 0.5
 }
 
 extension CompanionMotion {
-    var isPerched: Bool {
-        if case .perched = mode { return true }
-        return false
-    }
+    var isPerched: Bool { mode.isPerched }
 
-    /// Whether it draws a mark, from the moment it sets out until it rests beside that.
+    /// Whether it draws a mark, from the moment it sets out until it rests beside that. A place that it waits at is on the way.
     var isDrawing: Bool {
         switch mode {
         case .drawing: return true
-        case let .flying(_, perch, _): return perch.job != nil || perch.isAfterDrawing
-        case .following, .perched, .returning: return false
+        case let .flying(_, perch, _): return perch.job != nil || perch.isAfterDrawing || perch.isEarly
+        case let .perched(perch): return perch.isEarly
+        case .following, .returning: return false
         }
     }
 
@@ -143,11 +156,48 @@ extension CompanionMotion {
         with(mode: .flying(FlightPath(from: position, to: perch.center, within: limit), to: perch, elapsed: 0))
     }
 
+    /// Sets out before it is certain where exactly it is wanted, and waits there. With reduced motion there is no way to go ahead on.
+    func settingOut(for perch: Perch, within limit: Double, isMotionReduced: Bool) -> CompanionMotion {
+        guard !isMotionReduced else { return self }
+        if let next = goingOn(to: perch, within: limit) { return next.motion }
+        let wait = min(limit, Self.time(for: position.gap(to: perch.center)))
+        return with(mode: .flying(FlightPath(from: position, to: perch.center, within: wait), to: perch, elapsed: 0))
+    }
+
+    /// Goes on to a place if it has set out for it early, in as little time as that takes now. Only the end of its way changes with the place. Nil if it has not.
+    private func goingOn(to perch: Perch, within limit: Double) -> (motion: CompanionMotion, wait: Double)? {
+        let ahead: (place: CGPoint, left: Double)
+        switch mode {
+        case let .flying(path, early, elapsed) where early.isEarly: ahead = (early.center, max(path.duration - elapsed, Self.instant))
+        case let .perched(early) where early.isEarly: ahead = (early.center, Self.instant)
+        default: return nil
+        }
+        let detour = ahead.place.gap(to: perch.center)
+        guard detour > 0 || mode.isPerched else {
+            guard case let .flying(path, _, elapsed) = mode else { return nil }
+            return (with(mode: .flying(path, to: perch, elapsed: elapsed)), ahead.left)
+        }
+        let wait = min(max(ahead.left, detour > 0 ? Self.time(forDetour: detour) : Self.instant), max(limit, Self.instant))
+        return (with(mode: .flying(FlightPath(from: position, at: mode.isPerched ? .zero : velocity, to: perch.center, lasting: wait), to: perch, elapsed: 0)), wait)
+    }
+
+    private static func time(for way: Double) -> Double { shortestFlight + way / flightSpeed }
+    /// A few points are only a small turn of the way.
+    private static func time(forDetour way: Double) -> Double { way <= nearby ? hop / 2 : time(for: way) }
+
+    /// Sets out to point at something. Also says how long it takes.
+    func departing(toPoint perch: Perch, within limit: Double) -> (motion: CompanionMotion, wait: Double) {
+        if let next = goingOn(to: perch, within: limit) { return next }
+        let next = departing(for: perch, within: limit)
+        return (next, FlightPath(from: position, to: perch.center, within: limit).duration)
+    }
+
     /// Sets out to draw a mark. Also says how long it takes until the pen begins, in seconds.
     func departing(toDraw job: PenJob, isMotionReduced: Bool) -> (motion: CompanionMotion, wait: Double) {
         guard !isMotionReduced else { return (departing(for: Perch(resting: job)), 0) }
-        let start = Perch(drawing: job), way = hypot(start.center.x - position.x, start.center.y - position.y)
-        let wait = min(job.limit, Self.shortestFlight + way / Self.flightSpeed)
+        let start = Perch(drawing: job)
+        if let next = goingOn(to: start, within: job.limit) { return next }
+        let wait = min(job.limit, Self.time(for: position.gap(to: start.center)))
         return (departing(for: start, within: wait), wait)
     }
 
@@ -199,7 +249,7 @@ extension CompanionMotion {
         let next = path.point(at: progress)
         if let job = perch.job, hasLanded { return with(mode: .drawing(job, elapsed: 0)).drawn(job, soFar: 0, over: max(total - path.duration, 0.001)) }
         // On the hop from its line to the place beside it, it does not turn around.
-        let isRaising = hasLanded || (perch.job != nil && progress > Self.raising) || perch.isAfterDrawing
+        let isRaising = hasLanded || ((perch.job != nil || perch.isEarly) && progress > Self.raising) || perch.isAfterDrawing
         return CompanionMotion(
             mode: hasLanded ? .perched(perch) : .flying(path, to: perch, elapsed: total),
             position: hasLanded ? perch.center : next,

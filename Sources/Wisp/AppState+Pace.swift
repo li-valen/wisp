@@ -16,7 +16,7 @@ extension AppState {
         switch wish {
         case .slower: return changesPace(by: -Pace.step)
         case .faster: return changesPace(by: Pace.step)
-        case .again: return saysAgain()
+        case .again: return saysAgain(isVague: isVague)
         }
     }
 
@@ -54,21 +54,17 @@ extension AppState {
 
     // MARK: - Once more
 
-    /// The same words once more, and what they are about stays on the screen. Beside a task it is what was said of that. Nil if nothing was said.
-    private func saysAgain() -> OwnAnswer? {
+    /// The same words once more, with everything that was shown with them. Beside a task it is only what was said of that. Nil if nothing was said, or for "show me again"
+    /// if nothing was shown.
+    private func saysAgain(isVague: Bool) -> OwnAnswer? {
         let words = isBesideTask ? draft?.interrupted?.assistant ?? lastReply : lastReply
         guard !words.isEmpty else { return nil }
-        guard !isBesideTask else { return .says(words) }
-        drawings.hasErasedOne = true  // so the marks stay
+        guard !isBesideTask else { return isVague ? nil : .says(words) }
+        let told = shownAgain(with: words)
+        guard !isVague || told != nil else { return nil }
+        drawings.hasErasedOne = told == nil  // nothing comes in their place, so the marks stay
         phase = .thinking
-        runCommand { [self] in
-            typed.answered()
-            speaker.expectAnswer(to: lastQuestion)
-            let (rest, sentences) = SpeechChunker().appending(words)
-            (sentences + rest.finish()).forEach(say)
-            try await waitForSpeechToEnd()
-            phase = .idle
-        }
+        runCommand { [self] in try await tellAgain(words, showing: told) }
         return .done
     }
 }

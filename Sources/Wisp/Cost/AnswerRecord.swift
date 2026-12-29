@@ -17,7 +17,12 @@ final class AnswerRecord: ObservableObject {
     @Published private(set) var shown: [Look] = []
     /// The looks of the one that arrives now, or that came to nothing.
     private(set) var looks: [Look] = []
-    private(set) var times: StepTimes?
+    private(set) var times: StepTimes? {
+        // The first mark of a short answer can come when the panel shows that already.
+        didSet { if let times, times.start == shownTimes?.start { shownTimes = times } }
+    }
+    /// The same of the answer that is shown.
+    @Published private(set) var shownTimes: StepTimes?
     private(set) var trouble: Trouble?
     /// How a task ended. Nil for an answer that did nothing on the Mac, and for one that broke.
     private(set) var end: String?
@@ -79,7 +84,7 @@ final class AnswerRecord: ObservableObject {
 
     /// The answer is the one that the panel shows now, whole or as far as it came. If one waits, it is that.
     func settle() {
-        (shownChosen, shown) = waiting.map { ($0.chosen, $0.looks) } ?? (chosen, looks)
+        (shownChosen, shown, shownTimes) = waiting.map { ($0.chosen, $0.looks, $0.times) } ?? (chosen, looks, times)
         tellWhenWhole()
     }
 

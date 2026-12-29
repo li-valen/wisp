@@ -32,7 +32,7 @@ extension Drawings {
     /// Adds it to the marks of this answer, clear of those that are kept.
     /// - Parameter sentence: What it belongs to, if that is not what is said next.
     func put(_ command: DrawCommand, on screen: DrawnScreen, isControl: Bool = false, with sentence: Int? = nil, as note: ScreenNote? = nil) {
-        if !isTold { willShow() }
+        if !isTold { showsNow() }
         answer.layers.insert(screen.layer)
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
@@ -120,6 +120,7 @@ extension Drawings {
             case .wipe: return false
             }
         }
+        comesBack()
     }
 
     /// Where a place that the companion is to point at was in the pictures, and on which display.

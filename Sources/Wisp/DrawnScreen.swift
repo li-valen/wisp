@@ -96,7 +96,8 @@ struct DrawnScreen: Equatable, Identifiable {
     private var noteAreas: [CGRect] { left.compactMap { notes[$0]?.sheet }.flatMap(\.zones).map(fromCorner) }
 
     /// From points of the screen, whose origin is at its top left corner.
-    private func fromCorner(_ zone: CGRect) -> CGRect {
+    func fromCorner(_ place: CGPoint) -> CGPoint { CGPoint(x: displayFrame.minX + place.x, y: displayFrame.maxY - place.y) }
+    func fromCorner(_ zone: CGRect) -> CGRect {
         CGRect(x: displayFrame.minX + zone.minX, y: displayFrame.maxY - zone.maxY, width: zone.width, height: zone.height)
     }
 

@@ -5,6 +5,7 @@ extension AppState {
     /// Marks come with the voice, and the companion draws them.
     func connectMarks() {
         (drawings.voice, drawings.given) = ({ [speaker] in speaker.place }, { [speaker] in speaker.given })
+        drawings.onInk = { [weak self] in self?.inkComes(in: $0) }
         connectPen { [weak self] in self?.overlay }
     }
 
@@ -19,6 +20,16 @@ extension AppState {
         guard !isHidden, let wait = overlay?.draw(job), wait > 0 else { return 0 }
         speaker.paper.flies(for: wait + job.pen.length + CompanionMotion.hop)  // no slip is there until it rests, and nobody reads on the way
         return wait
+    }
+
+    /// The companion flies ahead. No slip is there meanwhile, so nobody waits for one.
+    func setOut(on way: Drawings.Way, among screens: [CapturedScreen]) {
+        guard !isHidden else { return }
+        switch way {
+        case let .drawing(job): overlay?.setOut(for: job)
+        case let .pointing(target):
+            if let place = screens.place(of: target, on: camera.displayFrames()) { overlay?.setOut(to: place, within: Drawings.pointTime) }
+        }
     }
 
     /// The voice is done. What it was ahead of is drawn all the same, but not in the middle of what somebody says.

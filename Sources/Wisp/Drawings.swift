@@ -2,6 +2,7 @@ import AppKit
 import LiveWatchCore
 import WispCanvas
 import WispCore
+import WispHandsCore
 import WispPlayer
 import WispVideo
 import WispVisuals
@@ -40,8 +41,12 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Called right before something of an answer can be seen on a screen, see `Captions`.
     var willShow: () -> Void = {}
+    /// Called when something new of an answer can be seen in so many seconds.
+    var onInk: ((TimeInterval) -> Void)?
     /// Lets the companion draw a mark. Returns how long it flies there, in seconds.
     var onDraw: ((PenJob) -> TimeInterval)?
+    /// Sends the companion ahead, see Drawings+Ahead.swift.
+    var onSetOut: ((Way) -> Void)?
     /// What it draws now has to be done in so many seconds.
     var onHurry: ((TimeInterval) -> Void)?
     /// What the companion stands beside cannot be seen any more, because another window covers it or it has moved.
@@ -147,6 +152,10 @@ final class Drawings: ObservableObject {
     var earlier: Answer?
     /// See Drawings+That.swift.
     var that = WhatIsMeant()
+    /// The last answer as it was told, and the one before until something of the new one is here, see Drawings+Again.swift.
+    var told = ToldAnswer(), toldBefore: ToldAnswer?
+    /// What is called something at this place on the desktop, and where all of it is, by the list that Claude got last.
+    var nameOf: (CGPoint) -> (control: NamedControl, frame: CGRect)? = { _ in nil }
     /// The words that are known now only took a single mark away.
     var hasErasedOne = false
     /// Removes the marks after a while.
@@ -202,6 +211,7 @@ final class Drawings: ObservableObject {
         )
         if !keepsMarks { marksTakeEscape = marksStay }
         keeper.begins(with: pictures)
+        toldBegins(marksStay: marksStay)
         answer.voiceStart = given?() ?? 0
         motion.answerBegins(isToldAlong: aside == nil)
         readPictures()
@@ -218,7 +228,7 @@ final class Drawings: ObservableObject {
     /// that comes to nothing closes no board.
     func arrive() {
         (earlier, that) = (nil, that.afterNextAnswer)
-        if aside == nil { guestBoards = [] }  // everything that is open is the person's again
+        if aside == nil { (guestBoards, toldBefore) = ([], nil) }  // everything that is open is the person's again
         guard !answer.unrelated.isEmpty else { return }
         boards = boards.filter { $0.isPinned || !answer.unrelated.contains($0.id) }
         answer.unrelated = []
@@ -251,7 +261,9 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         if outline != nil { outline = nil }
         isPaused = false
+        notesTheRest()
         forgetTheRest()
+        toldEnds()
         if !isForGuest { motion.quiet() }
         settleBoard()
         forgetsComing()

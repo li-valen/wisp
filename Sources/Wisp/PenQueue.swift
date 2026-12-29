@@ -176,6 +176,9 @@ struct PenQueue {
         (waiting, latest) = (waiting.map(moved), latest.map(moved))
     }
 
+    /// It is about another place now.
+    mutating func aims(_ old: Job.Kind, at new: Job.Kind) { waiting = waiting.map { $0.kind == old ? Job(place: $0.place, kind: new) : $0 } }
+
     /// It is not drawn at all.
     mutating func skips(_ job: Job) { drops { $0 == job } }
     mutating func drops(_ isGone: (Job) -> Bool) { waiting = waiting.filter { !isGone($0) } }

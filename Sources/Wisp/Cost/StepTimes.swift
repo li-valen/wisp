@@ -1,5 +1,5 @@
 /// When each step of a question was reached, counted from letting go of the keys or from pressing Return. Never what it was about.
-struct StepTimes {
+struct StepTimes: Equatable {
     typealias Moment = ContinuousClock.Instant
 
     let start: Moment

@@ -67,6 +67,7 @@ extension Drawings {
         let next = screens.map(\.waitingOnly).map { $0.hasMarks ? $0.avoiding(keeper.room(on: $0.displayFrame)) : $0 }
         for (old, new) in zip(screens, next) where new.hasMarks {
             answer.queue.moves(from: old.layer, to: new.layer)
+            told.moves(from: old.layer, to: new.layer)
             answer.layers.insert(new.layer)
         }
         changesMarks { _ in next }

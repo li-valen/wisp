@@ -201,6 +201,25 @@ final class ToldBoardTests: XCTestCase {
         XCTAssertEqual(drawings.boards.count, 1)
     }
 
+    /// The longer it is written, the more room it needs, and then it would have to go somewhere else.
+    func testATextBesideMarksOpensOnceAndInOnePlace() {
+        let mark = "@circle 100 100 90 30 \"Here\"\nThis is the first one.\n", text = (1 ... 12).map { "@text \"- Number \($0) of all that is listed here\"\n" }
+        for (before, isThereEarly) in [(mark, false), ("", true)] {
+            begin()
+            _ = drawings.words(in: before + "@board text \"All\"\n" + text[0])
+            var places: [CGRect] = []
+            for line in text.dropFirst() {
+                time += 0.15
+                _ = drawings.words(in: line)
+                places += drawings.boards.map(\.frame)
+            }
+            XCTAssertEqual(!places.isEmpty, isThereEarly, "Without a mark there is nothing else to look at")
+            _ = drawings.words(in: "The board has all twelve.\n")
+            XCTAssertEqual(drawings.boards.first?.page?.lines.count, 12)
+            drawings.forget()
+        }
+    }
+
     /// A caption that is gone again after a tenth of a second only flickers.
     func testABoardThatIsEarlyLetsTheWordsBeReadFirst() {
         var isNew = true
