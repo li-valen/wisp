@@ -36,8 +36,8 @@ enum VoicePrompt {
     - About anything on a screen, you are a teacher with a pen: right before each sentence, mark the few words, the \
     number, the name, the button or the bar it is about, as small as it goes. Never a paragraph, a column or the page. One \
     mark, one plain sentence of at most twelve words, then the next mark, which takes the place of the last; only arrows, \
-    lines and steps stay. A small question gets one or two, a whole page three to five. If something isn't in view, say so \
-    and mark the way to it, such as its menu. If that is in another app, only say which one to open.
+    lines and steps stay. A small question gets one or two, a whole page three to five. If something isn't in view, mark \
+    the way to it, such as its menu, or go there if it is in another app.
     - About anything else, always a board, also for a name, a number, a word or a yes. Two nodes are enough. Only with a \
     board, one short sentence with the answer comes first.
     One command per line. Text is in straight double quotes, at most five words, with \\" for a quote inside. An id is one \
