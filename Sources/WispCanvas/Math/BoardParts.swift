@@ -24,6 +24,17 @@ public struct BoardPart: Equatable, Sendable {
     public let frame: CGRect
     /// Whoever goes around one of these places means this part.
     public let middles: [CGPoint]
+    /// The words that stand on the board for it. Nil if that is `text`, and empty if none do.
+    public internal(set) var label: String?
+    /// The piece of it that a line around it goes around. Nil for all of it. A curve is long, so there it is only its name.
+    var spot: CGRect?
+
+    /// What somebody would call it.
+    public var name: String { label ?? text }
+    public var outline: CGRect { spot ?? frame }
+
+    /// Whether it is the same thing, also if it has moved or got other words since.
+    public func isSame(as other: BoardPart) -> Bool { kind == other.kind && id == other.id && (!id.isEmpty || text == other.text) }
 }
 
 public extension LaidOutSheet {
