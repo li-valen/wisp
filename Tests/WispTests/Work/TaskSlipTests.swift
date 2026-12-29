@@ -186,8 +186,9 @@ final class TaskSlipTests: HandsTestCase {
 
     // MARK: - The end
 
-    private func ending(_ reply: String, _ hands: NotedHands = NotedHands(commandTime: .milliseconds(60)), stays: Duration = .seconds(30)) async throws -> AppState {
-        let app = try app(hands)
+    private func ending(_ reply: String, stays: Duration = .seconds(30), isPointedAt: Bool = false) async throws -> AppState {
+        let hands = NotedHands(commandTime: .milliseconds(200)), app = try app(hands)
+        app.drawings.workSlips.isPointedAt = isPointedAt
         app.taskSlip.timing = .init(patience: .milliseconds(10), pace: .zero, ending: stays, look: .milliseconds(10))
         answer(reply)
         app.ask("Do it")
@@ -196,7 +197,7 @@ final class TaskSlipTests: HandsTestCase {
     }
 
     func testAtTheEndItSaysSoWithATickAndThenItGoes() async throws {
-        let app = try await ending("@do key cmd+n\n@do done \"Milk is on your list.\"", stays: .milliseconds(300))
+        let app = try await ending("@do key cmd+n\n@do done \"Milk is on your list.\"", stays: .seconds(1))
         XCTAssertEqual(words(app), "Done in Mail")
         XCTAssertEqual(app.drawings.workSlips.shown?.isDone, true)
         XCTAssertEqual(app.drawings.workSlips.shown?.buttons, [])
@@ -205,8 +206,7 @@ final class TaskSlipTests: HandsTestCase {
     }
 
     func testItStaysWhileSomebodyReadsTheSteps() async throws {
-        let app = try await ending("@do key cmd+n\n@do done \"It is there.\"", stays: .milliseconds(20))
-        app.drawings.workSlips.isPointedAt = true
+        let app = try await ending("@do key cmd+n\n@do done \"It is there.\"", stays: .milliseconds(20), isPointedAt: true)
         try await Task.sleep(for: .milliseconds(120))
         XCTAssertNotNil(words(app))
         app.drawings.workSlips.isPointedAt = false
@@ -222,7 +222,7 @@ final class TaskSlipTests: HandsTestCase {
     }
 
     func testItGoesAtOnceWhenClaudeAnswersOrAsks() async throws {
-        let hands = NotedHands(commandTime: .milliseconds(60)), app = try app(hands)
+        let hands = NotedHands(commandTime: .milliseconds(200)), app = try app(hands)
         app.taskSlip.timing = .init(patience: .milliseconds(10), pace: .zero, ending: .seconds(30))
         answer("@do key cmd+n\n", "Which list?")
         app.ask("Do it")
