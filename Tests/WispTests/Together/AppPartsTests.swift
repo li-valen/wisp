@@ -47,6 +47,7 @@ final class AppPartsTests: XCTestCase {
         for (file, lines) in [
             "DrawingWindows": [
                 "workSlip = WorkSlipWindow(drawings)",
+                "$0.look(after: $0.drawings.screens, kept: $0.drawings.keeper.kept, watchers: watchers)",
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
                 "$0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc)", "drawings.$isActing.removeDuplicates()",

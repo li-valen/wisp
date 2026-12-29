@@ -135,6 +135,8 @@ final class Drawings: ObservableObject {
     }
     /// Whether something still waits for its words. The windows and scrolling are watched then, also if nothing is marked yet.
     @Published private(set) var isAhead = false
+    /// What else needs that, although nothing may be marked right now.
+    @Published var watchers: Set<Watcher> = []
     /// Whether a mark comes in a moment with the words that are there now. Written ones wait for it, see `WrittenGround.isBeforeMark`.
     @Published var holdsWords = false
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
@@ -153,6 +155,15 @@ final class Drawings: ObservableObject {
         self.reader = reader
         self.displays = displays
         self.pointer = pointer
+    }
+
+    /// Whoever has to know that a window moves or is scrolled while none of its marks is up. Put it into `watchers`, and take it out again: looking twice a
+    /// second costs a little all the time.
+    enum Watcher: Hashable {
+        /// The ring of a guide is out of view.
+        case guide
+        /// A mark comes back once the page rests.
+        case returningMark
     }
 
     // MARK: - One answer
