@@ -101,9 +101,9 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
   step at a pixel fails as `.noPicture` (`ScreenLook.isBlind`).
 - `HandsTurn.earlier` is for the API key, which remembers nothing: the messages without lists, and the replies in full.
 
-**The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 2,740
-characters. It has to say: the verbs above in the short form above; act when asked to do something, and when asked how, where or why,
-explain and point and send no step; say one short sentence first, then act, do not describe the steps, and do not mark what is used; prefer ids to pixels and keys and menus to clicks; send as
+**The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 2,960
+characters, and with everything before it fewer than 2,490 words. It has to say: the verbs above in the short form above; act when asked to do something; get by itself what the screen does not show and what can change, is theirs or depends on where they are, from their own app or an address
+that leads straight there, and never say that it cannot; show how something is done here instead of doing it, and send no step for what it sees or knows; say one short sentence first, then act, do not describe the steps, and do not mark what is used; prefer ids to pixels and keys and menus to clicks; send as
 many steps in one reply as can be written without seeing the result, one long text as several `type` lines, one per
 paragraph, but a message in a chat as one, whose last Return sends it; double every backslash of LaTeX or code, because `\n` is Return, and on a board it is the other way round; apps carry on lists and indents
 by themselves; end the same reply with `done` when sure; when something has to be seen first, end the reply after a step and a new picture
@@ -169,6 +169,8 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
      If they have gone to **another tab**, chat or document in the window of the task (`noteTab`: they have used it, and it has another title that no step can have given it), Claude is told so and opens what it needs beside it. A click on a tab, the shortcuts for tabs and Return in the address bar fail as `.theirTab` until they are back.
    - **`open` and `focus`** bring the app forward only if the person's words ask to see it (`SeeingWords`, `HandsSettings.showing`), as in "open Notes and ..." and "show me ...". That goes for the part of the sentence with the task in it: "show me where the share button is, and put milk on my list" is about what they look at, and shows no Notes. "Put milk on my list" needs Notes and shows it to nobody: whoever says that thinks about their next sentence meanwhile, and it would end up in Notes. And only for somebody who has pressed, clicked and scrolled nothing since the question, and has not gone to another
      desktop (`hasGoneOn`). A window that lies over the one of the task is no sign of that if nobody has touched anything. A yes to a question does not count, nor the Return after a typed one. For everybody else the app opens behind and the task goes on there. Only a page for the browser that they look at while they wait goes into that window as ever (`TheirHands.areWaiting`).
+     **Whoever only wants to know something** (`SeeingWords.asksToKnow`, `Showing.ifTheyRest`: "how long does it take to get there", "what is on my list?") sees it as well, by the same rule: for somebody whose hands rest the map or the app comes forward, and the answer is marked there. Whoever has gone on gets a board
+     (`AppState.noteForBehind`), and nothing comes over them, also not at the end. A task beside the question ("when is the exam? Put it in my calendar") makes the app a tool again.
      If opening it was all, it comes forward at the end (`showWhatWasOpened`), and not if Claude has looked at it since (`OpenedBehind.isSeen`): then they have their answer, however Claude ends it, and nobody says where the app is. It comes at once for somebody who has touched nothing since, and once their hands have rested for a second for somebody who has only clicked or scrolled. Whoever has typed is in the middle of a text, and a pause there is a thought. They are told where it is, and so is everybody else if it is a window of the very app that they use, on another desktop or hidden (`HandsStage.isOutOfSight`).
      What somebody at the door has opened never comes forward: nobody at the Mac has asked for it.
    - **Which field a Return reaches.** As long as another window of the app has the keys, the app only names what has the focus there. That says nothing about the task (`ActionContext.isFocusElsewhere`), so for Return, letters and text without a target the window of the task gets the keys first (`HandsActing.takeKeys`), and is aimed at anew. If the person uses the other window, the Return
@@ -423,7 +425,7 @@ quietly, never prompt.
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |
 | Own/OpeningHands, CursorReading | section 11: who keeps the front when something opens; what has the cursor |
-| Own/SeeingWords, CopyingWords, LosingWords | whether their words ask to see what is opened, for something on the clipboard, and for something to go for good |
+| Own/SeeingWords, CopyingWords, LosingWords | whether their words ask to see what is opened or want to know something, for something on the clipboard, and for something to go for good |
 | Own/OwnLook, GuardedHands | the list and the lines of steps for somebody outside of Wisp, and where they must not act: DOOR.md |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop, HandsRest | the time limit, which can stand still; ending a task from any thread; whether its hands rest, because the person talks to Wisp |
@@ -611,7 +613,7 @@ waking up costs more than asking.
 The version before there was a workplace and this one, three runs each in turn on a busy Mac on 28 December, the middle one of the medians: a key 0.16 and 0.24 ms, a click on a button 0.60 and 0.50, 20 characters 0.30 and 0.42, a look at 80 controls 0.69 and 0.76, a list with every pause 415 and 420.
 
 A simple task is one reply, and it is worked off while Claude is still writing, so the pauses mostly cost nothing. **Not measured:
-real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 2,740 characters of prompt, a list of
+real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 2,960 characters of prompt, a list of
 4,000 at most, one picture. In the whole app, `scripts/bench.sh` has a list of 80 controls that takes 60 ms to read: a question without
 steps goes out as soon after its words as it did before there were hands.
 

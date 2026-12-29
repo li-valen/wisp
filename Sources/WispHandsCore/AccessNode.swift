@@ -27,6 +27,8 @@ public protocol AccessNode: Hashable, Sendable {
     func isEditable() throws -> Bool
     /// The letter of a menu item's keyboard shortcut, such as "V", or nil.
     func shortcutLetter() throws -> String?
+    /// Where a link leads, or nil.
+    func linkAddress() throws -> String?
 }
 
 extension AccessNode {
@@ -36,6 +38,7 @@ extension AccessNode {
     public func dismiss() throws { throw AccessError.unsupported }
     public func isEditable() throws -> Bool { false }
     public func shortcutLetter() throws -> String? { nil }
+    public func linkAddress() throws -> String? { nil }
 }
 
 /// Whether whoever asks wants to know what is in front, although a task may work somewhere else at that moment. For a new question.

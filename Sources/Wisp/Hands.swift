@@ -181,7 +181,7 @@ final class Hands {
         if let state = link.state, state.door.guest == nil {
             let last = state.conversation.exchanges.last
             loop.settings.asked = AskedChanges(in: page.words, after: last, onBoards: state.drawings.commands)
-            loop.settings.showing = SeeingWords.asksToSee(page.words, after: last) ? .atOnce : .atTheEnd
+            loop.settings.showing = SeeingWords.showing(for: page.words, after: last)
             loop.settings.mayCopy = CopyingWords.askForIt(page.words, after: last)
             loop.settings.mayLose = LosingWords.askForIt(page.words, after: last)
         } else {
@@ -206,7 +206,7 @@ final class Hands {
     /// Whether what this opens lies behind the window that they look at. A page or a folder can go into that very window.
     func opensBehind(_ command: HandCommand) -> Bool {
         let isForGuest = link.state?.door.guest != nil
-        return command.opensApp && (isForGuest || loop.settings.showing != .atOnce)
+        return command.opensApp && (isForGuest || loop.settings.showing == .atTheEnd)
     }
 
     /// Returns once a task that may just be ending has let go of everything.

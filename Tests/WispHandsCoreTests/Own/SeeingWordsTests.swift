@@ -42,4 +42,23 @@ final class SeeingWordsTests: XCTestCase {
         XCTAssertFalse(SeeingWords.asksToSee("Yes", after: list))
         XCTAssertFalse(SeeingWords.asksToSee("Put milk on my list", after: how), "That is something new")
     }
+
+    // MARK: - Somebody who wants to know something
+
+    /// They look on until they do something else, so what answers them comes to them and is marked there.
+    func testAQuestionIsAnsweredWhereTheyCanSeeIt() {
+        for words in [
+            "How long does it take me to get to the library from here", "What's the weather tomorrow and on Sunday?", "When's the next train to Lisbon", "Any good Thai places near me",
+            "Am I free on Thursday", "Is there a pharmacy open near me, and how far is it?", "What is on my list?", "Look up when the library closes and tell me", "Find me a cheap hotel in Bergen",
+            "Can you check if my package is here", "Find out when the shop opens", "Tell me what's on my calendar tomorrow", "Wie wird das Wetter morgen",
+        ] { XCTAssertTrue(SeeingWords.asksToKnow(words), words) }
+    }
+
+    /// For these an app is a tool, and they think about their next sentence.
+    func testATaskIsNoQuestion() {
+        for words in [
+            "Put milk on my list", "Can you put milk on my list?", "When is the exam? Put it in my calendar", "Find out when the shop opens and put it in my notes", "Tell Ben the door is open",
+            "Reply to Ann that I'm late", "Do it for me", "Yes", "",
+        ] { XCTAssertFalse(SeeingWords.asksToKnow(words), words) }
+    }
 }
