@@ -26,6 +26,7 @@ final class ReflexLookout {
     /// Before a burst, so that nobody has to be asked between two of its clicks.
     func getReady(for places: [CGPoint]) {
         let around = look()
+        reached = []  // what is left of the burst before would grow too old in the middle of this one
         for place in places where around.refusal == nil && around.floats(over: place) { _ = isReached(place) }
     }
 
