@@ -1,0 +1,175 @@
+import LiveWatchCore
+import WispHandsCore
+
+/// The functions of a program. All of them block the thread of the script, and each looks after itself: whoever looks waits for what the last click has changed,
+/// so the simplest loop is right. One for each program.
+final class Reflex {
+    /// How often a stop is looked for while nothing comes.
+    private static let slice = 0.008
+    /// How long the last click may take to show.
+    private static let reaction = 0.3
+    /// How far the time of a picture may be off: one frame.
+    static let play = 0.02
+
+    let parts: ReflexParts
+    /// Where it looks and clicks, in pixels of Claude's picture.
+    let area: PixelRect
+    /// The picture that Claude had, or the first one if that is gone.
+    let given: ColorPicture
+    let words: WordEyes
+    let clicked = ClickMemory()
+    let begin: Double, end: Double
+
+    // What it remembers from one call to the next.
+    var pace = ReflexPace()
+    /// The picture right before the last click or key, until something has looked at what came of it.
+    var before: ColorPicture?
+    var lastAct = -Double.infinity
+    var actions = 0
+    /// The longest time that anybody had to wait for something.
+    var longest = 0.0
+    /// How often in a row a click has changed nothing.
+    private var idleActions = 0
+    /// How many single clicks went out since anybody has looked.
+    var unseen = 0
+    /// What the last look of `wait` was at.
+    var seen: ColorPicture?
+    /// Where a text was found, and how it looked there.
+    var known: [String: ColorPicture.Patch] = [:]
+    /// The buttons that lead on, how they looked, and whether whoever waits presses them as well.
+    var onward: [ColorPicture.Patch] = [], goesOnByItself = false
+    /// Whether whoever waits also reads what is there, to find a button of that kind that it has not seen yet. That takes a moment in which nothing is seen.
+    var readsOn = false
+    /// The last picture that had nothing to go on with.
+    var nothingThere: ColorPicture?
+    var hasRead = false
+    var lights = LightWatch.Known(), calm: ColorPicture?, lightsOut = 0.0, ready = ReadyTime(), isRepeating = false
+
+    init?(_ parts: ReflexParts, area: PixelRect, given: ColorPicture?, seconds: Double) {
+        guard let first = given ?? parts.eyes.newest else { return nil }
+        (self.parts, self.area, self.given) = (parts, area, first)
+        words = WordEyes(parts.reader, parts.others, parts.clock)
+        begin = parts.clock.now()
+        end = begin + seconds
+        parts.eyes.onPicture { [clicked] in clicked.saw($0) }
+        seen = given
+    }
+
+    var now: Double { parts.clock.now() }
+
+    /// The newest picture. There is one before a program begins.
+    var newest: ColorPicture { parts.eyes.newest ?? given }
+
+    /// Throws once it must not go on, and waits while the person talks to Wisp.
+    func check() throws {
+        try parts.isAllowed()
+        guard now < end else { throw Over(end: .timeIsUp) }
+    }
+
+    /// The first picture after that one, or nil if none came by then.
+    func next(after picture: ColorPicture, until limit: Double = .infinity) throws -> ColorPicture? {
+        while true {
+            try check()
+            let now = now, last = min(limit, end)
+            if let next = parts.eyes.next(after: picture.serial, until: min(last, now + Self.slice)) { return next }
+            if self.now >= last { return nil }
+        }
+    }
+
+    // MARK: - After a click
+
+    /// The picture that shows what the last click or key has done, or the newest one if nothing changes.
+    func fresh() throws -> ColorPicture {
+        try check()
+        var picture = newest
+        guard let old = before else { return picture }
+        (before, unseen) = (nil, 0)
+        let limit = lastAct + Self.reaction
+        while true {
+            let hasChanged = picture.serial > old.serial && LookFinder.hasChanged(picture, old, in: area)
+            if hasChanged, picture.at > lastAct { break }
+            // It came after the click and says that it is older: it was on its way, or its time is that of the beginning of the frame, and what the click has done
+            // is in it already. If no later one comes, that is it.
+            if let next = try next(after: picture, until: hasChanged ? min(limit, now + Self.play) : limit) { picture = next; continue }
+            if hasChanged { break }
+            try hadNoEffect()
+            return newest
+        }
+        idleActions = 0
+        return picture
+    }
+
+    private func hadNoEffect() throws {
+        idleActions += 1
+        words.hadNoEffect()
+        if idleActions >= 3, actions > 3 { throw Over(end: .quiet) }
+    }
+
+    /// The same once nothing moves any more: no new picture for `hold`.
+    func still(_ picture: ColorPicture, _ hold: Double = 0.02) throws -> ColorPicture {
+        var picture = picture
+        let limit = now + 0.25
+        while now < limit, let next = try next(after: picture, until: now + hold) {
+            let isSame = !LookFinder.hasChanged(next, picture, in: area)
+            picture = next
+            if isSame { break }
+        }
+        return picture
+    }
+
+    // MARK: - Waiting
+
+    /// Looks at one picture after the other until there is something. It is over when nothing comes any more: after some clicks and four times the longest wait
+    /// so far. Something rare may take as long as it takes.
+    func wait<Found>(patience: (least: Double, times: Double) = (2, 4), _ look: (ColorPicture) throws -> Found?) throws -> Found {
+        let start = now
+        var picture = try fresh()
+        while true {
+            if goesOnByItself, try goesOn(in: picture) { picture = try fresh() }
+            if let found = try look(picture) {
+                seen = picture
+                longest = max(longest, now - start)
+                return found
+            }
+            let idle = actions > 1 && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
+            if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {
+                picture = next
+            } else if now >= start + idle {
+                throw Over(end: .quiet)
+            } else if readsOn, now - start > 0.25, try readOnward(in: picture) {
+                picture = try fresh()
+            }
+        }
+    }
+
+    /// What was clicked counts again after a moment, also in the very same picture.
+    private func looksAgain(at now: Double, since start: Double) -> Double {
+        if now < lastAct + ClickMemory.echo { return lastAct + ClickMemory.echo + 0.001 }
+        return now < lastAct + ClickMemory.longest + 0.1 || readsOn && now < start + 0.3 ? now + 0.1 : .infinity
+    }
+
+    // MARK: - Acting
+
+    func act(_ deed: () throws -> Void) throws {
+        try check()
+        before = newest
+        try deed()
+        acted()
+    }
+
+    func acted() {
+        lastAct = now
+        actions += 1
+    }
+}
+
+/// Everything around a program.
+struct ReflexParts {
+    let clock: any ReflexClock
+    let eyes: any ReflexEyes
+    let reader: any PictureReading
+    let others: any SecondEyes
+    let hands: any ReflexActing
+    /// Throws `Over` after a stop, and waits while the hands rest.
+    let isAllowed: () throws -> Void
+}

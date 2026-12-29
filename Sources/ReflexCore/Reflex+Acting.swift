@@ -1,0 +1,152 @@
+import LiveWatchCore
+import WispHandsCore
+
+extension Reflex {
+    /// Clicks all of them, one right after the other. The places are known by now, so nothing is looked at in between.
+    /// - Parameter text: What stands on it, if it was found by that.
+    func click(_ list: [PixelRect], called text: String? = nil) throws {
+        try check()
+        // The same place once more only counts when the page has seen the first click. And nobody clicks here and there for long without a look.
+        if let first = list.first, list.count == 1, before != nil {
+            unseen += 1
+            if clicked.wasLast(first) || unseen > 3 { _ = try fresh() }
+        }
+        var rest = list[...]
+        if isRepeating, let first = rest.popFirst() {
+            isRepeating = false
+            try clickWhenReady(first)
+        }
+        before = newest
+        let picture = newest, start = now, gap = pace.seconds
+        for (index, box) in rest.enumerated() {
+            if index > 0 { if let gap { parts.clock.sleep(until: start + Double(index) * gap) } else { try waitsForPage() } }
+            try press(box, in: picture, called: text)
+        }
+    }
+
+    /// Until the last click can be seen. In a page that shows nothing of it that takes a moment.
+    private func waitsForPage() throws {
+        let longest = 0.06, sent = lastAct, old = newest
+        var picture = old
+        while let next = try next(after: picture, until: sent + longest) {
+            picture = next
+            if next.at > sent - Self.play / 2, LookFinder.hasChanged(next, old, in: area) { return }
+        }
+    }
+
+    private func press(_ box: PixelRect, in picture: ColorPicture, called text: String? = nil) throws {
+        try check()
+        if let text { try parts.hands.mayPress(text) }
+        try parts.hands.click(box.midX, box.midY)
+        acted()
+        clicked.clicked(box, in: picture, at: lastAct)
+    }
+
+    /// After a round of lights a page takes a moment until it takes clicks, and drops those that come before. Then nothing changes at all, so the first one goes
+    /// out again.
+    private func clickWhenReady(_ box: PixelRect) throws {
+        let (tries, answer) = (12, 0.1)
+        parts.clock.sleep(until: lightsOut + ready.next)
+        for _ in 0..<tries {
+            let old = newest
+            before = old
+            try press(box, in: old)
+            let sent = lastAct
+            var picture = old
+            while let next = try next(after: picture, until: sent + answer) {
+                picture = next
+                guard next.at > sent - Self.play, let calm, LookFinder.changes(next, calm, in: area).contains(where: { $0.count >= 12 }) else { continue }
+                return ready.hasWorked(at: sent - lightsOut)
+            }
+            ready.wasDropped(at: sent - lightsOut)
+        }
+    }
+
+    func key(_ chord: KeyChord) throws { try act { try parts.hands.press(chord) } }
+
+    /// Letter by letter, with a line break as Return.
+    func type(_ text: String) throws {
+        try act {
+            for letter in text.prefix(ReflexLimits.lettersAtOnce) {
+                try check()
+                if letter.isNewline { try parts.hands.press(KeyChord(.named(.enter))) } else { try parts.hands.type(String(letter)) }
+            }
+        }
+    }
+
+    func pause(_ seconds: Double) throws {
+        let last = now + min(max(seconds, 0), 10), slice = 0.01
+        while now < last {
+            try check()
+            parts.clock.sleep(until: min(last, now + slice))
+        }
+    }
+
+    // MARK: - Whole moves
+
+    /// Clicks each thing of that look as it comes. Ends like all of these: when nothing comes any more.
+    func each(_ look: Look, in area: PixelRect) throws {
+        (goesOnByItself, readsOn) = (true, true)
+        if try all(look, in: area).isEmpty { try go(in: area) }
+        while true { try click([try see(look, in: area)]) }
+    }
+
+    /// Clicks numbers in order, all of them at once, round after round.
+    func order(in area: PixelRect) throws {
+        (goesOnByItself, readsOn) = (true, true)
+        while true {
+            let board: [SeenWords] = try wait { picture in
+                let picture = try still(picture, 0.012)
+                if try goesOn(in: picture) { return [] }
+                let all = words.numbers(picture, in: area)
+                // "NUMBERS 5, STRIKES 0 of 3" is no board, and there is something to press below it.
+                if Self.isRow(all.compactMap(\.number)) { return counted(all) }
+                if try readOnward(in: picture, area) { return [] }
+                return all.count < 2 ? nil : counted(all)
+            }
+            if !board.isEmpty { try click(board.map(\.box)) }
+        }
+    }
+
+    /// 1 to however many, each of them once.
+    private static func isRow(_ numbers: [Int]) -> Bool { numbers.count > 1 && numbers == Array(1...numbers.count) }
+
+    /// Clicks what lights up, in the same order, round after round.
+    func repeatLights(in area: PixelRect) throws {
+        try go(in: area)
+        while true { try click(try lights(in: area)) }
+    }
+
+    /// Clicks the moment something comes: that look, or without one any large change.
+    func signal(_ look: Look?, in area: PixelRect) throws {
+        let middle = PixelRect.around(area.midX, area.midY)
+        // Claude may have written the first click before this. Another one would be too early.
+        let hasBegun = actions > 0, hasButton = try !hasBegun && go(in: area)
+        if !hasBegun, !hasButton { try click([middle]) }
+        readsOn = false
+        var waiting: ColorPicture?
+        while true {
+            let picture = try still(try fresh())
+            waiting = waiting ?? picture
+            try click([try signal(look, after: picture, in: area)])
+            // Some go on by themselves, and there a click now would be too early.
+            let next = try still(try fresh(), 0.1)
+            guard let waiting, !next.shows(waiting, in: area, step: 4) else { continue }
+            if hasButton { try go(in: area) } else { try click([middle]) }
+            readsOn = false
+        }
+    }
+
+    /// What was there before, as a green sign beside it, is no signal.
+    private func signal(_ look: Look?, after old: ColorPicture, in area: PixelRect) throws -> PixelRect {
+        let there = look.map { LookFinder.things(old, $0, in: area) } ?? []
+        return try wait(patience: (5, 2.5)) { picture in
+            guard let look else {
+                return LookFinder.changes(picture, old, in: area, by: 45).map(\.box).filter { $0.area * 50 > area.area }.max { $0.area < $1.area }
+            }
+            return LookFinder.things(picture, look, in: area).first { thing in
+                !there.contains { $0.containsMiddle(of: thing) && $0.area * 2 > thing.area } && !clicked.isStale(thing, in: picture, at: now)
+            }
+        }
+    }
+}
