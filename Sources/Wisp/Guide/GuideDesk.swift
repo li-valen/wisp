@@ -14,6 +14,8 @@ final class GuideDesk: ObservableObject {
         static let patience: Duration = .seconds(600), memory: Duration = .seconds(3600)
         /// So many looks in a row that brought nothing forward, and Wisp waits for a word.
         static let looks = 2
+        /// So often in a row an answer is thrown away because something has come up meanwhile. Some apps open one window after the other.
+        static let latePictures = 2
     }
 
     /// What comes as soon as Wisp has nothing else to do.
@@ -37,6 +39,9 @@ final class GuideDesk: ObservableObject {
     var due: Due?
     /// The steps as they were when Claude was asked last, until all of that answer is here.
     var asked: GuideCourse?
+    /// What was there when the picture was taken that Claude is answering from, and when that was.
+    var pictured: (list: ElementList, at: ContinuousClock.Instant)?
+    var latePictures = 0
     /// Looks for the next step.
     var work: Task<Void, Never>?
     /// The looks since something went forward.
@@ -205,7 +210,7 @@ final class GuideDesk: ObservableObject {
         }
     }
 
-    private static func controls(_ list: ElementList?, of state: AppState?) async -> ElementList? {
+    static func controls(_ list: ElementList?, of state: AppState?) async -> ElementList? {
         if let list { return list }
         do { return try await state?.hands.controlsInFront() } catch {
             log.error("The controls could not be read: \(error.localizedDescription, privacy: .public)")
@@ -284,7 +289,7 @@ final class GuideDesk: ObservableObject {
 
     private func letGo() {
         [work, lyingDown].forEach { $0?.cancel() }
-        (work, lyingDown, due, asked, watchedTurn) = (nil, nil, nil, nil, nil)
+        (work, lyingDown, due, asked, watchedTurn, pictured) = (nil, nil, nil, nil, nil, nil)
         (isHandedOver, isChecking, isArriving, isTelling, isPressed) = (false, false, false, false, false)
         watch?.end()
         ring?.end()

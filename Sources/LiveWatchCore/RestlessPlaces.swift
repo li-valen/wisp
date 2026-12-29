@@ -22,6 +22,9 @@ struct RestlessPlaces {
         }
     }
 
+    /// As narrow as a cursor.
+    static func isThin(_ area: PixelRect) -> Bool { area.width <= RestlessPlace.thin && area.height > area.width }
+
     func hold(_ area: PixelRect) -> Bool {
         !stretches.isEmpty && stretches.allSatisfy { places in places.contains { $0.holds(area) } }
     }
@@ -39,7 +42,7 @@ private struct RestlessPlace {
     /// A digit or a turning wheel never changes at exactly the same pixels, so there is some room around a place.
     private static let room = 12
     /// A place up to this wide is a blinking cursor. That one stays where it is, and a letter typed there is news.
-    private static let thin = 4
+    static let thin = 4
     private static let roomAroundThin = 1
 
     /// With the room.

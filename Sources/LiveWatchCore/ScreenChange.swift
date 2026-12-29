@@ -58,6 +58,28 @@ public protocol ChangeWatching: Sendable {
     /// if it is there already, and nil at `end`, or at once when it is not watching. Throws `CancellationError`.
     func appearance(since moment: ContinuousClock.Instant, until end: ContinuousClock.Instant) async throws -> ScreenChange?
 
+    /// Whether what was waited for has come and stands still. True once more than a few controls have changed after `seen`, there is something to see
+    /// wherever `step` has changed something, and no picture shows a change since `WatchTiming.rest`, not counting a cursor that blinks. `seen` is when Claude
+    /// looked last, and not before `step`. Otherwise false at `end`, or at once when it is not watching. Throws `CancellationError`.
+    func arrival(since step: ContinuousClock.Instant, newerThan seen: ContinuousClock.Instant, until end: ContinuousClock.Instant) async throws -> Bool
+
     /// When any display last changed after `moment`. Nil when none did, and when it is not watching.
     func lastChange(since moment: ContinuousClock.Instant) async -> ContinuousClock.Instant?
+}
+
+extension ChangeWatching {
+    /// For who cannot tell.
+    public func arrival(
+        since step: ContinuousClock.Instant, newerThan seen: ContinuousClock.Instant, until end: ContinuousClock.Instant
+    ) async throws -> Bool { false }
+}
+
+/// The control under the mouse, the one it has left, the one with the focus and a cursor.
+private let mostHighlights = 4
+
+extension [PixelRect] {
+    /// Whether it is more than a few controls that light up or fade.
+    var isReaction: Bool {
+        count > mostHighlights || contains { $0.width > WatchLimits.control.width || $0.height > WatchLimits.control.height }
+    }
 }

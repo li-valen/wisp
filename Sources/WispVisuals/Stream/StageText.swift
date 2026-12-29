@@ -18,8 +18,7 @@ public enum StageText {
         guard !wrong.isEmpty else { return things }
         return colored(things.map { thing in
             guard wrong.contains(thing.id) else { return thing }
-            let look = Look(tint: thing.tint, isDashed: thing.look.isDashed, isFaint: thing.look.isFaint, isBelow: thing.look.isBelow)
-            return Thing(id: thing.id, shape: thing.shape, label: thing.label, look: look)
+            return Thing(id: thing.id, shape: thing.shape, label: thing.label, look: thing.look.tinted(thing.tint))
         })
     }
 

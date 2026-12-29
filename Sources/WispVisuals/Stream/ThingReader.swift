@@ -3,10 +3,18 @@ import Foundation
 /// Reads what comes after `@put`.
 enum ThingReader {
     static func command(_ words: ArraySlice<String>, text: String?) throws -> StageCommand {
+        do { return try command(words, text: text, colors: Tint.allCases) } catch {
+            // A dot can be called red, too, and then `arrow red` goes there.
+            guard let last = words.last.flatMap(Tint.called), Tint.named.contains(last), let other = try? command(words, text: text, colors: Tint.inks) else { throw error }
+            return other
+        }
+    }
+
+    private static func command(_ words: ArraySlice<String>, text: String?, colors: [Tint]) throws -> StageCommand {
         let id = try StageWords.name(words.first)
         var rest = words.dropFirst()
         if rest.first == "gone", rest.count == 1 { return .remove(id: id) }
-        let look = takeLook(&rest)
+        let look = takeLook(&rest, colors)
         // A formula in quotes, when there is nothing else, was meant as one.
         let isQuoted = rest.isEmpty
         if isQuoted, let text { rest = [text.filter { $0 != " " }] }
@@ -48,20 +56,20 @@ enum ThingReader {
     private static let kinds = Set(["dot", "dots", "curve", "number", "path", "equation", "field"].flatMap { [$0, "(\($0))"] })
 
     /// The words about how it looks stand at the end, in any order.
-    private static func takeLook(_ words: inout ArraySlice<String>) -> Look {
+    private static func takeLook(_ words: inout ArraySlice<String>, _ colors: [Tint]) -> Look {
         var (tint, isDashed, isFaint, isBelow): (Tint?, Bool, Bool, Bool) = (nil, false, false, false)
         // `sage, dashed`
         if let last = words.last, last.contains(","), case let several = StageWords.split(last), several.allSatisfy({ isLook($0) || $0.isEmpty }) {
             words = words.dropLast() + several.filter { !$0.isEmpty }
         }
         while let last = words.last {
-            if let next = Tint(rawValue: last) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else if last == "below" { isBelow = true } else if !kinds.contains(last) || words.count == 1 { break }
+            if let next = Tint.called(last), colors.contains(next) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else if last == "below" { isBelow = true } else if !kinds.contains(last) || words.count == 1 { break }
             words = words.dropLast()
         }
         return Look(tint: tint, isDashed: isDashed, isFaint: isFaint, isBelow: isBelow)
     }
 
-    private static func isLook(_ word: String) -> Bool { Tint(rawValue: word) != nil || ["dashed", "faint", "below"].contains(word) }
+    private static func isLook(_ word: String) -> Bool { Tint.called(word) != nil || ["dashed", "faint", "below"].contains(word) }
 
     private static func shape(_ id: String, _ words: ArraySlice<String>) throws -> ThingShape {
         guard let first = words.first else { throw StageLineError("it does not say what \(id) is") }

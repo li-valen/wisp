@@ -28,9 +28,9 @@ struct NameSheet: Sendable {
             figures.filter { !$0.isGrid && stage.round(of: $0.id) == round }.flatMap { ink[$0.id] ?? [] }
         }
         var map = InkMap(lines(0))
-        if stage.round > 0 { axisNumbers = Self.numbers(axes.filter(\.isWords), clearOf: map) }
+        let numbers = stage.round > 0 ? Self.numbers(axes.filter(\.isWords), clearOf: map) : []
         if room.kind == .plot { map.add(axes.filter { !$0.isWords }) }
-        plan = NamePlan(in: room.page, taken: axisNumbers.map { $0.bounds.insetBy(dx: 3, dy: 3) })
+        plan = NamePlan(in: room.page, taken: numbers.map { $0.bounds.insetBy(dx: 3, dy: 3) })
         var bodies: [CGRect] = []
         for round in 0 ..< max(stage.round, 0) {
             if round > 0 { map.add(lines(round)) }
@@ -44,7 +44,8 @@ struct NameSheet: Sendable {
         }
         map.add(lines(stage.round) + deeds.lines)
         // What was done to a shape is written like the numbers of the axes: it is there from the start, and stays.
-        axisNumbers += deeds.words
+        // Names keep clear of axes that nobody sees yet as well, or they would have to move when those come.
+        axisNumbers = (stage.hasAxes ? numbers : []) + deeds.words
         inkAll(figures, painting, map)
     }
 

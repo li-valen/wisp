@@ -144,6 +144,12 @@ The first step of a task has none of this, because nothing is watched yet.
 to say that a page is still loading. By then its wheel has turned for more than three seconds and would count as moving by itself.
 For this the log goes back 23 seconds: ten that are remembered, ten that a wait may take, and three before that.
 
+Some pages never stop reporting: a map does so for as long as it is open, long after it stands still. So such a wait, also as `.endOfWait`,
+is over with whichever is first, the events or `arrival`. That says yes once something new has come since the last step and since Claude's
+last look, and no picture has changed for `rest`, one second. New is more than a few controls that light up. A page with as good as nothing
+on it has not loaded (`PageFill`), and here a wheel that has turned for long is still a wheel. Only a cursor that blinks where it did before
+is no change. If nothing new has come, the wait takes as long as the events say.
+
 So: never past `HandsTiming`'s limit, no more than `still` where nothing moves after a scroll, and with the feed off exactly what
 the events say. Reaching the end is not an error. `begin` and `end` go to `events`; ChangeWatch itself runs as long as the feed.
 
@@ -308,7 +314,7 @@ has a part in them. What it does between two turns of a task concerns LiveWatch:
 | ScreenChange, SentPicture, TrackedPlace | `ScreenChange`, `PictureComparing`, `ChangeWatching`; `SentPicture`, `SentPictures`, `PartOrigin`, `PictureNeed`, `PictureMemory`; `TrackedPlace` |
 | WatchClock | `WatchClock`, `SystemWatchClock`, `WatchTiming`, `WatchLimits` |
 | FrameStore | the bookkeeping of LiveScreen: newest frames, readers, who waits for what, holds |
-| PictureDiff, ChangeAreas, ChangeLog, RestlessPlaces, ChangeWatch, LiveSettler | section 3 and 4 |
+| PictureDiff, ChangeAreas, ChangeLog, RestlessPlaces, ChangeWatch, PageFill, LiveSettler | section 3 and 4 |
 | PatchFinder, PatchLook, PatchProbes, SoftPatch | finding a patch of one picture in another, also when it has scrolled by a fraction of a pixel |
 | TrackedListing, ToldElements, ScreenGlance | section 5: the listing, what Claude was told (and `ElementPeeking`), how the screen looked then and looks now. Which names count as the same is in WispHandsCore, `ControlName` |
 | ElementTrack, ElementCrowd, TargetFollower | an element of one list in a later one, how the others have moved, following continuously |

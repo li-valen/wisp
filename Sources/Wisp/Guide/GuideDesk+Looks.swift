@@ -9,7 +9,7 @@ extension GuideDesk {
 
     func look(_ why: GuideNote.Why, isAsked: Bool) {
         guard let state, let course else { return }
-        (asked, isTelling, isPressed) = (course, false, false)
+        (asked, isTelling, isPressed, pictured, latePictures) = (course, false, false, nil, 0)
         if isShowing { state.cancel() }
         if !isAsked, why != .onward { fruitless += 1 }
         let mark = ring?.mark ?? course.step.flatMap { places[$0.number] }
@@ -19,13 +19,17 @@ extension GuideDesk {
         state.run { [weak self, weak state, helper] in
             guard let self, let state else { return }
             if watch?.hurried.isEmpty == false { try await watch?.settle() }
+            let begun = now()
             async let picture = state.pictureForGuide(closeUpOf: why == .stuck ? mark : nil, on: mark?.display)
             let list = try await state.hands.controlsInFront(), (screen, closeUps) = try await picture
             try Task.checkCancellation()
+            pictured = (list, begun)
             state.hands.sees(list)
             let request = GuideNote.look(why, course, did: did(in: list), controls: HandsPrompt.controls(list, on: Hands.frames(of: [screen])))
             let question = ScreenQuestion(prompt: request, images: [screen.image] + closeUps, history: talk, model: state.model, system: GuideNote.system)
             state.ownRecord.askedMore(question)
+            let looking = looksOut()
+            defer { looking.cancel() }
             let pieces = try await state.connector.ask(question, for: helper, as: .guide)
             // What was asked about an older step says nothing about this one.
             guard self.course?.turn == course.turn else { throw CancellationError() }
@@ -34,6 +38,29 @@ extension GuideDesk {
             talk = (talk + [Exchange(user: request, assistant: written)]).suffix(Self.longestTalk)
         }
         isOurs()
+    }
+
+    /// As long as the answer is on its way.
+    private func looksOut() -> Task<Void, Never> {
+        Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: Pace.glance) } catch { return }
+                await self?.checksPicture()
+            }
+        }
+    }
+
+    /// A window or a sheet can take longer to come up than the screen seems to rest after a click. If one has come since the picture was taken, the answer is about what was
+    /// there before. It is thrown away, also in the middle, and Claude looks again. The list is only read if the app says that something has changed.
+    func checksPicture() async {
+        guard let pictured, asked != nil, isShowing, latePictures < Limits.latePictures, let change = await watch?.lastChange(), change > pictured.at,
+              let list = await Self.controls(nil, of: state), list.hasComeUp(since: pictured.list) else { return }
+        guard self.pictured?.at == pictured.at, asked != nil, isShowing, case let .look(why, isAsked)? = due else { return }
+        let count = latePictures + 1
+        if !isAsked, why != .onward { fruitless -= 1 }  // it is the same look once more
+        state?.drawings.dropGuideMark()
+        does(.look(why, isAsked: isAsked))
+        latePictures = count
     }
 
     /// They have clicked while no step was watched for. Either on its ring already, or they have gone on by themselves while Claude was looking, so its picture is old.
