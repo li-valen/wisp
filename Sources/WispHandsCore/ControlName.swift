@@ -1,10 +1,8 @@
-import WispHandsCore
-
 /// Whether a control that is called something else now can be the same one.
-enum ControlName {
+public enum ControlName {
     /// Buttons and tabs count things and show the time: "Save (3)", "Inbox 12", "Timer 4:59". In a row, a cell or a link a
     /// number says which one it is, as in "Invoice 1041".
-    static func isSame(_ one: String, _ other: String, kind: ElementKind) -> Bool {
+    public static func isSame(_ one: String, _ other: String, kind: ElementKind) -> Bool {
         if one == other { return true }
         guard ![.row, .cell, .link].contains(kind) else { return false }
         let (plain, otherPlain) = (withoutCount(one), withoutCount(other))
