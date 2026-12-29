@@ -2,10 +2,10 @@
 
 <a href="https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4"><img src="docs/media/wisp-loop.gif" width="100%" alt="Somebody on Harvard's website asks a Mac out loud how long the drive from Philly takes. A small flame opens Google Maps, rings the time and traces the road. Then many boards that it has drawn lie side by side."></a>
 
-**[Watch the whole film](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4)**, 68 seconds with sound. It shows real websites as they were on
-29 December 2026, the leaderboard on 27 December, with Claude's real answers, some of them shortened.
-Wisp's own code draws the marks. Waits are cut out where you see a cut. The chimp test is one take in
-real time.
+**[Watch the whole film](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4)**, 76 seconds with sound. It shows real websites as they were on
+29 December 2026, with Claude's real answers, some of them shortened. The rank was put on the poker page
+for the film and is from 27 December. Wisp's own code draws the marks. Waits are cut out where you see a
+cut. The chimp test is one take in real time.
 
 **[Download Wisp](https://github.com/li-valen/wisp/releases/latest)** for a Mac with Apple silicon. [How to open it the first
 time](#download-and-set-up)
@@ -22,14 +22,15 @@ you ask it to. Claude, the AI from Anthropic, does the thinking.
     <td width="50%" valign="top"><img src="docs/media/still-2.png" alt="A chart from a training run in Weights &amp; Biases. A coral ring around its title, ppo/entropy, labeled randomness."><br><b>“What is this graph?”</b><br>Circle it while you ask. Wisp tells you what it shows.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/still-3.png" alt="A board with a bar chart, Net big blinds by pot. The bar for pots over 200 is by far the longest, 15,085."><br><b>“How’s my poker bot doing in big pots?”</b><br>Reads the whole page and draws the numbers.</td>
-    <td width="50%" valign="top"><img src="docs/media/still-4.png" alt="A board over a page of algebra: a cube with its four diagonals in four colors, in the middle of a quarter turn."><br><b>“Show me a quarter turn moving the four diagonals of the cube.”</b><br>Draws it, and moves it if that helps.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-3.png" alt="A drawing of an animal cell on Wikipedia. A coral ring around one of its parts, labeled mitochondrion."><br><b>“What does this part do?”</b><br>Works on pictures, too. It names the part and says what it is for.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-4.png" alt="A board over a page of algebra homework: a cube with its four diagonals in four colors, in the middle of a quarter turn, and below it the permutation (1 2 3 4)."><br><b>“Why is S₄ the rotations of a cube? Show me.”</b><br>Writes down why. Say “show me one”, and it turns the cube.</td>
   </tr>
 </table>
 
 | It also | Say, for example |
 | --- | --- |
 | shows where to click, and clicks it if you say so | “How do I download this?” “Click it for me.” |
+| reads the whole web page, not only what is in view | “Skip the story. What do I need?” |
 | looks up what isn't on your screen | “When does the library close?” |
 | plays what is too fast to look each time | “Play this for me.” “Take the first free slot.” |
 | works in one window while you type in another | “Add those to my shopping note.” |
@@ -159,7 +160,8 @@ Code](docs/claude-code.md) · [Cost](docs/cost.md) · [Privacy](docs/privacy.md)
   in the font KpMath Light, under the SIL Open Font License. Both are in
   [THIRD_PARTY.md](THIRD_PARTY.md).
 - The film and the pictures show pages of Harvard College, Google Maps (map data ©2026 Google),
-  Weights & Biases, Open Poker, Human Benchmark and GitHub, which belong to their owners.
+  Weights & Biases, Human Benchmark, Wikipedia and GitHub, which belong to their owners. [Animal
+  Cell](https://commons.wikimedia.org/wiki/File:Animal_Cell.svg) is by Kelvinsong, Wikimedia Commons, CC0.
 
 The name, design and text here are Wisp's own. Wisp is not affiliated with Clicky, HeyClicky,
 Anthropic or the sites in the film.
