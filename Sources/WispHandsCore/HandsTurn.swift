@@ -11,11 +11,18 @@ public struct HandsTurn: Sendable {
     public let earlier: [TurnRecord]
     /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
     public let isAgain: Bool
+    /// Whether the reply before was an excuse that nobody has heard, see `AnswerNet`.
+    public let isSecondTry: Bool
     /// What the person has said to the task since the turn before, in their order.
     public let said: [TheirWords]
+    /// Whether the person's own words ask for something that may be too fast to look each time. Only then a reflex may run.
+    public var mayReflex = false
+    /// How the reflex of the turn before went.
+    public var reflex: ReflexReport?
 
     public init(
-        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, said: [TheirWords] = []
+        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false,
+        isSecondTry: Bool = false, said: [TheirWords] = []
     ) {
         self.number = number
         self.request = request
@@ -23,12 +30,15 @@ public struct HandsTurn: Sendable {
         self.results = results
         self.earlier = earlier
         self.isAgain = isAgain
+        self.isSecondTry = isSecondTry
         self.said = said
     }
 
-    /// The same turn with another look, and everything else as it was.
+    /// The same turn with another look, as when a picture is left out. Everything else goes along.
     public func with(_ look: ScreenLook) -> HandsTurn {
-        HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, said: said)
+        var next = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, isSecondTry: isSecondTry, said: said)
+        (next.mayReflex, next.reflex) = (mayReflex, reflex)
+        return next
     }
 }
 
@@ -69,6 +79,8 @@ public struct StepResult: Equatable, Sendable {
 public enum HandsFailure: Error, Equatable, Sendable {
     case unreadable
     case gone
+    /// Claude has named something that nobody could see yet, and it did not come, or there are several of that name.
+    case notThere
     case covered
     case offScreen
     /// The pixel is on a screen of which this turn brought no picture.
@@ -87,6 +99,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case noFocus
     /// Something else took the focus in the middle of a text.
     case focusLeft
+    /// Claude was done, and a field does not hold what was typed into it.
+    case notFilledIn
     case noSuchApp
     case noSuchMenu
     case refusedAddress
@@ -115,6 +129,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case notAnswered
     /// Something would go for good that nobody has asked for, and the question about it is turned off.
     case unwantedLoss
+    /// A reflex did not begin or broke off. Why, stands in its note.
+    case reflex
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -122,6 +138,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         switch self {
         case .unreadable: return "not a valid step line"
         case .gone: return "no longer there"
+        case .notThere: return "nothing there is called that, or more than one thing is: look at the list"
         case .covered: return "something is in front of it"
         case .offScreen: return "outside the picture"
         case .noPicture: return "no picture of that screen now, its number is in the note under the picture"
@@ -133,6 +150,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .strangeAddress: return "that address is neither theirs nor a link of the page: tell them which one you want"
         case .noFocus: return "no text field had the focus, nothing typed"
         case .focusLeft: return "the focus went elsewhere, typed only in part"
+        case .notFilledIn: return "a field doesn't hold what you typed: look which one"
         case .noSuchApp: return "no such app"
         case .noSuchMenu: return "no such menu item"
         case .refusedAddress: return "only http, https and mailto addresses open"
@@ -149,6 +167,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .theySpoke: return "they spoke in the middle of it, so only a part of it may be there"
         case .notAnswered: return "not done: Wisp asked them about it, and they said something else instead of yes"
         case .unwantedLoss: return "it loses something for good, and they didn't ask for that: leave it, and tell them"
+        case .reflex: return "see below"
         case .system(let reason): return reason
         }
     }

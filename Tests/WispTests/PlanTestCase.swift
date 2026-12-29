@@ -127,3 +127,8 @@ class PlanTestCase: XCTestCase {
         return iterator
     }
 }
+
+extension String {
+    /// A question as Claude gets it if nothing else is to be said about it.
+    var asSent: String { [HasteNote.text(for: self, model: .sonnet), self].compactMap { $0 }.joined(separator: "\n\n") }
+}

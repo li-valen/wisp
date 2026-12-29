@@ -51,6 +51,15 @@ or a name, with every character but letters, digits and blanks as `\uXXXX`. It a
 - `PageSecrets` has the names of what is private, once for addresses and for the script. One table in `PageAddressTests` checks both.
 - **In Safari the page can replace every method that the script uses.** So `ask.text` is made small in Swift and only compared, sign by sign, and no text is asked for a sign behind its end: both would show the page what Claude looks for.
 
+## Where things are, for a reflex
+
+While a reflex (HANDS.md, section 12) works in a page, a second script of Wisp's own may be asked again and again where buttons, numbers and texts are: `PageEyes`, over the same Apple event, on a thread of its own (`PageGaze`). It is a constant as well and gets the address of the page and two limits, the same each time, so a page cannot learn
+what is looked for. It only reads, for 60 ms at most, and never tells what stands in a field, only that there is one.
+- `PageSight` is the only place that reads its answer. A line that does not fit makes all of it void, and places are cut to what can be seen: the worst that a forged one does is a click elsewhere in the same page.
+- It never makes macOS or anybody ask. Without the browser's switch or macOS's permission it says nothing, and the picture does.
+- A page that is a canvas, a film or a frame of another site for 30% or more says nothing either, and neither does one that is hidden or was cut off. After two answers that took longer than 0.25 s it is left alone.
+- The script took 0.1 ms for 40 tiles in Chrome, and some 4 ms for 3,000 elements. **How long the event takes to a real browser and back has not been measured.**
+
 ## How long it takes
 
 A debug build on an M5 Pro, from the first call to the finished text, with waking the tree / without. Own test pages, not real sites. Not measured again after the last changes, except as below the table.
@@ -75,30 +84,35 @@ risky step.
 
 **`StepRule`:** once a page was read, `QuestionPurpose` of the person's own words decides. Plainly a question: Claude may go on looking (`LookingStep`), and every other step fails as `.onlyAsked`. Plainly a wish: steps are free. Everything else, so every other language: the person is asked before the first
 step that does more than look, once, in the window for risky steps (`RiskQuestion` with `risk` nil). `wait`, `scroll` and whatever else only looks do not count. An address, opened or typed, is asked about each time unless the person named the site or it is a link of a page that was read. With "Ask before
-risky steps" off nobody is asked, and then an address that carries something behind its "?" to a site that nobody knows stays closed (`.strangeAddress`).
+risky steps" off nobody is asked, and then an address that carries something behind its "?" or "#" to a site that nobody knows stays closed (`.strangeAddress`).
 Whoever plainly only asks gets nothing risky done in any case, read or not: such a step fails as `.onlyAsked` before anybody is asked, because a picture alone can fool Claude, too.
+With "Ask before risky steps" off, "check if my package is here" and "hey, did Priya write back" count as a question, too (`SeeingWords.asksToKnow`), because nobody could say no to a step.
+**Before a page was read** a question already presses nothing that says what it does, in its name or address, and deletes nothing: "Add to cart to see the price", "Vote", "Accept". A row, "Next" and "Reject all" for cookies go on. A button that does something and does not say so is pressed.
+Neither does a code leave for them then (`StepRule.carriesAway`): no address with something behind its "?" or "#" to a site that neither they have named nor everybody knows (`PageSites`), unless it is made of their own words; none that a site leads on to another one, whoever has named it, and no form of Google's; and nothing that looks like a code (`CodeWords`:
+four digits or more, whatever stands between them, or "K7PQ", but no date, year or time) in an address of a strange site or typed anywhere. A map, a search, a parcel and the weather go on: nobody else can read what is asked there. Plain words are not held back: "evil.example/anna-is-ill" opens.
 So `.answer` has to be certain. Whoever hands something over ("do the next step", "can you do that for me?"), takes an offer ("please do", "would you?") or adds a wish to a question ("read this and answer it") counts as `.unclear`, and the step is asked about as ever. "Do these work?" is a question.
 
 **What only looks** (`LookingStep`), and what a page that has fooled Claude gains by it. `PageLookingTests` has the tricks for each kind.
 
 | Step | Goes on | Does not |
 | --- | --- | --- |
-| scroll, wait, page up and down, and cmd+[ in a browser | always | any other key or menu item |
-| click | a link, a tab, a radio button that names a way to travel | buttons, boxes, choices, other radio buttons; a name that says that it does something ("Accept", "Click here to unsubscribe"), or a link whose address does ("/cart/checkout", "/logout?next=...", a program, a call, a script), also if only the link itself has the address (`linkAddress`) |
-| open an address | a link of a page that was read, by the same rule; or one on a site that they named or everybody knows, if each word of it is theirs or one that any search has ("near", "hours") | everything else: another word, number, port or sign-in in it, a redirect, a mail, an app, a file |
-| type, Return | into a search or filter, with the same words, and one Return at the end | everything else. The page reads its own fields, also without Return |
+| scroll, wait, page up and down, and cmd+[ in a browser | always, but cmd+[ not in a page for writing such as Google Docs | any other key or menu item |
+| click | a link, a tab, a radio button that names a way to travel, also with its time beside it ("Driving 34 min") | buttons, boxes, choices, other radio buttons; a name that says that it does something ("Accept", "Click here to unsubscribe"), or a link whose address does (`ActingLink`: "/cart/checkout", "/logout?next=...", "/verify?t=", "?notifications=off", a program, a call, a meeting, a script), or which hides where it leads (a short link, a redirect without an address in it), also if only the link itself has the address (`linkAddress`) |
+| open an address | a link of a page that was read, by the same rule; or one on a site that they named or everybody knows, if each word of it is theirs or one that any search has ("near", "hours"), or stands in the title of the page that they had in front, in one piece and without a code: "does this place have a gym?" | everything else: another word, number, port or sign-in in it, a redirect, a mail, an app, a file |
+| type, Return | into a search or filter, with the same words, at most two that are not theirs and none more often than they said it, and one Return at the end | everything else. The page reads its own fields, also without Return |
 
 So neither an address nor a text holds anything that Claude has read. Risky steps fail before any of this, as ever.
 
-**What is left:** for a question, which of its links Claude opens and which of their words it searches for, in what order and in which letters, is up to Claude, and that can tell a page a little. A link that does something, and neither its name nor its address says so, is followed. And if the person asked for something to be done, a click or a text that is not risky rests on Claude alone. An address that is typed in pieces is not noticed. And a page from an earlier answer is still in Claude's memory with the
-plan, and no longer counts as read.
+**What is left:** for a question, which of its links Claude opens and which of their words it searches for, in what order and in which letters, is up to Claude, and that tells a page something: two usual words of a hundred in some order are 13 bits with each search, as much as a number of four digits. That takes a page which has Claude
+type into its own search field what it wants to know, and Claude to go along with it. The same goes for words that say a number, or a name, in an address or a field before a page was read. A link that does something, and neither its name nor its address says so, is followed. And if the person asked for something to be done, a click or a text that is not risky rests on Claude alone. An address that is typed in pieces is not noticed. And a page from an earlier answer is still in Claude's memory with the
+plan, and no longer counts as read. A program that they have asked for (`mark reflex`) goes by `ReflexGuard` and not by this, as long as no page was read.
 
 ## Files
 
 | WispHandsCore/Pages | Holds |
 | --- | --- |
 | PageWish, TaskReading | what Claude can ask for, `PageOwner`, `PageReading`; the reading of one answer |
-| PageStart, LookingStep | what a question has to do with pages when it goes out; `StepRule`; which steps only look, `PageSites` |
+| PageStart, LookingStep, ActingLink | what a question has to do with pages when it goes out; `StepRule`; which steps only look, `PageSites` |
 | PageReader, PageReader+Code, PageBrowser, PageNote, PageAdvice | from a wish to what Claude gets; the way to a page, `PageTrouble`; the words around it; what the person has to turn on |
 | PageNode, PageWalk, PageLines, PageWriter | the tree as data, reading it, its lines and `PageSigns`, writing them |
 | PageText, PageSearch | what of it goes along, finding words in it |

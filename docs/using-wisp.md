@@ -40,7 +40,9 @@ nothing is clicked or typed. If you go on talking, circle something, or anything
 changes, that answer is thrown away and Wisp asks again.
 
 If you begin with "open Notes and ...", Notes comes to the front while you are still talking, and
-what was on the screen before goes along if you may be talking about it.
+what was on the screen before goes along if you may be talking about it. "Open Overleaf and compile
+my thesis" does the same with a site that Wisp knows by name. If you change your mind, the page
+stays open in a tab of its own.
 
 Turn off "Head start" under More in the panel if you don't want this. Then nothing happens before
 you let go. What it can cost is in [What Wisp costs](cost.md#head-start), and what it sends in
@@ -60,6 +62,25 @@ Ask for something that you would have to look up, and Wisp goes and looks withou
 it. If you have gone on with something else meanwhile, nothing comes in front of you, and the answer
 stands on a board. For a question Wisp only looks. What that means on a web page is in [Tricks on
 web pages](web-pages.md#tricks-on-web-pages).
+
+**You can leave things out.** "When's the next bus" is from where you are, now. Wisp says what it has
+guessed in passing, and if that was wrong, one sentence puts it right. It asks back only where a
+wrong guess would do harm, such as which Anna gets the message. A map in your browser may ask once
+whether it may know where you are.
+
+**Some pages are open before Claude has answered.** For how far or how long to a place, directions,
+the weather, what is near you, a search on Google and a video on YouTube, Wisp opens the page behind
+your window as soon as the sentence is clear, mostly before you let go of the keys, and with "Head
+start" off once you have. Claude brings it up if it answers you. If not, it stays where it is. Wisp
+does this only in English, and only if your browser is open and not in front.
+
+For another map, put `{}` where the place goes, or `off` to open nothing ahead:
+
+```sh
+defaults write com.valen.wisp way.route "https://maps.apple.com/?daddr={}"
+```
+
+The others are `way.weather`, `way.near`, `way.search` and `way.video`.
 
 ### Talk without the keys
 

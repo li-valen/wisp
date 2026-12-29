@@ -1,13 +1,19 @@
-/// An app on this Mac, by the name the user would say.
+/// An app on this Mac, or a page on the web, by the name the user would say.
 public struct AppName: Hashable, Sendable {
     public let name: String
     public let isRunning: Bool
     /// As it is said. Worked out once, because there are hundreds of apps and every word that is heard is compared with them.
     public let words: [String]
+    /// Of a page. Nil for an app.
+    public let address: String?
 
-    public init(name: String, isRunning: Bool) {
-        self.name = name
-        self.isRunning = isRunning
+    public init(name: String, isRunning: Bool) { self.init(name: name, isRunning: isRunning, address: nil) }
+
+    /// A page needs nothing but the browser, so it can always come up at once.
+    public init(name: String, address: String) { self.init(name: name, isRunning: true, address: address) }
+
+    private init(name: String, isRunning: Bool, address: String?) {
+        (self.name, self.isRunning, self.address) = (name, isRunning, address)
         words = SpokenWords(name).words
     }
 }
@@ -58,8 +64,21 @@ public enum ClearlyNamedApp {
     static func find(in spoken: SpokenWords, among apps: [AppName]) -> Match? {
         guard !apps.isEmpty, let request = afterVerb(spoken.words[...]), !spoken.words.contains(where: isRefusal) else { return nil }
         let rest = request.first.map(articles.contains) ?? false ? request.dropFirst() : request
-        return match(rest, among: apps, by: \.words) ?? match(rest, among: apps) { withoutMaker($0.words) }
+        return match(rest, among: apps) { $0.address == nil ? $0.words : [] } ?? match(rest, among: apps) { $0.address == nil ? withoutMaker($0.words) : [] }
+            ?? page(rest, among: apps)
     }
+
+    /// "Open Overleaf and compile my thesis". A page alone is opened without any help, and what is searched for or played there has an address of its own, which Claude
+    /// knows and which would be a second tab. So the word after the "and" has to be there, too.
+    private static func page(_ words: ArraySlice<String>, among apps: [AppName]) -> Match? {
+        guard let match = match(words, among: apps, by: { $0.address == nil ? [] : $0.words }), match.isFollowed else { return nil }
+        guard let next = words.dropFirst(match.app.words.count).first(where: { !connectors.contains($0) }), !searches.contains(next) else { return nil }
+        return match
+    }
+    private static let searches: Set<String> = [
+        "search", "find", "look", "google", "play", "watch", "listen", "show", "get", "go", "type", "put", "enter", "translate", "suche", "such", "finde", "spiel", "zeig", "cherche", "trouve",
+        "busca",
+    ]
 
     private static func isRefusal(_ word: String) -> Bool { refusals.contains(word) || word.hasSuffix("n't") || word == "dont" }
 

@@ -67,6 +67,9 @@ public protocol HeadStartWork: AnyObject {
 
     /// Whether the connection that is on takes early requests.
     var canGuess: Bool { get }
+    /// Whether `HeadStart.settled` is called once nothing more is on its way. Asked once in a hold. Then nothing goes out before that, because the words so far
+    /// often lack the last ones, which only come after the release.
+    var tellsSettled: Bool { get }
     /// The apps that may be brought forward early, or none if the app may not do things. Asked once in a hold, and only when the
     /// words begin with opening something.
     var apps: [AppName] { get }
@@ -88,6 +91,8 @@ public protocol HeadStartWork: AnyObject {
     /// The question as it would go out now, with the pictures of `look` and everything else as it is in `now`. Must change nothing
     /// anywhere, because the question may never be asked.
     func request(for words: String, with look: Look, asOf now: Look) async throws -> Request
+    /// Claude is about to be asked early: the words have rested, and nothing speaks against them. Only what nobody would mind may begin with it.
+    func willAsk(_ words: String)
     /// Asks Claude and hands on what comes. Returns when the reply is complete. Cancelling the task ends the request. It must
     /// not try again by itself: the question itself does.
     func ask(_ request: Request, hear: @escaping @MainActor (ReplyNews) -> Void) async throws
@@ -107,4 +112,9 @@ public enum HeadStartTrouble {
     case look(any Error)
     case guess(any Error)
     case app(any Error)
+}
+
+public extension HeadStartWork {
+    var tellsSettled: Bool { false }
+    func willAsk(_ words: String) {}
 }

@@ -55,8 +55,8 @@ extension AppState {
         return [GuideNote.underway(course), noteForHandingOver(question) ?? (mayBeAnother ? Self.noteForAnother : nil)].compactMap { $0 }.joined(separator: "\n")
     }
 
-    /// Several things at once are told one after the other in one answer, and that has a note of its own.
-    private func mayBeGuide(_ question: String) -> Bool { GuideWords.mayBeGuide(question) && ManyThings.note(for: question) == nil }
+    /// Several things at once are told one after the other in one answer, and for "how do I get there?" a map is open already. Both have a note of their own.
+    private func mayBeGuide(_ question: String) -> Bool { GuideWords.mayBeGuide(question) && ManyThings.note(for: question) == nil && ReadyWay(for: question) == nil }
 
     private func noteForHandingOver(_ words: String) -> String? {
         if wantsThisStep(words) { return Self.noteForThisStep }

@@ -65,6 +65,6 @@ extension Switch {
         let wasted = record.wasted.input + record.wasted.output
         let right = " \(record.right) of \(record.sent) early questions were right."
         let cost = wasted > 0 ? " The others cost about \(wasted.formatted()) tokens." : ""
-        return what + right + cost + (record.mayGuess ? "" : " Wisp now waits a while before it tries again.")
+        return what + right + cost + (record.mayGuessAtAll ? "" : " Wisp now waits a while before it tries again.")
     }
 }

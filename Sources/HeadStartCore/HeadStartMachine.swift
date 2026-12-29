@@ -7,7 +7,7 @@
 /// - Nothing is sent or opened for words that are, or can still become, something the app answers by itself.
 /// - At most two early requests in one hold, never two at a time.
 /// - A guess is only used if the final words are the same and the screen is too. Each one ends in exactly one outcome.
-/// - The only thing done early is to bring forward one app that was clearly named.
+/// - The only thing done early is to bring forward one app or page that was clearly named.
 public struct HeadStartMachine: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
         case pressed(HoldStart)
@@ -84,7 +84,8 @@ public struct HeadStartMachine: Equatable, Sendable {
         let right = hold.guess.flatMap { $0.words == words ? $0.number : nil }
         let wrong = right == nil ? hold.guess.map { [Effect.settle($0.number, .wordsChanged)] } ?? [] : []
         // Only the final words tell whether a name at the end was all of it.
-        let app = hold.opening == .notYet && leave.mayOpen ? ClearlyNamedApp.find(in: words, among: hold.apps)?.app : nil
+        // A page comes too late then: Claude is asked about the screen without it, and opens it by itself.
+        let app = hold.opening == .notYet && leave.mayOpen ? ClearlyNamedApp.find(in: words, among: hold.apps.filter { $0.address == nil })?.app : nil
         return (over, Decision(guess: right, look: look.number, app: app), wrong)
     }
 

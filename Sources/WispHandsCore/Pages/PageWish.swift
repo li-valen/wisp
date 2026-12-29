@@ -30,6 +30,12 @@ public enum PageOwner: Equatable, Sendable {
         return FrontApp(name: app.name, bundleID: app.bundleID, window: title).showsSame(as: app)
     }
 
+    /// What the page in a browser is called. Nil for every other app: its title can be somebody's name.
+    var pageTitle: String? {
+        guard case let .app(app) = self, RiskJudge.isBrowser(ActionContext(app: app)) else { return nil }
+        return app.window
+    }
+
     func isSameApp(as other: PageOwner) -> Bool {
         guard case let .app(app) = self, case let .app(other) = other else { return self == other }
         return app.isSame(as: other)

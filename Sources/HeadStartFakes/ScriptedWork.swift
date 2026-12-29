@@ -76,6 +76,7 @@ public final class ScriptedWork: HeadStartWork {
     public struct NotAllowed: Error, Equatable { public init() {} }
 
     public var canGuess = true
+    public var tellsSettled = false
     public var apps: [AppName] {
         get {
             onApps()

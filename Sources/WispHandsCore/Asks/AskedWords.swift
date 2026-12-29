@@ -125,11 +125,14 @@ struct AskedWords {
     /// Lowercase, without accents, with "dont" for "don't". What stands in quotes is a text, unless it is to be run.
     static func plain(_ text: String) -> String {
         let said = runsQuoted.matches(text.lowercased()) ? text : quoted.replacing(in: text, with: " ")
-        let folded = said.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        // Without its apostrophe "we're" would be a question.
+        let folded = weAre.replacing(in: said, with: "$1 are").folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         let line = String(folded.filter { !"'’`".contains($0) }.map { $0.isLetter || $0.isNumber || ".?!;:,\n".contains($0) ? $0 : " " })
         // What must not be cut in two: "turn it off and on", "everything but sudo", "do not, please, restart".
         return dontAside.replacing(in: everythingBut.replacing(in: offAndOn.replacing(in: line, with: "offandon"), with: " except "), with: "$1 ")
     }
+
+    private static let weAre = WordPattern("(?i)\\b(we)['\u{2019}]re\\b")
 
     /// Each with its question mark, if it has one.
     private static func sentences(in text: String) -> [String] {

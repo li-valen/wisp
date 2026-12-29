@@ -55,6 +55,10 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertSameQuestion("what do all of these buttons do", says: "one after the other")
     }
 
+    func testAQuestionThatMayNeedAReflex() async throws {
+        try await assertSameQuestion("play this game for me", says: " reflex 60 ")
+    }
+
     func testAQuestionAboutAnOpenBoard() async throws {
         try await assertSameQuestion("add a second step after this", board: Self.flow, says: "The board that is open now")
     }

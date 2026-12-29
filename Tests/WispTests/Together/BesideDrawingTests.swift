@@ -137,7 +137,7 @@ final class BesideDrawingTests: TogetherTestCase {
     /// Wisp has typed nothing, so no key takes back what the person has written. Claude hears what was shown.
     func testUndoThatPressesNoKey() async throws {
         for isPlaying in [false, true] {
-            let app = try await opened(isPlaying ? Self.slope : Self.two, "Which one?")
+            let app = try await opened(isPlaying ? Self.slope : Self.two, "Nothing was written.")
             if isPlaying { _ = try await playing(app) } else { try await marking(app) }
             app.ask("undo that")
             try await finish(app)

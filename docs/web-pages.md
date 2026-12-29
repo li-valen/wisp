@@ -46,8 +46,10 @@ The first time, macOS also asks whether Wisp may control that browser. If you sa
 your mind, it is in System Settings under Privacy & Security, Automation.
 
 The setting is the browser's, not Wisp's: with it on, every app that you allow to control the
-browser can run JavaScript in its pages. Wisp only ever runs one script there, which is a part of
-the app and only reads.
+browser can run JavaScript in its pages. Wisp only ever runs two scripts there, which are a part of
+the app and only read. One shows Claude the code of a page when you ask about it. The other tells
+Wisp where buttons, numbers and texts are while it does something [fast](tasks.md#fast-things) for
+you.
 
 ## What works where
 
@@ -100,13 +102,13 @@ merged cells Wisp works out the columns from where the cells stand, and says so 
 
 A page can hold sentences that are meant for an AI, also hidden ones. Claude gets every page marked
 as material that can't ask for anything. A line on it cannot act either: steps need a mark that is
-made up anew each time Wisp starts. Once Wisp has read a page for an answer, it goes by your own
-words:
+made up anew each time Wisp starts. Wisp goes by your own words. Once it has read a page for an
+answer:
 
 - **Plainly a question,** such as "what does this article say about climate change?": Wisp may only
   go on looking. It scrolls, changes the tab, follows a link, opens a site that you named or
-  everybody knows, and searches with your own words. Every other step is refused, whatever Claude
-  writes.
+  everybody knows, and searches with your own words or with the title of the page you had in front.
+  Every other step is refused, whatever Claude writes.
 - **Plainly something to do,** such as "buy the cheapest one" or "... and put it into Notes": it is
   done. Sending, paying, deleting for good and handing in personal details ask you first, as ever.
 - **Neither is plain,** and that is every sentence that is not English: Wisp asks you before the
@@ -118,8 +120,14 @@ to "Ask before risky steps" in the panel: with that off, nothing asks, and an ad
 carry something away stays closed. If you only ask what something is, Wisp never pays, sends or
 deletes for you, whatever stands there.
 
-What is left: which links Wisp follows for a question, and which of your words it searches for, can
-tell a page a little, and it does follow a link that does something without saying so. When you ask
+**Before it has read a page,** a question already presses no button that says what it does, such as
+"Add to cart to see the price" or "Vote", deletes nothing, and lets no number out that looks like a
+code from your mails. With "Ask before risky steps" off, "check if my package is here" counts as a
+question, too.
+
+What is left: which links Wisp follows for a question, and which words it searches for or opens an
+address with, can tell a page something, and it does press a button or follow a link that does
+something without saying so. Words like these are nearly all English. When you ask
 for something to be done with a page, a page that manages to fool Claude could have it click or type
 something that is not risky. With the Claude plan, Claude also remembers
 a page from an earlier answer, and that one does not count here. So watch it on pages you don't

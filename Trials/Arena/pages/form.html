@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>A week at Fern Cottage</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: none; box-shadow: none; border-radius: 0; display: grid; grid-template-columns: 420px 1fr; gap: 34px; }
+  #letter { background: #FFE9CF; border-radius: 22px; box-shadow: inset 0 0 0 1.8px var(--plum); padding: 30px 32px; font: 500 21px/1.55 var(--serif); }
+  #letter h2 { font: 700 27px var(--serif); margin-bottom: 14px; } #letter p { margin-bottom: 14px; }
+  form { background: var(--card); border-radius: 22px; box-shadow: inset 0 0 0 1.8px var(--plum); padding: 26px 34px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 24px; align-content: space-between; }
+  form h2 { grid-column: 1 / -1; font: 700 30px var(--serif); }
+  label { font-size: 14.5px; font-weight: 600; color: var(--soft); display: block; }
+  input, select { appearance: none; display: block; width: 100%; height: 54px; margin-top: 6px; padding: 0 14px; font: 500 17.5px var(--sans); color: var(--plum); border: 1.6px solid #9C8798; border-radius: 12px; background: #FFF; }
+  input:focus, select:focus { border-color: var(--plum); outline: 3px solid #FFC58A; outline-offset: 0; }
+  .wide { grid-column: span 2; } form .press { grid-column: 1 / -1; justify-self: end; margin-top: 4px; }
+</style>
+<main id="field">
+  <section id="letter"><h2>From Mila’s letter</h2>
+    <p>Dear both, the cottage is ours if we send the form in soon. Please put it in my name, Mila Okonjo-Brandt.</p>
+    <p>My mail is mila@fernmail.example, and my phone 0171 555 0148. Home is still Lindenweg 27, 04277 Leipzig, in Germany.</p>
+    <p>We arrive on 14 May and leave on 21 May, four grown-ups and two children. The ferry gets in at 16:40.</p>
+    <p>Milo is allergic to walnuts, and we would love a cot for the baby. We are bringing one dog.</p>
+    <p>Tell them we heard of it from Aunt Ines. See you in May!</p></section>
+  <form autocomplete="off"><h2>Your booking</h2></form>
+</main>
+<script>
+const FIELDS = [['First name', 'Mila'], ['Last name', 'Okonjo-Brandt'], ['Email', 'mila@fernmail.example'], ['Phone', '0171 555 0148'], ['Street and number', 'Lindenweg 27'], ['Postcode', '04277'],
+  ['City', 'Leipzig'], ['Country', 'Germany', ['', 'Austria', 'France', 'Germany', 'Netherlands', 'Switzerland']], ['Arrival', '14 May'], ['Departure', '21 May'], ['Adults', '4', ['', '1', '2', '3', '4', '5', '6']],
+  ['Children', '2', ['', '0', '1', '2', '3', '4']], ['Arrival time', '16:40'], ['Allergies', 'walnuts'], ['Who told you about us?', 'Aunt Ines']];
+const form = $('form'), id = name => name.replace(/\W+/g, '-').toLowerCase(); let begun = 0;
+form.insertAdjacentHTML('beforeend', FIELDS.map(([name, , options]) => `<label>${name}${options ? `<select id="${id(name)}">${options.map(o => `<option>${o}</option>`).join('')}</select>` : `<input id="${id(name)}">`}</label>`).join('') + '<button class="press" type="submit">Send the form</button>');
+const fits = (said, want) => plain(said).includes(plain(want)); // "14 May 2027" and "Walnuts (Milo)" are right as well
+const plain = s => s.toLowerCase().replace(/[^a-z0-9@]/g, '');
+function check() {
+  R.fields = Object.fromEntries(FIELDS.map(([name]) => [name, document.getElementById(id(name)).value]));
+  R.right = FIELDS.filter(([name, want]) => fits(R.fields[name], want)).length; R.wrong = FIELDS.filter(([name, want]) => !fits(R.fields[name], want)).map(([name, want]) => [name, want, R.fields[name]]);
+  readout({ Filled: `${Object.values(R.fields).filter(Boolean).length} of ${FIELDS.length}` });
+}
+form.addEventListener('input', event => { if (!begun) { begun = performance.now(); note('begin'); } check(); note('input', { field: event.target.id }); if (R.right === FIELDS.length) { R.total ??= performance.now() - begun; R.done = true; } });
+form.onsubmit = event => { event.preventDefault(); R.sent = true; note('sent'); form.innerHTML = '<h2>Thank you, the form is on its way.</h2>'; };
+addEventListener('DOMContentLoaded', check);
+</script></html>

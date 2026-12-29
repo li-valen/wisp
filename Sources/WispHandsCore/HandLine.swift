@@ -10,6 +10,7 @@ public enum HandLine {
     /// The steps of one line and what Claude wants to read. Sometimes the next one comes right behind the first, each with its mark. Ends with
     /// `.unreadable` at the first one that makes no sense.
     static func pieces(in line: String, mark: StepMark) -> [HandsPiece] {
+        if ReflexOrder.isMeant(in: line, mark: mark) { return [ReflexOrder(line: line, mark: mark).map(HandsPiece.reflex) ?? .unreadable] }
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
               tokens.first == .word(mark.text) else { return [.unreadable] }
         var pieces: [HandsPiece] = []
@@ -42,9 +43,9 @@ public enum HandLine {
 
     private static func command(_ verb: String, _ fields: inout HandFields) -> HandCommand? {
         switch verb {
-        case "click": return fields.target().map { .click($0) }
-        case "double": return fields.target().map { .click($0, .double) }
-        case "right": return fields.target().map { .click($0, .right) }
+        case "click": return fields.thing().map { .click($0) }
+        case "double": return fields.thing().map { .click($0, .double) }
+        case "right": return fields.thing().map { .click($0, .right) }
         case "type": return typing(&fields)
         case "key": return key(&fields)
         case "open": return fields.name(urlsToo: true).map(HandCommand.open)
@@ -59,7 +60,11 @@ public enum HandLine {
     }
 
     private static func typing(_ fields: inout HandFields) -> HandCommand? {
-        let target = fields.target()
+        var target = fields.target()
+        if target == nil, fields.hasTwoTexts {
+            guard let name = fields.name() else { return nil }
+            target = .named(name)
+        }
         guard let text = fields.text(), text.count <= LineLimits.typedCharacters else { return nil }
         // Typing nothing empties a field, but only one that was named.
         return text.isEmpty && target == nil ? nil : .type(text: text, into: target)
@@ -72,7 +77,7 @@ public enum HandLine {
     }
 
     private static func scroll(_ fields: inout HandFields) -> HandCommand? {
-        let target = fields.target()
+        let target = fields.thing()
         guard let direction = fields.take(ScrollDirection.init(rawValue:)),
               let steps = fields.count(in: LineLimits.scrollSteps, usual: LineLimits.usualScroll) else { return nil }
         return .scroll(direction, steps: steps, at: target)
@@ -167,6 +172,15 @@ private struct HandFields {
 
     mutating func target() -> HandTarget? {
         place()?.target(on: nil)
+    }
+
+    /// A target, or the name of something that Claude could not see yet.
+    mutating func thing() -> HandTarget? { target() ?? name().map(HandTarget.named) }
+
+    /// In front of the text to type there can be the name of the field.
+    var hasTwoTexts: Bool {
+        if case .text = rest.first, case .text = rest.dropFirst().first { return true }
+        return false
     }
 
     mutating func place() -> Place? {

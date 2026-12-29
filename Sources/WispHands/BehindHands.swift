@@ -43,6 +43,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         case let .element(id):
             let node = try await node(id)
             try await click((node, try await probe.usable(node)), kind)
+        case .named: throw HandsFailure.notThere
         case .pixel:
             guard let point = step.aim.point, let hit = try await probe.answer({ try probe.desktop.node(at: point) }) else { throw NeedsHands() }
             try await click(at: hit, kind)

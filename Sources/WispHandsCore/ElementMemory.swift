@@ -27,10 +27,11 @@ struct ElementMemory<Node: AccessNode> {
     /// The window that was listed, with its number. Once it is on another desktop, nobody else can say where it is.
     var window: (node: Node, number: Int)?
     private var ids: [Node: ElementID] = [:]
+    private var highest = 0
 
     /// Gives the element its number, the old one if it has been listed before.
     mutating func number(_ element: FoundElement<Node>, beside: String?, in app: FrontApp) -> ScreenElement {
-        let id = ids[element.node] ?? ElementID(ids.count + 1)
+        let id = ids[element.node] ?? newNumber()
         let facts = element.facts
         ids[element.node] = id
         listed[id] = Listed(
@@ -40,6 +41,19 @@ struct ElementMemory<Node: AccessNode> {
             id: id, kind: facts.kind, name: facts.name, value: facts.value, states: facts.states, frame: element.frame,
             isOnTop: element.isOnTop, isFixed: !element.scrolls && !element.isOnTop
         )
+    }
+
+    private mutating func newNumber() -> ElementID {
+        highest += 1
+        return ElementID(highest)
+    }
+
+    /// For one that Claude has only named, and not seen. If the app has used an element of the list again for it, it gets a number of its own: the old one still
+    /// stands for what Claude saw, and that is gone.
+    mutating func number(named element: FoundElement<Node>, in app: FrontApp) -> ElementID {
+        if let id = ids[element.node], let known = listed[id], known.kind == element.facts.kind, known.name == element.facts.name, known.beside == nil { return id }
+        ids[element.node] = nil
+        return number(element, beside: nil, in: app).id
     }
 
     mutating func missing(_ nodes: [Node]) { unread = nodes.compactMap { ids[$0] } }

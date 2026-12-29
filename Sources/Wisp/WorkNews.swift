@@ -27,9 +27,11 @@ struct WorkNews: Equatable {
     /// The app that the last step was in, as far as that is known.
     private(set) var app: String?
     private var now: String?
+    /// What a program of Claude's does that goes on by itself, in Claude's words.
+    private var program: String?
 
     /// The one line on the slip.
-    var line: String { isWaiting ? Self.waiting : now ?? Self.beginning }
+    var line: String { isWaiting ? Self.waiting : program ?? now ?? Self.beginning }
 
     // MARK: - While it goes on
 
@@ -61,6 +63,9 @@ struct WorkNews: Equatable {
         let app = app.flatMap(Self.short)
         return changed { $0.now = isReading ? "Reading the page" : app.map { "Looking at \($0)" } ?? "Looking" }
     }
+
+    /// Nil once it is over.
+    func playing(_ words: String?) -> WorkNews { changed { $0.program = words } }
 
     func waiting(_ isWaiting: Bool) -> WorkNews { changed { $0.isWaiting = isWaiting } }
 

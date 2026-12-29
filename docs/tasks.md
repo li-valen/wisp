@@ -4,6 +4,7 @@
 
 - [Let it do things](#let-it-do-things)
 - [Go on working](#go-on-working)
+- [Fast things](#fast-things)
 - [Do it for me](#do-it-for-me)
 - [Stop it](#stop-it)
 - [Risky steps](#risky-steps)
@@ -26,6 +27,14 @@ part of it was done.
 
 Ask *how* to do something, and it shows and explains instead of doing it. There are no apps to
 allow.
+
+- **It writes the whole way ahead.** Asked for dark mode, Claude opens System Settings, clicks
+  "Appearance" and then "Dark" in one go, although it has not seen these windows yet. Wisp waits
+  until exactly one button is called that, and has Claude look again if there is none or more than
+  one.
+- **A form is finished when it is full.** Wisp checks by itself that the fields hold what was typed.
+- **It remembers how it was done.** If a task took a few looks, the next one like it is told which
+  buttons it took. That is kept [in memory only](privacy.md#what-wisp-typed-and-clicked-for-you).
 
 ## Go on working
 
@@ -64,6 +73,23 @@ does not put anything in its place unless you ask for a copy.
 
 **Other desktops.** In a window on another desktop it can only press and type.
 
+## Fast things
+
+For a game, a button that will come or a free slot, Claude looks once and writes one short rule.
+Reflexes on your Mac then carry it out by themselves, against live pictures, many times a second:
+"play this for me", "skip the intro when the button comes", "take the first free slot", "tell me when
+the render is done".
+
+- A slip under the menu bar says what goes on. Move your mouse in that window, press Esc twice, click
+  Stop or say "stop", and it ends at once.
+- It works in that one window, which has to stay in front, for five minutes at most.
+- It never pays, sends, signs in, buys something against others in a queue, or proves that you are
+  human. Where a page asks for a payment or for a proof that you are human, it does not begin.
+- "Find the odd one" does not work, and a page that hides what a button does can still be clicked
+  wrongly, as with every step.
+- How fast it is depends on the page. So far it was only measured on [pages made for
+  that](building.md#trials), not on real websites.
+
 ## Do it for me
 
 When Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do
@@ -83,7 +109,8 @@ Press Esc twice, hold your shortcut and say "stop", or click Stop in the panel. 
 every key and button at once. It then shows if something was already sent, deleted, paid or handed
 in. Your next question tells Claude how far it got, so "go on" works.
 
-- The mouse stops nothing, and neither does a tap of the shortcut.
+- The mouse stops nothing, except [fast things](#fast-things) in their own window. Neither does a tap
+  of the shortcut.
 - Esc twice in another app, as in vim, stops it as well.
 - While a password field or a terminal with secure entry is in use anywhere, macOS keeps Esc from
   Wisp: then use Stop in the panel.
@@ -134,7 +161,8 @@ pages](web-pages.md#tricks-on-web-pages) has what a page could try.
 ## The sharing sign
 
 From its first step until it is done, Wisp follows what happens on the screen. It then waits for a
-page that is still loading, and clicks a thing where it is now, also if it has moved. For that time,
+page that is still loading, and clicks a thing where it is now, also if it has moved. For that time, for
+[fast things](#fast-things) also with the switch below off,
 and never for an answer without steps, macOS shows that your screen is being shared. Nobody else
 sees it. A question can have steps, too: "how long to the airport?" opens a map.
 

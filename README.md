@@ -26,6 +26,8 @@ you ask it to. Claude, the AI from Anthropic, does the thinking.
 | It also | Say, for example |
 | --- | --- |
 | reads the whole web page, not only what is in view | “Skip the story. What do I need?” |
+| looks up what isn't on your screen | “When does the library close?” |
+| plays what is too fast to look each time | “Play this for me.” “Take the first free slot.” |
 | works in one window while you type in another | “Add those to my shopping note.” |
 | does short commands at once, without Claude | “Scroll down.” “Next tab.” “Volume 40.” |
 | writes a reply, a list or a translation on a sheet of paper | “Write me a reply to this.” |

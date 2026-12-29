@@ -18,7 +18,7 @@ public final class HandsRest: @unchecked Sendable {  // everything mutable is gu
     }
 
     /// They have said something to the task. Whoever waits here does not go on then, and neither does a text that is being typed.
-    var breaksOff: Bool {
+    public internal(set) var breaksOff: Bool {
         get { lock.withLock { isBrokenOff } }
         set { lock.withLock { isBrokenOff = newValue } }
     }

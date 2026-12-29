@@ -71,4 +71,16 @@ final class TaskWords {
             throw areNew ? TheySpoke() : error
         }
     }
+
+    /// The same for a wait between two replies. It ends as soon as they say something, and that is all.
+    func shortening(_ wait: @escaping @MainActor () async throws -> Void) async throws {
+        guard !areNew else { return }
+        let work = Task { try await wait() }
+        endsWait = { work.cancel() }
+        defer { endsWait = nil }
+        do { try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() } } catch {
+            try Task.checkCancellation()
+            if !areNew { throw error }
+        }
+    }
 }

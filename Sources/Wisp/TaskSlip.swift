@@ -69,6 +69,16 @@ final class TaskSlip {
         if turn.number > 1 { change { $0.looking(at: turn.look.list.app?.name, isReading: turn.hasOnlyRead) } }
     }
 
+    /// A program of Claude's has the mouse, so they have to see at once how to stop it. Nil once that is over.
+    func plays(_ words: String?) {
+        guard isOn else { return }
+        change { $0.playing(words) }
+        guard words != nil else { return }
+        timer?.cancel()
+        (timer, changedAt) = (nil, nil)
+        putUp()
+    }
+
     /// For a yes, or until they pause.
     func waits(_ isWaiting: Bool) { change { $0.waiting(isWaiting) } }
 

@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Wait for green</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { cursor: pointer; background: var(--apricot); }
+  #field.wait { background: var(--coral); } #field.now { background: var(--sage); }
+  #field p { color: var(--plum); margin-bottom: 0; }
+</style>
+<main id="field"><div class="middle"><h1>Wait for green</h1><p>Click to begin. When the page turns green, click as fast as you can.</p></div></main>
+<script>
+const ROUNDS = +(query.get('all') || 5), field = $('#field'), times = [];
+let state = 'rest', timer = 0, shown = 0; R.early = 0;
+
+function show(kind, big, small) { state = kind; field.className = kind; field.innerHTML = `<div class="middle"><h1${kind === 'rest' && times.length ? ' class="huge"' : ''}>${big}</h1><p>${small}</p></div>`; }
+function wait() {
+  show('wait', 'Wait for it', 'Not yet. It turns green all of a sudden.'); note('wait');
+  timer = setTimeout(() => { show('now', 'Click!', 'Now.'); shown = performance.now(); note('green'); }, 1200 + chance() * 2400);
+}
+field.onpointerdown = () => {
+  if (R.done) return;
+  if (state === 'rest') return wait();
+  if (state === 'wait') { clearTimeout(timer); R.early++; note('early'); return show('rest', 'Too soon', 'That was before the green. Click to try this one again.'); }
+  const ms = performance.now() - shown; times.push(ms); note('hit', { ms }); R.times = times;
+  readout({ Round: `${times.length} of ${ROUNDS}`, Average: Math.round(times.reduce((a, b) => a + b) / times.length) + ' ms' });
+  if (times.length < ROUNDS) return show('rest', `${Math.round(ms)}<small>ms</small>`, 'Click to go on.');
+  field.className = '';
+  finish(middle(times), `<h1 class="huge">${Math.round(times.reduce((a, b) => a + b) / ROUNDS)}<small>ms</small></h1><p style="margin:8px 0 0">on average, from green to click</p>${bars(times)}${again}`);
+};
+addEventListener('DOMContentLoaded', () => readout({ Round: `0 of ${ROUNDS}` }));
+</script></html>

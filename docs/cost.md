@@ -9,7 +9,7 @@ Wisp is free, but Claude's answers are not. The connection decides who pays.
 - [The connection never changes by itself](#the-connection-never-changes-by-itself)
 - [What makes a question cost more](#what-makes-a-question-cost-more)
 - [Head start](#head-start)
-- [The three models](#the-three-models)
+- [The models](#the-models)
 - [What an answer took](#what-an-answer-took)
 - [What costs nothing](#what-costs-nothing)
 
@@ -59,13 +59,15 @@ Rest the pointer on "Head start" under More in the panel to see how often that h
 how many tokens it cost. When more than half of the early ones were wrong lately, Wisp stops trying
 for a while. [Using Wisp](using-wisp.md#head-start) says what the head start is.
 
-## The three models
+## The models
 
 You can switch models in the panel:
 
 - **Fast** is Claude Haiku 5.5, the quickest and cheapest. With an API key, it also answers when the
   model you chose is too busy after two tries, and says so. A task that Fast began stays with Fast.
   Your next question goes to the model you chose.
+- **Brisk** is Claude Sonnet 5.5. With an API key it answers without thinking first. With the Claude
+  plan it thinks as much as it likes.
 - **Balanced** is Claude Sonnet 5.6, the default.
 - **Deep** is Claude Opus 5.6, for harder questions. With an API key it has [a condition of its
   own](privacy.md#how-long-anthropic-keeps-it).

@@ -120,6 +120,7 @@ final class Hands {
         settings.showing = SeeingWords.showing(for: words, after: last)
         settings.mayCopy = CopyingWords.askForIt(words, after: last)
         settings.mayLose = LosingWords.askForIt(words, after: last)
+        settings.mayReflex = ReflexWords.mayNeed(words)
         return settings
     }
 
@@ -173,8 +174,8 @@ final class Hands {
     func answerWasHeard() { pages.answerWasHeard() }
 
     /// What `run` would ask first, if it were called now.
-    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?) -> HandsTurn {
-        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list)
+    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?, mayReflex: Bool = false) -> HandsTurn {
+        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list, mayReflex: mayReflex)
     }
 
     static func frames(of screens: [CapturedScreen]) -> [ScreenFrame] {
@@ -200,7 +201,7 @@ final class Hands {
     ///   - page: What the question has to do with web pages.
     func run(
         _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false,
-        remembersTurns: Bool = false, page: PageStart = PageStart()
+        remembersTurns: Bool = false, isTeaching: Bool = false, page: PageStart = PageStart()
     ) async throws -> HandsOutcome {
         // The words of a guest are not the person's: whatever changes the Mac itself is asked about, also if that is all they are about.
         if let state = link.state, state.door.guest == nil {
@@ -210,7 +211,7 @@ final class Hands {
             loop.settings.showing = .never
             (loop.settings.mayCopy, loop.settings.mayLose) = (CopyingWords.askForIt(page.words), LosingWords.askForIt(page.words))
         }
-        loop.settings.looksAhead = looksAhead
+        (loop.settings.looksAhead, loop.settings.catchesExcuses) = (looksAhead, !isTeaching)
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         await link.state?.door.hands.isOver()  // both use the same watcher, and borrow the same front
         let answer = watch?.begin(remembersTurns: remembersTurns)
@@ -354,4 +355,13 @@ final class HandsLink: HandsBrain, HandsStage {
     func isOutOfSight(_ app: String, _ sight: Sight) { state?.isOutOfSight(app, sight) }
     func wentBack(_ app: Int32) { state?.wentBack(app) }
     func hasReplacedClipboard() { state?.hasReplacedClipboard() }
+    func reflexBegins(_ words: String, at window: CGRect?) {
+        log.reflexBegan(words)
+        state?.reflexBegins(words, at: window)
+    }
+    func reflexEnded(_ report: ReflexReport) {
+        log.reflexEnded(report)
+        state?.drawings.handover.tried(hasWorked: report.clicks + report.keys > 0)
+        state?.reflexEnded()
+    }
 }

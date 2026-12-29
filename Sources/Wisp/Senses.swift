@@ -70,7 +70,7 @@ struct Senses {
             early: .real(), hands: {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
-                )
+                ).with(reflexes: drawings.reflexes)
             }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowser: FrontApp.isBrowser, frontWindow: FrontWindow.seen, clicks: .mac, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
         )
     }

@@ -161,6 +161,7 @@ private struct PlainListing: ElementListing {
     func begin() async { await listing.begin() }
     func read() async throws -> ElementList { .nothing }
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim { try await listing.aim(command, on: screens) }
+    func number(of name: String, for command: HandCommand) async throws -> ElementID { try await listing.number(of: name, for: command) }
     func inFront() async -> FrontApp? { await listing.inFront() }
     func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     func workplace() async -> FrontApp? { await listing.workplace() }

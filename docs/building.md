@@ -60,6 +60,12 @@ over pictures of pages, moment by moment.
 - `WISP_PAGE_PID=<process id of a browser> WISP_PAGE_OUT=<file> swift test --filter PageTrials`
   reads the page of a real browser as Wisp would, and shows how long that takes. It asks for the
   text only.
+- `Trials/Arena` has eight made-up pages for [fast things](tasks.md#fast-things): targets, wait for
+  green, lanterns, numbers in order, a number to keep, a text to type, a form and a list in which a
+  time gets free. Open `pages/index.html` and play them yourself, or run `python3 play.py all`:
+  Wisp's own reflexes play them in a Chrome without a window, and each run says what came of it and
+  how long it took. That is no measure of real websites: clicks go to that Chrome directly and not
+  through macOS.
 - `scripts/proof-trials.sh` prints what Wisp would send to have each proof in
   [Trials/proofs](../Trials/proofs/EXPECTED.md) checked, without sending it.
 
@@ -82,6 +88,8 @@ over pictures of pages, moment by moment.
   [PAGES.md](../PAGES.md) describes them.
 - `Sources/HeadStartCore` decides what may start before you let go, and `Sources/HeadStartMac` looks
   up what it needs to know of the Mac.
+- `Sources/ReflexCore` and `Sources/ReflexMac` carry out the short programs that Claude writes for
+  fast things; [HANDS.md](../HANDS.md) describes them.
 - `Sources/LiveWatchCore` and `Sources/LiveWatch` follow the screen while a task is carried out;
   [WATCH.md](../WATCH.md) describes them.
 - `Sources/WispDoor` is how Claude Code and Terminal reach a Wisp that runs; [DOOR.md](../DOOR.md)

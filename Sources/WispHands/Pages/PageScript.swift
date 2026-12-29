@@ -1,4 +1,4 @@
-/// The only code that Wisp ever runs in a page. It is a part of the app and the same every time: what Claude asks goes in as data, see
+/// The code that Wisp runs in a page for Claude. The only other one is `PageEyes`, for a reflex. It is a part of the app and the same every time: what Claude asks goes in as data, see
 /// `PageQuestion`. It only reads. It finds an element by its place or name, or writes the outline of the page, and leaves out what is no use or
 /// is nobody's business: scripts, styles, long data, what was typed into fields, keys and tokens.
 ///

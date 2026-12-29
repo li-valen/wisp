@@ -63,6 +63,19 @@ final class GuideTogetherTests: GuideTestCase {
         await app.shutdown()
     }
 
+    /// Wisp opens the map for that by itself. And nobody is told to show one step and to begin without a thought in one breath.
+    func testAWayAndHasteHaveNotesOfTheirOwn() async throws {
+        let app = try wisp()
+        XCTAssertNotNil(ReadyWay(for: "How do I get to the airport?"))
+        XCTAssertNil(app.guideNote(for: "How do I get to the airport?"))
+        let words = "Walk me through this"
+        XCTAssertNotNil(HasteNote.text(for: words, model: .sonnet))
+        let prompt = app.prompt(for: words, board: nil)
+        XCTAssertTrue(prompt.contains(GuideNote.rules))
+        XCTAssertFalse(prompt.contains(HasteNote.minimalThinking))
+        await app.shutdown()
+    }
+
     // MARK: A board in the middle of it
 
     private static let board = "@board flow \"A film\"\n@node a \"Frames\" start\n@node b \"GIF\" result\n@edge a b\nLike this."

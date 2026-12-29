@@ -16,6 +16,7 @@ question. So:
 - With the switch off, or when the stream fails, tasks work as they do without any of this, with single pictures.
 - **While the person has something else in front**, all of it runs on, so that the sign neither goes nor comes back, and nothing goes by it: the pictures of the display show what they do. A look is then a single picture by the camera of the window that the task works in
   and nothing else (`PictureTaking.pictures(of:only:)`), settling goes by the app's reports alone, and a pixel or a row is aimed at as the hands do without all this. Once the window is in front again, it counts again.
+- While a reflex runs, a stream of its own (`ReflexStream` in ReflexMac, HANDS.md, section 12) shows the one area that it works in, 120 pictures a second. It ends with the program, under the same sign.
 - While the window that the task works in is covered, a second, very small stream keeps it awake (section 2, `WindowStream`). It begins with the first look or step behind another window, and ends when the
   window is in front again or the task is over. With the switch off there is none.
 
@@ -123,7 +124,7 @@ it is not in the protocol.
 `LiveSettler` wraps the settler of HANDS.md, which listens to accessibility events. Pictures add what events miss: apps
 without events, sheets that are still sliding, pages that are still loading. `settle(moment)`:
 
-1. For `.after(_)`, the step is now. For `.endOfTurn` it stays the last step (or `begin`).
+1. For `.after(_)`, the step is now. For `.endOfTurn` and `.endOfWait` it stays the last step (or `begin`).
 2. `events.settle(moment)`. Its errors go through.
 3. After `type`, `done` and `wait` with a number: finished. Text with a Return in it counts as a key, here and for the times below.
    HANDS.md sees it the same way.
@@ -131,7 +132,7 @@ without events, sheets that are still sliding, pages that are still loading. `se
    show anything, and the next step would come too early. `open` and `focus` wait for a window anyway.
 5. `quiet(for: max(quiet, still), since: step, until: end)` with `quiet` and `limit` from `HandsTiming.settle(moment)`. `end`
    is `step + limit`; between the steps of a reply no later than `longestMotion` from now, so a page that loads for long
-   holds up only `.endOfTurn` and a `wait` without a number.
+   holds up only `.endOfTurn`, `.endOfWait` and a `wait` without a number.
 
 **The first sign** is `appearance` until `step + firstSign`, but not any change is one. What lights up under the mouse comes with
 the next picture, long before the app does what was asked of it. Up to four areas no larger than a control (800 x 80) are taken for

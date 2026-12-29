@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Lanterns</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: #E9DDF3; }
+  #lanterns { position: absolute; inset: 0; display: none; place-content: center; grid-template-columns: repeat(3, 176px); gap: 22px; }
+  #lanterns button { appearance: none; border: 0; height: 176px; border-radius: 34px; cursor: pointer; background: #B79FD8; box-shadow: inset 0 0 0 2px #2A1A2E; position: relative; }
+  #lanterns button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 48px; margin: -26px 0 0 -19px; background: #9F84C6; clip-path: path("M16 3Q19-2 22.500 3C26.600 11.500 38 19 38 30C38 40.300 29.600 48 19 48C8.400 48 0 40.300 0 30C0 18 15.200 16.300 16 3Z"); }
+  #lanterns button.lit { background: #FFF4E8; } #lanterns button.lit::after { background: #FF6B4A; }
+</style>
+<main id="field"><div class="middle"><h1>Lanterns</h1><p>They light up one after the other. Repeat the order. Each level adds one more.</p><button class="press">Start</button></div>
+  <div id="lanterns"></div></main>
+<script>
+const LEVELS = +(query.get('to') || 12), LEAD = 450, LIT = 260, DARK = 140, ECHO = 110;
+const board = $('#lanterns'), order = []; let at = 0, isOpen = false, open = 0, last = 0;
+Object.assign(R, { level: 0, waits: [], early: 0 });
+const lanterns = [...Array(9)].map((_, i) => { const b = document.createElement('button'); b.ariaLabel = 'Lantern ' + (i + 1); b.onpointerdown = () => hit(i, b); board.append(b); return b; });
+
+async function level() {
+  R.level = order.length + 1; readout({ Level: `${R.level} of ${LEVELS}` }); isOpen = false; order.push(pick(9)); note('level', { n: R.level });
+  await rest(LEAD);
+  for (const i of order) { lanterns[i].classList.add('lit'); note('lit', { i }); await rest(LIT); lanterns[i].classList.remove('lit'); await rest(DARK); }
+  at = 0; isOpen = true; open = performance.now(); note('open');
+}
+function hit(i, b) {
+  if (R.done) return;
+  if (!isOpen) { R.early++; note('early'); return; }
+  const now = performance.now(); note('hit', { i });
+  if (!at) R.waits.push(now - open);
+  if (i !== order[at]) return over(false);
+  b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), ECHO);
+  if (++at < order.length) return;
+  isOpen = false; if (order.length === LEVELS) return setTimeout(over, 300, true);
+  level();
+}
+function over(isWon) {
+  const reached = isWon ? LEVELS : order.length - 1; R.won = isWon; board.style.display = 'none';
+  finish(reached, `<h1 class="huge">${reached}</h1><p style="margin:8px 0 34px">${isWon ? 'levels, all of them right' : 'levels before the first wrong lantern'}</p>${again}`);
+}
+$('.press').onclick = () => { $('.middle').remove(); board.style.display = 'grid'; note('begin'); level(); };
+addEventListener('DOMContentLoaded', () => readout({ Level: `1 of ${LEVELS}` }));
+</script></html>

@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf8><title>Number order</title><link rel=stylesheet href=base.css><div id=bar><i></i><i></i><i></i><b>quickhands.example/order</b></div>
+<style>#page{background:#2b87d1;color:#fff;text-align:center}.c{position:absolute;width:80px;height:80px;border:4px solid #7fb7e4;border-radius:9px;font-size:50px;font-weight:700;line-height:70px;cursor:pointer}.c.h{background:#fff;border-color:#fff}
+button{background:#ffd154;border:0;border-radius:6px;padding:16px 30px;font-size:20px;font-weight:700}</style>
+<div id=page></div>
+<script>const Q=new URLSearchParams(location.search);window.R={n:+(Q.get('from')||4),strikes:0,rounds:[],lostClicks:0};let begun=0,drawn=1;const P=page,top_=+(Q.get('to')||40);
+function intro(){P.innerHTML='<h1 style="font-size:52px;padding:150px 0 20px">Number order</h1><p style="font-size:21px;margin-bottom:34px">Click the squares in order according to their numbers.<br>After the first click the numbers are hidden. It gets harder each round.</p><button>Start</button>';P.querySelector('button').onclick=()=>{begun=performance.now();round()}}
+function between(){P.innerHTML='<p style="font-size:21px;padding:150px 0 10px">NUMBERS</p><h1 style="font-size:80px">'+R.n+'</h1><p style="font-size:21px;margin:20px">STRIKES</p><h1 style="margin-bottom:40px">'+R.strikes+' of 3</h1><button>Continue</button>';P.querySelector('button').onclick=round}
+function round(){P.innerHTML='';const cells=[];for(let r=0;r<8;r++)for(let c=0;c<14;c++)cells.push([120+c*98,60+r*98]);cells.sort(()=>Math.random()-.5);let next=1;drawn=1;let t0=performance.now(),first=0;const all=[];
+ for(let i=1;i<=R.n;i++){const d=document.createElement('div');d.className='c';d.textContent=i;[d.style.left,d.style.top]=cells[i].map(v=>v+'px');P.append(d);all.push(d);
+  const hit=()=>{if(i!==next){R.strikes++;R.wrong=(R.wrong||[]).concat([[R.n,next,i]]);return R.strikes>2?end():between()}
+   if(next===1){first=performance.now()-t0;if(R.n>1)all.forEach(x=>{x.textContent='';x.classList.add('h')})}d.remove();if(++next>R.n){R.rounds.push([R.n,Math.round(first),Math.round(performance.now()-t0)]);if(++R.n>top_)return end();between()}};let shown=1;d.onmousedown=()=>{if(!Q.get('late'))return hit();const now=drawn;if(i!==now)return fail(i);requestAnimationFrame(()=>{hit();drawn=next})}}}
+function fail(i){if(!P.querySelector('.c'))return;R.strikes++;R.wrong=(R.wrong||[]).concat([[R.n,i]]);return R.strikes>2?end():between()}
+function end(){R.done=1;R.total=performance.now()-begun;P.innerHTML='<p style="font-size:21px;padding:200px 0 20px">Score</p><h1 style="font-size:90px">'+(R.n-1)+'</h1><button>Try again</button>'}
+intro()</script>

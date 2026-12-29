@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Keep the number</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: #DDEBDF; }
+  .digits { font: 700 118px/1.1 var(--serif); letter-spacing: .02em; font-variant-numeric: lining-nums tabular-nums; }
+  .left { width: 300px; height: 9px; border-radius: 5px; background: #BCD8C5; margin-top: 44px; overflow: hidden; } .left i { display: block; height: 100%; background: var(--sage-ink); transform-origin: left; animation: run linear forwards; }
+  @keyframes run { to { transform: scaleX(0); } }
+  input { width: 620px; font: 700 62px/1 var(--serif); text-align: center; padding: 20px; border: 0; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 2px var(--plum); margin: 26px 0 30px; font-variant-numeric: lining-nums tabular-nums; }
+</style>
+<main id="field"><div class="middle"><h1>Keep the number</h1><p>It shows for a moment. Then type it from memory. Each level adds a digit.</p><button class="press">Start</button></div></main>
+<script>
+const LEVELS = +(query.get('to') || 12), SHOWN = 700, FOR_EACH = 100, field = $('#field'); let digits = 1, number = '', asked = 0;
+Object.assign(R, { waits: [], level: 0 });
+
+async function level() {
+  number = [...Array(digits)].map((_, i) => i ? pick(10) : 1 + pick(9)).join(''); const time = SHOWN + digits * FOR_EACH; R.level = digits;
+  readout({ Level: `${digits} of ${LEVELS}` }); note('number', { number });
+  field.innerHTML = `<div class="middle"><div class="digits">${number}</div><div class="left"><i style="animation-duration:${time}ms"></i></div></div>`;
+  await rest(time);
+  field.innerHTML = '<form class="middle"><h1 style="font-size:54px">What was the number?</h1><input inputmode="numeric" autocomplete="off" aria-label="The number"><button class="press">Submit</button></form>';
+  $('input').focus(); asked = performance.now(); note('asked');
+  $('form').onsubmit = event => { event.preventDefault(); answer($('input').value.trim()); };
+}
+function answer(said) {
+  R.waits.push(performance.now() - asked); note('answer', { said, number });
+  if (said !== number) return over(digits - 1, said);
+  if (digits === LEVELS) return over(LEVELS);
+  field.innerHTML = `<div class="middle"><h1>Right</h1><p>${number.length === 1 ? 'One digit.' : number.length + ' digits.'}</p><button class="press">Next</button></div>`; digits++;
+  $('.press').onclick = level;
+}
+function over(reached, said) { R.won = reached === LEVELS; finish(reached, `<h1 class="huge">${reached}</h1><p style="margin:8px 0 34px">${R.won ? 'digits, all of them right' : `digits. It was ${number}, and you wrote ${said || 'nothing'}.`}</p>${again}`); }
+$('.press').onclick = () => { note('begin'); level(); };
+addEventListener('DOMContentLoaded', () => readout({ Level: `1 of ${LEVELS}` }));
+</script></html>

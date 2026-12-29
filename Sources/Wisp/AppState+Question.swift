@@ -163,14 +163,16 @@ extension AppState {
         for question: String, board: String?, marked: Traced = .nothing, check: String? = nil, page: String? = nil, on screens: [CapturedScreen] = []
     ) -> String {
         let latex = LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty), isHinting = wantsHints(for: question, check: check, marked: marked)
+        let guide = check == nil && latex == nil && marked.boards.isEmpty ? guideNote(for: question) : nil
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
             marksNote(for: question, check: check, on: screens),  // what Wisp marked last for them, and what is kept
             page,  // the whole web page, if it is about that
+            readyNote(for: question, marked: marked, check: check),  // the page that Wisp opens for it by itself
             hands.log.note,  // what became of the last task, if it did not end by itself
             memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front
-            check == nil && latex == nil && marked.boards.isEmpty ? guideNote(for: question) : nil,  // how to guide them, or where the guide is
+            guide,  // how to guide them, or where the guide is
             tutor.note(isOn: isHinting, for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             latex,
@@ -178,6 +180,8 @@ extension AppState {
             isDrawing ? StagePrompt.hint(for: question) : nil,  // how groups and space are drawn, for a question about them
             door.note,  // whether another program asks and reads the answer, or what was done for one since the last question
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
+            check == nil && guide == nil && door.guest == nil ? hands.log.ways.note(for: question) : nil,  // how something like it was done before
+            check == nil && guide == nil && marked.items.isEmpty ? HasteNote.text(for: question, model: model) : nil,  // begin at once, if it needs no thought
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
     }

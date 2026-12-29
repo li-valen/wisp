@@ -31,6 +31,8 @@ public enum HandTarget: Equatable, Sendable {
     /// From the element list. Exact, and still right when the element has moved since.
     case element(ElementID)
     case pixel(PicturePixel)
+    /// Something that Claude has not seen, by what it is called there. `StepRunner.withNumber` finds the element once it is there.
+    case named(String)
 }
 
 /// The number of a listed element, written e12. During one task a number is never given to a second element.
@@ -87,6 +89,8 @@ public enum HandsPiece: Equatable, Sendable {
     case step(HandStep)
     /// Claude wants to read the page in front. Whatever follows in the reply does not count.
     case read(PageWish)
+    /// A program that Wisp carries out by itself, against live pictures.
+    case reflex(ReflexOrder)
     /// An "@do" line that makes no sense. Never spoken. Claude is told, and the steps after it do not run.
     case unreadable
 }

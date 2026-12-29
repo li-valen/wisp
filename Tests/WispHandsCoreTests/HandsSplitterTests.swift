@@ -97,7 +97,7 @@ final class HandsSplitterTests: XCTestCase {
     func testAnUnreadableLineIsReportedAndNeverSpoken() {
         let hostile = [
             "@do rm -rf /", "@do click", "@do type \"never closed", "@do\t", "@do @do click e1", "@do click e1 e2",
-            "@do type \"a\" \"b\"", "@do click \u{0}", "@do key cmd+q\u{0}",
+            "@do type \"a\" \"b\" \"c\"", "@do click \u{0}", "@do key cmd+q\u{0}",
         ]
         for line in hostile {
             XCTAssertEqual(pieces(of: ["Yes.\n\(line)\nBye."]), [.text("Yes.\n"), .unreadable, .text("Bye.")], line)

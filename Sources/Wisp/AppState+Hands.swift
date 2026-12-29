@@ -25,7 +25,10 @@ extension AppState {
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
         try await waitWhilePaused()
-        if !isFirst { lookAgain(at: turn.look, isNew: !turn.hasOnlyRead) }
+        if !isFirst {
+            if !turn.isSecondTry { hands.log.looksAgain() }  // nothing was done yet
+            lookAgain(at: turn.look, isNew: !turn.hasSameLook)
+        }
         let question = screenQuestion(for: turn, answering)
         record.asked(question)
         question.meter.whenAskedAgain { [weak self] in Task { @MainActor in self?.longWait.goesOn(with: .askingAgain) } }
@@ -46,7 +49,7 @@ extension AppState {
         let message = withMemory(HandsPrompt.message(for: turn), for: turn)
         return ScreenQuestion(
             prompt: isBehind && drawings.answer.isDrawing && door.guest == nil ? message + "\n\n" + Self.noteForBehind : message,
-            images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasOnlyRead ? answering.closeUps : []) + turn.said.flatMap(\.pictures).map(ScreenImage.init),
+            images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasSameLook ? answering.closeUps : []) + turn.said.flatMap(\.pictures).map(ScreenImage.init),
             history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
             model: answering.model, isFollowUp: !isFirst, system: answering.system
         )
@@ -226,8 +229,8 @@ extension AppState {
         hands.stopWatching()
     }
 
-    /// Flies the companion to the place of a step. A step waits for it only if it really has to fly. While the person has something else in front, it
-    /// stays with them.
+    /// Flies the companion to the place of a step. Only a step that is asked about waits for it, because then they have to see what it is about: in a form with 15
+    /// fields waiting took more than two seconds. While the person has something else in front, it stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
         taskSlip.approaches(command, aim)
@@ -239,6 +242,7 @@ extension AppState {
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
         guard flight > 0 else { return }
         speaker.paper.flies(for: flight)
+        guard aim.isAskedAbout else { return }
         // Being cancelled is no error here: the loop notices it by itself.
         try? await Task.sleep(for: .seconds(flight))
     }

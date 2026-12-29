@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Catch the embers</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #target { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; cursor: pointer; }
+  #trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #words { position: absolute; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none; }
+  #words p { font-size: 22px; color: var(--soft); margin-top: 18px; }
+</style>
+<main id="field"><svg id="trail"></svg>
+  <div id="words"><h1>Catch the embers</h1><p>Thirty of them, one after the other. Catch this one to begin.</p></div>
+  <svg id="target" viewBox="0 0 104 104"><circle cx="52" cy="52" r="50" fill="#FF6B4A" stroke="#2A1A2E" stroke-width="3"/><circle cx="52" cy="52" r="32" fill="#FFF4E8" stroke="#2A1A2E" stroke-width="2"/><circle cx="52" cy="52" r="15" fill="#FF6B4A" stroke="#2A1A2E" stroke-width="2"/></svg>
+</main>
+<script>
+const ALL = +(query.get('all') || 30), field = $('#field'), target = $('#target'), trail = $('#trail');
+let place, shown = 0, begun = 0; const times = [], path = [];
+R.missed = 0;
+
+function put(x, y) { place = [x, y]; target.style.left = x + 'px'; target.style.top = y + 'px'; }
+function next() {
+  const w = field.clientWidth, h = field.clientHeight, old = place; let x, y;
+  do { x = 90 + chance() * (w - 180); y = 90 + chance() * (h - 180); } while (Math.hypot(x - old[0], y - old[1]) < 160);
+  put(x, y); shown = performance.now(); note('target', { x, y });
+}
+function mark() {
+  path.push(place.map(Math.round));
+  const [x, y] = path.at(-1), old = path.at(-2);
+  if (old) trail.insertAdjacentHTML('afterbegin', `<line x1="${old[0]}" y1="${old[1]}" x2="${x}" y2="${y}" stroke="#2A1A2E" stroke-opacity=".17" stroke-width="1.5"/>`);
+  trail.insertAdjacentHTML('beforeend', `<circle cx="${x}" cy="${y}" r="5" fill="#A4310F" fill-opacity=".55"/>`);
+}
+function over() {
+  R.total = performance.now() - begun; R.times = times; const mean = R.total / ALL;
+  finish(mean, `<h1 class="huge">${Math.round(mean)}<small>ms</small></h1><p style="margin:8px 0 0">for each of ${ALL} embers, all in ${(R.total / 1000).toFixed(2)} seconds</p>${bars(times)}${again}`);
+}
+field.onpointerdown = event => {
+  const now = performance.now();
+  if (R.done) return;
+  if (!target.contains(event.target)) { if (begun) { R.missed++; note('miss'); } return; }
+  if (!begun) { begun = now; $('#words').remove(); note('begin'); } else { times.push(now - shown); note('hit', { ms: now - shown }); }
+  mark();
+  readout({ Left: ALL - times.length, Average: times.length ? Math.round((now - begun) / times.length) + ' ms' : '–' });
+  if (times.length === ALL) return over();
+  next();
+};
+addEventListener('DOMContentLoaded', () => { put(field.clientWidth / 2, field.clientHeight * .58); readout({ Left: ALL }); });
+</script></html>

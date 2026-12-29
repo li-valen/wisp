@@ -29,7 +29,7 @@ extension AppState {
 
     /// Call it when an answer is over. An early question uses up the process that was standing by, and the next one shall not wait for a new one.
     func warmNextHeadStart() {
-        if isHeadStartOn, headStart.record.mayGuess { connector.renewEarly(model: model, system: system) }
+        if isHeadStartOn, headStart.record.mayGuessAtAll { connector.renewEarly(model: model, system: system) }
     }
 
     /// The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is stopped for good, Claude Code takes no
@@ -82,7 +82,7 @@ extension AppState {
         let turn = Hands.firstTurn(
             prompt(
                 for: question, board: subject.note ?? recalledNote(for: question), marked: marked, check: check, page: pageNote?.text, on: screens
-            ), on: screens, list: mayAct ? now.list : nil
+            ), on: screens, list: mayAct ? now.list : nil, mayReflex: mayAct && ReflexWords.mayNeed(question)
         )
         let extras = marked.closeUps + pictures(of: now.covered, for: question)
         return screenQuestion(for: turn, Answering(closeUps: extras, model: model, system: system))
@@ -157,6 +157,7 @@ extension AppState {
     func respond(to opening: Opening) async throws {
         defer { opening.early?.leave() }  // does nothing once it was read
         let look = opening.look
+        openReady(for: opening.question, marked: look.marked)
         try await respond(
             to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, covered: look.covered, early: opening.early,
             page: look.page

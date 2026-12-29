@@ -9,7 +9,9 @@ final class HandsTask {
     private let limits: HandsLimits
     private let mark: StepMark
     private let canAct: Bool
-    private let looksAhead: Bool
+    private let looksAhead: Bool, catchesExcuses: Bool
+    /// Also once they have asked for it in the middle of the task.
+    private var mayReflex: Bool
     /// The pages that Claude reads for this answer.
     private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
@@ -25,6 +27,7 @@ final class HandsTask {
         openConnection: @escaping @MainActor () -> Void = {}
     ) {
         (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
+        (mayReflex, catchesExcuses) = (canAct && settings.mayReflex, canAct && settings.catchesExcuses)
         self.parts = parts
         self.reading = reading
         self.limits = limits
@@ -42,6 +45,7 @@ final class HandsTask {
     func hear(_ theirs: TheirWords, _ settings: HandsSettings) -> Bool {
         guard isActing, words.hear(theirs) else { return false }
         runner.hears(settings)
+        mayReflex = mayReflex || canAct && settings.mayReflex
         reading.hears(theirs.text)
         clock.startAnew()
         return true
@@ -107,15 +111,21 @@ final class HandsTask {
         defer { words.close() }
         var (look, tally) = (first, TurnTally(limits))
         var results: [StepResult] = [], earlier: [TurnRecord] = [], said: [TheirWords] = []
+        var reflex: ReflexReport?
+        // Only the first reply can be an excuse. What Claude says once it has read or done something is a report, and nobody may lose that.
+        var isSecondTry = false
         while true {
             try stop.gate.check()
             if words.areNew { (said, tally) = (said + words.take(), tally.anew) }
-            let turn = HandsTurn(number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain, said: said)
-            let overlap = overlap(on: look.screens)
+            var turn = HandsTurn(
+                number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain, isSecondTry: isSecondTry, said: said
+            )
+            (turn.mayReflex, turn.reflex) = (mayReflex, reflex)
+            let ending = ReplyEnding(), overlap = overlap(on: look.screens, after: ending)
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                reading: reading, overlap: overlap
+                reading: reading, overlap: overlap, ending: ending, net: catchesExcuses && turn.number == 1 ? AnswerNet(for: reading.words) : nil
             )
             runner.begin(on: look)
             reading.saw(look)
@@ -124,9 +134,10 @@ final class HandsTask {
 
             if let limit = tally.ends(player, isBrokenOff: words.areNew) { return .gaveUp(limit) }
             runner.isOftenDisturbed = tally.isDisturbed
-            let isUnheard = player.isUnheard, keepsLook = isUnheard ? turn.hasOnlyRead : player.hasOnlyRead
+            isSecondTry = player.isExcuse
+            let isUnheard = player.isUnheard, keepsLook = isSecondTry || (isUnheard ? turn.hasOnlyRead : player.hasOnlyRead)
             if !isUnheard {
-                (results, said) = (player.results, [])
+                (results, said, reflex) = (player.results, [], player.reflex)
                 earlier += [HandsPrompt.record(of: turn, reply: player.text)]
             }
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
@@ -165,11 +176,11 @@ final class HandsTask {
     }
 
     /// For the look after one turn: settles and looks, and with the setting both at once where that is safe.
-    private func overlap(on screens: [ScreenFrame]) -> TurnOverlap<ScreenLook> {
+    private func overlap(on screens: [ScreenFrame], after ending: ReplyEnding) -> TurnOverlap<ScreenLook> {
         let clock = SystemClock()
         let (settling, listing, runner) = (parts.settling, parts.listing, runner)
         return TurnOverlap(
-            isOn: looksAhead, clock: clock, settle: { try await runner.settle(.endOfTurn) },
+            isOn: looksAhead, clock: clock, settle: { try await runner.settlesAtTheEnd(isWait: ending.isWait) },
             lastChange: { await settling.lastChange().map(clock.moment(of:)) },
             look: { [self] in try await lookAgain(on: screens) },
             adopt: { await listing.adopt($0.list) }, openConnection: openConnection

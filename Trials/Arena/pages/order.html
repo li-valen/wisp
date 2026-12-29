@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>In order</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: #FFE3C4; }
+  #grid { position: absolute; left: 50%; top: 50%; width: 1080px; height: 640px; margin: -320px 0 0 -540px; }
+  .tile { position: absolute; width: 90px; height: 90px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 2px var(--plum); display: grid; place-content: center; font: 700 47px/1 var(--serif); font-variant-numeric: lining-nums; cursor: pointer; }
+  .tile.blank { background: var(--coral); color: transparent; }
+</style>
+<main id="field"></main>
+<script>
+const FROM = +(query.get('from') || 4), TO = +(query.get('to') || 40), STRIKES = 3, WIDE = 11, HIGH = 6.5, STEP = 99, isLate = query.has('late');
+const field = $('#field'); let count = FROM, tiles = [], next = 1, shown = 0, begun = 0, busy = false;
+Object.assign(R, { strikes: 0, rounds: [], best: 0 });
+
+function intro() { field.innerHTML = '<div class="middle"><h1>In order</h1><p>Click the numbers from one up. After the first click they all go blank. Each round adds one more.</p><button class="press">Start</button></div>'; $('.press').onclick = () => { begun = performance.now(); note('begin'); round(); }; }
+function round() {
+  const places = shuffled([...Array(WIDE * 6).keys()]).slice(0, count); next = drawn = 1; busy = false;
+  field.innerHTML = '<div id="grid"></div>';
+  tiles = places.map((p, i) => { const t = document.createElement('div'); t.className = 'tile'; t.textContent = i + 1; t.style.left = p % WIDE * STEP - 4 + 'px'; t.style.top = Math.floor(p / WIDE) * STEP + 28 + 'px';
+    t.onpointerdown = () => isLate ? late(i + 1, t) : hit(i + 1, t); $('#grid').append(t); return t; });
+  readout({ Numbers: count, Strikes: `${R.strikes} of ${STRIKES}` }); shown = performance.now(); note('round', { n: count });
+}
+/** ?late: some pages only know with their next picture what was clicked, so of two clicks in one frame the second is judged by what stood there before. */
+let drawn = 1;
+function late(n, tile) { const wanted = drawn; requestAnimationFrame(() => { if (n === wanted) hit(n, tile); else if (tile.isConnected) { next = -1; hit(n, tile); } drawn = next; }); }
+function hit(n, tile) {
+  if (R.done || !tile.isConnected) return;
+  if (n !== next) { R.strikes++; note('wrong', { n: count, wanted: next, got: n }); return R.strikes === STRIKES ? over() : between(false); }
+  if (n === 1) { R.first = performance.now() - shown; for (const t of tiles) t.classList.add('blank'), t.textContent = ''; }
+  tile.remove(); next++;
+  if (next <= count) return;
+  R.best = count; R.rounds.push([count, Math.round(R.first), Math.round(performance.now() - shown)]); note('right', { n: count });
+  if (++count > TO) return over();
+  between(true);
+}
+function between(isRight) {
+  readout({ Numbers: count, Strikes: `${R.strikes} of ${STRIKES}` });
+  field.innerHTML = `<div class="middle"><h1 class="huge">${isRight ? count - 1 : count}</h1><p style="margin:8px 0 34px">${isRight ? 'numbers, all in order' : `numbers, and one was out of order. Strike ${R.strikes} of ${STRIKES}.`}</p><button class="press">Continue</button></div>`;
+  $('.press').onclick = round;
+}
+function over() {
+  R.total = performance.now() - begun;
+  finish(R.best, `<h1 class="huge">${R.best}</h1><p style="margin:8px 0 34px">numbers in order, ${R.strikes ? `with ${R.strikes} ${R.strikes === 1 ? 'strike' : 'strikes'}` : 'without a mistake'}, from ${FROM} on in ${(R.total / 1000).toFixed(1)} seconds</p>${again}`);
+}
+intro(); addEventListener('DOMContentLoaded', () => readout({ Numbers: FROM, Strikes: `0 of ${STRIKES}` }));
+</script></html>

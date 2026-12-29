@@ -25,6 +25,10 @@ public struct HandsSettings: Equatable, Sendable {
     public var mayCopy = true
     /// Whether something may go for good without a question, once that is turned off: their words ask for it, or the steps are their own.
     public var mayLose = true
+    /// Whether their own words ask for something that a reflex may be needed for: `ReflexWords`. Never for somebody else.
+    public var mayReflex = false
+    /// Whether an answer that is only an excuse is asked for once more. Not while hints are given: "where would you look?" is one.
+    public var catchesExcuses = true
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky
@@ -36,7 +40,7 @@ public struct HandsSettings: Equatable, Sendable {
         next.asked = later.asked.following(asked)
         // Something to do makes the page a tool that was only looked at, and a question in between shows nothing.
         if later.showing == .atOnce || later.showing == .atTheEnd && showing == .ifTheyRest { next.showing = later.showing }
-        (next.mayCopy, next.mayLose) = (mayCopy || later.mayCopy, mayLose || later.mayLose)
+        (next.mayCopy, next.mayLose, next.mayReflex) = (mayCopy || later.mayCopy, mayLose || later.mayLose, mayReflex || later.mayReflex)
         return next
     }
 }

@@ -4,6 +4,8 @@ import WispHandsCore
 
 /// Opens apps, pages and folders. Returns when they are there.
 protocol AppOpening: Sendable {
+    /// Opens a page behind before a step asks for it.
+    func openAhead(_ address: String) async
     /// - Parameter mayComeForward: Whether that may be in front. Not once the person has gone on with something else.
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect
     /// Only for an app that is running.
@@ -18,7 +20,7 @@ struct AppLauncher: AppOpening {
     /// How often to look whether an app from the menu bar has taken the keyboard: half a second.
     static let looksForKeyboard = 25
     /// Asking for the title of a window costs more, so that happens less often.
-    private static let lookAtPage: Duration = .milliseconds(40)
+    static let lookAtPage: Duration = .milliseconds(40)
     static let looksAtPage = Int(HandsTiming.page / lookAtPage)
 
     var finder = AppFinder()
@@ -31,9 +33,12 @@ struct AppLauncher: AppOpening {
     var starting = StillStarting()
     /// For a page or folder in the very app that they are using. Without it, that is not opened.
     var beside: OwnWindow?
+    /// What was opened before a step asked for it.
+    var ready = ReadyPage()
 
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
         let isAwaited = isAwaited(mayComeForward), item = try await item(for: request)
+        if let effect = try await showReady(item, isAwaited: isAwaited, through: gate) { return effect }
         let title: String? = if case let .folder(url) = item { FileManager.default.displayName(atPath: url.path) } else { nil }
         return try await bringUp(item, called: title, isAwaited: isAwaited, through: gate)
     }

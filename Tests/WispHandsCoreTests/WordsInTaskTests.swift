@@ -243,11 +243,53 @@ final class WordsInTaskTests: XCTestCase {
     func testAQuestionInBetweenDoesNotMakeItOnlyAQuestion() {
         var rule = StepRule(PageStart("Put the cheapest one in the cart"))
         rule.hears("What does kernel mean?")
-        XCTAssertFalse(rule.isOnlyAsked)
+        XCTAssertFalse(rule.isOnlyAsked(asks: true))
         var asked = StepRule(PageStart("Which one is the cheapest?"))
-        XCTAssertTrue(asked.isOnlyAsked)
+        XCTAssertTrue(asked.isOnlyAsked(asks: true))
         asked.hears("Put it in the cart")
-        XCTAssertFalse(asked.isOnlyAsked)
+        XCTAssertFalse(asked.isOnlyAsked(asks: true))
+        // With the question before a risky step turned off, "check if" is a mere question as well.
+        var check = StepRule(PageStart("Check if my package is here"))
+        XCTAssertTrue(check.isOnlyAsked(asks: false))
+        check.hears("What does customs mean?")
+        XCTAssertTrue(check.isOnlyAsked(asks: false))
+        check.hears("And put milk on my list")
+        XCTAssertFalse(check.isOnlyAsked(asks: false))
+        rule.hears("Check if it rains tomorrow")
+        XCTAssertFalse(rule.isOnlyAsked(asks: false), "They still want it in the cart")
+    }
+
+    /// "Now play it for me", in the middle of a task that was about something else.
+    func testAReflexCanBeAskedForLater() async throws {
+        let brain = brain("@do key a\n", then: "@do done \"Ready.\"\n"), loop = kit.loop(brain)
+        let running = Task { try await loop.run() }
+        await waitUntil("the first step") { self.performed("a") }
+        var later = HandsSettings()
+        later.mayReflex = true
+        XCTAssertTrue(say("Now play it for me", to: loop, later))
+        _ = try await running.value
+        XCTAssertEqual(brain.turns.map(\.mayReflex), [false, true])
+        let message = HandsPrompt.message(for: brain.turns[1])
+        let (reflex, words) = (message.range(of: " reflex 60 ")?.lowerBound, message.range(of: "They have just said")?.lowerBound)
+        XCTAssertLessThan(try XCTUnwrap(reflex), try XCTUnwrap(words), "Their words come last")
+    }
+
+    /// A wait at the end of a reply is how the reply settles, and no step of its own.
+    func testAWaitAtTheEndOfAReplyEndsAtOnce() async throws {
+        let log = kit.log, brain = StreamingBrain(log: kit.log) { turn, write in write(turn.number == 1 ? "@do key a\n@do wait\n" : "@do done \"Ready.\"\n") }
+        let loop = HandsLoop(
+            brain: brain, pictures: FakePictures(log: log), listing: FakeListing(log: log), hands: FakeHands(log: log), settling: SlowWaits(log: log),
+            watcher: kit.watcher, stage: kit.stage, poster: kit.poster, settings: HandsSettings(), mark: .plain
+        )
+        let running = Task { try await loop.run() }
+        await waitUntil("it waits") { log.all.contains("slow") }
+        let begin = ContinuousClock.now
+        XCTAssertTrue(say("Never mind that, go on", to: loop))
+        let outcome = try await running.value
+        XCTAssertEqual(outcome, .done("Ready."))
+        XCTAssertLessThan(begin.duration(to: .now), .seconds(2))
+        XCTAssertEqual(brain.turns.map { $0.said.count }, [0, 1])
+        XCTAssertEqual(brain.turns[1].results.map(\.status), [.ok, .ok])
     }
 }
 
@@ -258,7 +300,10 @@ private struct SlowWaits: ScreenSettling {
     func begin() {}
     func settle(_ moment: SettleMoment) async throws {
         log.add("settle")
-        if case .after(.wait) = moment { try await Task.sleep(for: .seconds(60)) }
+        let isWait = if case .after(.wait) = moment { true } else { moment == .endOfWait }
+        guard isWait else { return }
+        log.add("slow")
+        try await Task.sleep(for: .seconds(60))
     }
     func end() {}
 }

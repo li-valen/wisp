@@ -49,6 +49,32 @@ final class ClearlyNamedAppTests: XCTestCase {
         XCTAssertNotNil(ClearlyNamedApp.find(in: "open WhatsApp", among: [AppName(name: "\u{200E}WhatsApp", isRunning: true)]))
     }
 
+    // MARK: - Pages
+
+    private func page(in text: String) -> String? {
+        let pages = [("Overleaf", "https://overleaf.com"), ("GitHub", "https://github.com"), ("Google Drive", "https://drive.google.com"), ("Notes", "https://notes.example")]
+        return ClearlyNamedApp.find(in: text, among: apps + pages.map { AppName(name: $0.0, address: $0.1) })?.address
+    }
+
+    func testAPageComesUpOnceItIsClearWhatForThatIs() {
+        XCTAssertEqual(page(in: "open Overleaf and compile my thesis"), "https://overleaf.com")
+        XCTAssertEqual(page(in: "please open GitHub and then create an issue"), "https://github.com")
+        for text in [
+            "open Overleaf", "open Overleaf and", "open Overleaf and then", "open the thesis in Overleaf and compile it", "how do I open Overleaf and compile", "open GitHub and don't sign in",
+            "open Overleaf projects and pick one", "open drive and make a folder", "what is Overleaf and what does it cost",
+        ] { XCTAssertNil(page(in: text), text) }
+    }
+
+    /// Claude opens the address that has it already, and the first page would only be one more tab.
+    func testAPageIsNotOpenedToSearchForSomething() {
+        for text in ["open GitHub and search for swift", "open GitHub and then find my project", "open GitHub and look for it", "open GitHub and show me the issues"] { XCTAssertNil(page(in: text), text) }
+    }
+
+    func testAnAppOfThatNameComesFirst() {
+        XCTAssertNil(page(in: "open Notes and write a list"))
+        XCTAssertEqual(ClearlyNamedApp.find(in: "open Notes and write a list", among: apps + [AppName(name: "Notes", address: "https://notes.example")])?.name, "Notes")
+    }
+
     func testDoesNotGuessBetweenTwoApps() {
         let twins = [AppName(name: "Google Docs", isRunning: true), AppName(name: "Microsoft Docs", isRunning: false)]
         XCTAssertNil(ClearlyNamedApp.find(in: "open docs", among: twins))

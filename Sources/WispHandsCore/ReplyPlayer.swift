@@ -15,6 +15,7 @@ final class ReplyPlayer {
     private let reading: TaskReading?
     /// Looks for the next turn while this one ends.
     private let overlap: TurnOverlap<ScreenLook>?
+    private let ending: ReplyEnding
     /// The reply as far as it was read.
     private(set) var text = ""
     private var stepsRead = 0
@@ -33,11 +34,19 @@ final class ReplyPlayer {
     private var hasAskedToRead = false
     /// Whether it ended before any step, because the person uses the window.
     private(set) var isDisturbed = false
+    /// How its reflex went, if there was one.
+    private(set) var reflex: ReflexReport?
+
+    /// Keeps an excuse from being heard. Nil if none may be held back.
+    private var net: AnswerNet?
+    /// Whether the reply was one, and nobody has heard it.
+    private(set) var isExcuse = false
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
-        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil
+        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil, ending: ReplyEnding, net: AnswerNet? = nil
     ) {
+        (self.ending, self.net) = (ending, net)
         self.reading = reading
         self.overlap = overlap
         self.brain = brain
@@ -66,10 +75,12 @@ final class ReplyPlayer {
     /// Returns how the task ended, or nil when Claude has to see the screen again.
     func play(_ turn: HandsTurn) async throws -> HandsOutcome? {
         guard !isBrokenOff else { return nil }
+        if turn.mayReflex { runner.parts.reflexes.getReady(for: turn.look) }
         let (steps, queue) = AsyncStream.makeStream(of: HandsPiece.self)
         self.queue = queue
         async let reading: Void = readReply(to: turn, into: queue)
-        let outcome = try await carryOut(steps)
+        let outcome = try await carryOut(steps, of: turn)
+        if stepsDone < stepsRead { ending.breaksOff() }
         if isBroken, !isBrokenOff { try await reading }
         // If it is still reading, a step failed. Returning cancels it, which ends the question, and waits until it is over.
         return outcome ?? (stage.isHoldingBack ? .answered : nil)
@@ -97,10 +108,18 @@ final class ReplyPlayer {
             }
             // A cancelled stream ends quietly, so without this a cut-off line would count as complete.
             try Task.checkCancellation()
-            if !isBrokenOff, take(splitter.finish(), into: queue) { close() }
+            if !isBrokenOff, take(splitter.finish(), into: queue) {
+                hearTheRest()
+                close()
+            }
         } catch is ReplyCutOff {
-            if take(splitter.cut(), into: queue) { close() }
+            if !isBrokenOff, take(splitter.cut(), into: queue) {
+                release()
+                close()
+            }
         } catch {
+            // After a stop the words of the next answer may be on their way already.
+            if !Task.isCancelled, !isBrokenOff { release() }
             isBroken = true
             throw error
         }
@@ -116,15 +135,17 @@ final class ReplyPlayer {
                 return false
             }
             if case let .text(words) = piece {
-                stage.hear(words)
+                hear(words)
                 continue
             }
+            release()
             hasAskedToRead = piece.isReading
             guard canAct || hasAskedToRead else { continue }
             stepsRead += 1
             if case let .step(step) = piece { commands.append(step.command) }
             // "done" does nothing on the Mac, and refusing it would only cost another turn.
             let isWithinLimit = stepsRead <= stepLimit || piece.isDone
+            ending.reads(piece, counts: isWithinLimit)
             if isWithinLimit { queue.yield(piece) }
             guard isWithinLimit, !piece.endsReply else {
                 close()
@@ -132,6 +153,23 @@ final class ReplyPlayer {
             }
         }
         return true
+    }
+
+    private func hear(_ words: String) {
+        let words = net == nil ? words : net?.take(words) ?? ""
+        if !words.isEmpty { stage.hear(words) }
+    }
+
+    /// What was held back counts after all.
+    private func release() {
+        if let words = net?.release(), !words.isEmpty { stage.hear(words) }
+    }
+
+    /// All of the reply is here.
+    private func hearTheRest() {
+        guard net != nil else { return }
+        guard let words = net?.end() else { return isExcuse = true }
+        if !words.isEmpty { stage.hear(words) }
     }
 
     private func close() {
@@ -143,15 +181,16 @@ final class ReplyPlayer {
 
     // MARK: - Acting
 
-    private func carryOut(_ steps: AsyncStream<HandsPiece>) async throws -> HandsOutcome? {
-        do { return try await goThrough(steps) } catch is TheySpoke {
+    private func carryOut(_ steps: AsyncStream<HandsPiece>, of turn: HandsTurn) async throws -> HandsOutcome? {
+        do { return try await goThrough(steps, of: turn) } catch is TheySpoke {
             close()
             return nil
         }
     }
 
-    private func goThrough(_ steps: AsyncStream<HandsPiece>) async throws -> HandsOutcome? {
-        for await piece in steps {
+    private func goThrough(_ steps: AsyncStream<HandsPiece>, of turn: HandsTurn) async throws -> HandsOutcome? {
+        var arriving = steps.makeAsyncIterator()
+        while let piece = await ending.next({ await arriving.next() }) {
             if isBrokenOff { throw TheySpoke() }
             // The connection failed halfway, so it is not known what the steps still waiting would have been part of.
             if isBroken { return nil }
@@ -165,9 +204,18 @@ final class ReplyPlayer {
                 stepsDone += 1
                 continue  // the last one that counts, but the reply still has to end
             }
+            if case let .reflex(order) = piece {
+                // Whether the reply is still open says nothing: Claude has mostly ended it long before the program is over.
+                switch try await run(order, of: turn) {
+                case .goesOn: continue
+                case let .ends(outcome): return outcome
+                }
+            }
             guard case let .step(step) = piece else { return fail(.unreadable) }
-            if case let .done(sentence) = step.command { return try finish(saying: sentence) }
-            let leave = reading?.leave(for: step.command, asks: runner.settings.askBeforeRisky) ?? .free
+            if case let .done(sentence) = step.command {
+                return try await runner.hasLostWhatItTyped() ? fail(.notFilledIn) : finish(saying: sentence)
+            }
+            let asks = runner.settings.askBeforeRisky, leave = reading?.leave(for: step.command, asks: asks) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
             guard leave != .strange else { return fail(.strangeAddress) }
             var hasAsked = false
@@ -178,7 +226,7 @@ final class ReplyPlayer {
                     return nil
                 }
                 overlap?.stepBegins()
-                hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
+                hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked(asks: asks) ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
             } catch let look as StepRunner.HasToLook {
@@ -196,7 +244,48 @@ final class ReplyPlayer {
         }
         try Task.checkCancellation()
         if isBrokenOff { throw TheySpoke() }
-        return stepsRead == 0 ? .answered : nil
+        if ending.isWait {
+            stepsDone += 1
+            overlap?.stepLanded(isLast: true)
+        }
+        return stepsRead == 0 && !isExcuse ? .answered : nil
+    }
+
+    private enum AfterReflex {
+        /// With whatever stands behind it in the reply.
+        case goesOn
+        /// The task with an outcome, or only the reply, and Claude looks again.
+        case ends(HandsOutcome?)
+    }
+
+    private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> AfterReflex {
+        // A program can come from a page as any other step can. And only one for each reply: Claude has to see what came of it.
+        guard reading?.mayReflex(asks: runner.settings.askBeforeRisky) ?? true else { return .ends(fail(.onlyAsked)) }
+        guard reflex == nil else {
+            close()
+            return .ends(nil)
+        }
+        overlap?.stepBegins()
+        let report: ReflexReport
+        do { report = try await runner.run(order, mayRun: turn.mayReflex, on: turn.look) } catch let refusal as StepRunner.CannotStart {
+            throw refusal.reason
+        } catch let look as StepRunner.HasToLook {
+            isDisturbed = look.isTheirDoing && stepsDone == 0
+            close()
+            return .ends(nil)
+        }
+        reflex = report
+        switch report.end {
+        case .refused, .broken: return .ends(fail(.reflex))
+        case let .finished(say?):
+            stepsDone += 1
+            close()
+            return .ends(try finish(saying: say))
+        case .finished, .quiet, .timeIsUp, .theySpoke, .stopped:
+            stepsDone += 1
+            overlap?.stepLanded(isLast: stepsDone == stepsRead)
+            return .goesOn
+        }
     }
 
     private func mustLook() async throws -> Bool {
@@ -224,7 +313,7 @@ private extension HandsPiece {
     /// Whatever comes after "done" is ignored, and after a line that makes no sense nothing runs anyway.
     var endsReply: Bool {
         switch self {
-        case .text, .read: return false
+        case .text, .read, .reflex: return false
         case .unreadable: return true
         case .step: return isDone
         }
@@ -240,7 +329,7 @@ private extension HandsPiece {
     /// Whether it makes no difference to it what is on the screen.
     var standsAlone: Bool {
         switch self {
-        case .text, .read: return false
+        case .text, .read, .reflex: return false
         case .unreadable: return true
         case let .step(step): return step.command.standsAlone
         }

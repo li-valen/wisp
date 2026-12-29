@@ -19,6 +19,8 @@ final class StepRunner {
     var view: FrontApp?
     /// Whether something was opened that is not there yet, or something has come up that Claude has not seen.
     var needsLook = false
+    /// How many programs of Claude's this task has had, and how long they went on.
+    var reflexes = (count: 0, seconds: 0.0)
     private(set) var isActing = false
     let parts: HandsParts
     let now: @Sendable () -> ContinuousClock.Instant
@@ -78,6 +80,12 @@ final class StepRunner {
     var canLookAgain = true
     /// The last step that chose from a pop-up, as Claude wrote it, and what it came to.
     private var chosen: (command: HandCommand, meaning: HandCommand)?
+    /// The last step whose target Claude has only named, as it was written and as it was done, and whether there was one since Claude looked.
+    var numbered: (written: HandCommand, done: HandCommand)?, goesByNames = false
+    /// What it has chosen from a list.
+    var hasChosen: String?
+    /// What it has typed into fields.
+    var filled = FilledFields()
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
     private var opening: Opening?
 
@@ -110,6 +118,9 @@ final class StepRunner {
         theirs = theirs.spoke(at: now(), asksToSee: later.showing == .atOnce)
     }
 
+    /// Much may have changed: nothing is as Claude has seen it, and what was typed before may be sent.
+    func didReflex() { (hasActed, needsLook, mayHaveChangedTab, isOftenDisturbed, filled) = (true, true, true, false, FilledFields()) }
+
     func checkGate() throws {
         try stop.gate.check()
     }
@@ -118,7 +129,7 @@ final class StepRunner {
     func begin(on look: ScreenLook) {
         if shown == nil { shown = look.list.app }
         openedBehind?.isSeen = true
-        mayHaveChangedTab = false
+        (mayHaveChangedTab, goesByNames, hasChosen, filled) = (false, false, nil, FilledFields())
         screens = look.screens
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         // An app that was busy just then says nothing about itself, and is still the one of the task.
@@ -169,11 +180,12 @@ final class StepRunner {
 
     typealias OnlyLooks = (HandCommand, ActionContext) -> Bool
 
-    private func carryOut(_ step: HandStep, after leave: StepLeave, isOnlyAsked: Bool, _ onlyLooks: OnlyLooks) async throws -> Bool {
+    private func carryOut(_ written: HandStep, after leave: StepLeave, isOnlyAsked: Bool, _ onlyLooks: OnlyLooks) async throws -> Bool {
         (lastPlace, typedInto, isPartDone) = (nil, nil, false)
         memory.stepBegins()
         try await rests()
-        try await begins(with: step.command)
+        try await begins(with: written.command)
+        let step = try await withNumber(written)
         if case let .wait(seconds) = step.command {
             try await wait(seconds)
             return false
@@ -191,6 +203,7 @@ final class StepRunner {
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let found = isAllowed ? nil : concern(of: part, in: first.context)
             if isOnlyAsked, found != nil { throw HandsFailure.onlyAsked }
+            try checkIsSeen(found, in: first.context)
             let isLook = onlyLooks(part.command, first.context)
             if leave == .looking, !isLook { throw HandsFailure.onlyAsked }
             if !asks { try checkIsWanted(found) }
@@ -238,7 +251,8 @@ final class StepRunner {
             try await parts.settling.settle(moment)
             return try checkGate()
         }
-        let command = chosen.flatMap { $0.command == written ? $0.meaning : nil } ?? written
+        let done = numbered.flatMap { $0.written == written ? $0.done : nil } ?? written
+        let command = chosen.flatMap { $0.command == done ? $0.meaning : nil } ?? done
         let isWait = if case .wait = command { true } else { false }
         if isWait {
             try await words.cutting { [settling = parts.settling] in try await settling.settle(.after(command)) }
@@ -297,12 +311,6 @@ final class StepRunner {
 
     // MARK: - Acting
 
-    private func wait(_ seconds: Double?) async throws {
-        await show(Aim(), for: .wait(seconds: seconds))
-        // Without a number, settling after the step is the wait.
-        if let seconds { try await words.cutting { try await Task.sleep(for: .seconds(seconds)) } }
-    }
-
     /// Returns where that was in the end: a step that needs the person's hands waits for them, and meanwhile things move.
     private func act(_ step: HandStep, _ first: Aim, concern: Concern?, isFirst: Bool) async throws -> Aim {
         let begin = now()
@@ -348,6 +356,8 @@ final class StepRunner {
             throw error
         }
         memory.hasDone(meaning, in: aim.context)
+        filled.note(command, in: aim.context)
+        noteChoice(command, in: aim.context)
         if meaning.mayBringSomethingUp { noteEnd() }
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()
@@ -381,20 +391,5 @@ final class StepRunner {
         // What was marked before the question may go now, and the ember is there already.
         if question != nil { await show(last, for: step.command) }
         return last
-    }
-
-    private func show(_ aim: Aim, for command: HandCommand) async {
-        let stage = parts.stage
-        await outcome(within: HandsTiming.flight) { await stage.approach(aim, for: command) }
-    }
-}
-
-extension Aim {
-    var isInFront: Bool { (context.app?.sight ?? .inFront) == .inFront }
-
-    func with(_ hands: TheirHands, _ risk: Risk?) -> Aim {
-        var next = self
-        (next.theirHands, next.unaskedRisk) = (hands, risk)
-        return next
     }
 }

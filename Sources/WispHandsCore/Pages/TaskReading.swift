@@ -13,16 +13,22 @@ final class TaskReading {
     private lazy var rule = StepRule(start)
     /// The apps that Claude has seen in this answer, the newest first, each as it was seen last.
     private var seen: [PageOwner] = []
+    private var hasSeen = false
 
     init(_ pages: any PageReading, _ start: PageStart) { (self.pages, self.start) = (pages, start) }
 
     /// Call it with each look that Claude gets.
     func saw(_ look: ScreenLook) {
-        guard let owner = look.list.app.map(PageOwner.app) else { return }
+        let owner = look.list.app.map(PageOwner.app)
+        if !hasSeen { (hasSeen, rule.title) = (true, owner?.pageTitle ?? "") }  // later on it can be a page that Claude has opened
+        guard let owner else { return }
         seen = [owner] + seen.filter { !$0.isSameApp(as: owner) }
     }
 
-    var isOnlyAsked: Bool { rule.isOnlyAsked }
+    /// The person's own.
+    var words: String { start.words }
+    func isOnlyAsked(asks: Bool) -> Bool { rule.isOnlyAsked(asks: asks) }
+    func mayReflex(asks: Bool) -> Bool { rule.mayReflex(asks: asks) }
     func leave(for command: HandCommand, asks: Bool) -> StepLeave { rule.leave(for: command, asks: asks) }
     func onlyLooks(_ command: HandCommand, in context: ActionContext) -> Bool { rule.looking.isOne(command, in: context) }
     /// The person has said yes to a step that was in doubt.
@@ -49,7 +55,9 @@ final class TaskReading {
     private func owners(for look: ScreenLook) async -> [PageOwner] {
         saw(look)
         let known = look.list.app == nil ? [] : seen
-        let more = await start.owners().filter { owner in !known.contains { $0.isSameApp(as: owner) } }
+        let asked = await start.owners()
+        if rule.title.isEmpty { rule.title = asked.first?.pageTitle ?? "" }
+        let more = asked.filter { owner in !known.contains { $0.isSameApp(as: owner) } }
         let all = known + more
         return all.isEmpty ? [.front] : all
     }
@@ -69,6 +77,7 @@ final class TaskReading {
     private static func place(of target: HandTarget, on look: ScreenLook) -> CGPoint? {
         switch target {
         case let .pixel(pixel): return look.screens.lazy.compactMap { $0.point(of: pixel) }.first
+        case .named: return nil
         case let .element(id):
             return look.list.elements.first { $0.id == id }.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
         }
@@ -76,8 +85,10 @@ final class TaskReading {
 }
 
 extension HandsTurn {
-    /// Whether nothing has happened on the Mac since the turn before: Claude has only read. The pictures are the same ones then.
+    /// Claude has only read.
     public var hasOnlyRead: Bool { !results.isEmpty && results.allSatisfy(\.isReading) }
+    /// Whether nothing has happened on the Mac since the turn before. The pictures are the same ones then.
+    public var hasSameLook: Bool { hasOnlyRead || isSecondTry }
 }
 
 extension StepResult {
