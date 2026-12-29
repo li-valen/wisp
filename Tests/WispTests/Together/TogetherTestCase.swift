@@ -23,6 +23,8 @@ class TogetherTestCase: HandsTestCase {
     var front: KnownApp? = safari
     /// The windows of this made-up Mac, the frontmost first. Nil if nobody knows them.
     let desk = OSAllocatedUnfairLock<[DeskWindow]?>(initialState: nil)
+    /// Reads the words on a picture. Nil if nothing can.
+    var reader: Drawings.Reader?
     private(set) var copied: [String] = []
     /// What stood on slips of paper beside the ember because nobody could hear it, in order, and what stood there while it was said.
     private(set) var written: [String] = [], captioned: [String] = []
@@ -68,7 +70,7 @@ class TogetherTestCase: HandsTestCase {
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero },
                 windows: { [desk] in desk.withLock { $0 } }
             ),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { [weak self] in self?.pointer ?? .zero }), tutor: Tutor(window: { 7 }),
+            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { [weak self] in self?.pointer ?? .zero }, reader: reader), tutor: Tutor(window: { 7 }),
             shelf: BoardShelf(folder: folder.appending(path: "boards", directoryHint: .isDirectory)),
             diary: Diary(folder: folder.appending(path: "questions", directoryHint: .isDirectory)),
             memory: Memory(file: folder.appending(path: "memory.json", directoryHint: .notDirectory), apps: { [weak self] in

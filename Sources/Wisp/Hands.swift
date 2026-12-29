@@ -83,6 +83,7 @@ final class Hands {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
         state.drawings.keeper.fit = { [weak self] in self?.fit ?? .nothing }
+        state.drawings.nameOf = { [weak self] in self?.named(at: $0) }
         state.drawings.keeper.desk = state.camera.windows
         loop.pages = pages
         loop.openConnection = { [weak state] in state?.openConnection() }
@@ -235,6 +236,15 @@ final class Hands {
         return smallest.map { QuartzSpace.flipped($0, mainHeight: height) }
     }
 
+    /// The smallest control with a name of its own at a place on the desktop, and its frame there. A name that two have finds neither of them again.
+    func named(at place: CGPoint) -> (control: NamedControl, frame: CGRect)? {
+        guard let list = link.list else { return nil }
+        let height = TaskCamera.mainHeight, spot = QuartzSpace.flipped(place, mainHeight: height)
+        guard let element = list.elements.filter({ $0.frame.contains(spot) }).min(by: { $0.frame.area < $1.frame.area }),
+              let control = NamedControl(element), control.find(in: list) == element else { return nil }
+        return (control, QuartzSpace.flipped(element.frame, mainHeight: height))
+    }
+
     /// What a mark can sit on: the controls of that list, in AppKit global coordinates. Nothing for an answer that got none.
     var fit: MarkFit {
         let height = TaskCamera.mainHeight
@@ -252,7 +262,9 @@ final class HandsLink: HandsBrain, HandsStage {
     var log: TaskLog { state?.door.guest?.log ?? ownLog }
     private let ownLog = TaskLog()
     weak var state: AppState?
-    /// Where the controls of the newest list are, and nothing else of it.
+    /// The newest list, for the names of what is marked.
+    private(set) var list: ElementList?
+    /// Where its controls are.
     private(set) var controls: [CGRect] = []
     /// Those that do not scroll, and the window they are in.
     private(set) var fixed: [CGRect] = []
@@ -268,6 +280,7 @@ final class HandsLink: HandsBrain, HandsStage {
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
         let list = turn.look.list
+        self.list = list
         (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
         notePage(list.app)
         return try await state.reply(to: turn)

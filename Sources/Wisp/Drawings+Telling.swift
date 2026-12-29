@@ -43,7 +43,9 @@ extension Drawings {
 
     /// Call it with each piece of the answer, before that is drawn.
     func tells(_ piece: VisualPiece) {
-        if case let .speech(words) = piece { answer.queue.says(words) }
+        guard case let .speech(words) = piece else { return }
+        answer.queue.says(words)
+        if isNoted { told.says(words) }
     }
 
     /// Wisp says something of its own in the middle of an answer. Call it before the voice gets that, or the marks after it would come too early.
@@ -54,6 +56,7 @@ extension Drawings {
     /// It is drawn when it is its turn, which can be now.
     func queue(_ kind: PenQueue.Job.Kind) {
         answer.queue.adds(kind)
+        if isNoted { told.shows(kind) }
         goOn()
     }
 
@@ -175,14 +178,17 @@ extension Drawings {
             }
             willShow()
             (answer.isPointing, answer.ahead) = (false, nil)
-            let span = span(of: staging, on: screen, haste, at: now)
+            let span = span(of: staging, index, on: screen, haste, at: now)
             answer.queue.begins(job, until: span.end, hasLabel: staging.hasLabel)
             onInk?(max(0, span.start.timeIntervalSince(now)))
             makeRoom(for: job.place, drawing: (layer, index, span))
             keeper.changed(to: screens)  // Claude only hears of what was seen
             keeper.leavesPoint()
             onMark?(CGPoint(x: area.midX, y: area.midY))
-        case let .point(sent): point(at: aim(sent, at: job.place), for: job, haste, at: now)
+        case let .point(sent):
+            let target = aim(sent, at: job.place)
+            notes(target, sent: sent)
+            point(at: target, for: job, haste, at: now)
         case .wipe:
             answer.queue.begins(job, until: now)
             screens = screens.map { $0.erasing($0.seen) }
@@ -204,10 +210,11 @@ extension Drawings {
     }
 
     /// When the pen draws it: as soon as the companion is there. It does not fly over another app that covers the mark now.
-    private func span(of staging: MarkStaging, on screen: DrawnScreen, _ haste: PenQueue.Haste, at now: Date) -> InkSpan {
+    private func span(of staging: MarkStaging, _ index: Int, on screen: DrawnScreen, _ haste: PenQueue.Haste, at now: Date) -> InkSpan {
         answer.rest = screen.fromCorner(staging.covers)
         makeWay()
         let job = screen.job(for: staging, haste)
+        notes(index, on: screen, drawnBy: job)
         let flight = keeper.hidden.contains(screen.layer) ? 0 : onDraw?(job) ?? 0
         return InkSpan(start: now.addingTimeInterval(flight), length: job.pen.length)
     }

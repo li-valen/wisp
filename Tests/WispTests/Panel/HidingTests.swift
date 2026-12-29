@@ -151,7 +151,10 @@ final class NotedCompanion: Companion {
     var flight = 0.0
     var drawn: Int { calls.count { $0 == "draw" } }
 
-    func forget() { calls = [] }
+    /// How much was told before each time that it was called home.
+    private(set) var homes: [Int] = []
+
+    func forget() { (calls, homes) = ([], []) }
     func show() { calls += ["show"] }
     func hide() { calls += ["hide"] }
     func fly(to target: CGPoint, label: String, tint: MarkTint, within limit: Double) -> Double {
@@ -163,6 +166,7 @@ final class NotedCompanion: Companion {
         calls += ["draw"]
         return flight
     }
+    func setOut(for job: PenJob) { calls += ["set out"] }
     func hurry(within limit: Double) {}
-    func returnHome() {}
+    func returnHome() { homes += [calls.count] }
 }

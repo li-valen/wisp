@@ -159,6 +159,7 @@ extension CompanionMotion {
     /// Sets out before it is certain where exactly it is wanted, and waits there. With reduced motion there is no way to go ahead on.
     func settingOut(for perch: Perch, within limit: Double, isMotionReduced: Bool) -> CompanionMotion {
         guard !isMotionReduced else { return self }
+        if let next = goingOn(to: perch, within: limit) { return next.motion }
         let wait = min(limit, Self.time(for: position.gap(to: perch.center)))
         return with(mode: .flying(FlightPath(from: position, to: perch.center, within: wait), to: perch, elapsed: 0))
     }

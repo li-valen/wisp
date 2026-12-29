@@ -102,6 +102,8 @@ extension Drawings {
         var layers: Set<UUID> = []
         /// The ember points at something for it right now, and when it is there.
         var isPointing = false, arrival = Date.distantPast
+        /// It was told before and comes once more, and whether it is still looked up where its things are now, see Drawings+Again.swift.
+        var isAgain = false, isSearching = false
         /// What the companion has set out for before that was certain, see Drawings+Ahead.swift.
         var ahead: PenQueue.Job.Kind?
         /// How many boards it started, and how many lines of math the last one lost.
@@ -139,6 +141,8 @@ extension Drawings {
         )
         answer.voiceStart = given?() ?? 0
         motion.answerBegins()
+        toldBegins(marksStay: false)
+        toldBefore = nil
     }
 
     /// The answer was taken back, and with it everything it drew, cleared or moved.
@@ -165,7 +169,7 @@ extension Drawings {
         keeper.forget()
         // A text is one thing, whichever of its sheets was pinned.
         let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
-        (screens, boards, answer, that) = ([], pinned.map { $0.saying("") }, Answer(), WhatIsMeant())
+        (screens, boards, answer, that, told) = ([], pinned.map { $0.saying("") }, Answer(), WhatIsMeant(), ToldAnswer())
     }
 }
 

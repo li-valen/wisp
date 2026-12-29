@@ -191,13 +191,13 @@ final class PlaneBoardTests: PlanTestCase {
     }
 
     /// A pinned plane can stay open for hours. "Again" means what Wisp did last, not something from this morning.
-    func testAgainIsAQuestionOnceSomethingElseWasShownOrSaid() async throws {
+    func testAgainIsNotAboutThePlaneOnceSomethingElseWasShownOrSaid() async throws {
         let app = try app()
-        for (name, words, answer) in [
-            ("pointed at", "Show me again", "@point 1312 64 \"Share\"\nIt is up here.\n"),
-            ("marked", "Do it again", "@circle 10 20 30 40 \"Save\"\nIt is here.\n"),
-            ("pointed at the old way", "Show me that again", "It is up here. [POINT:800,450:Share:screen1]"),
-            ("said", "Again", "Because the area grows by five."),
+        for (name, words, answer, isForClaude) in [
+            ("pointed at", "Show me again", "@point 1312 64 \"Share\"\nIt is up here.\n", false),
+            ("marked", "Do it again", "@circle 10 20 30 40 \"Save\"\nIt is here.\n", true),
+            ("pointed at the old way", "Show me that again", "It is up here. [POINT:800,450:Share:screen1]", true),
+            ("said", "Again", "Because the area grows by five.", true),
         ] {
             app.clearHistory()
             app.drawings.boards.map(\.id).forEach(app.drawings.close)  // the pinned one stays by itself
@@ -205,7 +205,10 @@ final class PlaneBoardTests: PlanTestCase {
             let plane = try XCTUnwrap(app.drawings.boards.first)
             app.drawings.togglePin(plane.id)
             try await ask(app, "Where is the share button?", answer)
-            try await ask(app, words, answer)
+            let asked = StubAPI.questions.count
+            if isForClaude { try await ask(app, words, answer) } else { app.ask(words) }
+            try await eventually("\(words) is over") { app.phase == .idle }
+            XCTAssertEqual(StubAPI.questions.count - asked, isForClaude ? 1 : 0, "\(name): what was shown last comes again by itself")
             XCTAssertEqual(app.drawings.boards.map(\.laidOut), [plane.laidOut], "\(name): the plane stays as it is")
         }
         await app.shutdown()
