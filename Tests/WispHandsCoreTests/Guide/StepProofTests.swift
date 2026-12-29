@@ -115,6 +115,16 @@ final class StepProofTests: XCTestCase {
         XCTAssertEqual(StepProof.of(step([.see("Mail")]), after: [], now: list([], app: Self.other)), .done, "An app that they were to open")
     }
 
+    /// Claude calls a pop-up button by what is chosen in it.
+    func testWhatIsChosenInAPopUpButtonCanComeAndGo() {
+        func reason(_ value: String) -> ElementList { list(toolbar, and: [element(.popup, "Reason", 220, value: value)]) }
+        let before = reason("Choose a reason")
+        XCTAssertEqual(StepProof.of(step([.gone("Choose a reason")], before: before), after: [], now: reason("Too big")), .done)
+        XCTAssertEqual(StepProof.of(step([.see("Too big")], before: before), after: [], now: reason("Too big")), .done)
+        XCTAssertNotEqual(StepProof.of(step([.gone("Choose a reason")], before: before), after: [click(220)], now: before), .done)
+        XCTAssertNotEqual(StepProof.of(step([.see("Anna")]), after: [], now: filled("Anna")), .done, "What they type is not looked at")
+    }
+
     func testTwoThatHaveComeAreThereAsWell() {
         XCTAssertEqual(StepProof.of(step([.see("Edit")]), after: [], now: list(toolbar + [(.button, "Edit", 200), (.button, "Edit", 240)])), .done)
     }

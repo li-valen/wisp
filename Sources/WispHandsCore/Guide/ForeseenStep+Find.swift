@@ -1,3 +1,4 @@
+import Foundation
 import WispCore
 
 extension NamedControl {
@@ -11,15 +12,22 @@ extension NamedControl {
 
 /// Going on without asking Claude, by the name of the control that it has foreseen.
 extension ForeseenStep {
-    /// The control to mark, if there is no doubt about it. Nil, and Claude has to look first: if there are two or none, if it is dimmed, if some of the list is missing, in another
-    /// app than before, and for whatever sends, pays, deletes or signs.
+    /// The control to mark, if there is no doubt about it. Nil, and Claude has to look first: if there are two or none, if it is dimmed, if some of the list is missing, if a menu or
+    /// a dialog is open that does not hold it, in another app than before, and for whatever sends, pays, deletes or signs.
     public func find(in list: ElementList, after before: ElementList) -> ScreenElement? {
         guard let app = list.app, let earlier = before.app, app.isSame(as: earlier) else { return nil }
+        guard let found = control(in: list), !found.states.contains(.dimmed), found.isOnTop || !(list.isCut || list.elements.contains(where: \.isOnTop)) else { return nil }
+        return Self.isRisky(found, in: app) ? nil : found
+    }
+
+    /// By its kind, or else the only one of that name. Claude has not seen it yet, and may take a pop-up button for a button.
+    private func control(in list: ElementList) -> ScreenElement? {
         let known = ElementKind(rawValue: kind)
         guard known != nil || kind.isEmpty else { return nil }
-        let control = NamedControl(known, name)
-        guard let found = control.find(in: list), control.fits(found), !found.states.contains(.dimmed), found.isOnTop || !list.isCut else { return nil }
-        return Self.isRisky(found, in: app) ? nil : found
+        if let known, list.elements.contains(where: { $0.kind == known && NamedControl(known, name).fits($0) }) { return NamedControl(known, name).find(in: list) }
+        guard let found = NamedControl(nil, name).find(in: list), NamedControl(nil, name).fits(found) else { return nil }
+        let isAlike = known.map { $0.isText == found.kind.isText && ![$0, found.kind].contains(where: [.row, .cell, .password].contains) } ?? true
+        return isAlike && ends.contains(.type) == found.kind.isText ? found : nil
     }
 
     /// More careful than what Wisp asks about when it acts: here a doubt only costs a look.
@@ -42,7 +50,8 @@ extension GuideCourse {
     public func nextThere(in list: ElementList, after before: ElementList, signs: [StepProof.Sign]) -> Int {
         for (index, step) in ahead.enumerated() {
             guard step.find(in: list, after: before) != nil else { continue }
-            if index == 0 { return 1 }
+            // "Next" can come after "Next", but it can also be the step that they have just done, once more.
+            if index == 0 { return step.name.caseInsensitiveCompare(self.step?.name ?? "") == .orderedSame ? 0 : 1 }
             let deeds = signs.filter(\.isDeed).count
             return deeds > index && step.find(in: before, after: before) == nil ? index + 1 : 0
         }

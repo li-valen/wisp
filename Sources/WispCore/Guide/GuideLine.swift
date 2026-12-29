@@ -22,7 +22,7 @@ public enum GuideLine: Equatable, Sendable {
         case .until: read = fields.ends().map(GuideLine.until)
         case .next: read = Self.next(&fields)
         }
-        guard let read, fields.rest.isEmpty else { return nil }
+        guard let read, fields.isAtEnd else { return nil }
         self = read
     }
 
@@ -33,9 +33,19 @@ public enum GuideLine: Equatable, Sendable {
     }
 
     private static func next(_ fields: inout GuideFields) -> GuideLine? {
-        let ends = fields.ends(), kind = fields.words().last ?? ""
-        guard kind.allSatisfy(\.isLetter), let name = fields.text(), !name.isEmpty, let words = fields.text(), !words.isEmpty else { return nil }
+        let ends = fields.ends(), kind = kind(fields.words())
+        guard let kind, let name = fields.text(), !name.isEmpty else { return nil }
+        // Claude leaves out the quotes around a whole sentence now and then.
+        let words = fields.text() ?? fields.words().joined(separator: " ")
+        guard !words.isEmpty else { return nil }
         return .next(ForeseenStep(ends: ends ?? [typed.contains(kind) ? .type : .click], kind: kind, name: name, words: words))
+    }
+
+    /// "menu item", "menuitem" and "pop-up" as the list has them. "" without a word, nil for something else than a word, such as a place.
+    private static func kind(_ words: [String]) -> String? {
+        guard let last = words.last?.lowercased().filter({ $0 != "-" && $0 != "," }) else { return "" }
+        guard last.allSatisfy(\.isLetter) else { return nil }
+        return ["menuitem": "item", "textfield": "field", "popupbutton": "popup", "textarea": "area"][last] ?? last
     }
 
     /// What is typed into. Everything else is clicked, if nothing is said.
@@ -78,7 +88,15 @@ enum GuideMark: String, CaseIterable {
 private struct GuideFields {
     var rest: ArraySlice<GuideToken>
 
+    /// A comma between two fields, as in `type, or gone "Export"`, says nothing.
+    private static let comma = GuideToken.word(",")
+
+    var isAtEnd: Bool { rest.allSatisfy { $0 == Self.comma } }
+
+    private mutating func skipCommas() { rest = rest.drop { $0 == Self.comma } }
+
     mutating func text() -> String? {
+        skipCommas()
         guard case let .text(text)? = rest.first else { return nil }
         rest = rest.dropFirst()
         return text
@@ -91,7 +109,8 @@ private struct GuideFields {
     }
 
     private mutating func take(_ word: String) -> Bool {
-        guard case let .word(next)? = rest.first, next.lowercased() == word else { return false }
+        skipCommas()
+        guard case let .word(next)? = rest.first, [word, word + ","].contains(next.lowercased()) else { return false }
         rest = rest.dropFirst()
         return true
     }
@@ -119,6 +138,7 @@ private struct GuideFields {
 
     /// Claude has just read `item "Export To"` in the list and may write it like that. The name is enough.
     private mutating func name() -> String? {
+        skipCommas()
         if case .word? = rest.first, case .text? = rest.dropFirst().first { rest = rest.dropFirst() }
         return text().flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -136,16 +156,10 @@ private enum GuideToken: Equatable {
         while let start = rest.firstIndex(where: { !$0.properties.isWhitespace }) {
             rest = rest[start...]
             guard let token = rest.first == "\"" ? text(&rest) : word(&rest) else { return nil }
-            if let token = token.withoutComma { tokens.append(token) }
+            tokens.append(token)
         }
         guard case let .word(first)? = tokens.first, let mark = GuideMark(rawValue: first.lowercased()) else { return nil }
         return (mark, Array(tokens.dropFirst()))
-    }
-
-    /// `type, or gone "Export"` has a comma too many.
-    private var withoutComma: GuideToken? {
-        guard case let .word(word) = self, word.last == "," else { return self }
-        return word.count > 1 ? .word(String(word.dropLast())) : nil
     }
 
     private static func word(_ rest: inout Substring.UnicodeScalarView) -> GuideToken? {
