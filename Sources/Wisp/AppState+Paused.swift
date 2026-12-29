@@ -52,7 +52,23 @@ extension AppState {
 
     func finishTap(_ tap: Press) {
         abandonListening()
-        noteTap(from: tap.startedAt, to: .now)
+        noteTap(from: wentDown(tap), to: .now)
+    }
+
+    /// A single modifier is only reported once it has been down for a moment.
+    private func wentDown(_ tap: Press) -> ContinuousClock.Instant { tap.startedAt - (shortcuts.shortcut.isLone ? ChordState.loneWait : .zero) }
+
+    /// Whether what was held a bit longer than a tap is one all the same: it comes right behind others, and nothing was understood.
+    func isSlowTap(_ press: Press) -> Bool {
+        guard press.way == .keys, press.startedAt.duration(to: .now) < TapsInARow.longestTap, dictation.isWordless else { return false }
+        return handsFree.isThirdAwaited || shortcuts.isBehindATap(wentDown(press))
+    }
+
+    /// The first of several may be just as slow. Nobody knows that yet, so it is a question as well, which the next tap ends.
+    func countsAsFirstTap(_ press: Press) {
+        handsFree.isThirdAwaited = false
+        guard press.way == .keys, press.startedAt.duration(to: .now) < TapsInARow.longestTap else { return }
+        _ = shortcuts.tapsInARow(from: wentDown(press), to: .now, isAwaited: false)
     }
 
     /// The keys were not held for a question after all. What was heard is thrown away, a paused answer goes on, and a message is there again.

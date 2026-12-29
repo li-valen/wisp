@@ -13,6 +13,7 @@ extension AppState {
     static let wordsForThisMacOnly = "Without holding the keys I only listen in a language that this Mac understands by itself."
     private static let hintKey = "handsFreeHints"
     private static let mostHints = 3
+    private static let heldUp: Duration = .milliseconds(60)
 
     var wordsForListening: String { "I'm listening. Tap \(shortcutName) to stop." }
 
@@ -237,7 +238,9 @@ extension AppState {
 
     /// The keys go down, for whatever that turns out to be.
     func shortcutGoesDown() {
+        handsFree.isThirdAwaited = handsFree.panelComes != nil
         handsFree.panelComes?.cancel()
+        handsFree.panelComes = nil
         handsFree.wasListening = handsFree.isEarOpen
     }
 
@@ -251,11 +254,18 @@ extension AppState {
     /// Two quick taps open the panel, because the icon in the menu bar can be hidden. A third one may still come, and the panel is not to flash up for that.
     func opensPanelSoon() {
         handsFree.panelComes?.cancel()
-        let wait = shortcuts.shortcut.isLone ? handsFree.timing.thirdTap : handsFree.timing.thirdPress
+        // A single modifier is only known to be held after a moment, because it is typed with as well.
+        let wait = TapsInARow.wait(lag: shortcuts.shortcut.isLone ? ChordState.loneWait : .zero)
         handsFree.panelComes = Task { [weak self] in
             // Sleeping only fails when there was a third tap, or a hold.
-            do { try await Task.sleep(for: wait) } catch { return }
+            do {
+                let end = ContinuousClock.now + wait
+                try await Task.sleep(until: end, clock: .continuous)
+                // Everything was held up, the keys as well, and they may have gone down long ago.
+                if end + Self.heldUp < .now { try await Task.sleep(for: Self.heldUp) }
+            } catch { return }
             guard !Task.isCancelled, let self else { return }
+            handsFree.panelComes = nil
             shortcuts.tapIsSpent()  // whoever taps once more now is late, and that begins nothing
             onDoublePress?()
         }

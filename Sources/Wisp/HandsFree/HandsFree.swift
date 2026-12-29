@@ -26,8 +26,6 @@ final class HandsFree: ObservableObject {
         var stretch: Duration = .seconds(25)
         /// After a click on the microphone in the panel: so long without a new word, and they have forgotten it.
         var forgotten: Duration = .seconds(180)
-        /// How long two taps wait for a third one before the panel opens: where the shortcut is heard as it goes down, and where only the whole tap is.
-        var thirdPress: Duration = .milliseconds(250), thirdTap: Duration = .milliseconds(350)
     }
 
     /// How much softer than the person somebody may be, on the scale of the meter: some 10 dB, as from the other end of a room.
@@ -43,6 +41,8 @@ final class HandsFree: ObservableObject {
     var forgotten: Task<Void, Never>?, wordAt = Instant.now
     /// Opens the panel, unless a third tap comes.
     var panelComes: Task<Void, Never>?
+    /// The keys went down while the panel still waited for a third tap.
+    var isThirdAwaited = false
     /// What is being said, also before it is certain that it is for Wisp.
     var turn = SpokenTurn()
     /// The words that were looked at last, and whether they are a command that needs no more of them.

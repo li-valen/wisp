@@ -37,7 +37,8 @@ extension AppState {
 
     /// Two quick taps open the panel, and three begin hands-free, see AppState+HandsFree.swift.
     func noteTap(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) {
-        let count = shortcuts.tapsInARow(from: start, to: end)
+        let count = shortcuts.tapsInARow(from: start, to: end, isAwaited: handsFree.isThirdAwaited)
+        handsFree.isThirdAwaited = false
         guard count > 0 else { return }
         if isHandsFree {
             shortcuts.tapIsSpent()

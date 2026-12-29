@@ -16,7 +16,7 @@ final class HandsFreeTests: HandsFreeTestCase {
         XCTAssertTrue(app.isHandsFree)
         XCTAssertTrue(app.handsFree.isEarOpen)
         XCTAssertEqual(app.phase, .idle, "Nothing is asked yet")
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(opened, 0)
         XCTAssertEqual(cues.played.last, .listen)
         XCTAssertEqual(app.notice, "I'm listening. Tap Control and Option to stop.")
@@ -25,7 +25,7 @@ final class HandsFreeTests: HandsFreeTestCase {
         XCTAssertEqual(cues.played.last, .heard)
         XCTAssertNil(app.notice)
         try await taps(2, app)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(opened, 0, "They belong to the one that has ended it")
         XCTAssertFalse(app.isHandsFree)
         await app.shutdown()
@@ -51,7 +51,7 @@ final class HandsFreeTests: HandsFreeTestCase {
                 if !shortcut.isLone { try await Task.sleep(for: .milliseconds(90)) }
             }
             XCTAssertTrue(app.isHandsFree, shortcut.name)
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(700))
             keyboard.play([.wait(900)] + down + [.wait(80)] + up, on: app.gate.hotkey)
             XCTAssertFalse(app.isHandsFree, shortcut.name)
             await app.shutdown()

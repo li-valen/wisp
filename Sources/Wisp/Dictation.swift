@@ -84,6 +84,7 @@ private final class DictationSession {
     }
 
     var loudness: Double? { speechEnd.loudness }
+    var isWordless: Bool { transcript.text.isEmpty }
     private var isFinishing: Bool { releasedAt != nil }
     private var isListening: Bool { !isFinishing && outcome == nil }
 
@@ -272,6 +273,9 @@ final class Dictation: ObservableObject {
     var isListening: Bool { session != nil }
     /// How loud whoever talks is, on the scale of `level`. Nil as long as hardly anything was heard.
     var loudness: Double? { session?.loudness }
+
+    /// Whether no word was understood yet of what is listened to now.
+    var isWordless: Bool { session?.isWordless ?? true }
 
     /// How sure the recognizer is of what it has told last, also of the final text. Nil if it does not say.
     var certainty: Double? { session.map(\.certainty) ?? lastCertainty }

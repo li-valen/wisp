@@ -90,7 +90,8 @@ extension AppState {
         guard let press = pressAtRelease() else { return }  // stopped while the keys were down
         mark(.released)
         let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way != .keys)
-        guard isHold || isClick else { return finishTap(press) }
+        guard isClick || isHold && !isSlowTap(press) else { return finishTap(press) }
+        countsAsFirstTap(press)
         // The circle of the last question fades, and this one's stays until the answer begins.
         if !hasTaskWaiting, paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
         typed.answered()
