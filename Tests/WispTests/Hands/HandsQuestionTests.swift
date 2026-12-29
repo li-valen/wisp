@@ -166,7 +166,7 @@ final class HandsQuestionTests: HandsTestCase {
         await app.shutdown()
     }
 
-    func testThePanelsStopAndANewQuestionStopIt() async throws {
+    func testThePanelsStopAndStopWithAQuestionStopIt() async throws {
         let hands = NotedHands(commandTime: .seconds(30))
         let app = try app(hands)
         answer("@do key a\n", "@do key b\n", "The blue one.")
@@ -177,7 +177,7 @@ final class HandsQuestionTests: HandsTestCase {
         XCTAssertEqual(app.phase, .idle)
         app.ask("Type again")
         try await eventually("it acts again") { hands.performed.count == 2 }
-        try await ask(app, "Which one is new?")
+        try await ask(app, "Stop. Which one is new?")
         XCTAssertEqual(app.lastReply, "The blue one.")
         XCTAssertEqual(hands.performed.count, 2)
         await app.shutdown()

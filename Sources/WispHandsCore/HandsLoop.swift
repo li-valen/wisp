@@ -125,6 +125,12 @@ public final class HandsLoop {
         return ahead.flatMap { $0.since.duration(to: .now) <= limits.lookAge ? $0 : nil }
     }
 
+    /// The person says something to the task that goes on. What Claude is writing for it ends at once, and so do steps that have not begun. Claude looks again
+    /// and gets the words with that.
+    /// - Parameter settings: What these words ask for. It is added to what they wanted before.
+    /// - Returns: False if no task acts any more. Then it is a question of its own.
+    public func hear(_ words: TheirWords, _ settings: HandsSettings) -> Bool { current?.hear(words, settings) ?? false }
+
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.
     public func stop(_ reason: StopReason) {
         current?.stop.halt(reason)

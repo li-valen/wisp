@@ -78,6 +78,7 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
     </controls-1>
 
 - The first turn has no `Steps` line. It ends with the user's request, which has Wisp's own notes in front of it.
+- What the person has said to the task since the last turn stands right behind the `Steps:` line, word for word, with what Claude shall do with it (`HandsPrompt.moments`, section 6). It stays in the `TurnRecord`, so that a connection that remembers nothing knows it as well. If their own screen comes along, it is the last picture.
 - From the second turn on, and only when it applies, a line between `Steps:` and the list says where the person is and what that means for the next steps (`HandsPrompt.whereabouts`): their window lies over the one of the task, they are on another desktop, it is hidden or closed, they have gone to another tab of it, or the cursor is
   where they have put it. The list is then that of "the window you work in". The instructions know nothing of it: they are the same for every question, to the letter.
 - The question does not wait for the list. If it is not here by then, the first turn has none, and Claude goes by the picture or
@@ -187,7 +188,8 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
    the last step has landed. That look counts if the app in front reports what changes (`ScreenSettling.lastChange`) and has reported nothing since. If not,
    there is another one when it would have been taken anyway. If the steps of a reply are those of the reply before and neither the list nor the picture has changed either time (`SameAgain`), Claude is told so, and the second time in a row the task ends as `.gaveUp(.circles)`. Waiting alone does not count. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
    next turn says that it did not run.
-8. At the end, in every case, also when thrown or cancelled: watcher off, settling off, `gate.stop(.app)`. Work that is still
+8. If they say something to the task (`HandsLoop.hear`, section 6), the reply ends there as after a step that failed, but nothing has failed: a new look, and the next turn has their words. If nothing of the reply was there yet, it counts as never asked. `done` in that very moment does not end the task. All limits begin anew (`TurnTally`, `TaskClock.startAnew`): it has another aim.
+9. At the end, in every case, also when thrown or cancelled: watcher off, settling off, `gate.stop(.app)`. Work that is still
    under way can then do nothing more. Typed text and turns are forgotten.
 
 `stop(_:)` shuts the gate before it returns, then cancels the rest. An error while letting go of keys is thrown by `run`.
@@ -397,12 +399,16 @@ If more than one fits, the order is pays, deletes, sends, submits. Words in the 
 
 ## 6. Stopping
 
-Esc twice within a second, "stop" in words, Stop in the panel or on the slip under the menu bar, and a question or another task for Claude (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. Before the first step nobody listens yet, and Esc twice ends the question that is still thought about (`Drawings.escape`). `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
+Esc twice within a second, "stop" in words, and Stop in the panel or on the slip under the menu bar (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. Before the first step nobody listens yet, and Esc twice ends the question that is still thought about (`Drawings.escape`). `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task. While a question is on the screen, and while Wisp waits for the person, the clock stands still.
 
 **Resting** (`HandsRest`). From the press of the talk shortcut until it is known what was said, and until that is done, the hands of a task rest. No step begins, none is asked about, and nobody looks. A text that is being typed waits before its next letters, 200 at most (`InputGate.waitsForRest`), and then looks where the cursor is, as ever. What else is under way is finished: a click, a drag, a loan, an app that opens.
 The time of the task stands still. All ways to stop work meanwhile. Afterwards the step is aimed anew, as after a yes, and if they have used the window, Claude looks first. Something that is done for them in between waits until no step is under way (`isAtRest`), and has a set of tools of its own: `HandsTools.mac()` once more, with its own workplace, watcher and numbers. The task hears of it as of something that they have done themselves
 (`HandsTools.didForThem`). If the hold turns out to be nothing, nobody ever hears of it.
+
+**What they say to it** (`TaskWords`). "No, the other one" ends no task. The app calls `HandsLoop.hear` while the hands still rest, and then lets them go on. What Claude is writing ends at once, and steps that have not begun are not run. The step under way is finished, but for three things that end: a wait, a question before a risky step, which goes and counts neither as yes nor as no (`.notAnswered`), and
+a text, at its next 200 letters (`HandsRest.breaksOff`, `.theySpoke`). Neither of the two failures counts as one. `hear` is false before the first step and once the task is over: then it is a question of its own.
+What the words ask for is added to what they wanted before (`HandsSettings.adding`): to see something, to copy, to let something go for good, to restart the Mac. A ban in them wins ("no, don't restart it"). A question in between never makes a task to one that only asks (`StepRule.hears`).
 
 `StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. Moves of the mouse do not pass through it. It compares key codes with Esc and with those that can change apps (Return, the function keys, Command, Control and Option)
 and nothing else, the latter only for the time when the person may have done that, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
@@ -431,7 +437,8 @@ quietly, never prompt.
 | Own/SeeingWords, CopyingWords, LosingWords | whether their words ask to see what is opened or want to know something, for something on the clipboard, and for something to go for good |
 | Own/OwnLook, GuardedHands | the list and the lines of steps for somebody outside of Wisp, and where they must not act: DOOR.md |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
-| TaskClock, TaskStop, HandsRest | the time limit, which can stand still; ending a task from any thread; whether its hands rest, because the person talks to Wisp |
+| TaskClock, TaskStop, HandsRest | the time limit, which can stand still and begin anew; ending a task from any thread; whether its hands rest, because the person talks to Wisp |
+| TaskWords, TurnTally | what they say to a running task, and what ends because of it; how many looks a task has taken, and how many came to nothing |
 | ComingApps | which apps come to the front because somebody calls or it is time for something |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
 | Asks/PriceTag, RiskJudge+Money, RiskJudge+Signing, RiskWords+Money, LookalikeLetters | section 5: prices, trials, upgrades, bids, charges and signatures, and letters that look like others |
@@ -476,6 +483,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | TaskCamera.swift | the pictures between two turns |
 | TaskWatch.swift | the live view while a task is carried out: WATCH.md |
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
+| AppState+Meanwhile.swift | what they say to a running task, what goes along with that, and what becomes of the reply before |
 | Answering.swift | what stays the same for all replies of one answer |
 | Drawings+Hands.swift | which marks go with a step: those in its window, and only the one on the very thing if a button is pressed or a field is filled in; boards stay; new pictures for the next reply |
 | WorkNews.swift, TaskSlip.swift | what the slip under the menu bar says about a task, and Stop on it: CONTRACT.md, "What goes on for a while" |
@@ -520,6 +528,7 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 5. **"Write Anna three lines, but don't send them"**, in WhatsApp, Slack and Messages, and then **"send it"**. First one draft with three lines, and then one message. With "Ask before risky steps" on, a question that names the chat comes before that, and with it off the message goes out at once. **If a line goes out by itself in Messages**, or the lines stand
    there without a break, Option+Return is not the key for a new line there (somebody has written that macOS 26 has another one): `ChatLines.key`.
 6. While Wisp fills in a form behind your window: **"volume 40"**, **"scroll down"**, **"press command S"**, **"open Calculator"**, and a tap of the keys. Each is done at once in the window that you see, and Wisp goes on. Then **"stop"**: it is over before the keys are up, and a note says whether something was sent or done.
+   Then talk to it: "Put lunch with Anna on Monday at noon, the seminar on Wednesday at three and the dentist on Friday at ten into my calendar", and in the middle **"Tuesday instead"**, **"what does kernel mean?"** and **"and leave the dentist out"**. Wisp is quiet at once, does nothing more of what it had begun with, and goes on with what you said within some 3 seconds. Nothing is there twice, and the question is answered in one sentence.
 7. Ask for something, and press **Esc twice while the ring still turns**. "Stopped." comes up, and nothing of it is said or done. With two boards open, one of them stays, however often you press within a second.
 8. **"How do I export this as a PDF?"** in Preview, and then **"do it for me"**, or a click on the slip that hangs there. First Wisp only shows where, then it looks anew and does it. The slip is under the label and off the button, and the first click elsewhere takes it away, also one on a menu. "Do the next step" does only one.
 9. **"What is a derivative? Show it moving"**, and when it has moved, something that takes Wisp a while in another window. Meanwhile **"again"**, **"slower"**, **"pause"**, **"animate it"**, **"clear that"**: each happens on the board at once, and Wisp goes on behind. After that **"speak slower"** and **"say that again"**: the slider under More has moved, and the last answer
@@ -656,6 +665,7 @@ not heard, and the talk shortcut may not be: then only Stop on the slip or in th
 a service that is on no list is only recognized by the name of a button and Claude's own mark. Opening an address is not asked about. Risk words
 for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types in the same window, a letter or two can end up in the text before Wisp stops. Whoever clicked there without typing, and left again before the next step, is not noticed.
 An app that comes up by itself within two seconds after a click or key of Wisp is taken for its effect. If it is there for calls it stays in front all the same, but a program for calls that `ComingApps` does not know goes behind their window then. A browser that a button and not a link has opened gets what they type until the step has settled, up to 0.7 s, because it may have begun to ring.
+What they say to a task takes a new look and a new answer of Claude, so it goes on some 2 to 3 seconds later. A step that is under way is finished before that: a text of up to 200 letters, a click, an app that opens. Whether the words change the task, come after it or are a question is Claude's to tell, and before the first step they are a new question that ends the old one.
 "Stop" that is said into a hold of less than a third of a second is not heard: that is a tap. A tab that they have gone to is only noticed by the title of the window. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
 is not noticed: the text lands there, and the question before it is sent can only name the app. While that question is open, another draft in the field takes back a yes to Return, but not one to a click on "Send". A window title that changes its words by itself before the first step costs a look. A page counts as
 there when the tab or its title changes, which can be before all of it is loaded. Elements with the same name and no text beside them

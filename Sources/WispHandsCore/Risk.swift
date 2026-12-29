@@ -29,6 +29,16 @@ public struct HandsSettings: Equatable, Sendable {
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky
     }
+
+    /// With what they have asked for since, in the middle of the task. Nothing of what they wanted before is taken back by that.
+    func adding(_ later: HandsSettings) -> HandsSettings {
+        var next = self
+        next.asked = later.asked.following(asked)
+        // Something to do makes the page a tool that was only looked at, and a question in between shows nothing.
+        if later.showing == .atOnce || later.showing == .atTheEnd && showing == .ifTheyRest { next.showing = later.showing }
+        (next.mayCopy, next.mayLose) = (mayCopy || later.mayCopy, mayLose || later.mayLose)
+        return next
+    }
 }
 
 /// When something that a step opens may come to the front. Never over somebody who has gone on with something else, whatever this says.

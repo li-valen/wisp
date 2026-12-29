@@ -25,7 +25,11 @@ final class StepRunner {
     let limits: HandsLimits
     let stop: TaskStop
     let clock: TaskClock
-    let settings: HandsSettings
+    private(set) var settings: HandsSettings
+    /// What they say in the middle of it.
+    let words: TaskWords
+    /// Whether a part of the step that is being carried out is done.
+    private var isPartDone = false
     /// Every screen, as in the pictures Claude is looking at.
     private(set) var screens: [ScreenFrame] = []
     /// The numbers of those that Claude got a picture of this time. Nil if it knows them all, because nothing on them has changed.
@@ -86,8 +90,8 @@ final class StepRunner {
 
     /// - Parameter canAct: Whether there can be a step at all. Without one, nothing is asked about the person.
     init(
-        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, stop: TaskStop, clock: TaskClock, canAct: Bool = true,
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, stop: TaskStop, clock: TaskClock, words: TaskWords? = nil,
+        canAct: Bool = true, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.parts = parts
         self.now = now
@@ -95,8 +99,15 @@ final class StepRunner {
         self.settings = settings
         self.stop = stop
         self.clock = clock
+        self.words = words ?? TaskWords(rest: parts.rest)
         clipboardBefore = canAct ? parts.person.clipboard() : 0
         theirs = TheirDoing(at: now(), clipboard: clipboardBefore)
+    }
+
+    /// They have said something to the task, and want something else or something more now.
+    func hears(_ later: HandsSettings) {
+        settings = settings.adding(later)
+        theirs = theirs.spoke(at: now(), asksToSee: later.showing == .atOnce)
     }
 
     func checkGate() throws {
@@ -153,13 +164,13 @@ final class StepRunner {
         try checkGate()
         do { return try await carryOut(step, after: leave, isOnlyAsked: isOnlyAsked, onlyLooks) } catch HandsFailure.gone {
             throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
-        }
+        } catch is TheySpoke where isPartDone { throw HandsFailure.theySpoke }
     }
 
     typealias OnlyLooks = (HandCommand, ActionContext) -> Bool
 
     private func carryOut(_ step: HandStep, after leave: StepLeave, isOnlyAsked: Bool, _ onlyLooks: OnlyLooks) async throws -> Bool {
-        (lastPlace, typedInto) = (nil, nil)
+        (lastPlace, typedInto, isPartDone) = (nil, nil, false)
         memory.stepBegins()
         try await rests()
         try await begins(with: step.command)
@@ -199,6 +210,7 @@ final class StepRunner {
             if let found { memory.allowed(found, in: done.context) }
             left = rest
             guard rest != nil else { return hasAsked }
+            isPartDone = true
             if case let .type(_, target?) = part.command { typedInto = target }
             // An app reacts to Return as to a key, and to letters more quickly.
             try await settle(.after(part.command.pressesReturn ? .key(KeyChord(.named(.enter))) : part.command))
@@ -227,11 +239,15 @@ final class StepRunner {
             return try checkGate()
         }
         let command = chosen.flatMap { $0.command == written ? $0.meaning : nil } ?? written
-        try await parts.settling.settle(.after(command))
+        let isWait = if case .wait = command { true } else { false }
+        if isWait {
+            try await words.cutting { [settling = parts.settling] in try await settling.settle(.after(command)) }
+        } else {
+            try await parts.settling.settle(.after(command))
+        }
         try checkGate()
         noteClipboard()
         // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
-        let isWait = if case .wait = command { true } else { false }
         if isWait || command.mayBringSomethingUp { await follow(isWait || command.standsAlone ? .afterWait : .afterStep) }
     }
 
@@ -284,7 +300,7 @@ final class StepRunner {
     private func wait(_ seconds: Double?) async throws {
         await show(Aim(), for: .wait(seconds: seconds))
         // Without a number, settling after the step is the wait.
-        if let seconds { try await Task.sleep(for: .seconds(seconds)) }
+        if let seconds { try await words.cutting { try await Task.sleep(for: .seconds(seconds)) } }
     }
 
     /// Returns where that was in the end: a step that needs the person's hands waits for them, and meanwhile things move.

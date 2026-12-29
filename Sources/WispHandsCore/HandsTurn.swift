@@ -11,11 +11,11 @@ public struct HandsTurn: Sendable {
     public let earlier: [TurnRecord]
     /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
     public let isAgain: Bool
-    /// What the person has said since the turn before, while the task goes on, in their order. Nobody fills this in yet.
-    public let said: [String]
+    /// What the person has said to the task since the turn before, in their order.
+    public let said: [TheirWords]
 
     public init(
-        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, said: [String] = []
+        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, said: [TheirWords] = []
     ) {
         self.number = number
         self.request = request
@@ -24,6 +24,11 @@ public struct HandsTurn: Sendable {
         self.earlier = earlier
         self.isAgain = isAgain
         self.said = said
+    }
+
+    /// The same turn with another look, and everything else as it was.
+    public func with(_ look: ScreenLook) -> HandsTurn {
+        HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, said: said)
     }
 }
 
@@ -104,6 +109,10 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case theirWindow
     /// In that chat the key for a new line sends as well.
     case sentTooEarly
+    /// They have said something else in the middle of a text.
+    case theySpoke
+    /// They have said something else while Wisp asked them about it.
+    case notAnswered
     /// Something would go for good that nobody has asked for, and the question about it is turned off.
     case unwantedLoss
     /// macOS refused. The string is its reason, without anything from the screen.
@@ -137,10 +146,15 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .theirClipboard: return "the clipboard is theirs: type the text instead, or ask them"
         case .theirWindow: return "it would open in the window they are using: ask them first"
         case .sentTooEarly: return "the key for a new line sent the first line: tell them, and write the rest without line breaks"
+        case .theySpoke: return "they spoke in the middle of it, so only a part of it may be there"
+        case .notAnswered: return "not done: Wisp asked them about it, and they said something else instead of yes"
         case .unwantedLoss: return "it loses something for good, and they didn't ask for that: leave it, and tell them"
         case .system(let reason): return reason
         }
     }
+
+    /// Whether nothing went wrong: they only wanted something else.
+    var isTheirWish: Bool { self == .theySpoke || self == .notAnswered }
 
     /// It would change what the person has in their window now.
     public static let theirTab = HandsFailure.system("that would change the tab they work in: open what you need with open")

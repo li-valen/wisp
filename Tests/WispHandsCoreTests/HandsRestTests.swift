@@ -36,6 +36,25 @@ final class HandsRestTests: XCTestCase {
         }
     }
 
+    /// They have said something else, so nothing that waits goes on, and no step begins.
+    func testNothingGoesOnOnceTheyHaveSpoken() async throws {
+        rest.isOn = true
+        let gate = InputGate(poster: RecordingPoster(), rest: rest)
+        let waiting = Task { try await rest.isOver {} }, typing = Task { try await gate.waitsForRest() }
+        try await Task.sleep(for: .milliseconds(50))
+        (rest.breaksOff, rest.isOn) = (true, false)
+        do {
+            try await waiting.value
+            XCTFail("It goes on")
+        } catch { XCTAssertTrue(error is TheySpoke, "\(error)") }
+        await assertThrows(HandsFailure.theySpoke) { try await typing.value }
+        await assertThrows(HandsFailure.theySpoke) { try await gate.waitsForRest() }
+        let done = await rest.unlessOn(for: .key(KeyChord(.character("a")))) { "done" }
+        XCTAssertNil(done)
+        rest.breaksOff = false
+        try await gate.waitsForRest()
+    }
+
     func testAStopEndsTheWait() async throws {
         rest.isOn = true
         await assertThrows(HandsStopped(reason: .escape)) { try await self.rest.isOver { throw HandsStopped(reason: .escape) } }

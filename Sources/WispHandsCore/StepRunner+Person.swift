@@ -66,8 +66,9 @@ extension StepRunner {
     // MARK: - Waiting
 
     /// Returns once they do not talk to Wisp any more, nor have it do something in between. The task's time stands still meanwhile.
+    /// - Throws: `TheySpoke` if that was for the task.
     func rests() async throws {
-        guard parts.rest.isOn else { return }
+        guard parts.rest.isOn || parts.rest.breaksOff else { return }
         clock.pause()
         defer { clock.start() }
         try await parts.rest.isOver { try stop.gate.check() }
@@ -146,6 +147,7 @@ extension StepRunner {
         let begin = now(), noted = since ?? begin
         while true {
             try checkGate()
+            if parts.rest.breaksOff { throw TheySpoke() }
             guard begin.duration(to: now()) < limit else { throw error }
             let time = await missing()
             guard time > .zero else { break }

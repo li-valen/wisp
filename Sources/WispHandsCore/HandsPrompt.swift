@@ -82,7 +82,7 @@ public enum HandsPrompt {
 
     /// The turn for later, without its list: by then that is out of date.
     public static func record(of turn: HandsTurn, reply: String) -> TurnRecord {
-        TurnRecord(message: opening(of: turn), reply: reply)
+        TurnRecord(message: [opening(of: turn), moments(of: turn)].compactMap { $0 }.joined(separator: "\n\n"), reply: reply)
     }
 
     private static func opening(of turn: HandsTurn) -> String {

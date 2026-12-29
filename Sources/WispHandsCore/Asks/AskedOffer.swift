@@ -56,6 +56,13 @@ extension AskedWords {
     \\b(?:later|wait|hold on|not (?:now|yet|today)|never ?mind|cancel|stop|forget it|leave it|tomorrow|tonight|dont|do not|spater|warte|nicht|laisse|attends|plus tard|manana|espera|dejalo)\\b|算了|等|不要|别|別|取消
     """)
 
+    /// Said in the middle of a task: whether anything that they wanted before may be off with that. In doubt it is.
+    static func takesBack(_ words: String) -> Bool {
+        let text = plain(words)
+        return callsOff.matches(text) || saysNo.matches(text)
+    }
+    private static let saysNo = WordPattern("\\b(?:no|not|none|never|without|instead|nein|kein\\w*|ohne|lieber|non|pas|sans|plutot|sin|en vez)\\b|不|没|沒")
+
     // MARK: - Yes
 
     private static let strong = """

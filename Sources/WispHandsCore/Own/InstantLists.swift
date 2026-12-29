@@ -110,6 +110,9 @@ enum InstantLists {
     static let beforeStop = Phrases("no|wait|oh")
     static let stop = Phrases((english + french + others).map { ($0, true) })
 
+    /// Those of them that mean nothing else when more words follow. "Para" is "for" as well.
+    static let stopWords: Set<String> = ["stop", "stopp", "stoppe", "halt", "arrete", "arretez", "detente", "стоп"]
+
     private static let english = [
         "stop it|now|that?", "stop talking|speaking|reading|scrolling|writing|typing", "be? quiet", "shut up", "enough", "thats enough", "cancel that|it|this?", "abort",
         "halt", "never mind", "nevermind", "freeze",

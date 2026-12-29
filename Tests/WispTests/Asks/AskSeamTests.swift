@@ -133,6 +133,7 @@ final class AskSeamTests: HandsTestCase {
             let log = TaskLog()
             var question = RiskQuestion(risk: .pay, app: "Safari", name: name)
             question.note.mayCost = name != "Buy now"
+            log.asked(question)
             log.answered(question, isYes: true)
             log.note(.began(.click(.element(ElementID(1))), Aim(label: name)))
             log.note(.ended(hasWorked: true))

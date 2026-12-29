@@ -2,8 +2,8 @@ import Foundation
 import WispCore
 import WispHandsCore
 
-/// What is said while Wisp works. A task goes on unless they mean to stop it: with "stop", Esc twice, the button, or something that needs Claude, who does one
-/// thing at a time. A tap of the keys, words that nobody understood and whatever can be done without Claude leave it as it is, with its memory, its slip and
+/// What is said while Wisp works. A task goes on unless they mean to stop it: with "stop", Esc twice or the button. What is for Claude goes into the task, see
+/// AppState+Meanwhile.swift. A tap of the keys, words that nobody understood and whatever can be done without Claude leave it as it is, with its memory, its slip and
 /// what it waits for. While they talk its hands rest.
 extension AppState {
     static let wordsForYes = "That takes a click on Go ahead."
@@ -68,7 +68,7 @@ extension AppState {
     /// How long words have stayed the same at least once they are said to have settled: see `LiveText`.
     private static let settledRest: Duration = .milliseconds(350)
 
-    /// Nil for a sentence that ends the task: "stop", and what is for Claude.
+    /// Nil for "stop", and for what only Claude can do.
     func besideTask(_ sentence: Sentence) -> Beside? {
         let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken, askedIn: sentence.askedIn?.app)
         guard command?.wish != .stop else { return nil }

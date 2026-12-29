@@ -36,22 +36,25 @@ public struct ReplyDraft: Sendable {
     public let text: String
     private let chunker: SpeechChunker
     private let sentences: [String]
+    /// How many of them belong to the replies before.
+    private let earlier: Int
 
     public init(question: String) {
-        self.init(question: question, text: "", chunker: SpeechChunker(), sentences: [])
+        self.init(question: question, text: "", chunker: SpeechChunker(), sentences: [], earlier: 0)
     }
 
-    private init(question: String, text: String, chunker: SpeechChunker, sentences: [String]) {
+    private init(question: String, text: String, chunker: SpeechChunker, sentences: [String], earlier: Int) {
         self.question = question
         self.text = text
         self.chunker = chunker
         self.sentences = sentences
+        self.earlier = earlier
     }
 
     /// Returns the draft with the next piece added, and the sentences that are now complete.
     public func appending(_ delta: String) -> (ReplyDraft, [String]) {
         let (next, new) = chunker.appending(delta)
-        return (ReplyDraft(question: question, text: text + delta, chunker: next, sentences: sentences + new), new)
+        return (ReplyDraft(question: question, text: text + delta, chunker: next, sentences: sentences + new, earlier: earlier), new)
     }
 
     /// The sentences left over once the whole answer is here.
@@ -63,7 +66,17 @@ public struct ReplyDraft: Sendable {
     /// something on the Mac and looks again in between.
     public func ending() -> (ReplyDraft, [String]) {
         let rest = finish()
-        return (ReplyDraft(question: question, text: "", chunker: SpeechChunker(), sentences: sentences + rest), rest)
+        return (nextReply(to: question, after: sentences + rest), rest)
+    }
+
+    /// The same when they say something in the middle of it, which is a part of the question from then on. The rest of this reply is never spoken.
+    /// - Returns: `heard` is what was handed out of it.
+    public func turning(to words: String) -> (next: ReplyDraft, heard: String) {
+        (nextReply(to: question + "\n" + words, after: sentences), sentences.dropFirst(earlier).joined(separator: " "))
+    }
+
+    private func nextReply(to question: String, after sentences: [String]) -> ReplyDraft {
+        ReplyDraft(question: question, text: "", chunker: SpeechChunker(), sentences: sentences, earlier: sentences.count)
     }
 
     /// What to remember if the answer stops here: only what was handed out to be spoken. Nil when that is nothing.

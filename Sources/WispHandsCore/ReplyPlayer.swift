@@ -25,6 +25,9 @@ final class ReplyPlayer {
     /// Whether more of the reply counts. Once it does not, nothing more of it is spoken.
     private var isOpen = true
     private var isBroken = false
+    /// They have said something, so nothing more of it counts.
+    private var isBrokenOff = false
+    private var queue: AsyncStream<HandsPiece>.Continuation?
     /// What Claude wants to read. The next turn brings it.
     private(set) var wish: PageWish?
     private var hasAskedToRead = false
@@ -45,7 +48,9 @@ final class ReplyPlayer {
         self.stepLimit = stepLimit
     }
 
-    var hasFailed: Bool { failure != nil }
+    var hasFailed: Bool { failure.map { !$0.isTheirWish } ?? false }
+    /// Whether they spoke before anything of it was there.
+    var isUnheard: Bool { isBrokenOff && text.allSatisfy(\.isWhitespace) }
     /// Whether nothing at all was done on the Mac.
     var hasOnlyRead: Bool { wish != nil && stepsDone == 1 }
 
@@ -60,12 +65,20 @@ final class ReplyPlayer {
 
     /// Returns how the task ended, or nil when Claude has to see the screen again.
     func play(_ turn: HandsTurn) async throws -> HandsOutcome? {
+        guard !isBrokenOff else { return nil }
         let (steps, queue) = AsyncStream.makeStream(of: HandsPiece.self)
+        self.queue = queue
         async let reading: Void = readReply(to: turn, into: queue)
         let outcome = try await carryOut(steps)
-        if isBroken { try await reading }
+        if isBroken, !isBrokenOff { try await reading }
         // If it is still reading, a step failed. Returning cancels it, which ends the question, and waits until it is over.
         return outcome ?? (stage.isHoldingBack ? .answered : nil)
+    }
+
+    /// They have said something to the task. A step that is under way is finished, or stops where a text can.
+    func breaksOff() {
+        isBrokenOff = true
+        queue?.finish()
     }
 
     // MARK: - Reading
@@ -78,12 +91,13 @@ final class ReplyPlayer {
             for try await chunk in try await brain.reply(to: turn) {
                 // What had already arrived is still handed out after a stop.
                 try Task.checkCancellation()
+                guard !isBrokenOff else { return }
                 text += chunk
                 guard take(splitter.feed(chunk), into: queue) else { return }
             }
             // A cancelled stream ends quietly, so without this a cut-off line would count as complete.
             try Task.checkCancellation()
-            if take(splitter.finish(), into: queue) { close() }
+            if !isBrokenOff, take(splitter.finish(), into: queue) { close() }
         } catch is ReplyCutOff {
             if take(splitter.cut(), into: queue) { close() }
         } catch {
@@ -130,7 +144,15 @@ final class ReplyPlayer {
     // MARK: - Acting
 
     private func carryOut(_ steps: AsyncStream<HandsPiece>) async throws -> HandsOutcome? {
+        do { return try await goThrough(steps) } catch is TheySpoke {
+            close()
+            return nil
+        }
+    }
+
+    private func goThrough(_ steps: AsyncStream<HandsPiece>) async throws -> HandsOutcome? {
         for await piece in steps {
+            if isBrokenOff { throw TheySpoke() }
             // The connection failed halfway, so it is not known what the steps still waiting would have been part of.
             if isBroken { return nil }
             // What was opened is not there yet, so this step would hit what was there before.
@@ -173,6 +195,7 @@ final class ReplyPlayer {
             overlap?.stepLanded(isLast: stepsDone == stepsRead)
         }
         try Task.checkCancellation()
+        if isBrokenOff { throw TheySpoke() }
         return stepsRead == 0 ? .answered : nil
     }
 
@@ -184,7 +207,7 @@ final class ReplyPlayer {
 
     private func fail(_ reason: HandsFailure) -> HandsOutcome? {
         failure = reason
-        stage.stepFailed(reason)
+        if !reason.isTheirWish { stage.stepFailed(reason) }
         close()
         return nil
     }

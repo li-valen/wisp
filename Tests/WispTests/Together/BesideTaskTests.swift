@@ -3,7 +3,7 @@ import WispHandsCore
 import XCTest
 @testable import Wisp
 
-/// A task goes on unless the person means to stop it: a tap of the keys, words that nobody understood and whatever can be done beside it leave it alone. While
+/// A task goes on unless the person means to stop it: a tap of the keys, words that nobody understood and whatever can be done beside it leave it as it is. While
 /// they talk its hands rest, and afterwards they go on.
 @MainActor
 final class BesideTaskTests: DiaryTestCase {
@@ -333,25 +333,18 @@ final class BesideTaskTests: DiaryTestCase {
         }
     }
 
-    /// Claude does one thing at a time.
-    func testAQuestionAndAnotherTaskEndIt() async throws {
-        for isTyped in [false, true] {
-            let words = "Which one is new"
-            let app = try await working(hearing: words)
-            if isTyped { app.ask(words) } else {
-                app.beginListening()
-                try await Task.sleep(for: .milliseconds(1_200))
-                XCTAssertTrue(app.isActing, "Nobody knows yet that this is all of it")
-                XCTAssertEqual(StubAPI.questions.count, 2, "and nothing goes out early")
-                app.finishListening()
-            }
-            try await eventually("Claude was asked") { StubAPI.questions.count == 3 }
-            XCTAssertFalse(app.isActing)
-            try await finish(app)
-            try assertPrompt(has: "It was not finished: they stopped it.")
-            XCTAssertEqual(app.lastReply, "The red one.")
-            await app.shutdown()
-            try FileManager.default.removeItem(at: questionsFolder)
-        }
+    /// What is for Claude goes into the task (MeanwhileTests). Nobody knows before the keys are up that this is all of it.
+    func testNothingGoesOutEarly() async throws {
+        let app = try await working(hearing: "Which one is new")
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(1_200))
+        XCTAssertTrue(app.isActing)
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        app.finishListening()
+        try await eventually("Claude was asked") { StubAPI.questions.count == 3 }
+        try assertPrompt(has: "They have just said: \"Which one is new\"")
+        try await finish(app)
+        XCTAssertEqual(app.lastReply, "Sure. The red one.")
+        await app.shutdown()
     }
 }

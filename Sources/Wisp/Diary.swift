@@ -34,6 +34,7 @@ final class Diary: ObservableObject {
         var boards: [UUID] = []
 
         func with(boards: [UUID]) -> Page { Page(question: question, date: date, boards: boards) }
+        func with(_ words: String) -> Page { Page(question: question + "\n" + words, date: date, boards: boards) }
     }
 
     private let files: DiaryFiles?
@@ -120,6 +121,9 @@ final class Diary: ObservableObject {
     func note(_ news: HandsNews) {
         if isOn, case let .began(command, _) = news, let text = command.writes { newlyTyped += [text] }
     }
+
+    /// They have said this in the middle of the answer, which goes on.
+    func goesOn(with words: String) { page = page.flatMap { Secrets.isOne(words) ? nil : $0.with(words) } }
 
     private func readTyped() -> TypedText {
         (typed, newlyTyped) = (newlyTyped.reduce(typed) { $0.adding($1) }, [])

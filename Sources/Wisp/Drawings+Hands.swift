@@ -31,6 +31,17 @@ extension Drawings {
         readPictures()
     }
 
+    /// They have said something to the task, so nothing more of this reply comes, and the voice was stopped. What can be seen stays until the next look.
+    func dropsReply() {
+        isPaused = false
+        forgetTheRest()
+        forgetsComing()
+        boardsAreTold()
+        answer.splitter = AnswerSplitter()
+        // Everything until now counts as heard, and the voice counts from the beginning again.
+        answer.voiceStart = (given?() ?? 0) - answer.queue.letters
+    }
+
     /// Which window a step changes.
     enum ChangedWindow: Equatable {
         case front
