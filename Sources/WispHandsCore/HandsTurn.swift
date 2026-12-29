@@ -25,6 +25,11 @@ public struct HandsTurn: Sendable {
         self.isAgain = isAgain
         self.said = said
     }
+
+    /// The same turn with another look, and everything else as it was.
+    public func with(_ look: ScreenLook) -> HandsTurn {
+        HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, said: said)
+    }
 }
 
 /// A finished turn, without its pictures and element list: those are out of date. Kept in memory, for this task only.
