@@ -17,6 +17,7 @@ FluidAudio.
 ```sh
 swift test                 # the logic in WispCore, and both connections in the app
 scripts/build.sh           # build/Wisp.app, signed and self-tested
+scripts/build.sh --share   # build/Wisp-<version>.zip, the one to hand out
 scripts/build.sh --install # the same, and copies it to /Applications
 build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
@@ -30,6 +31,10 @@ for no permissions.
 `scripts/build.sh` signs with the first "Apple Development" certificate in your keychain. To sign
 with another certificate, set `WISP_SIGN_ID` to its name or SHA-1 hash. `WISP_SIGN_ID=-` signs
 without one, but macOS then treats each build as a new app and asks for every permission again.
+
+`scripts/build.sh --share` signs ad hoc, so that nobody's name or address is in the app, and leaves out
+the Claude plan (`WispOffersPlan` in Info.plist), which is only for its owner's own use. It stops if a
+folder of your Mac is named in the program.
 
 ## Pictures without opening Wisp
 

@@ -3,6 +3,8 @@
 #
 #   scripts/build.sh             build and sign
 #   scripts/build.sh --install   also copy the app to /Applications
+#   scripts/build.sh --share     an app for others, in build/Wisp-<version>.zip: signed ad hoc, so that no name is
+#                                in it, and without the Claude plan, which is only for its owner's own use
 #
 # Signs with the first "Apple Development" identity in the keychain. To choose another, set WISP_SIGN_ID to its
 # SHA-1 hash or name. WISP_SIGN_ID=- signs ad hoc, but then macOS asks for every permission again after each build.
@@ -16,11 +18,12 @@ readonly BUILD_DIR="$ROOT/build"
 readonly APP="$BUILD_DIR/$APP_NAME.app"
 readonly INSTALLED_APP="/Applications/$APP_NAME.app"
 readonly SELF_TEST_SECONDS=30
+IS_SHARED=false
 
 note() { printf '%s\n' "$*"; }
 fail() { printf 'build.sh: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,8s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+usage() { sed -n '2,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 
 signing_identity() {
   if [[ -n "${WISP_SIGN_ID:-}" ]]; then
@@ -55,6 +58,8 @@ assemble() {
   rm -rf "$APP"
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp "$bin_dir/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+  # What a debugger wants to know names every folder of this Mac that the program was built from.
+  if $IS_SHARED; then strip -S "$APP/Contents/MacOS/$APP_NAME"; fi
   cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
   cp "$BUILD_DIR/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   cp "$ROOT"/Resources/Sounds/*.wav "$APP/Contents/Resources/"
@@ -65,6 +70,7 @@ assemble() {
   # FluidAudio_LuxTtsG2pResources.bundle stays out: Wisp does not use it, and its data is partly under the GPL.
   cp "$ROOT/Resources/VOICE-LICENSES.txt" "$APP/Contents/Resources/VOICE-LICENSES.txt"
   printf 'APPL????' > "$APP/Contents/PkgInfo"
+  if $IS_SHARED; then plutil -insert WispOffersPlan -bool NO "$APP/Contents/Info.plist"; fi
   plutil -lint -s "$APP/Contents/Info.plist"
   xattr -cr "$APP"
 }
@@ -106,6 +112,19 @@ check_installable() {
   [[ "$installed_id" == "$BUNDLE_ID" ]] || fail "$INSTALLED_APP is a different app, so it was left alone."
 }
 
+# Nothing of whoever built it may travel along: no folder of theirs, and no certificate.
+pack() {
+  local version zip program="$APP/Contents/MacOS/$APP_NAME"
+  if LC_ALL=C grep -aqF "$HOME/" "$program" || LC_ALL=C grep -aqF "$ROOT/" "$program"; then fail "a folder of this Mac is named in the program"; fi
+  if codesign -dvv "$APP" 2>&1 | grep -q '^Authority='; then fail "a certificate is in the signature"; fi
+  version="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
+  zip="$BUILD_DIR/$APP_NAME-$version.zip"
+  rm -f "$zip"
+  ditto -c -k --norsrc --keepParent "$APP" "$zip"
+  note "Packed $zip"
+  note "SHA-256 $(shasum -a 256 "$zip" | cut -d ' ' -f 1)"
+}
+
 install_app() {
   local incoming="$INSTALLED_APP.incoming"
   rm -rf "$incoming"
@@ -119,6 +138,7 @@ main() {
   case "${1:-}" in
     "") ;;
     --install) install=true ;;
+    --share) IS_SHARED=true ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; fail "unknown option: $1" ;;
   esac
@@ -126,6 +146,7 @@ main() {
 
   # Checked first, so that a problem shows before the build and not after it.
   if $install; then check_installable; fi
+  if $IS_SHARED; then export WISP_SIGN_ID=-; fi
   identity="$(signing_identity)" || fail "could not read the signing identities"
   if [[ -z "$identity" ]]; then
     note "Create a certificate in Xcode's account settings, under Manage Certificates." >&2
@@ -147,6 +168,7 @@ main() {
   sign "$identity"
   self_test
   note "Built $APP"
+  if $IS_SHARED; then pack; fi
 
   if $install; then
     install_app

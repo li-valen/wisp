@@ -39,7 +39,8 @@ final class Connector: ObservableObject {
         setup: PlanSetup = .standard,
         keyStore: KeyStore = .keychain,
         client: ClaudeClient = ClaudeClient(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        offersPlan: Bool = true
     ) {
         let savedKey = SavedKey(store: keyStore)
         self.setup = setup
@@ -48,7 +49,7 @@ final class Connector: ObservableObject {
         plan = PlanClient(setup: setup)
         key = KeyConnection(savedKey: savedKey, client: client)
         let choice = defaults.string(forKey: Self.choiceKey).flatMap(ConnectionKind.init(rawValue:))
-        state = ConnectionState(choice: choice)
+        state = ConnectionState(offersPlan: offersPlan, choice: choice)
         keyChanges = savedKey.$status.sink { [weak self] in self?.state.key = $0 }
     }
 
@@ -226,7 +227,7 @@ final class Connector: ObservableObject {
 
     /// Asks Claude Code whether it is signed in. A check that is already running is enough.
     func checkPlan() {
-        guard planCheck == nil else { return }
+        guard state.offersPlan, planCheck == nil else { return }
         state.isCheckingPlan = true
         planCheck = Task {
             let status = await PlanClient.status(setup)
@@ -238,7 +239,7 @@ final class Connector: ObservableObject {
     }
 
     private func noting(_ status: PlanStatus?) -> ConnectionState {
-        ConnectionState(choice: state.choice, plan: status, isCheckingPlan: false, key: state.key)
+        ConnectionState(offersPlan: state.offersPlan, choice: state.choice, plan: status, isCheckingPlan: false, key: state.key)
     }
 
     func finishPlanCheck() async {
