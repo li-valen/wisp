@@ -2,7 +2,7 @@ import Foundation
 
 /// What a recording can suffer from. Always the same for the same recording, so that two runs can be compared.
 enum Condition: String, CaseIterable, Sendable {
-    case clean, noise, babble, quiet, whisper, begun, cutOff
+    case clean, noise, babble, quiet, whisper, begun, cutOff, pauses
 
     private static let cut = 0.15
 
@@ -20,6 +20,10 @@ enum Condition: String, CaseIterable, Sendable {
         // The keys went down or up in the middle of a word.
         case .begun: return Array(sound.dropFirst(Mix.voice(in: sound).lowerBound + Int(Self.cut * Recording.sampleRate)))
         case .cutOff: return Array(sound.prefix(Mix.voice(in: sound).upperBound - Int(Self.cut * Recording.sampleRate)))
+        // They think first, and hold the keys for a while after the last word.
+        case .pauses:
+            let room = Mix.scaled(Mix.room(Int(4.5 * Recording.sampleRate), seed: seed), to: 0.001), before = Int(1.5 * Recording.sampleRate)
+            return room.prefix(before) + sound + room.dropFirst(before)
         case .whisper: return Mix.adding(Mix.room(sound.count, seed: seed), to: Mix.whispered(sound, seed: seed), decibelsBelow: 20)
         }
     }

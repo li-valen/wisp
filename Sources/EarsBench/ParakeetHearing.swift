@@ -13,8 +13,8 @@ struct ParakeetHearing: Hearing {
         let words = usesWords ? words : []
         guard isPaced else {
             let watch = Stopwatch()
-            let read = try await parakeet.read(sound, in: "en", expecting: words)
-            return Heard(soFar: [], final: read.text, wait: watch.seconds)
+            let text = try await parakeet.text(of: sound, in: "en", expecting: words, hasHeard: false)
+            return Heard(soFar: [], final: text, wait: watch.seconds)
         }
         return try await live(sound, expecting: words)
     }

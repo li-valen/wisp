@@ -9,6 +9,8 @@ struct AheadTrial {
     static let lingers = [0.2, 0.5, 1.0]
     /// Assumed: from asking for a picture of the screen to having it.
     static let look = 0.1
+    /// From letting go to Apple's final text, as Wisp has measured it. For Parakeet it is what this trial has measured.
+    static let appleWait = 0.275
 
     /// Whether it is told when the words have settled, or has to wait for them to rest as with Apple's.
     var usesSettled = true
@@ -47,7 +49,7 @@ struct AheadTrial {
     private func play(_ run: LiveRun, sound: [Float], linger: Double) -> Result? {
         guard let lastWord = run.said.last?.end, SpokenWords(run.final).count >= 4 else { return nil }
         let mark = ScreenMark(front: "1", displays: [], pointer: .zero, inputs: 0)
-        let release = lastWord + linger, answered = max(release, run.length) + run.wait
+        let release = lastWord + linger, answered = release + (run.hearing == "Parakeet" ? run.wait : Self.appleWait)
         var news = events(of: run, sound: sound, until: release) + [(release, News.event(.released(mark)))]
         news.append((0, .event(.pressed(HoldStart(mark: mark, mayGuess: true)))))
         var machine = HeadStartMachine(settings: .standard)
@@ -58,7 +60,7 @@ struct AheadTrial {
             let alarm = machine.wakesAt(after: .seconds(now)).map(Stopwatch.seconds)
             let next = min(news.first?.0 ?? .infinity, alarm ?? .infinity)
             guard next < answered else { break }
-            now = max(next, now)
+            now = max(next, now) + 1e-6  // a moment written as a fraction can fall just short of itself
             let event: HeadStartMachine.Event
             if let first = news.first, first.0 <= next {
                 news.removeFirst()
@@ -83,7 +85,9 @@ struct AheadTrial {
     /// The texts of the recognizer, and what the microphone tells about the voice.
     private func events(of run: LiveRun, sound: [Float], until release: Double) -> [(Double, News)] {
         let texts = run.texts.flatMap { text -> [(Double, News)] in
-            [(text.at, .event(.heard(text.text)))] + (usesSettled && text.isSettled == true ? [(text.at, .event(.settled))] : [])
+            // Parakeet stops reading again once the keys are up. Apple goes on until its final text.
+            if text.at > release, run.hearing == "Parakeet" { return [] }
+            return [(text.at, .event(.heard(text.text)))] + (usesSettled && text.isSettled == true ? [(text.at, .event(.settled))] : [])
         }
         let start = ContinuousClock.now
         var end = SpeechEnd()

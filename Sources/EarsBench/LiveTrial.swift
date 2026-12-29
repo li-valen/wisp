@@ -30,6 +30,9 @@ struct LiveRun: Codable, Sendable {
 
 /// Plays every recording to every recognizer at the speed of a voice, without a sound.
 struct LiveTrial {
+    /// People hold the keys for a while after the last word, and the texts go on meanwhile.
+    static let silence = 1.2
+
     let folder: URL
     let conditions: [Condition]
     let pace: LiveReader.Pace
@@ -45,12 +48,13 @@ struct LiveTrial {
         for condition in conditions {
             for (index, recording) in recordings.enumerated() {
                 let sound = condition.applied(to: recording.sound, seed: UInt64(index + 1), others: recordings.map(\.sound))
+                    + Mix.scaled(Mix.room(Int(Self.silence * Recording.sampleRate), seed: UInt64(index)), to: 0.0005)
                 let said = Self.words(of: try await parakeet.read(sound, in: "en", expecting: []))
                 for hearing in hearings {
                     let heard = try await hearing.hear(sound, isPaced: true, expecting: expected)
                     lines.append(try JSONEncoder().encode(LiveRun(
                         sentence: recording.sentence.id, voice: recording.voice, kind: recording.sentence.kind.rawValue, condition: condition.rawValue,
-                        hearing: hearing.name, written: recording.sentence.written, length: recording.seconds,
+                        hearing: hearing.name, written: recording.sentence.written, length: Double(sound.count) / Recording.sampleRate,
                         texts: heard.soFar.map { .init(at: $0.at, text: $0.text, isSettled: $0.isSettled) }, final: heard.final, wait: heard.wait, said: said
                     )))
                 }
