@@ -14,7 +14,11 @@ final class ScriptedEars: Ears {
     init(_ script: SpokenScript = SpokenScript()) { self.script = script }
 
     var tellsSettled: Bool { script.tellsSettled }
-    func check() throws {}
+    /// Why nothing can be heard.
+    var trouble: DictationError?
+    var soundGoes: SpeechWay?
+    func way() -> SpeechWay? { soundGoes }
+    func check() throws { if let trouble { throw trouble } }
 
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition {
         if let turns { (script, self.turns) = (turns.first ?? .silence, Array(turns.dropFirst())) }

@@ -23,9 +23,9 @@ extension AppState {
         if !isActing, isAnswering || speaker.isSpeaking { cancel() }
         dismissFailure()
         refreshSetup()
-        if let problem = setupProblem(for: .speaking) { return fail(problem) }
+        if let problem = setupProblem(for: .speaking) { return cannotListen(problem) }
         // For a question macOS may send the sound to Apple. Not for a whole room and all that is said there.
-        if case .throughApple = dictation.way() { return fail(Problem(Self.wordsForThisMacOnly)) }
+        if case .throughApple = dictation.way() { return cannotListen(Problem(Self.wordsForThisMacOnly)) }
         handsFree.begins()
         isHandsFree = true
         if mayListen(at: .now), !opensEar() { return }  // while its own voice sounds, it opens after that
@@ -53,6 +53,11 @@ extension AppState {
         if let words { showNews(words) }
     }
 
+    /// A task has nothing to do with it: it goes on, and so does its slip with Stop.
+    private func cannotListen(_ problem: Problem) {
+        if isActing { tellBeside(problem.message) } else { fail(problem) }
+    }
+
     /// The first few times, and always while the ember is hidden: then no ring says it.
     private func tellHowToEndIt() {
         let count = defaults.integer(forKey: Self.hintKey)
@@ -68,7 +73,7 @@ extension AppState {
     private func opensEar() -> Bool {
         if let problem = openMicrophone() {
             endHandsFree()
-            fail(problem)
+            cannotListen(problem)
             return false
         }
         followVoice()
