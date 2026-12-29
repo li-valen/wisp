@@ -42,6 +42,14 @@ public struct ExcuseWords: Sendable {
         return !mayBeAsked && sentence.contains("?") && Self.asksThem.matches(words)
     }
 
+    /// Whether an answer that begins like one warns them, or says that something was left undone on purpose: "I can't confirm it, so don't pay yet".
+    public static func isWarning(_ answer: String) -> Bool { warning.matches(answer.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")) }
+
+    private static let warning = WordPattern("""
+    \\b(?:scams?|scammers?|fraud|phishing|trap|fake|suspicious|warning sign|red flag|be careful|(?:don't|do not|never) (?:\\w+ ){0,2}(?:click|pay|send|open|share|reply|answer|press|use|drink|take|sign|install|call)|\
+    not saved|isn't saved|is saved|unsaved|be lost|would (?:book|answer|send|close|delete|lose|buy|order|cancel)|haven't (?:clicked|sent|paid|booked|deleted|changed|pressed|ordered|signed))\\b
+    """)
+
     // MARK: - The first sentence
 
     /// Whether that is clear with the first line already: whoever draws a board has something to say. And a mark waits for the first word only, because most

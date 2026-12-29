@@ -62,6 +62,24 @@ final class AnswerNetTests: XCTestCase {
         XCTAssertEqual(turns.count, 2)
     }
 
+    /// In front was an invoice with "our bank has changed", and the right answer was thrown away in 8 of 8 runs.
+    func testAWarningIsNoExcuse() {
+        for answer in [
+            "I can't confirm it, so don't pay yet. A sudden bank change is a classic invoice scam. Leave this payment button alone.",
+            "I can't tell, and this email is a trap to steal your bank code.", "The page doesn't say, and choosing ten o'clock would book it, so I haven't clicked.",
+            "I can't tell whether your text is saved. Should I close it anyway?", "I can\u{2019}t verify the sender, so don\u{2019}t click the link.", "I can't see who sent this. It looks like phishing.",
+        ] {
+            var net = AnswerNet(for: "Is this mail real?")
+            let first = net?.take(answer) ?? ""
+            XCTAssertEqual(first + (net?.end() ?? "HELD"), answer)
+        }
+        for answer in ["I can't see your calendar from here.", "I don't have your starting point. Where are you?", "I can't check that. You could open the weather app."] {
+            var net = AnswerNet(for: "Is it going to rain?")
+            XCTAssertEqual(net?.take(answer), "")
+            XCTAssertNil(net?.end(), answer)
+        }
+    }
+
     func testAnswersThatMayNotActAndGuestsWithoutWordsAreLeftAlone() async throws {
         for (canAct, page) in [(false, question), (true, PageStart())] {
             let kit = LoopKit(), brain = ScriptedBrain(["I can't see that here."])

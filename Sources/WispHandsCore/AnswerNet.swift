@@ -31,9 +31,9 @@ struct AnswerNet {
         return held
     }
 
-    /// The reply is over, and it had no step. Nil if it was nothing but an excuse.
+    /// The reply is over, and it had no step. Nil if it was nothing but an excuse. All of it is here now, so a warning behind one is heard.
     mutating func end() -> String? {
         let isExcuse = state == .suspicious || state == .waiting && words.isExcuse(held, isWhole: true) == true
-        return isExcuse ? nil : release()
+        return isExcuse && !ExcuseWords.isWarning(held) ? nil : release()
     }
 }
