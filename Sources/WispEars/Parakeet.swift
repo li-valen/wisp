@@ -32,11 +32,17 @@ public protocol SpeechReading: Sendable {
     ///   - language: Such as "en".
     ///   - words: What may well have been said, although it is seldom said.
     func read(_ sound: [Float], in language: String?, expecting words: [String]) async throws -> ReadSpeech
+    /// Lets go of all that was read. Called after each hold.
+    func forget() async
+}
+
+extension SpeechReading {
+    public func forget() async {}
 }
 
 public enum ParakeetError: Error { case notHere(String) }
 
-/// Parakeet Ultra on the Neural Engine, run by FluidAudio from files that are here already. It never uses the network, and it keeps nothing.
+/// Parakeet Ultra on the Neural Engine, run by FluidAudio from files that are here already. It never uses the network.
 public final class Parakeet: SpeechReading {
     public static let sampleRate = Double(ASRConstants.sampleRate)
     /// What it was trained for, from its model card. FluidAudio's own list has a few more, which it was not.
@@ -76,6 +82,9 @@ public final class Parakeet: SpeechReading {
         }
         return ReadSpeech(text: result.text, pieces: pieces)
     }
+
+    /// FluidAudio keeps the arrays that it has copied the sound into, to use them again.
+    public func forget() async { await manager.reset() }
 
     /// FluidAudio's notes can quote what was said, and without its files it would fetch them on its own.
     private static func keepQuiet() {

@@ -30,7 +30,7 @@ public final class LiveReader {
     private let find: @Sendable () async throws -> any SpeechReading
     private let onNews: @MainActor (Result<News, Error>) -> Void
     private var reading: Task<Void, Never>?
-    private var isOver = false
+    private var isOver = false, hasHeard = false, hasForgotten = false
 
     /// - Parameters:
     ///   - find: Hands over what reads. It may still have to be loaded, and the sound is kept until then.
@@ -58,9 +58,14 @@ public final class LiveReader {
     /// Nobody wants to know any more.
     public func cancel() {
         isOver = true
-        reading?.cancel()
+        let last = reading
+        last?.cancel()
         reading = nil
         sound.forget()
+        Task {
+            await last?.value  // it still has the sound in its hands
+            await forget()
+        }
     }
 
     private func follow() async {
@@ -70,7 +75,7 @@ public final class LiveReader {
             while !Task.isCancelled {
                 let started = ContinuousClock.now, samples = sound.samples
                 if samples.count > readUpTo {
-                    let text = try await reader.read(samples, in: language, expecting: words).text
+                    let text = try await read(samples, with: reader)
                     try Task.checkCancellation()
                     live = live.reading(text, after: Double(samples.count) / Parakeet.sampleRate)
                     let news = News(text: live.told, isFinal: false, isSettled: live.isSettled)
@@ -86,12 +91,25 @@ public final class LiveReader {
     }
 
     private func finish() async {
-        defer { sound.forget() }
         do {
-            let text = try await find().read(sound.samples, in: language, expecting: words).text
+            let text = try await read(sound.samples, with: try await find())
             if !Task.isCancelled { onNews(.success(News(text: text, isFinal: true))) }
         } catch {
             if !Task.isCancelled { onNews(.failure(error)) }
         }
+        await forget()
+    }
+
+    private func read(_ samples: [Float], with reader: any SpeechReading) async throws -> String {
+        let text = try await reader.text(of: samples, in: language, expecting: words, hasHeard: hasHeard)
+        hasHeard = hasHeard || !text.isEmpty
+        return text
+    }
+
+    private func forget() async {
+        sound.forget()
+        guard !hasForgotten else { return }
+        hasForgotten = true
+        await (try? find())?.forget()  // without a reader nothing was read
     }
 }

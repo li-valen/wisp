@@ -8,7 +8,7 @@ private final class CountingReader: SpeechReading {
     struct Broken: Error {}
     private struct State {
         var lengths: [Int] = [], languages: [String?] = [], words: [[String]] = []
-        var isBroken = false, running = 0, most = 0
+        var isBroken = false, running = 0, most = 0, forgotten = 0, runningWhenForgotten = 0
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let time: Duration
@@ -19,7 +19,15 @@ private final class CountingReader: SpeechReading {
     var most: Int { state.withLock { $0.most } }
     var languages: [String?] { state.withLock { $0.languages } }
     var words: [[String]] { state.withLock { $0.words } }
+    var forgotten: Int { state.withLock { $0.forgotten } }
+    var runningWhenForgotten: Int { state.withLock { $0.runningWhenForgotten } }
     func breakDown() { state.withLock { $0.isBroken = true } }
+    func forget() async {
+        state.withLock {
+            $0.forgotten += 1
+            $0.runningWhenForgotten += $0.running
+        }
+    }
 
     func read(_ sound: [Float], in language: String?, expecting words: [String]) async throws -> ReadSpeech {
         let isBroken = state.withLock { state in
@@ -43,8 +51,8 @@ final class LiveReaderTests: XCTestCase {
     private var failures = 0
     private let quick = LiveReader.Pace(every: .milliseconds(20), share: 1)
 
-    private func reader(_ source: CountingReader, pace: LiveReader.Pace? = nil, loading: Duration = .zero) -> LiveReader {
-        LiveReader(in: "en", expecting: ["Wisp"], pace: pace ?? quick) {
+    private func reader(_ source: CountingReader, expecting words: [String] = [], pace: LiveReader.Pace? = nil, loading: Duration = .zero) -> LiveReader {
+        LiveReader(in: "en", expecting: words, pace: pace ?? quick) {
             try await Task.sleep(for: loading)
             return source
         } onNews: { [unowned self] in
@@ -170,14 +178,47 @@ final class LiveReaderTests: XCTestCase {
         XCTAssertEqual(news, [])
     }
 
-    func testTheLanguageAndTheWordsAreHandedOn() async throws {
+    /// The words make the model hear things in silence, so it is asked without them first.
+    func testExpectedWordsOnlyCountOnceSomethingWasHeard() async throws {
         let source = CountingReader()
-        let live = reader(source)
-        live.sound.append(piece)
+        let live = reader(source, expecting: ["Wisp"])
+        live.sound.append([Float](repeating: 0, count: 500))
+        try await wait(for: "a reading of silence") { source.words.count == 1 }
+        try await say(live)
+        try await wait(for: "the word") { news.last?.text == "w0" }
         live.end()
         try await wait(for: "the final text") { news.last?.isFinal == true }
+        XCTAssertEqual(Array(source.words.prefix(3)), [[], [], ["Wisp"]])
+        XCTAssertTrue(source.words.dropFirst(2).allSatisfy { $0 == ["Wisp"] }, "one reading is enough from then on")
         XCTAssertEqual(source.languages.last, "en")
-        XCTAssertEqual(source.words.last, ["Wisp"])
+    }
+
+    func testInSilenceTheWordsAreNeverUsed() async throws {
+        let source = CountingReader()
+        let live = reader(source, expecting: ["Wisp"])
+        live.sound.append([Float](repeating: 0, count: 4000))
+        live.end()
+        try await wait(for: "the final text") { news.last?.isFinal == true }
+        XCTAssertEqual(news.last?.text, "")
+        XCTAssertTrue(source.words.allSatisfy(\.isEmpty))
+    }
+
+    /// Whatever ends the hold, the model forgets it once, and after its last reading.
+    func testTheModelForgetsEachHoldOnce() async throws {
+        let source = CountingReader(time: .milliseconds(40))
+        let ended = reader(source)
+        ended.sound.append(piece)
+        ended.end()
+        try await wait(for: "the final text") { news.last?.isFinal == true }
+        ended.cancel()
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(source.forgotten, 1)
+        let dropped = reader(source)
+        dropped.sound.append(piece)
+        try await Task.sleep(for: .milliseconds(20))
+        dropped.cancel()
+        try await wait(for: "forgetting") { source.forgotten == 2 }
+        XCTAssertEqual(source.runningWhenForgotten, 0)
     }
 
     func testABufferIsTakenAsItIs() throws {
