@@ -20,6 +20,7 @@ public enum ReflexEnd: Equatable, Sendable {
         case .quiet: "nothing came any more"
         case .timeIsUp: "time is up"
         case .stopped: "stopped"
+        case .theySpoke: "they said something"
         case let .refused(why): "refused, \(why.kind)"
         case let .broken(kind): "broken, \(kind)"
         }
