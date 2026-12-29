@@ -203,8 +203,8 @@ extension AppState {
         hands.stopWatching()
     }
 
-    /// Flies the companion to the place of a step. A step waits for it only if it really has to fly. While the person has something else in front, it
-    /// stays with them.
+    /// Flies the companion to the place of a step. Only a step that is asked about waits for it, because then they have to see what it is about: in a form with 15
+    /// fields waiting took more than two seconds. While the person has something else in front, it stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
         let isInFront = isInFront(command, aim.context)
@@ -215,6 +215,7 @@ extension AppState {
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
         guard flight > 0 else { return }
         speaker.paper.flies(for: flight)
+        guard aim.isAskedAbout else { return }
         // Being cancelled is no error here: the loop notices it by itself.
         try? await Task.sleep(for: .seconds(flight))
     }

@@ -143,7 +143,7 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
 3. Before the first step of the task: `watcher.start`, `stage.willAct`, `listing.work(in:)` with the app and window of the question, `listing.taskBegins`, `settling.begin`, in this order:
    the last two are about that app. If the watcher throws, as without the
    permission, the task ends with that error and nothing is done. `willAct` is also what turns the live view on, and no step waits for that.
-4. Each step: aim, `stage.approach` (cut off after `HandsTiming.flight`), ask if risky, so that they see what it is about, aim again if it has a target or was
+4. Each step: aim, `stage.approach` (cut off after `HandsTiming.flight`; in the app only a step that is asked about waits for the flight, all others are done meanwhile), ask if risky, so that they see what it is about, aim again if it has a target or was
    asked about, `gate.check`, perform, settle. Things move while the companion flies. After a yes the app, kind, name, dialog and
    risk have to be those asked about, and for a key the very field that had the focus; in the title of the window only the letters count, because numbers change when mail comes, or all of it if it has no letters, like the phone number of a chat.
    Before something is sent, the field still has to begin with the text it had (`hasSameDraft`): WhatsApp has one field and one title for all chats. A step that has only now become
