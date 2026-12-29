@@ -26,7 +26,7 @@ Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8
 user turns it on. Files under 400 lines, functions under 50. Value types and new copies over mutation. Never swallow
 errors. Never print or log the API key, transcripts, responses or screenshots, and neither what is typed or read from the screen. Wisp's own network hosts are
 api.anthropic.com and, for the files of the natural voice and of the model for hearing and nothing else, huggingface.co with its storage hosts (hf.co). With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
-own Anthropic hosts.
+own Anthropic hosts. With "Other models" it is the one host that the person chose, and no other (`ServerAddress.covers`).
 
 ## Where a new feature goes
 A feature brings files of its own and joins at these places. Later ones go into the same lists.
@@ -230,7 +230,8 @@ A feature brings files of its own and joins at these places. Later ones go into 
   about as ever. Whether anything was carried out is counted from the hands (`NotingHands`) and never taken from Claude's words.
 
 ## Connections
-Two ways to reach Claude, one on at a time: the owner's Claude plan, through the official `claude` command, or an API key.
+Two ways to reach Claude, one on at a time: the owner's Claude plan, through the official `claude` command, or an API key. A third one, "Other models", asks a model
+that is not Claude, see below. A copy for others has the key and that one.
 - Plan sign-in is for the owner's personal use. A copy of Wisp with it must not be handed out to other people.
 - Never fall back from the plan to the key, whatever fails: that bills a different account. Until something was chosen, a saved
   key is used, and the plan when no key is saved. The first question settles the choice, and so does a plan that is found signed
@@ -251,6 +252,24 @@ Two ways to reach Claude, one on at a time: the owner's Claude plan, through the
 - An early question never settles which connection is used, and with the plan it never goes to the process that has the conversation:
   that one would remember a wrong one with its pictures, and has to wind it down first. A second process, the scout, gets it, with the conversation as text. It
   takes over if the question was the right one, and quits otherwise. It is started once the keys have been down for 350 ms.
+
+### Other models
+Everything that speaks OpenAI's chat completions with streaming and pictures. It is in the folders `Others` of WispCore, Wisp and their tests.
+- **Claude stays as it is.** Only one who chooses `ConnectionKind.other` gets there. Nothing moves there or away by itself, whatever fails: that would send the
+  screen to another company. `standsIn` is for the API key alone. Nothing in `ClaudeClient`, `ClaudeRequest` or the prompts knows of others.
+- **Keys.** One Keychain entry for each server, `key for <scheme, host and port>`, so another address never finds it. `OtherClient.open` is the only place that
+  connects with a key or content, and refuses any other host. https, or http to localhost, 127.0.0.1 and ::1. No redirect. A key of Anthropic's (`sk-ant-`) is not taken.
+- **What is sent** has only fields that all of them know: no limit of the length, no `reasoning_effort`, because some answer unknown ones with an error. `ChatRequestBuilder.note` goes behind the
+  system prompt and says what others get wrong. OpenAI also gets `store: false`.
+- **What comes back** goes through `AnswerTidy`, the one place that takes code fences, spaces and bullets off "@" lines, and thoughts in `<think>` out. A fence around real code stays. It
+  takes only the mark of this launch for a step. Claude's answers never pass it.
+- **Failures** are `ClaudeError.other(OtherError)`, which names the provider. Whoever handles one goes by `ClaudeError.alike`, so a refusal is a refusal. That a model cannot see is known from the list
+  (OpenRouter), from asking (Ollama `/api/show`, LM Studio `/api/v1/models`), or from the wording of the error: no code is documented for it.
+- **Another company hears nothing of the talk before** (`beginsAnewWithAnother`), counted from question to question, so looking around in the panel forgets nothing.
+- No model is named in the code. The list is the provider's, and a name can be typed.
+- Where it comes from, read on December 29, 2026: developers.openai.com/api/reference (chat completions, models) and /api/docs/guides/error-codes; aistudio.google.com/docs/openai;
+  openrouter.ai/docs/api (overview, errors, models, limits, chat completion request); docs.ollama.com/api (openai-compatibility, errors, show-model-details) and /context-length;
+  lmstudio.ai/docs/developer (openai-compat, rest/list, core/authentication, api-changelog).
 
 ## WispCore (pure, no AppKit; all types public and Sendable)
 PointTag.swift
@@ -287,9 +306,12 @@ ClaudeRequest.swift
 ClaudeStream.swift
   enum StreamEvent: Equatable { case text(String), stop(reason: String), error(type: String, message: String), ignored }
   enum ClaudeStreamParser { static func parse(line: String) -> StreamEvent; read(line:) -> (event:, tokens: TokenNews?) }   // SSE "data:" lines; unknown fields tolerated
-  enum ClaudeError: Error, LocalizedError, Equatable { case missingKey, badKey, lowCredit, rateLimited, overloaded, refused, emptyReply, cutOff, http(Int, String), stream(String), plan(PlanError) ; static func from(status: Int, body: Data) -> ClaudeError; static func from(plan: PlanError) -> ClaudeError }
+  enum ClaudeError: Error, LocalizedError, Equatable { case missingKey, badKey, lowCredit, rateLimited, overloaded, refused, emptyReply, cutOff, http(Int, String), stream(String), plan(PlanError), other(OtherError); var alike: ClaudeError; static func from(status: Int, body: Data) -> ClaudeError; static func from(plan: PlanError) -> ClaudeError }
   // The one kind of failure the app shows. from(plan:) uses the shared cases where there is one, and .plan(_) for the rest. cutOff is the
   // end of an answer that got as long as it may be: the words count, but the last line may be half a step, which must not run.
+Others/OtherProvider.swift, ServerAddress.swift, OtherModel.swift, ChatRequest.swift, ChatStream.swift, ChatReader.swift, OtherError.swift, AnswerTidy.swift
+  enum OtherProvider { openAI, gemini, openRouter, ollama, lmStudio, own; name, address, keyUse, keyPage }; struct ServerAddress { init(_ typed: String) throws; url, place, host, isOnThisMac; covers(_:) }
+  struct OtherModel { id, name, seesPictures: Bool? }; enum ChatRequestBuilder { question(...), models(of:), keyCheck(of:), abilities(of:at:) }; struct ChatReader { read(line:), close(after:) }  // one reply, without a connection
 PlanProtocol.swift
   enum PlanCommand { static func arguments(model: ClaudeModel, system: String) -> [String]; static let statusArguments }  // never --bare, which turns off the plan sign-in; always --permission-mode default, because auto mode adds the home folder's path and agent instructions to every question
   enum PlanInput { static func turn(images:, prompt:, history:) throws -> Data; static func interrupt(id:) throws -> Data }  // one JSON line each
@@ -561,8 +583,10 @@ Door.swift, Door+Asking.swift, DoorVisitor.swift, DoorHands.swift, DoorSlip.swif
 TypedQuestion.swift   final class TypedQuestion: ObservableObject { text, isBlank, isBeingTyped, callCursor(), take() -> String?, answered(), failed(); put(_:), aside, takeBack() (a question from the list, and what the person was writing there) }  // the question field. callCursor puts the cursor there, or as soon as the field can be used and nobody types elsewhere. A task does not wait for somebody who is typing in it, and the panel stays open then. What failed before a word of an answer came is in it again
 SavedKey.swift        struct KeyStore { read, save, delete; static let keychain }; enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { init(store: KeyStore); status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last; tests use a KeyStore in memory
 ClaudeClient.swift    struct ClaudeClient: Sendable { func openConnection(); func stream(_ request: URLRequest, retries: Bool = true) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted. openConnection() sends a HEAD without key or content, so the question finds an open connection
+Others/               OtherClient (the connection, like ClaudeClient), OtherConnection (one question, with the server and model that were chosen when it was made), OtherDesk (what is chosen, its key and its list),
+                      OtherState, AppState+Other, PanelOther. Fixtures/mock-chat is a server to try it with, and `--filter OtherShots` renders the panel
 Connection.swift      struct ScreenQuestion { prompt, images, history, model, isFollowUp, system }; protocol Connection: Sendable { func warm(model:system:) async throws; func ask(_: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>; func answerEnded() async; func resetConversation() async; func shutdown() async }; extension PlanClient: Connection; struct KeyConnection: Connection
-                      enum ConnectionKind { case plan, apiKey }; struct ConnectionState: Equatable { choice: ConnectionKind?, plan: PlanStatus?, isCheckingPlan, key: KeyStatus; var kind; var missing: ClaudeError?; var isReady }  // missing never looks at the connection that is off
+                      enum ConnectionKind { case plan, apiKey, other }; struct ConnectionState: Equatable { choice: ConnectionKind?, plan: PlanStatus?, isCheckingPlan, key: KeyStatus; var kind; var missing: ClaudeError?; var isReady }  // missing never looks at the connection that is off
 Connector.swift       final class Connector: ObservableObject { init(setup:, keyStore:, client:, defaults:); @Published private(set) var state: ConnectionState; signInCommand; warm(model:system:), ask(_:for:as:), answerEnded(), resetConversation(), shutdown() (also ends a running sign-in check), failure(from: Error) -> Error, choose(_: ConnectionKind), refreshPlan(), checkPlan(), finishPlanCheck(), loadKey(), saveKey(_:), removeKey(); takesEarlyQuestions, warmEarly(model:system:), renewEarly(model:system:) (another scout, once one was used up), askEarly(_:) (never tried again by itself), keepEarly(), dropEarly(), endEarly() }
   // Connector+Guest.swift: enum GuestRank { guide, visitor, document }; warmGuest(_:as:model:system:), endGuest(_:), endGuests(_:)
   // The only place that knows which connection is on. Choice in UserDefaults "connection". Warm, forget and stop run one after the

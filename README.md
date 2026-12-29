@@ -12,7 +12,8 @@ time](#download-and-set-up)
 
 Wisp is a companion for your Mac that can see your screen. Hold Control+Option, ask out loud, and
 let go: it answers by voice, draws on the screen what it means, and does things in your apps when
-you ask it to. Claude, the AI from Anthropic, does the thinking.
+you ask it to. Claude, the AI from Anthropic, does the thinking, or [another
+model](docs/setup.md#other-models) if you prefer.
 
 ## What it can do
 
@@ -48,7 +49,8 @@ screen or click the wrong thing, so watch while it works on something that matte
 
 ## Download and set up
 
-You need a Mac with Apple silicon, macOS 14.2 or later, and an API key from Anthropic.
+You need a Mac with Apple silicon, macOS 14.2 or later, and an API key from Anthropic
+(or [another model](docs/setup.md#other-models), also one that runs on your Mac).
 
 1. Go to the [latest release](https://github.com/li-valen/wisp/releases/latest), click `Wisp-….zip` under Assets, open it, and move Wisp to your
    Applications.
@@ -96,7 +98,7 @@ and [Marks and boards](docs/marks-and-boards.md).
 
 ## What it costs
 
-Wisp is free. Claude's answers are billed to your API key: each question sends one picture per
+Wisp is free. The answers are billed to your API key: each question sends one picture per
 display, and a task a new one after each round of steps. The panel says how many tokens an answer
 took. [What Wisp costs](docs/cost.md)
 
@@ -104,6 +106,8 @@ took. [What Wisp costs](docs/cost.md)
 
 - When you ask something, pictures of **every display in full** go to Anthropic with your words.
   Only password managers are left out. Hide what you would not want to send.
+- If you choose [another model](docs/privacy.md#with-another-model), all of this goes to that company
+  instead, or stays on your Mac with a model that runs there.
 - While it guides you or does something for you, it sends new pictures in between.
 - With "Head start" on, which it is at first, a question can go out before you let go of the keys.
   You can turn it off in the panel.

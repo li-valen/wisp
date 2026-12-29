@@ -2,10 +2,12 @@
 
 [Back to the README](../README.md)
 
-Wisp is free, but Claude's answers are not. The connection decides who pays.
+Wisp is free, but the answers are not, unless the model runs on your Mac. The connection decides who
+gets paid.
 
 - [API key](#api-key)
 - [Claude plan](#claude-plan)
+- [Other models](#other-models)
 - [The connection never changes by itself](#the-connection-never-changes-by-itself)
 - [What makes a question cost more](#what-makes-a-question-cost-more)
 - [Head start](#head-start)
@@ -29,11 +31,21 @@ Only for your own personal use, see [Setting up Wisp](setup.md#claude-plan-only-
 question counts toward your Claude plan's limits, the same ones your other Claude use draws on. If
 you turned on paid extra usage for your account, it can still be charged.
 
+## Other models
+
+Billed by the provider that you chose, at its prices. A model on this Mac costs nothing but time.
+
+The panel shows the tokens as far as the provider counts them, and with OpenRouter also what it took
+off your credits. Wisp has no price list of its own, so it shows no price for the others. Some models
+think before they answer. That is in the count, takes time, and Wisp cannot turn it off. When a
+provider is too busy, no other model steps in.
+
 ## The connection never changes by itself
 
 After your first question, only you change the connection. When the plan is signed out, at its limit
 or failing, Wisp says so and stops there. It does not turn to a saved API key, because that would
-bill a different account.
+bill a different account. The same goes for other models: Wisp never turns to one, or away from one, by
+itself.
 
 ## What makes a question cost more
 
