@@ -103,11 +103,18 @@ struct Restless<Game: MadeUpGame>: MadeUpGame {
     var ground: PixelColor { game.ground }
     var shapes: [Shape] {
         if isText { return game.shapes + text }
-        guard let adAfter, let begunAt, case let age = now - begunAt - adAfter, age >= 0 else { return game.shapes }
+        guard let adAfter, let begunAt, case let age = now - begunAt - adAfter, age >= 0 else { return game.shapes + title }
         if blinks { return game.shapes + (Int(age / 0.4) % 2 == 0 ? [Shape(box: ad, color: .leaf)] : []) }
         let first = Shape(box: PixelRect(x: ad.x, y: ad.y, width: ad.width, height: 24), color: .sky)
         guard age >= 0.08 else { return game.shapes + [first] }
         return game.shapes + [Shape(box: ad, color: .sky), Shape(box: PixelRect(x: 620, y: 140, width: 60, height: 90), color: .black), Shape(box: PixelRect(x: 700, y: 300, width: 70, height: 30), color: .scarlet, text: "Play")]
+    }
+
+    /// Stands there as long as the page is loading, large and where the game will be.
+    private var title: [Shape] {
+        guard startsAfter > 0, begunAt == nil else { return [] }
+        return [Shape(box: PixelRect(x: 250, y: 70, width: 60, height: 60), color: .white), Shape(box: PixelRect(x: 330, y: 70, width: 26, height: 60), color: .white),
+                Shape(box: PixelRect(x: 380, y: 180, width: 240, height: 60), color: .ground, text: "Memory test")]
     }
 
     private var text: [Shape] {
