@@ -67,6 +67,9 @@ public protocol HeadStartWork: AnyObject {
 
     /// Whether the connection that is on takes early requests.
     var canGuess: Bool { get }
+    /// Whether `HeadStart.settled` is called once nothing more is on its way. Asked once in a hold. Then nothing goes out before that, because the words so far
+    /// often lack the last ones, which only come after the release.
+    var tellsSettled: Bool { get }
     /// The apps that may be brought forward early, or none if the app may not do things. Asked once in a hold, and only when the
     /// words begin with opening something.
     var apps: [AppName] { get }
@@ -112,5 +115,6 @@ public enum HeadStartTrouble {
 }
 
 public extension HeadStartWork {
+    var tellsSettled: Bool { false }
     func willAsk(_ words: String) {}
 }

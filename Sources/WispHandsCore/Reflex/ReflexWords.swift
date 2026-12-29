@@ -1,10 +1,10 @@
 import WispCore
 
 /// Whether what the person asks for may go too fast to look each time, or is about something that will happen. Only then Claude hears of reflexes, and only then a
-/// program of its may run. Too often costs some 600 tokens and nothing else, so it says yes easily.
+/// program of its may run. Too often costs some 600 tokens and nothing else, so it says yes easily, but not for a map or a forecast that Wisp opens by itself.
 public enum ReflexWords {
     /// - Parameter words: The person's own, without anything that Wisp puts in front of them.
-    public static func mayNeed(_ words: String) -> Bool { anywhere.matches(AskedWords.plain(words)) }
+    public static func mayNeed(_ words: String) -> Bool { anywhere.matches(AskedWords.plain(words)) && ReadyWay(for: words) == nil }
 
     /// Without accents, as `AskedWords` has them.
     private static let anywhere = WordPattern("\\b(?:\(english)|\(german)|\(french)|\(spanish))\\b|\(chinese)")

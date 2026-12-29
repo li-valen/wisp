@@ -5,13 +5,16 @@ public struct HoldStart: Equatable, Sendable {
     public let mayGuess: Bool
     /// The same once the keys are up, when the words are mostly complete.
     public let mayGuessOnceReleased: Bool
+    /// Whether somebody says when the words have settled. Then no time of our own tells whether the last one is there.
+    public let tellsSettled: Bool
     /// The apps that may be opened early, if they are known already.
     public let apps: [AppName]
 
-    public init(mark: ScreenMark, mayGuess: Bool, mayGuessOnceReleased: Bool? = nil, apps: [AppName] = []) {
+    public init(mark: ScreenMark, mayGuess: Bool, mayGuessOnceReleased: Bool? = nil, tellsSettled: Bool = false, apps: [AppName] = []) {
         self.mark = mark
         self.mayGuess = mayGuess
         self.mayGuessOnceReleased = mayGuessOnceReleased ?? mayGuess
+        self.tellsSettled = tellsSettled
         self.apps = apps
     }
 }
@@ -90,6 +93,7 @@ struct Hold: Equatable, Sendable {
     /// Whether the words as they are now are worth an early request.
     var wantsGuess: Bool {
         if case .underWay = opening { return false }
+        if start.tellsSettled, settledAt == nil { return false }
         return (isReleased ? start.mayGuessOnceReleased : start.mayGuess) && leave.mayAsk && !isDoneGuessing && guessesSent < HeadStartSettings.guessesPerHold
             && words.count >= HeadStartSettings.leastWords && guess?.words != words
     }

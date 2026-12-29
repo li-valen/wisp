@@ -57,7 +57,8 @@ final class HoldRun<Work: HeadStartWork> {
         let canGuess = work.canGuess
         isResting = (canGuess && !record.mayGuess, canGuess && !record.mayGuessOnceReleased)
         follow(.pressed(HoldStart(
-            mark: work.mark(), mayGuess: canGuess && record.mayGuess, mayGuessOnceReleased: canGuess && record.mayGuessOnceReleased
+            mark: work.mark(), mayGuess: canGuess && record.mayGuess, mayGuessOnceReleased: canGuess && record.mayGuessOnceReleased,
+            tellsSettled: work.tellsSettled
         )))
     }
 

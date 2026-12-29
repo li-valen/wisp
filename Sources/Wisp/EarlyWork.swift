@@ -64,6 +64,8 @@ final class EarlyWork: HeadStartWork {
         return connector.takesEarlyQuestions
     }
 
+    var tellsSettled: Bool { state?.dictation.tellsSettled ?? false }
+
     /// Does at launch what would take a moment the first time.
     func getReady() async {
         _ = mac?.mark()

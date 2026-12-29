@@ -1,3 +1,4 @@
+import WispCore
 import XCTest
 @testable import WispHandsCore
 
@@ -62,8 +63,8 @@ final class ReflexOrderTests: XCTestCase {
 
     // MARK: - What Claude is told
 
-    private func turn(_ number: Int, may: Bool, results: [StepResult] = []) -> HandsTurn {
-        var turn = HandsTurn(number: number, request: "Play this", look: ScreenLook(pictures: [], screens: [], list: ElementList(app: nil, elements: [])), results: results)
+    private func turn(_ number: Int, may: Bool, request: String = "Play this", results: [StepResult] = []) -> HandsTurn {
+        var turn = HandsTurn(number: number, request: request, look: ScreenLook(pictures: [], screens: [], list: ElementList(app: nil, elements: [])), results: results)
         turn.mayReflex = may
         return turn
     }
@@ -72,9 +73,26 @@ final class ReflexOrderTests: XCTestCase {
         XCTAssertEqual(HandsPrompt.message(for: turn(1, may: false)), "Play this")
         let message = HandsPrompt.message(for: turn(1, may: true))
         XCTAssertTrue(message.contains(ReflexPrompt.text()))
-        XCTAssertTrue(message.hasSuffix(ReflexPrompt.minimalThinking + "\n\nPlay this"))
+        XCTAssertTrue(message.hasSuffix(HasteNote.minimalThinking + "\n\nPlay this"))
         XCTAssertTrue(message.contains(StepMark.ofThisLaunch.text + " reflex 60 "))
         XCTAssertLessThan(ReflexPrompt.text().count, 3_000)
+    }
+
+    /// "Play this game" is a plain wish as well, and brings the same words along by itself.
+    func testNobodyIsToldTwiceToBeginAtOnce() throws {
+        let request = try XCTUnwrap(HasteNote.text(for: "Play this game for me", model: .sonnet)) + "\n\nPlay this game for me"
+        let first = HandsPrompt.message(for: turn(1, may: true, request: request))
+        XCTAssertEqual(first.components(separatedBy: HasteNote.minimalThinking).count, 2)
+        XCTAssertTrue(first.contains(ReflexPrompt.text()))
+        XCTAssertTrue(HandsPrompt.message(for: turn(2, may: true, request: request)).contains(HasteNote.minimalThinking), "there the request is not repeated")
+    }
+
+    /// "Fastest" is about a way here. Wisp opens the map itself, and nothing on it is too fast to look.
+    func testAMapOrAForecastNeedsNoReflex() {
+        for words in ["What's the fastest way to the airport?", "How fast can I get to Springfield by train? How long does it take?", "When it rains tomorrow, how far is Bergen?"] {
+            XCTAssertEqual(ReflexWords.mayNeed(words), ReadyWay(for: words) == nil, words)
+        }
+        XCTAssertFalse(ReflexWords.mayNeed("What's the fastest way to the airport?"))
     }
 
     /// Claude may only have clicked the start button in the first one.
