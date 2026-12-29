@@ -50,7 +50,8 @@ If you then say something else, let go without wanting an answer, or press anoth
 Wisp drops that answer and shows you nothing of it. But Anthropic has received what you said until
 then, the pictures and everything else that goes with a question [as listed
 below](#what-goes-where). So the time to hide something is before you hold the keys. After a click
-on the microphone in the panel all of this is the same until the click that ends it.
+on the microphone in the panel all of this is the same until the click that ends it, or until three
+minutes have passed without a new word, which drops what was said.
 
 A sentence that Wisp answers by itself, such as "show my boards", "scroll down" or "open Notes", is
 not sent.

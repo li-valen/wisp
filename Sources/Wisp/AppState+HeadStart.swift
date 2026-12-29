@@ -36,6 +36,7 @@ extension AppState {
     /// other question.
     func hear(_ soFar: String, isReleased: Bool) {
         if hearsHandsFree(soFar, isReleased: isReleased) { return }
+        if !isReleased, isTalking { notesWord() }
         heardWhilePaused(soFar)
         if isHeld, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { ownTutor.cut() }
         headStart.heard(soFar, afterRelease: isReleased)

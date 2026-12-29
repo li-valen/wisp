@@ -24,6 +24,8 @@ final class HandsFree: ObservableObject {
         var longest: Duration = .seconds(45)
         /// All of the sound since the ear opened is read again and again, so it begins anew now and then while nobody talks.
         var stretch: Duration = .seconds(25)
+        /// After a click on the microphone in the panel: so long without a new word, and they have forgotten it.
+        var forgotten: Duration = .seconds(180)
         /// How long two taps wait for a third one before the panel opens: where the shortcut is heard as it goes down, and where only the whole tap is.
         var thirdPress: Duration = .milliseconds(250), thirdTap: Duration = .milliseconds(350)
     }
@@ -37,6 +39,8 @@ final class HandsFree: ObservableObject {
     /// Whether the microphone is open for whoever begins to talk. The ring around the ember goes by it, so it is never open without that.
     @Published var isEarOpen = false
     var loop: Task<Void, Never>?
+    /// Ends a talk that a click has begun and nobody goes on with, and when its last word came.
+    var forgotten: Task<Void, Never>?, wordAt = Instant.now
     /// Opens the panel, unless a third tap comes.
     var panelComes: Task<Void, Never>?
     /// What is being said, also before it is certain that it is for Wisp.

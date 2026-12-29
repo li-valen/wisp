@@ -16,7 +16,10 @@ extension AppState {
             self?.endHandsFree()
             self?.macWasLocked()
         }
-        gate.onSleep = { [weak self] in self?.endHandsFree() }
+        gate.onSleep = { [weak self] in
+            self?.endHandsFree()
+            self?.dropTalk()
+        }
         shortcuts.onChange = { [weak self] in self?.shortcutChanged() }
         permissions.isAccessibilityNeeded = shortcuts.shortcut.key == nil
         gate.open()

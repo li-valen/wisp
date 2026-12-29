@@ -115,6 +115,49 @@ final class TalkByClickTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    func testSleepDropsIt() async throws {
+        let app = opened(try app())
+        app.connectShortcut()
+        try await talk(app)
+        app.gate.onSleep?()
+        try await assertDropped(app)
+        await app.shutdown()
+    }
+
+    func testATalkThatIsForgottenEndsByItself() async throws {
+        let app = opened(try app(""))
+        app.handsFree.timing.forgotten = .milliseconds(700)
+        try await talk(app, for: 400)
+        XCTAssertTrue(app.isTalking)
+        try await pass(600)
+        XCTAssertEqual(app.notice, AppState.wordsForForgottenTalk)
+        try await assertDropped(app)
+        await app.shutdown()
+    }
+
+    /// Each word gives it all of the time again, however long they talk.
+    func testATalkInWhichWordsKeepComingGoesOn() async throws {
+        let app = opened(try app(isOn: false))
+        ears.script.timedWords = (0 ..< 8).map { .init("word\($0)", 300 * $0 ... 300 * $0 + 200) }
+        app.handsFree.timing.forgotten = .milliseconds(1_000)
+        try await talk(app, for: 2_600)
+        XCTAssertTrue(app.isTalking)
+        try await pass(1_500)
+        try await assertDropped(app)
+        await app.shutdown()
+    }
+
+    /// What is written about a silent room is no word of anybody's.
+    func testGuessesDoNotKeepItOpen() async throws {
+        let app = opened(try app(isOn: false))
+        ears.script.timedWords = (0 ..< 8).map { .init("word\($0)", 300 * $0 ... 300 * $0 + 200) }
+        ears.script.certainty = 0.3
+        app.handsFree.timing.forgotten = .milliseconds(1_000)
+        try await talk(app, for: 1_500)
+        try await assertDropped(app)
+        await app.shutdown()
+    }
+
     func testAMessageFromBeforeIsThereAgain() async throws {
         let app = opened(try app())
         app.fail("The connection was lost.")

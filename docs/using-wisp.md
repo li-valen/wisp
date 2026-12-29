@@ -118,7 +118,8 @@ app.
 
 - On the panel the pointer means nothing: to ask "what is this?", leave it on the thing and press
   Return, or circle it.
-- Esc in the panel or Cancel drops what you said, and so do closing the panel and locking the Mac.
+- Esc in the panel or Cancel drops what you said, and so do closing the panel, locking the Mac, sleep
+  and three minutes without a new word.
 - Tapping your shortcut asks as well.
 - This also works while VoiceOver is on.
 
