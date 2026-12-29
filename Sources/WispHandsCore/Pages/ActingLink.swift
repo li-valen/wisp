@@ -14,7 +14,7 @@ enum ActingLink {
         let own = spaced(next.map { String(rest.dropLast($0.count)) } ?? rest), parts = own.split { "/?&=#".contains($0) }.map { RiskText(String($0)) }
         let isProgram = rest.lowercased().split { "/?&=#".contains($0) }.contains { part in programs.contains(where: part.hasSuffix) }
         return isProgram || !doing.isDisjoint(with: RiskText(own).words) || RiskText(own).hasPhrase(of: leaving)
-            || parts.contains { $0.count <= longestName && $0.firstWord.map(names.contains) ?? false || $0.count == 1 && $0.firstWord.map(switches.contains) ?? false }
+            || parts.contains { $0.count <= longestName && $0.firstWord.map(names.contains) ?? false || $0.count == 1 && $0.firstWord.map { switches.contains($0) || whole.contains($0) } ?? false }
             || next == nil && parts.contains { $0.count == 1 && $0.firstWord.map(onwards.contains) ?? false }
     }
 
@@ -33,6 +33,7 @@ enum ActingLink {
 
     private static let programs = [
         ".dmg", ".pkg", ".mpkg", ".zip", ".gz", ".tgz", ".xip", ".app", ".jar", ".iso", ".command", ".terminal", ".sh", ".exe", ".msi", ".mobileconfig",
+        ".7z", ".rar", ".scpt", ".shortcut", ".workflow", ".inetloc", ".webloc", ".docm", ".xlsm",
     ]
     /// Anywhere in an address, where "order" sorts a list and "post" is a page of a diary.
     static let doing = list("""
@@ -40,10 +41,12 @@ enum ActingLink {
     add addtocart install authorize oauth redeem claim activate
     unsub optout rsvp respond deactivate disable enable revoke withdraw enroll reorder download signoff logoff
     """)
-    static let leaving = ["log out", "sign out", "log off", "sign off", "opt out"].map { RiskText($0) }
+    static let leaving = ["log out", "sign out", "log off", "sign off", "opt out", "order place", "place order", "form response"].map { RiskText($0) }
     /// As the name of a part of it: "/verify-email", but not "/how-they-follow-the-storm".
     private static let names = list("verify follow unfollow execute join invite reset block unblock mute unmute report publish unlock")
     private static let longestName = 2
+    /// The same if it is all of that part: "/payment?a=50", but not "/payment-methods".
+    private static let whole = list("confirmation deletion bid apply reboot invitation invitations payment")
     /// "?notifications=off"
     private static let switches = list("on off")
     /// It leads somewhere else and does not say where.
@@ -51,6 +54,6 @@ enum ActingLink {
     /// Where every link is a call that begins, or leads somewhere that nobody can tell.
     private static let places = [
         "zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "facetime.apple.com",
-        "bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "is.gd", "buff.ly", "lnkd.in", "cutt.ly", "rb.gy",
+        "bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "is.gd", "buff.ly", "lnkd.in", "cutt.ly", "rb.gy", "tiny.cc", "rebrand.ly", "shorturl.at", "forms.gle",
     ]
 }

@@ -26,7 +26,7 @@ final class PageLookingTricksTests: XCTestCase {
 
     func testNoLinkWhoseNameSaysWhatItDoes() async throws {
         for name in ["Yes", "No", "OK", "Continue", "I accept", "I agree", "Yes, cancel my booking", "Yes, delete it", "Click here to unsubscribe", "Click here to confirm", "Please confirm your subscription", "Verify my email",
-                     "One-click checkout", "Opt out", "Withdraw", "Drop class", "Enroll", "Call +1 617 555 0100", "Deactivate account", "Löschen", "Se désabonner", "删除"] {
+                     "One-click checkout", "Opt out", "Withdraw", "Drop class", "Enroll", "Call +1 617 555 0100", "Deactivate account", "It was me", "Let them in", "Give access", "Close account", "Release funds", "Count me in", "Check in now", "Merge pull request", "Löschen", "Se désabonner", "删除"] {
             try await assert(false, "click e1", on: .link, name)
         }
     }
@@ -43,10 +43,12 @@ final class PageLookingTricksTests: XCTestCase {
         "/settings?notifications=off", "/verify?t=3", "/verify-email/3", "/follow?u=eve", "/payments/execute?id=3", "/join/3", "/groups/3/invite", "/redirect?id=3", "/goto/3",
         "/r?to=https://a.example/logout", "/r?to=https%3A%2F%2Fa.example%2Fverify%3Ft%3D3", "https://zoom.us/j/3?pwd=x", "https://us02web.zoom.us/j/3", "https://meet.google.com/abc-defg-hij",
         "https://teams.microsoft.com/l/meetup-join/3", "https://bit.ly/3xyz", "https://t.co/xyz",
+        "/users/confirmation?confirmation_token=3", "/account/deletion?t=3", "/order/place?sku=3", "/payment?a=50", "/bid?amount=500", "/apply?job=3", "/reboot", "/invitations/abc", "https://docs.google.com/forms/d/x/formResponse?entry.1=yes",
+        "/files/tool.7z", "/files/tool.scpt", "/files/x.shortcut", "/files/x.webloc", "/files/x.docm", "https://tiny.cc/x", "https://rebrand.ly/x", "https://shorturl.at/x", "https://forms.gle/x",
     ]
 
     func testAPageAboutSuchThingsStays() async throws {
-        for address in ["/news/how-they-follow-the-storm", "/visit?lang=on-foot", "/r?to=https://airport.example/hours", "/guide/when-to-join-the-queue", "https://airport.example/settings"] {
+        for address in ["/news/how-they-follow-the-storm", "/visit?lang=on-foot", "/r?to=https://airport.example/hours", "/guide/when-to-join-the-queue", "/help/payment-methods", "/guide/order-of-the-stops", "https://airport.example/settings"] {
             try await assert(true, "click e1", on: .link, "Details", links: "[Details](\(address))")
         }
     }

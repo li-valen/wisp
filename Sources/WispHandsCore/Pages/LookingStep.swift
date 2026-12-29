@@ -78,7 +78,7 @@ struct LookingStep {
     private static func saysThatItDoes(_ name: RiskText) -> Bool {
         guard let first = name.firstWord, !asking.contains(first) else { return false }
         return deeds.contains(first) || name.isAny(of: RiskWords.goAhead) || name.isAny(of: answers) || name.begins(with: agreeing) || name.begins(with: turning)
-            || name.count <= longestOrder && (!orders.isDisjoint(with: name.words) || name.hasPhrase(of: ActingLink.leaving))
+            || name.count <= longestOrder && (!orders.isDisjoint(with: name.words) || name.hasPhrase(of: ActingLink.leaving) || name.hasPhrase(of: Self.consenting))
     }
 
     private static func isOneLine(_ text: String) -> Bool { !text.dropLast().contains(where: \.isNewline) }
@@ -129,6 +129,7 @@ struct LookingStep {
     private static let ways = list("best travel mode modes driving drive walking walk bicycling cycling bike transit flights flight train bus car")
     private static let lengths = list("min mins minute minutes h hr hrs hour hours d day days m km mi mile miles ft")
     private static let answers = ["no", "maybe"].map { RiskText($0) }
+    private static let consenting = ["it was me", "count me in", "let them in", "let him in", "let her in", "give access", "close account", "release funds", "check in now"].map { RiskText($0) }
     private static let turning = ["turn off", "turn on", "hand in"].map { RiskText($0) }
     private static let noCookies = ["reject all", "decline all", "reject all cookies", "decline cookies", "reject cookies", "only necessary", "necessary only", "reject optional cookies", "decline optional cookies"].map { RiskText($0) }
     private static let agreeing = ["yes", "i accept", "i agree", "i confirm"].map { RiskText($0) }
