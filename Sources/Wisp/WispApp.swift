@@ -25,7 +25,7 @@ enum WispApp {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let state = AppState(connector: Connector(), senses: .live)
+    private let state = AppState(connector: Connector(offersPlan: BuildKind.main.offersPlan), senses: .live)
     private var statusItem: StatusItem?
     private var shelfWindow: ShelfWindow?
     private var diaryWindow: DiaryWindow?

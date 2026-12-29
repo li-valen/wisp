@@ -88,6 +88,8 @@ enum ConnectionKind: String, CaseIterable, Sendable {
 
 /// Which connection is on, and what is known about each.
 struct ConnectionState: Equatable {
+    /// Whether the plan can be used at all. A copy of Wisp that is handed out has only the key, because a plan is for its owner's own use.
+    var offersPlan = true
     /// What the user picked, or what the first question settled. From then on only the user changes it, because the two
     /// connections bill different accounts.
     var choice: ConnectionKind?
@@ -97,7 +99,10 @@ struct ConnectionState: Equatable {
     var key: KeyStatus = .missing
 
     /// Without a choice it is the key once one is saved, and the plan until then.
-    var kind: ConnectionKind { choice ?? (key == .missing ? .plan : .apiKey) }
+    var kind: ConnectionKind {
+        guard offersPlan else { return .apiKey }
+        return choice ?? (key == .missing ? .plan : .apiKey)
+    }
 
     /// What has to be set up before a question can be asked. It never looks at the connection that is off.
     var missing: ClaudeError? {
