@@ -23,6 +23,9 @@ public struct Stage: Equatable, Sendable {
     private var rounds: [String: Int] = [:]
     /// Whether something on it has a shape that everybody knows, so that one step up is as long as one across. Settled with the frame, once and for all.
     public private(set) var hasTrueUnits = false
+    /// Whether the paper shows its axes, numbers and dots: a plot only does once something measured has come to it, or its axes have names. It keeps them from then on. They have
+    /// their place all the time, so nothing makes room when they come.
+    public private(set) var hasAxes: Bool
     /// The steps belong to an earlier answer, and the next one starts a new list.
     private var hasOldSteps = false
 
@@ -33,6 +36,7 @@ public struct Stage: Equatable, Sendable {
 
     public init(kind: StageKind, title: String = "", view: StageView? = nil, mark: MotionMark = .still, across: ClosedRange<Double>? = nil) {
         (self.kind, self.title, self.view, self.mark, self.across) = (kind, title, view, mark, across)
+        hasAxes = kind != .plot
     }
 
     /// What came with the first words has the number 0, what came after them the next one, and so on.
@@ -56,7 +60,7 @@ public struct Stage: Equatable, Sendable {
         case let .remove(id): next.remove(known(id))
         case let .step(step): next.add(step.renaming(known), said)
         case let .focus(id): next.focus = Array((next.focus + [Focus(id: known(id), cue: said)]).suffix(StageLimits.steps))
-        case let .axes(x, y): (next.xName, next.yName) = (x, y)
+        case let .axes(x, y): (next.xName, next.yName, next.hasAxes) = (x, y, hasAxes || !(x + y).isEmpty)
         }
         return next
     }
@@ -123,6 +127,7 @@ public struct Stage: Equatable, Sendable {
         thing.tint = wanted(by: thing) ?? known.flatMap { $0.shape.takesTint == thing.shape.takesTint && $0.look.tint == nil ? $0.tint : nil } ?? freeTint(for: thing)
         things = known == nil ? things + [thing] : things.map { $0.id == thing.id ? thing : $0 }
         rounds[thing.id] = round
+        hasAxes = hasAxes || thing.isMeasured
         if thing.look.tint == thing.tint, thing.shape.takesTint { giveWay(to: thing) }
     }
 
@@ -172,7 +177,7 @@ public struct Stage: Equatable, Sendable {
     }
 
     /// Two that say the same can still look different, while the names of one of them are not placed yet.
-    public func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds && hasTrueUnits == other.hasTrueUnits }
+    public func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds && hasTrueUnits == other.hasTrueUnits && hasAxes == other.hasAxes }
 }
 
 /// The boards that are stages. Raw values are the words of the stream, next to those of `BoardKind` and `MathBoardKind`.

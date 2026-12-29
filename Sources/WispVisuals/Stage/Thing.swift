@@ -12,6 +12,17 @@ public struct Thing: Equatable, Sendable, Identifiable {
         (self.id, self.shape, self.label, self.look) = (id, shape, label, look)
         tint = look.tint ?? .ink
     }
+
+    /// Whether one reads a number off the axes of a plot because of it. What only has places, such as lines, circles and words, is a drawing, and axes behind that say nothing. Nor
+    /// does a number without a name, which nobody sees: others are made with it.
+    var isMeasured: Bool {
+        switch shape {
+        case let .formula(formula, nil): return !label.isEmpty || !formula.names.isDisjoint(with: FormulaWords.variables)
+        case .formula, .pair, .equation, .area, .bars, .matrix, .span: return true
+        case let .arrow(from, _): return from.map { $0.constant == .origin } ?? true
+        case .line, .path, .polygon, .blob, .circle, .angle, .text, .stamp: return false
+        }
+    }
 }
 
 /// How Claude asked for a thing to look. All of it is optional.

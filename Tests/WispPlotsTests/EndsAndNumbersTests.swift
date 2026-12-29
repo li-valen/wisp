@@ -68,7 +68,7 @@ final class EndsAndNumbersTests: XCTestCase {
     /// The unit circle runs through 1 and -1 on both axes. Its line stays whole, and the numbers make way.
     func testACurveRunsThroughNoNumber() throws {
         for things in ["c circle 0,0 1", "c cos(t),sin(t) 0..2pi", "c x^2+y^2=1"] {
-            let scene = try stageScene("@board plot \"Circle\" -1.6..1.6 -1.3..1.3\n@put \(things) lilac")
+            let scene = try stageScene("@board plot \"Circle\" -1.6..1.6 -1.3..1.3\n@put \(things) lilac\n@put r 1 \"r\"")
             let numbers = scene.still.first { $0.id == "@numbers" }?.marks ?? [], course = scene.ink("c").flatMap(\.course)
             XCTAssertGreaterThan(numbers.count, 6, things)
             for number in numbers { XCTAssertFalse(course.contains(where: number.bounds.insetBy(dx: 3, dy: 5).contains), things) }

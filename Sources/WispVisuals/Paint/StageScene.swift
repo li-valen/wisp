@@ -44,7 +44,7 @@ public struct StageScene: Sendable {
         let deeds = Deeds(reel, painting)
         let names = NameSheet(reel, painting, ink: finished, axes: ground, deeds: deeds)
         (self.reel, self.painting, self.finished, self.names) = (reel, painting, finished, names)
-        self.ground = ground.filter { !$0.isWords } + deeds.lines
+        self.ground = (stage.hasAxes ? ground.filter { !$0.isWords } : []) + deeds.lines
         problems = reel.problems + still.figures.compactMap { figure in painting.problem(figure).map { StageProblem(id: figure.id, reason: $0) } }
         play = Later { NamePlay(reel, painting, names, ink: finished) }
         let layers = Dictionary(uniqueKeysWithValues: still.figures.map { ($0.id, $0.form.layer) })
@@ -63,8 +63,10 @@ public struct StageScene: Sendable {
 
     /// The finished picture, thing by thing, so that each can be inked in as it arrives. Names come last, on top of all lines.
     public var still: [InkGroup] {
-        [InkGroup(id: "@ground", marks: ground)] + drawn.compactMap { id in finished[id].map { InkGroup(id: id, marks: $0) } }
-            + [InkGroup(id: "@halos", marks: names.halos), InkGroup(id: "@numbers", marks: names.axisNumbers)]
+        let hasAxes = reel.stage.hasAxes
+        // Axes that come later are inked in like anything else that is new, and for that they must not have been there without ink.
+        return (hasAxes || !ground.isEmpty ? [InkGroup(id: "@ground", marks: ground)] : []) + drawn.compactMap { id in finished[id].map { InkGroup(id: id, marks: $0) } }
+            + [InkGroup(id: "@halos", marks: names.halos)] + (hasAxes || !names.axisNumbers.isEmpty ? [InkGroup(id: "@numbers", marks: names.axisNumbers)] : [])
             + names.tags.map { InkGroup(id: "@name " + $0.id, marks: names.marks[$0.id] ?? []) }
     }
 
