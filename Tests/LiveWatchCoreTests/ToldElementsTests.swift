@@ -110,20 +110,6 @@ final class ToldElementsTests: XCTestCase {
 
     // MARK: - Names
 
-    func testOnlyCountsAndTimesMayChange() {
-        let same: [(ElementKind, String, String)] = [
-            (.button, "Save (3)", "Save (4)"), (.button, "Save (3)", "Save"), (.tab, "Inbox 12", "Inbox 1,013"),
-            (.button, "Timer 4:59", "Timer 4:58"), (.item, "Undo [2]", "Undo [3]"), (.tab, "Chat (9+)", "Chat (10+)"),
-            (.row, "Invoice 1041", "Invoice 1041"),
-        ]
-        for (kind, one, other) in same { XCTAssertTrue(ControlName.isSame(one, other, kind: kind), "\(one), \(other)") }
-        let different: [(ElementKind, String, String)] = [
-            (.row, "Invoice 1041", "Invoice 1042"), (.cell, "12:30", "13:30"), (.link, "Room (3)", "Room (4)"),
-            (.button, "2", "3"), (.button, "Save (3)", "Delete (3)"), (.button, "5 seats left", "4 seats left"),
-        ]
-        for (kind, one, other) in different { XCTAssertFalse(ControlName.isSame(one, other, kind: kind), "\(one), \(other)") }
-    }
-
     /// The list says only the row, and the reader finds what stands in it.
     func testWhatIsInARowIsTheRow() async {
         await told.note(list([(1, "Invoice 1041 PDF")]))

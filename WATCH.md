@@ -309,7 +309,7 @@ has a part in them. What it does between two turns of a task concerns LiveWatch:
 | FrameStore | the bookkeeping of LiveScreen: newest frames, readers, who waits for what, holds |
 | PictureDiff, ChangeAreas, ChangeLog, RestlessPlaces, ChangeWatch, LiveSettler | section 3 and 4 |
 | PatchFinder, PatchLook, PatchProbes, SoftPatch | finding a patch of one picture in another, also when it has scrolled by a fraction of a pixel |
-| TrackedListing, ToldElements, ScreenGlance, ControlName | section 5: the listing, what Claude was told (and `ElementPeeking`), how the screen looked then and looks now, names that count |
+| TrackedListing, ToldElements, ScreenGlance | section 5: the listing, what Claude was told (and `ElementPeeking`), how the screen looked then and looks now. Which names count as the same is in WispHandsCore, `ControlName` |
 | ElementTrack, ElementCrowd, TargetFollower | an element of one list in a later one, how the others have moved, following continuously |
 | SendGate, SendRule, SentRecord, SmallOverview, PicturePrompt | section 6: taking and sending, how much, whose number is whose, the overview, what Claude is told |
 | CameraPicture | what a JPEG of the camera shows, in the shades of a frame |
