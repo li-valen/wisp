@@ -2,8 +2,9 @@
 
 <a href="docs/media/wisp-demo.mp4"><img src="docs/media/wisp-loop.gif" width="100%" alt="Somebody asks a Mac out loud, and a small flame flies over the screen, rings what was asked about and draws the answer."></a>
 
-**[Watch the whole film](docs/media/wisp-demo.mp4)**, 45 seconds with sound. It was rendered from
-Wisp's own code on made-up pages, with answers from the real Claude.
+**[Watch the whole film](docs/media/wisp-demo.mp4)**, 50 seconds with sound. It is drawn by Wisp's
+own code on made-up pages, with Claude's real answers, some of them shortened. The waits for Claude,
+a few seconds each, are cut out.
 
 Wisp is a companion for your Mac that can see your screen. Hold Control+Option, ask out loud, and
 let go: it answers by voice, draws on the screen what it means, and does things in your apps when
@@ -13,19 +14,19 @@ you ask it to. Claude, the AI from Anthropic, does the thinking.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/still-1.png" alt="A map. A coral ring around 34 min, and a coral line along the road to the airport."><br><b>“How long to the airport from here?”</b><br>Opens a map, rings the time and traces the road.</td>
-    <td width="50%" valign="top"><img src="docs/media/still-2.png" alt="A full page of settings. A coral ring around one small gray link."><br><b>“How do I turn off auto-renew?”</b><br>Shows where to click. Say “do it for me”, and it clicks.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-1.png" alt="A map of a town with a river. A coral line runs along the road to the airport, with a small label: northeast."><br><b>“How long to Aster Airport, and which way?”</b><br>Opens a map, rings the time and traces the road.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-2.png" alt="A full account page. A coral ring around the small gray link Manage renewal, labeled quietly tucked away."><br><b>“How do I turn off auto-renew?”</b><br>Shows where to click. Say “do it for me”, and it clicks.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/still-3.png" alt="An engraving of a watch with a ring around one part, and a board with a round diagram beside it."><br><b>“What does this little part do?”</b><br>Circle it while you talk. A board explains it.</td>
-    <td width="50%" valign="top"><img src="docs/media/still-4.png" alt="A board with sixteen colored tiles that make a square."><br><b>“Why is it always a square?”</b><br>Draws the reason, and moves it if that helps.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-3.png" alt="An engraving of a watch with a coral ring around one small part, labeled pallet fork."><br><b>“What does this little part do?”</b><br>Circle it while you ask. Wisp names it and tells you what it does.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-4.png" alt="A board on which 1, 3, 5 and 7 wrap around each other as colored layers and make a square of four by four."><br><b>“Show me why it’s always a square.”</b><br>Draws the reason, and moves it if that helps.</td>
   </tr>
 </table>
 
 | It also | Say, for example |
 | --- | --- |
 | reads the whole web page, not only what is in view | “Skip the story. What do I need?” |
-| works in one window while you type in another | “Put those on my shopping list.” |
+| works in one window while you type in another | “Add those to my shopping note.” |
 | does short commands at once, without Claude | “Scroll down.” “Next tab.” “Volume 40.” |
 | writes a reply, a list or a translation on a sheet of paper | “Write me a reply to this.” |
 | finds the first gap in a proof, or gives one hint at a time | “Check my proof.” |
@@ -102,8 +103,9 @@ took. [What Wisp costs](docs/cost.md)
   turn it off in the panel.
 - Your voice becomes text on your Mac if macOS can do that for your language. If not, macOS sends
   the audio to Apple.
-- Boards and what Wisp is to remember stay in files on your Mac, and your questions only if you turn
-  that on. Your key is in your Keychain.
+- Boards and what Wisp is to remember are kept in files on your Mac. What it remembers goes to
+  Anthropic with your questions, and so does the text of an open board. Your questions are kept only
+  if you turn that on. Your key is in your Keychain.
 - There are no analytics and no server of Wisp's own.
 
 [Privacy](docs/privacy.md) lists everything that is sent, kept and noticed.
