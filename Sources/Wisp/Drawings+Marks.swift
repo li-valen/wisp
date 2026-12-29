@@ -50,6 +50,7 @@ extension Drawings {
         hiding?.cancel()
         tellTheRest()
         motion.voiceEnded()
+        keepGuideMark()
         offerToDoIt()
         guard screens.hasMarks || keeper.pointed != nil else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in

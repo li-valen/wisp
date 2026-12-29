@@ -117,6 +117,8 @@ final class Drawings: ObservableObject {
     let ownHandover = Handover()
     /// What hangs under the menu bar while something goes on.
     let workSlips = WorkSlips()
+    /// Where a step of a guide was just done.
+    @Published var tick: GuideTick?
     /// Marks that stay, and what becomes of all others.
     let keeper = MarkKeeper()
     /// While a guest is answered, see Drawings+Guest.swift.
@@ -254,6 +256,7 @@ final class Drawings: ObservableObject {
         boardsAreTold()
         noteEnd(isWhole: false)
         answer.isRunning = false
+        keepGuideMark()
         let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) || aside != nil && hasLastingMarks ? answer : nil
         if staying == nil { removeMarks() } else { handover.takeAway() }
         letGoOfPictures()

@@ -39,6 +39,8 @@ extension Drawings {
         var reading = Reading(start: .distantPast)
         /// False when the user turned drawing off, and once the answer was stopped.
         var isDrawing = false
+        /// It shows a step of a guide, so its ring stays until that is done, see Drawings+Guide.swift.
+        var isStep = false
         /// Whether its marks stay while the person thinks.
         var marksStay = false
         /// The app in front when it began, or nil while that is not known.

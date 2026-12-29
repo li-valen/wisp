@@ -76,7 +76,7 @@ extension MarkKeeper {
     // MARK: - The windows under them
 
     /// The windows whose marks are up. Those are also looked for when they are not on the screen.
-    var windows: Set<UInt32> { Set(footings.values.flatMap(\.windows).map(\.number)) }
+    var windows: Set<UInt32> { Set(footings.values.flatMap(\.windows).map(\.number) + [guidesWindow].compactMap { $0 }) }
 
     /// Whether a look at the windows will say what becomes of all marks on these.
     func followsAll(_ screens: [DrawnScreen]) -> Bool {
@@ -123,9 +123,10 @@ extension MarkKeeper {
     /// Kept marks after a look. Nil once their window has been away for too long.
     private func looked(at marks: KeptMarks, isInSight: Bool, _ windows: [DeskWindow]) -> KeptMarks? {
         let titles = footings[marks.screen.layer]?.titles(in: windows) ?? [:]
-        let isOnItsPage = marks.screen.isFixed || !marks.titles.contains { number, title in titles[number].map { !MarkFooting.showsSame(title, $0) } ?? false }
+        // Whether a step is over is not for a title to say: that changes while they type.
+        let isOnItsPage = marks.isGuides || marks.screen.isFixed || !marks.titles.contains { number, title in titles[number].map { !MarkFooting.showsSame(title, $0) } ?? false }
         let since = isInSight && isOnItsPage ? nil : marks.hiddenSince ?? now()
         if let since, since.duration(to: now()) > Self.patience { return nil }
-        return KeptMarks(screen: marks.screen, batch: marks.batch, titles: marks.titles.merging(titles) { first, _ in first }, hiddenSince: since)
+        return KeptMarks(screen: marks.screen, batch: marks.batch, titles: marks.titles.merging(titles) { first, _ in first }, hiddenSince: since, isGuides: marks.isGuides)
     }
 }
