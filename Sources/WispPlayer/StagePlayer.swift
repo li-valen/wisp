@@ -223,6 +223,13 @@ public final class StagePlayer: ObservableObject {
     /// Nobody could say how it moves. When the question for it was ended meanwhile, nothing has failed.
     func stepsFailed() { if isAsking { beSorry() } }
 
+    /// Nobody waits for them any more, and nothing has failed.
+    func stepsNotWanted() {
+        guard isAsking else { return }
+        isAsking = false
+        refresh()
+    }
+
     /// The button is there again after a moment.
     private func beSorry() {
         (isAsking, isSorry) = (false, true)

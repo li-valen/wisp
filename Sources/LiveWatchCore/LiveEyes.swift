@@ -11,6 +11,8 @@ public final class LiveEyes: PictureTaking {
     /// Called when the live view ends by itself, with the reason. The camera goes on then, except after `.endedByUser`: whoever ends the
     /// recording in the menu bar wants the task to stop.
     public var onTrouble: (LiveFeedError) -> Void = { _ in }
+    /// Whether something is open that no picture may show. The live view knows only what was open when it began, so the camera takes the picture then.
+    public var hasToHide: () async -> Bool = { false }
     private let camera: any PictureTaking
     /// The hands' screens, by the numbers that Claude uses.
     private let screens: @MainActor () -> [ScreenFrame]
@@ -59,7 +61,7 @@ public final class LiveEyes: PictureTaking {
     // MARK: - Pictures
 
     public func pictures(of screen: Int?) async throws -> [HandsPicture] {
-        guard isLive, let task else { return try await camera.pictures(of: screen) }
+        guard isLive, let task, await !hasToHide() else { return try await camera.pictures(of: screen) }
         do { return try await parts.gate.pictures(of: screen) } catch {
             // Whoever was stopped must not end what belongs to the next task.
             try Task.checkCancellation()

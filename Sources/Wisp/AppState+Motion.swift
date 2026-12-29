@@ -42,6 +42,8 @@ extension AppState {
             return false
         }
         stepsTask?.cancel()
+        if let stepsBoard, stepsBoard != id { drawings.motion.stepsNotWanted(stepsBoard) }
+        stepsBoard = id
         stepsTask = Task { [self] in
             do {
                 let steps = try await steps(for: stage)
@@ -57,17 +59,16 @@ extension AppState {
         return true
     }
 
-    /// Who asks while Claude still answers the person: a connection takes one question at a time. A guest has one of its own.
-    private static let besideAnswer = UUID()
+    /// Who asks for the steps. With the plan the person's own process would take this for a part of their talk, and a new one gets what was said before only
+    /// with its first question.
+    private static let stepsAsker = UUID()
 
     private func steps(for stage: Stage) async throws -> [StageCommand] {
-        let isBeside = draft != nil && door.guest == nil
-        defer { if isBeside { connector.endGuest(Self.besideAnswer) } }
+        defer { connector.endGuest(Self.stepsAsker) }
         let question = ScreenQuestion(prompt: StagePrompt.request(for: stage), images: [], history: [], model: model, system: system)
         ownRecord.askedMore(question)  // whoever clicks there is the person
         var (splitter, pieces) = (VisualSplitter(), [VisualPiece]())
-        for try await piece in try await connector.ask(question, for: isBeside ? Self.besideAnswer : nil) { pieces += splitter.feed(piece) }
-        if !isBeside { connector.answerEnded() }
+        for try await piece in try await connector.ask(question, for: Self.stepsAsker) { pieces += splitter.feed(piece) }
         return (pieces + splitter.finish()).compactMap { piece in
             guard case let .stage(command) = piece else { return nil }
             return command

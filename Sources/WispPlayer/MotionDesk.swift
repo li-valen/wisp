@@ -237,6 +237,9 @@ public final class MotionDesk: ObservableObject {
 
     /// Claude did not say how it moves.
     public func stepsFailed(_ id: UUID) { players[id]?.stepsFailed() }
+
+    /// Another board has taken its place, so this one has its button back.
+    public func stepsNotWanted(_ id: UUID) { players[id]?.stepsNotWanted() }
 }
 
 /// Something that moves. When another one begins, or somebody has seen enough, it ends on its finished picture.

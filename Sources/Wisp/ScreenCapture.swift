@@ -57,6 +57,8 @@ struct Shot: Sendable {
     let hidesWisp: Bool
     /// Whether a window is open there that no picture may show, see `LeftOutApps`. The picture shows what lies behind it, and Claude has to know that.
     var leavesOut = false
+    /// The processes that its pictures leave out for that. One that has opened its first window since is not among them.
+    var hiddenProcesses: Set<Int32> = []
     let take: @Sendable () async throws -> CGImage
     /// Takes all of it in a larger picture, to read a proof in. No side gets longer than the number it is given.
     var takeSharp: Sharp?
@@ -84,8 +86,12 @@ struct Camera {
     var feed: (() -> any LiveFeed)?
     /// Where all windows are, see `WindowWatch.desk`. A stand-in has none, so that no test looks at the windows of this Mac.
     var windows: (@Sendable () -> [DeskWindow]?)?
+    /// Which processes have a window on the screen now that no picture may show. A stand-in has none.
+    var leftOut: (@Sendable () -> Set<Int32>)?
 
-    static let screens = Camera(find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) })
+    static let screens = Camera(
+        find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) }, leftOut: LeftOutWindows.processes
+    )
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
     /// saves the wait, but only counts if the displays are still where they were.
@@ -108,10 +114,16 @@ struct Camera {
     func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
         guard let earlier else { return try await find() }
         // A failure is not lost: the search is repeated, and reports it.
-        guard let shots = try? await earlier.value, shots.allSatisfy(\.hidesWisp),
+        let open = await openLeftOut()
+        guard let shots = try? await earlier.value, shots.allSatisfy({ $0.hidesWisp && open.isSubset(of: $0.hiddenProcesses) }),
               shots.map(\.displayFrame) == displayFrames() else { return try await find() }
         return shots
     }
+
+    func openLeftOut() async -> Set<Int32> { await Self.processes(leftOut) }
+
+    /// Off the main thread.
+    private nonisolated static func processes(_ leftOut: (@Sendable () -> Set<Int32>)?) async -> Set<Int32> { leftOut?() ?? [] }
 }
 
 enum ScreenCaptureError: LocalizedError, Equatable {
@@ -191,7 +203,7 @@ enum ScreenCapture {
                 window.isOnScreen && window.windowLayer < menuBarLayer && window.frame.intersects(display.frame)
                     && LeftOutApps.contains(window.owningApplication?.bundleIdentifier ?? "")
             }
-            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty, leavesOut: leavesOut)
+            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty, leavesOut: leavesOut, hidden: Set(leftOut.map(\.processID)))
             shot.takeWindow = { number in
                 try await readingErrors { try await WindowPicture.take(of: number, on: display, size: pictureSize(of: filter)) }
             }
@@ -199,15 +211,18 @@ enum ScreenCapture {
         }
     }
 
-    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, leavesOut: Bool, showsPointer: Bool = true) -> Shot {
-        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp, leavesOut: leavesOut) {
+    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, leavesOut: Bool, hidden: Set<Int32>, showsPointer: Bool = true) -> Shot {
+        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, hiddenProcesses: hidden) {
             try await readingErrors { try await picture(of: filter, showsPointer: showsPointer) }
         } takeSharp: { edge in
-            try await readingErrors { try await picture(of: filter, maxEdge: edge, showsPointer: showsPointer) }
+            try LeftOutWindows.check(hidden)
+            return try await readingErrors { try await picture(of: filter, maxEdge: edge, showsPointer: showsPointer) }
         } takePart: { part in
-            try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
+            // These two can come seconds later, and then without the look in `usableShots`.
+            try LeftOutWindows.check(hidden)
+            return try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
         }
-        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, showsPointer: false) } }
+        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, hidden: hidden, showsPointer: false) } }
         return shot
     }
 

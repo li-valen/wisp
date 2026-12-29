@@ -70,7 +70,11 @@ extension GuideDesk {
             return
         }
         guard asked != nil, isShowing, case let .look(why, isAsked)? = due, !(isTelling && state?.drawings.hasDrawn == true) else { return }
+        // A click before the picture costs nothing. After that it is one more, and whoever goes on clicking gets the answer to the last one.
+        let count = pictured == nil ? latePictures : latePictures + 1
+        guard count <= Limits.latePictures else { return }
         does(.look(why, isAsked: isAsked))
+        latePictures = count
     }
 
     /// Of an answer that was cut off nothing counts.

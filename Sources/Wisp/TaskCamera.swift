@@ -29,6 +29,8 @@ final class TaskCamera: PictureTaking {
         displays = Task { [camera] in try await camera.find() }
     }
 
+    var hasToHide: Bool { get async { await !camera.openLeftOut().isEmpty } }
+
     func pictures(of screen: Int?) async throws -> [HandsPicture] {
         let numbers = (screen.map { [$0] } ?? Array(screens.indices.map { $0 + 1 })).filter { screens.indices.contains($0 - 1) }
         getReady()
