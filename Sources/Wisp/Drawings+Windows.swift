@@ -6,6 +6,8 @@ enum OwnWindow: Hashable {
     /// Before a risky step.
     case question
     case shelf, questions
+    /// Under the menu bar, see `WorkSlip`.
+    case work
 }
 
 /// Follows one of them, which the person can drag somewhere else.

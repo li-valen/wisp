@@ -115,6 +115,8 @@ final class Drawings: ObservableObject {
     /// What was shown can be handed over. Its slip comes and goes with the marks.
     var handover: Handover { aside?.handover ?? ownHandover }
     let ownHandover = Handover()
+    /// What hangs under the menu bar while something goes on.
+    let workSlips = WorkSlips()
     /// Marks that stay, and what becomes of all others.
     let keeper = MarkKeeper()
     /// While a guest is answered, see Drawings+Guest.swift.

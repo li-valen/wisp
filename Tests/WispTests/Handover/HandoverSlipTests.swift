@@ -184,7 +184,7 @@ final class HandoverSlipTests: XCTestCase {
 
     /// What reaches over the edge of a window is cut off.
     func testTheWholeSlipFitsIntoItsWindow() {
-        for (paper, size) in [(HandoverSlip.paper, HandoverSlip.size)] {
+        for (paper, size) in [(HandoverSlip.paper, HandoverSlip.size), (WorkSlipView.paper, WorkSlipView.size)] {
             let window = CGRect(origin: .zero, size: size)
             XCTAssertTrue(window.contains(paper.rim.boundingRect), "\(paper.rim.boundingRect)")
             for part in [paper.sheet, paper.line] {

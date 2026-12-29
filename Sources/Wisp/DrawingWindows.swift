@@ -14,7 +14,7 @@ final class DrawingWindows {
     private var esc = SilencingEsc()
     private let scrolling = ScrollWatch()
     private let watch = WindowWatch()
-    private let slip: SlipWindow
+    private let slip: SlipWindow, workSlip: WorkSlipWindow
     private let marks = MarkWindows(), outline = MarkWindows()
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
@@ -24,6 +24,7 @@ final class DrawingWindows {
     init(_ drawings: Drawings) {
         self.drawings = drawings
         slip = SlipWindow(drawings.handover)
+        workSlip = WorkSlipWindow(drawings)
         escape.onPress = { [weak self] in self.map { $0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc) } }
         scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
         watch.numbers = { [drawings] in drawings.keeper.windows }
