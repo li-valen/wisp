@@ -17,7 +17,7 @@ final class TraceQuestionTests: TraceTestCase {
         ).capture()
         return try XCTUnwrap(ClaudeRequestBuilder.urlRequest(
             apiKey: "sk-ant-test", model: .standard, system: app.system, history: history,
-            images: screens.map(\.image), prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n")
+            images: screens.map(\.image), prompt: [board, question.asSent].compactMap { $0 }.joined(separator: "\n\n")
         ).httpBody)
     }
 

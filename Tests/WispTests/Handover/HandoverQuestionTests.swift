@@ -192,7 +192,7 @@ final class HandoverQuestionTests: PlanTestCase {
         try await answered(app) { app.drawings.handover.accept() }
         let sent = try request()
         XCTAssertEqual(sent.images, 2)
-        XCTAssertEqual(sent.texts.last, "Do it for me")
+        XCTAssertEqual(sent.texts.last, "Do it for me".asSent)
         for place in ["640", "312", "655", "488"] { XCTAssertFalse(sent.texts.contains { $0.contains(place) }, place) }
         await app.shutdown()
     }
@@ -231,7 +231,7 @@ final class HandoverQuestionTests: PlanTestCase {
         let app = try app()
         func isPlain(_ why: String) async throws {
             try await ask(app, "Do it for me")
-            XCTAssertEqual(try request().texts.last, "Do it for me", why)
+            XCTAssertEqual(try request().texts.last, "Do it for me".asSent, why)
         }
         try await isPlain("Nothing was asked yet")
         try await ask(app, Self.howTo, answering: ["Open the File menu."])

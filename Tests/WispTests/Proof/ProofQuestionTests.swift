@@ -29,7 +29,7 @@ final class ProofQuestionTests: ProofTestCase {
         for question in Self.others {
             let body = try await send(app, question)
             let expected = try ClaudeRequestBuilder.urlRequest(
-                apiKey: "sk-ant-test", model: .sonnet, system: app.system, history: [], images: pictures, prompt: question
+                apiKey: "sk-ant-test", model: .sonnet, system: app.system, history: [], images: pictures, prompt: question.asSent
             )
             XCTAssertEqual(body, expected.httpBody, question)
             app.clearHistory()

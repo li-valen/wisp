@@ -174,6 +174,7 @@ extension AppState {
             isDrawing ? StagePrompt.hint(for: question) : nil,  // how groups and space are drawn, for a question about them
             door.note,  // whether another program asks and reads the answer, or what was done for one since the last question
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
+            check == nil && marked.items.isEmpty ? HasteNote.text(for: question, model: model) : nil,  // begin at once, if it needs no thought
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
     }
