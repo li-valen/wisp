@@ -117,6 +117,12 @@ To Anthropic, as text. With "Head start" on, also what you had said when you pau
 never finished the question. While boards are open, the text of one of them and the titles of the
 others go along.
 
+For how far or how long to a place, directions, the weather, what is near you, a search and a video,
+the words of the question that say what you look for also go into the address of [the page that Wisp
+opens](using-wisp.md#what-the-screen-does-not-show): to Google or YouTube, in your own browser, with
+"Head start" on also for a question that you then drop. Claude would open the same address a moment
+later.
+
 With "do it for me", the question before it, Wisp's answer, the names it wrote beside things and the
 name of the app go along once more, but no old places.
 
@@ -149,8 +155,13 @@ hold. Wisp recognizes keys by their names and looks, so it can miss an unusual o
 
 To read the code of a page, Wisp asks the browser, which runs a fixed script of Wisp's in that page.
 The script only reads. Claude can only say which place or which words to look for, never what to
-run, and the page does not get to see it. Wisp asks a browser nothing else, and never before you ask
-about code. In the middle of a task it does not let macOS ask you about it. Which settings it has
+run, and the page does not get to see it. In the middle of a task it does not let macOS ask you about
+it.
+
+A second script of the same kind says where buttons, numbers and texts are while Wisp does something
+[fast](tasks.md#fast-things) for you, if the browser's setting is on. If it is off, Wisp goes by the
+picture, and never asks you to turn it on for this. What that script reads stays on this Mac and is
+forgotten when it is over. Wisp asks a browser nothing else. Which settings it has
 told you about is kept in Wisp's own settings.
 
 ### Text you selected in the app in front
@@ -173,6 +184,10 @@ with Forget conversation, and when the Mac is locked.
 With "Keep my questions" on, the names of the steps of every task also stay in that list, and Wisp
 remembers what it typed until you click Forget conversation or quit it, only to know it again in a
 later answer.
+
+How a task was done that took a few looks is told to Claude with the next one like it: the names of
+apps, menus, buttons and fields, never what you typed or whom you picked from a list. That is kept in
+memory only, and forgotten with Forget conversation, when the Mac is locked and when Wisp quits.
 
 ### Your questions, if you turn on "Keep my questions"
 
@@ -359,6 +374,8 @@ It never looks at what you type.
 - While Wisp does something for you, and only then, it notices Esc, so that you can stop it, and
   when you last used the mouse, a key, or one that can change apps, such as Return or any key with
   Command, Control or Option, so that it keeps out of your way.
+- While it does something [fast](tasks.md#fast-things), it notices your mouse in that window, and lets
+  go as soon as you move it.
 - When it needs the keyboard for a moment, it holds back the keys that you press, for a second and a
   half at most, and hands them on to your app.
 - While it works, for eight seconds after it has opened an app behind your window or brought one
