@@ -146,6 +146,12 @@ final class GuideSaidTests: GuideTestCase {
         await app.shutdown()
     }
 
+    /// The panel must not say that Wisp only looks when it is asked.
+    func testThePanelSaysThatItLooksAlong() {
+        XCTAssertEqual(LookPromise.words(isDoorOpen: false, isLookingAlong: false), "Wisp looks only when you ask.")
+        for isDoorOpen in [false, true] { XCTAssertEqual(LookPromise.words(isDoorOpen: isDoorOpen, isLookingAlong: true), "Looks along until the guide is over.") }
+    }
+
     // MARK: Wisp does it
 
     func testWhatClaudeIsToldOfWhoeverHandsSomethingOver() async throws {

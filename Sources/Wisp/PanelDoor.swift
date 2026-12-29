@@ -88,12 +88,19 @@ struct LookPromise: View {
     private static let looks = """
     It takes pictures of your screens while you hold the keys or talk here, with a typed question, and while it does something for you.
     """
+    private static let looksAlong = " While it guides you, also after you have done something, as long as “\(Switch.lookAlong.title)” is on."
     private static let looksForOthers = " And when Claude Code asks for one, because you let it use Wisp."
 
     @ObservedObject var door: Door
+    @ObservedObject var guide: GuideDesk
 
     var body: some View {
-        Text(door.isOn ? "Looks when you or Claude Code ask." : "Wisp looks only when you ask.").panelCaption()
-            .help(Self.looks + (door.isOn ? Self.looksForOthers : ""))
+        Text(Self.words(isDoorOpen: door.isOn, isLookingAlong: guide.isOn && guide.state?.isLookingAlong == true)).panelCaption()
+            .help(Self.looks + Self.looksAlong + (door.isOn ? Self.looksForOthers : ""))
+    }
+
+    static func words(isDoorOpen: Bool, isLookingAlong: Bool) -> String {
+        if isLookingAlong { return "Looks along until the guide is over." }
+        return isDoorOpen ? "Looks when you or Claude Code ask." : "Wisp looks only when you ask."
     }
 }

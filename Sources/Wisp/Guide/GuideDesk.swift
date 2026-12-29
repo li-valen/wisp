@@ -56,7 +56,7 @@ final class GuideDesk: ObservableObject {
     /// The last list that was read while a step was shown.
     var seen: ElementList?
     /// Since when it lies down.
-    var liesSince: ContinuousClock.Instant?
+    @Published var liesSince: ContinuousClock.Instant?
     var now: () -> ContinuousClock.Instant = { .now }
     private var splitter = GuideSplitter()
     /// The last answer that was about a step, as long as Wisp works on that. Everything else that it answers is something in between.
