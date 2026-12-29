@@ -119,7 +119,7 @@ final class PageQuestionTests: HandsTestCase {
         XCTAssertEqual(hands.performed, [])
         XCTAssertNil(hands.watcher.onStop)
         let prompt = try sent(1).prompt
-        XCTAssertTrue(prompt.contains("1 failed (they only asked something"), prompt)
+        XCTAssertTrue(prompt.contains("1 failed (they only asked"), prompt)
         XCTAssertFalse(heard.all.contains("Sent."))
     }
 

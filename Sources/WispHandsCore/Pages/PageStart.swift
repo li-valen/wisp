@@ -18,7 +18,9 @@ public struct PageStart: Sendable {
 /// Whether a step may still be done, now that Claude may have read what others wrote.
 enum StepLeave: Equatable {
     case free
-    /// Only if the person says so.
+    /// Only if all it does is to look, see `LookingStep`. That is known once it is aimed.
+    case looking
+    /// Only if the person says so, or if it only looks.
     case doubted
     case refused
     /// It could carry away what Claude has seen, and the question about that is turned off.
@@ -34,17 +36,19 @@ struct StepRule {
     /// Whether the person has said yes to a step since.
     var isAllowed = false
 
+    var looking: LookingStep { LookingStep(words: words, pages: pages) }
+
     /// Whether they plainly only want to know something. Then nothing risky is done for them, page or not.
     var isOnlyAsked: Bool { purpose == .answer }
 
     init(_ start: PageStart) { (words, purpose, pages) = (start.words, QuestionPurpose(of: start.words), start.given.map { [$0] } ?? []) }
 
-    /// Somebody who only asks wants nothing done. If that is not plain, they are asked before the first step. And an address that comes neither
-    /// from them nor from a link can carry away what Claude has seen, so they are asked about each.
+    /// Somebody who only asks wants nothing done, so Claude may only go on looking. If that is not plain, they are asked before the first step that does more.
+    /// And an address that comes neither from them nor from a link can carry away what Claude has seen, so they are asked about each.
     /// - Parameter asks: Whether they can be asked at all. Without that an address with something behind its "?" stays closed.
     func leave(for command: HandCommand, asks: Bool = true) -> StepLeave {
         guard !pages.isEmpty else { return .free }
-        if purpose == .answer { return .refused }
+        if purpose == .answer { return looking.mayBeOne(command) ? .looking : .refused }
         let address = command.address, isKnown = address.map { address in hasSaid(address) || pages.contains { $0.hasLink(to: address) } } ?? true
         guard asks else { return isKnown || address.map(Self.carriesWords) != true ? .free : .strange }
         if purpose == .unclear, !isAllowed, !command.changesNothing { return .doubted }
@@ -55,26 +59,10 @@ struct StepRule {
     /// docs.google.com and read what it gets.
     private static func carriesWords(_ address: String) -> Bool {
         guard let url = URL(string: address), let host = url.host()?.lowercased(), url.query()?.isEmpty == false else { return false }
-        return host == "docs.google.com" || !KnownSites.all.contains { URL(string: $0.address)?.host().map { isSame(host, as: $0) } ?? false }
+        return !PageSites.isKnown(host)
     }
 
-    /// Whether they have named the site, as in "go to wikipedia.org" and "look it up on Wikipedia". That counts for its languages and its mobile pages as well,
-    /// but for no other part of it: whoever says "Google" has not asked for a form on docs.google.com, which anybody can read who has made it.
-    private func hasSaid(_ address: String) -> Bool {
-        guard let host = URL(string: address)?.host()?.lowercased() else { return false }
-        let named = words.lowercased().split { !$0.isLetter && !$0.isNumber && !".-".contains($0) }.map { $0.trimmingCharacters(in: ["."]) }
-        return (named + KnownSites.hosts(namedIn: words)).contains { Self.isSame(host, as: $0) }
-    }
-
-    private static func isSame(_ host: String, as named: String) -> Bool {
-        let named = named.hasPrefix("www.") ? String(named.dropFirst(4)) : named
-        guard named.contains("."), host.hasSuffix(named) else { return false }
-        let front = host.dropLast(named.count)
-        return front.isEmpty || languages.matches(String(front))
-    }
-
-    /// "en.", "zh-yue.", "simple.", "www." and "m.".
-    private static let languages = WordPattern("^(?:www|m|simple|[a-z]{2}|[a-z]{2}-[a-z]{2,4})\\.$|^(?:[a-z]{2}|simple)\\.m\\.$")
+    private func hasSaid(_ address: String) -> Bool { URL(string: address)?.host().map { PageSites.isNamed($0.lowercased(), in: words) } ?? false }
 }
 
 extension HandCommand {
