@@ -3,6 +3,9 @@
 [Back to the README](../README.md)
 
 - [Let it do things](#let-it-do-things)
+- [Be guided](#be-guided)
+- [See what it does](#see-what-it-does)
+- [Talk to it while it works](#talk-to-it-while-it-works)
 - [Go on working](#go-on-working)
 - [Fast things](#fast-things)
 - [Do it for me](#do-it-for-me)
@@ -25,8 +28,8 @@ How it went stands in the panel afterwards, which closes with the first step, an
 that stays behind your window is shown beside the ember. If it gives up, it says why, and whether
 part of it was done.
 
-Ask *how* to do something, and it shows and explains instead of doing it. There are no apps to
-allow.
+Ask *how* to do something, and it shows you instead of doing it, [step by step](#be-guided) if it
+takes more than one. There are no apps to allow.
 
 - **It writes the whole way ahead.** Asked for dark mode, Claude opens System Settings, clicks
   "Appearance" and then "Dark" in one go, although it has not seen these windows yet. Wisp waits
@@ -35,6 +38,47 @@ allow.
 - **A form is finished when it is full.** Wisp checks by itself that the fields hold what was typed.
 - **It remembers how it was done.** If a task took a few looks, the next one like it is told which
   buttons it took. That is kept [in memory only](privacy.md#what-wisp-typed-and-clicked-for-you).
+
+## Be guided
+
+Ask "how do I export this as a PDF?" or say "walk me through it". If that takes several steps, Wisp
+marks the one thing to click, says one sentence and waits. Do it, and the next ring is there.
+
+- Say "next", "one step back", "where?", "I'm stuck", "how many more?", "say that again" or "stop the
+  guide". Back, Next and a cross are also on the slip under the menu bar. These sentences are
+  English; the steps are in the language of your question.
+- "Do this one for me" has Wisp do one step, and the guide goes on. "Do it for me" hands over the
+  rest.
+- Ask anything else in between, or click a part of a board. The ring is there again afterwards.
+- It never hurries you, and it undoes nothing. If you do something else, one ring shows the way back
+  or on. After two looks that did not help, it waits for a word from you.
+- After ten minutes without anything it goes away, and "continue" brings it back within the hour.
+- Any other task ends it. Hints first and a guide are never on together.
+
+Turn off "Look along during a guide" under More if Wisp shall not notice what you click. Then only
+"next" goes on. What it notices and sends is in [Privacy](privacy.md#while-wisp-guides-you).
+
+## See what it does
+
+When a task takes longer than a second, a slip of paper under the menu bar says what Wisp is doing,
+with Stop on it. Point at it for the last steps, and drag it if it is in your way. At the end it says
+for four seconds what came of it. The ember in the menu bar has a small dot meanwhile.
+
+The names of apps, sites and buttons stand on that slip, never what was typed. Whoever sees your
+screen can read them.
+
+## Talk to it while it works
+
+"No, the other one", "use Tuesday instead", "also add Sam": hold your shortcut and say it, or type it
+in the panel. Wisp drops what it had not begun, looks again and goes on with that. "And then ..."
+comes afterwards, and a question in between gets a short answer while the task goes on.
+
+- It takes two or three seconds. A click that is under way is finished first, and a long text stops
+  after a few words.
+- If Wisp was asking about a risky step, that question goes away, and nothing of the step is done.
+- [Fast things](#fast-things) end when you say something, and Claude hears how far they got.
+- A check of a proof, LaTeX and hints end the task, and so does anything you ask before its first
+  step.
 
 ## Go on working
 
@@ -101,19 +145,20 @@ Wisp looks at the screen anew, starts from what is there then and does it at onc
 before risky steps. If nothing could be done, it says so.
 
 The slip goes after 20 seconds, when you click anything else, go to another app or hold the keys,
-and the words still work. A check of a proof, hints, LaTeX and answers with a board have no slip.
+and the words still work. A check of a proof, hints, LaTeX, answers with a board and
+[guides](#be-guided) have no slip.
 
 ## Stop it
 
-Press Esc twice, hold your shortcut and say "stop", or click Stop in the panel. Wisp lets go of
-every key and button at once. It then shows if something was already sent, deleted, paid or handed
-in. Your next question tells Claude how far it got, so "go on" works.
+Press Esc twice, hold your shortcut and say "stop", or click Stop on the slip under the menu bar or
+in the panel. Wisp lets go of every key and button at once. It then shows if something was already
+sent, deleted, paid or handed in. Your next question tells Claude how far it got, so "go on" works.
 
 - The mouse stops nothing, except [fast things](#fast-things) in their own window. Neither does a tap
   of the shortcut.
 - Esc twice in another app, as in vim, stops it as well.
 - While a password field or a terminal with secure entry is in use anywhere, macOS keeps Esc from
-  Wisp: then use Stop in the panel.
+  Wisp: then use Stop on the slip or in the panel.
 
 ## Risky steps
 

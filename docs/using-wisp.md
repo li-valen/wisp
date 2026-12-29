@@ -106,7 +106,8 @@ off.
 ### What it understood
 
 After you spoke, your words stand beside the ember until the answer begins, and later above the last
-answer in the panel.
+answer in the panel. If the answer takes more than two and a half seconds and Wisp is reading the
+page, looking at a sharper picture or asking a second time, a slip beside the ember says so.
 
 ### Follow up
 
@@ -130,9 +131,12 @@ How to stop Wisp while it does something is in [Stop it](tasks.md#stop-it).
 
 ### Faster, slower, again
 
-"Speak slower" and "talk a bit faster" move the slider for the speed under More by two steps, and
-"say that again" says the last answer once more. Change the pace in the middle of an answer, and the
-last few words come once more in the new one, and then the rest.
+"Speak slower" and "talk a bit faster" move the slider for the speed under More by two steps. Change
+the pace in the middle of an answer, and the last few words come once more in the new one, and then
+the rest.
+
+"Say that again" tells the last answer once more and draws its marks again, also if you have
+scrolled since. What is not on the screen any more stands on a board. "Show me again" does the same.
 
 ### Captions
 

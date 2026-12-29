@@ -13,9 +13,12 @@ What the drawing engine can draw is in [CANVAS.md](../CANVAS.md), and its mathem
 
 ## Marks
 
-The ember flies to what Wisp talks about, draws a light mark there while the sentence is being said,
-and stays beside it with a small label. The next sentence with a mark takes its place; arrows, lines
+The ember is on its way as soon as Wisp knows where to go, draws a light mark there while the
+sentence is being said, and stays beside it with a small label. The next sentence with a mark takes its place; arrows, lines
 and numbers stay until the answer is over.
+
+Ask "what do all of these do?" or for some tips, and Wisp goes from one to the next with a mark on
+each. If there are many, all of them stand on a board at the end.
 
 Marks sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes
 over a line of text with a highlighter. It never cuts a word: loops and strokes end between two of
@@ -23,6 +26,7 @@ them.
 
 Marks go about 20 seconds after Wisp stops talking, with your next question, when you scroll there,
 and when their window moves or closes. If another window covers them, they are hidden and come back.
+The ring of a [guide](tasks.md#be-guided) stays until its step is done, and Esc leaves it alone.
 "You marked the wrong one" works, too.
 
 ## Keep marks
@@ -60,6 +64,9 @@ before it deletes something, Esc only ends that.
 
 **Changing.** To change a board, just ask, for example "add a step after this". With several open,
 name the one you mean or put the pointer on it, or else it is the newest.
+
+**More about one part.** Click a part of a board, such as a box, a curve or a line of math, and Wisp
+tells you more about it. If something moves on the board, a click still plays or stops it.
 
 ## Boards from before
 

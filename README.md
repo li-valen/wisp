@@ -29,6 +29,8 @@ you ask it to. Claude, the AI from Anthropic, does the thinking.
 | looks up what isn't on your screen | “When does the library close?” |
 | plays what is too fast to look each time | “Play this for me.” “Take the first free slot.” |
 | works in one window while you type in another | “Add those to my shopping note.” |
+| guides you, one ring at a time, while you click | “How do I export this as a PDF?” |
+| lets you put it right while it works | “No, the other one.” “Also add Sam.” |
 | does short commands at once, without Claude | “Scroll down.” “Next tab.” “Volume 40.” |
 | writes a reply, a list or a translation on a sheet of paper | “Write me a reply to this.” |
 | finds the first gap in a proof, or gives one hint at a time | “Check my proof.” |
@@ -101,7 +103,8 @@ took. [What Wisp costs](docs/cost.md)
 
 - When you ask something, pictures of **every display in full** go to Anthropic with your words.
   Only password managers are left out. Hide what you would not want to send.
-- With "Head start" on, which it is at first, that can happen before you let go of the keys. You can
+- While it guides you or does something for you, it sends new pictures in between.
+- With "Head start" on, which it is at first, a question can go out before you let go of the keys. You can
   turn it off in the panel.
 - Your voice becomes text on your Mac, in 25 languages with a model of Wisp's own. Only for a
   language that neither Wisp nor your Mac knows does macOS send the audio to Apple.

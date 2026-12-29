@@ -41,6 +41,8 @@ bill a different account.
   question cost more.
 - **Tasks.** While Wisp does something for you, it takes a new picture after each round of steps,
   and each of those costs about as much as a question.
+- **Guides.** While Wisp guides you, some steps need a picture of one display, which costs about as
+  much as a question. Steps that Claude has foreseen cost nothing.
 - **Whole web pages.** A question that needs the whole web page costs more as well: an article of
   10,000 English words is about 15,000 tokens, and mostly a second request. That is about the most
   of one page, but Chinese, Japanese and other scripts can cost up to twice as much for the same

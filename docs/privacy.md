@@ -74,13 +74,26 @@ is covered it also captures four by four pixels of that window once a second, on
 and looks at none of them. Apart from those pictures, that stays in the memory of this Mac: it is
 never sent, saved or logged, and it is gone when the task is over.
 
-An answer without steps never starts it, and neither does holding the keys.
+An answer without steps never starts it, and neither do a guide and holding the keys.
+
+If you say something while Wisp works behind your window, and it may be about what you see, a picture
+of your screen goes along with your words. Otherwise Claude only sees the window that Wisp works in.
+
+## While Wisp guides you
+
+After you have done a step, and only if the next one is not known, or when you ask for it, one
+picture of the display that the guide is on goes to Anthropic. With it go the names of what is in the
+front window, the steps so far, and what you have clicked by its name. Never while you rest, and
+never what you typed. It ends with the guide.
+
+Turn off "Look along during a guide" under More, and that only happens when you say "next" or ask.
 
 ## What goes where
 
 ### Pictures of your screens
 
-Without Wisp's own windows. To Anthropic with each question, and never saved. With "Head start" on,
+Without Wisp's own windows. To Anthropic with each question, [during a guide](#while-wisp-guides-you)
+and during a task, and never saved. With "Head start" on,
 also with a question that went out before you let go and was then dropped.
 
 With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the
@@ -91,6 +104,11 @@ conversation and sends them again with later questions, until you click Forget c
 
 Read on this Mac by macOS, so that a mark sits on the words that are being said. They go nowhere,
 and Wisp forgets them once the marks of the answer are drawn.
+
+For "say that again" Wisp remembers where the last answer has drawn something, the names of those
+buttons and a few words beside each mark: in memory only, until the next answer or until you click
+Forget conversation. When you say it, Wisp takes a picture that stays on your Mac, looks where these
+things are now, and drops it.
 
 ### What you circle while you ask
 
@@ -322,6 +340,7 @@ and ends when you quit Wisp or switch to the API key.
   right one, it goes on with the conversation, and the other one ends, with the pictures of your
   earlier questions: the new one knows those only as text. Once an early question was sent, the next
   such process is started when the answer is over, so that it is ready.
+- A guide has one of its own, which ends with it.
 - A task that Claude Code gives Wisp also has a process of its own, which knows nothing of your
   conversation and ends ten minutes after the last one.
 
@@ -332,7 +351,8 @@ Claude Code also sends your account's email address.
 
 ## What Wisp notices on your Mac
 
-It never looks at what you type.
+It never looks at what you type. Where you click it only looks at during a
+[guide](#while-it-guides-you).
 
 ### While you hold the keys
 
@@ -368,6 +388,12 @@ It never looks at what you type.
 - While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may
   offer to do, it notices that you click in another app, to take the slip away. It looks at nothing
   else of that click. It also compares the number of the window in front with the one from before.
+
+### While it guides you
+
+- While a guide waits for you, Wisp looks at where you click in that app, compares that with the
+  names of the buttons there, and keeps it until the step after. macOS also tells it that the app has
+  changed something, and never what. With "Look along during a guide" off it does none of that.
 
 ### While it does something for you
 
