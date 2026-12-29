@@ -107,6 +107,32 @@ final class TaskSlipTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// They read something else while Wisp works behind it: the slip has to keep off the tools of their window, and not of the one that the task is in.
+    func testItKeepsOffTheToolsOfTheWindowThatIsInFrontBeforeItComes() async throws {
+        let app = try await working(patience: .milliseconds(100)), slips = app.drawings.workSlips
+        XCTAssertNil(slips.controls)
+        try await eventually("they are known") { slips.controls != nil }
+        XCTAssertNil(slips.shown, "before it hangs anywhere")
+        XCTAssertEqual(slips.controls, [QuartzSpace.flipped(CGRect(x: 10, y: 10, width: 60, height: 8), mainHeight: TaskCamera.mainHeight)])
+        try await eventually("the slip is there") { self.words(app) != nil }
+        try press(app)
+        XCTAssertNil(slips.controls, "the next one looks for itself")
+        await app.shutdown()
+    }
+
+    func testItWaitsForNoWindowThatTakesLongToRead() async throws {
+        let app = try await working()
+        app.taskSlip.findControls = {
+            do { try await Task.sleep(for: .seconds(30)) } catch { return nil }
+            return []
+        }
+        app.isActing = false
+        app.isActing = true
+        try await eventually("the slip is there") { self.words(app) != nil }
+        XCTAssertNil(app.drawings.workSlips.controls)
+        await app.shutdown()
+    }
+
     // MARK: - Stop
 
     func testStopEndsItAtOnceAndTheHandsWithIt() async throws {

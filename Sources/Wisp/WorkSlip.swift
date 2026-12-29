@@ -54,6 +54,8 @@ final class WorkSlips: ObservableObject {
     @Published var panel: CGRect?
     /// Where they have dragged it, from its usual place in the middle. For as long as Wisp runs, on every display.
     var moved: CGVector?
+    /// What can be used in the window in front, on the desktop, if somebody has looked right before the slip comes.
+    var controls: [CGRect]?
     /// Where a step will use the mouse. Set it before `Drawings.isLending`.
     var aims: [CGPoint] = []
     private var slips: [Owner: WorkSlip] = [:]

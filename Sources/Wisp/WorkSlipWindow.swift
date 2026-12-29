@@ -35,7 +35,7 @@ final class WorkSlipWindow {
     /// Brings one of its windows up. A test opens none.
     private let bringUp: @MainActor (NSPanel) -> Void
 
-    init(_ drawings: Drawings, bringUp: @escaping @MainActor (NSPanel) -> Void = { $0.orderFrontRegardless() }) {
+    init(_ drawings: Drawings, bringUp: @escaping @MainActor (NSPanel) -> Void = { @MainActor panel in panel.orderFrontRegardless() }) {
         (self.drawings, self.bringUp) = (drawings, bringUp)
         place = WindowPlace(.work, in: drawings)
         // @Published announces a value before storing it, so only the value passed in is current.
@@ -58,7 +58,7 @@ final class WorkSlipWindow {
         WorkSlipPlace(
             displays: drawings.displays(), pointer: pointer,
             shown: drawings.boards.map(\.frame) + drawings.windowFrames + drawings.allMarked.flatMap(\.markedAreas),
-            controls: drawings.keeper.fit().controls, moved: slips.moved
+            controls: slips.controls ?? drawings.keeper.fit().controls, moved: slips.moved
         ).frame
     }
 
@@ -200,6 +200,7 @@ final class WorkSlipWindow {
     /// Its display may be gone, or have another size.
     private func hangAnew() {
         guard let panel, let frame = frame(near: CGPoint(x: panel.frame.midX, y: panel.frame.midY)) else { return }
+        closeList()
         panel.setFrame(frame, display: true)
         place.opened(panel)
     }

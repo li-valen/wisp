@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import WispCore
 import WispHandsCore
 
@@ -8,6 +9,8 @@ final class TaskSlip {
     struct Timing {
         /// A task that is over by then never shows a slip.
         var patience: Duration = .seconds(1)
+        /// Which part of that is over when it looks what the slip should keep off. Reading a window takes some tenths of a second.
+        var lookingAt = 0.6
         /// A line stands there for so long at least, or nobody could read any of several short steps.
         var pace: Duration = .milliseconds(500)
         /// How long it says what came of the task.
@@ -19,6 +22,8 @@ final class TaskSlip {
     var timing = Timing()
     /// Called for a click on Stop.
     var onStop: () -> Void = {}
+    /// Finds what can be used in the window in front, on the desktop. They may read there while the task is in another one. Nil if nobody can tell.
+    var findControls: () async -> [CGRect]? = { nil }
 
     private let slips: WorkSlips
     private var news = WorkNews()
@@ -27,6 +32,7 @@ final class TaskSlip {
     private var typed = TypedText()
     /// Until the slip comes, until the next line, or until the end has been read.
     private var timer: Task<Void, Never>?
+    private var looking: Task<Void, Never>?
     private var isUp = false, isOn = false
     private var changedAt: ContinuousClock.Instant?
 
@@ -39,6 +45,12 @@ final class TaskSlip {
         takeDown()
         (news, outcome, isOn) = (WorkNews(), nil, true)
         after(timing.patience) { $0.putUp() }
+        looking = Task { [weak self, timing, findControls] in
+            // Sleeping only fails when the task is over.
+            do { try await Task.sleep(for: timing.patience * timing.lookingAt) } catch { return }
+            let controls = await findControls()
+            if !Task.isCancelled { self?.slips.controls = controls }
+        }
     }
 
     func approaches(_ command: HandCommand, _ aim: Aim) { change { $0.approaching(command, aim, hiding: typed) } }
@@ -104,7 +116,8 @@ final class TaskSlip {
 
     private func takeDown() {
         timer?.cancel()
-        (timer, isUp, changedAt) = (nil, false, nil)
+        looking?.cancel()
+        (timer, looking, isUp, changedAt, slips.controls) = (nil, nil, false, nil, nil)
         if slips[.task] != nil { slips.show(nil, for: .task) }
     }
 
@@ -121,7 +134,20 @@ final class TaskSlip {
 }
 
 extension AppState {
-    func connectTaskSlip() { taskSlip.onStop = { [weak self] in self?.stopTask() } }
+    private static let slipLog = Logger(subsystem: "com.valen.wisp", category: "slip")
+
+    func connectTaskSlip() {
+        taskSlip.onStop = { [weak self] in self?.stopTask() }
+        taskSlip.findControls = { [hands] in
+            do {
+                let height = TaskCamera.mainHeight
+                return try await hands.controlsInFront().elements.map { QuartzSpace.flipped($0.frame, mainHeight: height) }
+            } catch {
+                if !(error is CancellationError) { Self.slipLog.error("The window in front could not be read: \(error.localizedDescription, privacy: .public)") }
+                return nil
+            }
+        }
+    }
 
     /// What the panel says during a task. The slip is not to be seen then, if the panel lies where it hangs.
     var wordsAtWork: String {

@@ -55,6 +55,15 @@ final class WorkSlipWindowTests: XCTestCase {
         XCTAssertTrue(panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .fullScreenAuxiliary]))
     }
 
+    func testItKeepsOffWhatCanBeUsedInTheWindowInFront() async throws {
+        let usual = try await up(slip()).frame
+        drawings.workSlips.show(nil, for: .task)
+        drawings.workSlips.controls = [usual]
+        let panel = try await up(slip())
+        XCTAssertFalse(panel.frame.intersects(usual), "\(panel.frame)")
+        XCTAssertEqual(panel.frame.maxY, usual.maxY)
+    }
+
     // MARK: - Stop
 
     func testOneClickOnStopIsEnoughAlsoIfTheLineChangesMeanwhile() async throws {
