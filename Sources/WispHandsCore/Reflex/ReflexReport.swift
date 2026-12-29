@@ -32,6 +32,8 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
     case notInFront
     /// Something came in front, or the window has moved.
     case covered, moved
+    /// The window shows another site by now, as after a click on an ad.
+    case otherSite
     case typingIsProtected
     /// It checks whether somebody is human.
     case human
@@ -57,6 +59,7 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
         case .notInFront: return "its window has to be in front"
         case .covered: return "something came in front"
         case .moved: return "the window moved"
+        case .otherSite: return "another site came up in the window"
         case .typingIsProtected: return "macOS protects typing right now"
         case .human: return "this page checks that somebody is human: only they can do that"
         case .pays: return "this page asks for a payment"

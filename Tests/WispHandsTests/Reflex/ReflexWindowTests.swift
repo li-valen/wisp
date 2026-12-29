@@ -56,6 +56,12 @@ final class ReflexWindowTests: XCTestCase {
         XCTAssertNil(trouble([], front: nil), "Wisp itself")
     }
 
+    func testAnotherSiteIsAnotherHost() {
+        XCTAssertTrue(ReflexWindow.isOtherSite("https://ads.example/win", than: "https://game.example/aim"))
+        XCTAssertFalse(ReflexWindow.isOtherSite("https://game.example/aim/2", than: "https://game.example/aim"))
+        XCTAssertFalse(ReflexWindow.isOtherSite("", than: "https://game.example/aim"), "nobody says")
+    }
+
     // MARK: - The person's mouse
 
     func testAMoveTakesTheMouseBackAndANudgeDoesNot() {

@@ -46,6 +46,18 @@ public struct ReflexWindow: Sendable {
         } catch { return nil }  // then it goes by the window alone
     }
 
+    /// Whether another site is in the window by now. No if nobody says: many games change their title and their path as they go on.
+    public func hasLeft(_ app: FrontApp) async -> Bool {
+        let anyTitle = FrontApp(name: app.name, bundleID: app.bundleID, pid: app.pid, windowNumber: app.windowNumber)
+        guard let page, let now = await Self.page(of: anyTitle) else { return false }
+        return Self.isOtherSite(now.address, than: page.address)
+    }
+
+    static func isOtherSite(_ one: String, than other: String) -> Bool {
+        guard let one = URL(string: one)?.host()?.lowercased(), let other = URL(string: other)?.host()?.lowercased() else { return false }
+        return one != other
+    }
+
     private static func isSame(_ one: CGRect, _ other: CGRect) -> Bool {
         [one.minX - other.minX, one.minY - other.minY, one.width - other.width, one.height - other.height].allSatisfy { abs($0) < 2 }
     }

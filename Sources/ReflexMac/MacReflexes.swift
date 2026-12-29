@@ -59,6 +59,7 @@ public struct MacReflexes: ReflexOpening {
         return ReflexScene(
             area: area, eyes: eyes, others: others, closed: closed, pointer: pointer,
             around: { eyes.hasEnded ? ReflexSurroundings(refusal: .noPictures) : window.surroundings() }, reaches: window.reaches,
+            hasLeft: { await window.hasLeft(place.app) },
             close: {
                 tap.stop()
                 others.close()

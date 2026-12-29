@@ -15,6 +15,8 @@ public struct ReflexScene: Sendable {
     public let around: @Sendable () -> ReflexSurroundings
     /// Whether a click below something that floats reaches the window all the same. Asks an app.
     public let reaches: @Sendable (CGPoint) -> Bool
+    /// Whether the window shows another site than at the beginning.
+    public let hasLeft: @Sendable () async -> Bool
     /// Never to be clicked, in Quartz points.
     public let closed: [CGRect]
     /// Where the pointer was, to be put back there.
@@ -25,9 +27,10 @@ public struct ReflexScene: Sendable {
     public init(
         area: PixelRect, eyes: any ReflexEyes, others: any SecondEyes = NoSecondEyes(), closed: [CGRect] = [], pointer: CGPoint? = nil,
         around: @escaping @Sendable () -> ReflexSurroundings = { ReflexSurroundings() }, reaches: @escaping @Sendable (CGPoint) -> Bool = { _ in false },
-        close: @escaping @Sendable () async -> Void = {}
+        hasLeft: @escaping @Sendable () async -> Bool = { false }, close: @escaping @Sendable () async -> Void = {}
     ) {
-        (self.area, self.eyes, self.others, self.closed, self.pointer, self.around, self.reaches, self.close) = (area, eyes, others, closed, pointer, around, reaches, close)
+        (self.area, self.eyes, self.others, self.closed, self.pointer, self.around, self.reaches) = (area, eyes, others, closed, pointer, around, reaches)
+        (self.hasLeft, self.close) = (hasLeft, close)
     }
 
     /// Why it must not go on now.
@@ -111,7 +114,8 @@ public final class Reflexes: ReflexRunning {
             let side = Self.watch(ReflexWatch(
                 fence: fence, app: place.app, area: frame, at: clock.now(), around: { scene.trouble(clickedAt: way.gate.toScreen.pointer) },
                 list: { way.listNow(within: 0.4) },
-                words: { scene.eyes.newest.map { reader.lines($0, in: whole).map(\.text) } ?? [] }
+                words: { scene.eyes.newest.map { reader.lines($0, in: whole).map(\.text) } ?? [] },
+                hasLeft: { GateHands.answer(within: 0.4, scene.hasLeft) ?? false }
             ), clock)
             defer { side.end() }
             let end = script.run(order.script) { way.gate.stopReason != nil || fence.trouble != nil || clock.now() > reflex.end }
