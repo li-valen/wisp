@@ -491,7 +491,7 @@ WispPlayer   final class MotionDesk { answerBegins(isToldAlong:), show(_:for:_:)
   // One clock of the display and one press for the ink of all frames, only while something moves, at 60 frames a second at most. Frames are drawn away from the main thread into memory that the window
   // server shows as it is, on three layers over the still picture. Holds, pauses, scrubs, half and double speed. With Reduce Motion the same steps are still pictures.
 
-## WispModels (things that one can turn)
+## WispModels (things that one can turn) and ModelShots (their pictures, films and timing, not in the app)
 A drawing that turns, and no shiny model: the same pen, three shades of a marker on paper, no reflections, no dark ground. **Not in the app yet.** It joins the boards together with what Claude writes for it.
 Solids/      struct Solid: box, rod, cone, ball, ring, turned, plate, block, tube, band, spring, line. Each is a `Mesh`: faces, how the pen shades across them, and `Crease`, the edges that a hand would draw
 Ink/Contours.swift   where a round form turns away from the eye, for each view anew
@@ -500,7 +500,8 @@ Ink/Strokes.swift    StrokeMaker makes strokes of contours and creases: heavier 
 Metal/       ModelRenderer draws which part is where and how far, then on the paper the shadow as one wash, the paint with its hatching, and the strokes. Each corner of a stroke looks up in the first picture whether something stands before it, and there the pen is lifted. The shaders are text and compiled at run time, so the app has no file for them
 PartMap.swift   the same picture as numbers, one for every second point and without Metal: which part is under a click, and where the line to a name ends, well inside of what can be seen of it
 Play/        struct Turning (a value without a clock: the one turn when it comes, the hand, the way back, a new pose), ModelDesk (clicks, the lit part and its name, `onPart` for whoever says more about it), ModelSheet (the view, which draws only while something changes), ModelName
-  // The same picture for the same view, to the byte. Whoever adds a solid gets its volume, its normals and its number of edges checked in SolidTests.
+Book/        ModelBook.all: Door lock (handle `key`), Eye, Telescope (handle `tilt`)
+  // The same picture for the same view, to the byte. Whoever adds a solid gets its volume, its normals and its number of edges checked in SolidTests, and a model its paper from every side in ModelBookTests. Look at `ModelShots <folder>` before anything else: from five sides, all around, taken apart and with its names.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud

@@ -43,6 +43,7 @@ let package = Package(
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
+        .executableTarget(name: "ModelShots", dependencies: ["WispModels", "WispCanvas"]),
         .executableTarget(name: "HeadStartSimulation", dependencies: ["HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
