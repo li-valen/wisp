@@ -43,6 +43,7 @@ private final class DictationSession {
     private let ears: any Ears
     private let onLevel: @MainActor (Double) -> Void
     private let onText: @MainActor (String, Bool) -> Void
+    private let onSettled: @MainActor () -> Void
     private let onSpeech: @MainActor (SpeechEnd) -> Void
     private let onLive: MicrophoneFeed.LiveHandler
     private let startedAt = ContinuousClock.now
@@ -58,7 +59,7 @@ private final class DictationSession {
     /// Set once the keys are up.
     private var releasedAt: ContinuousClock.Instant?
     private var isMicrophoneClosing = false
-    private var isOnDevice = false
+    private var isOnDevice = false, isQuickInTheEnd = false
     /// Whether what was heard is a command that needs no more words.
     private var isWhole: (String) -> Bool = { _ in false }
     /// Waits for the text to settle.
@@ -68,12 +69,13 @@ private final class DictationSession {
 
     init(
         ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onText: @escaping @MainActor (String, Bool) -> Void,
-        onSpeech: @escaping @MainActor (SpeechEnd) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSettled: @escaping @MainActor () -> Void, onSpeech: @escaping @MainActor (SpeechEnd) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         self.onSpeech = onSpeech
         self.ears = ears
         self.onLevel = onLevel
         self.onText = onText
+        self.onSettled = onSettled
         self.onLive = onLive
     }
 
@@ -130,7 +132,7 @@ private final class DictationSession {
         taskNumber += 1
         hasTaskEnded = false
         let next = try ears.recognize { [weak self, taskNumber] in self?.receive($0, from: taskNumber) }
-        isOnDevice = next.isOnDevice
+        (isOnDevice, isQuickInTheEnd) = (next.isOnDevice, next.isQuickInTheEnd)
         recognition.withLockUnchecked { $0 = next }
         return next
     }
@@ -139,12 +141,13 @@ private final class DictationSession {
         guard number == taskNumber, !hasTaskEnded, outcome == nil else { return }
         if let text = news.text {
             let before = transcript.text
-            let heard = transcript.hearing(text)
+            let heard = (news.isAll ? Transcript() : transcript).hearing(text)
             transcript = news.isFinal || news.endsStretch ? heard.settling() : heard
             if transcript.text != before {
                 speechEnd = speechEnd.reading(at: .now)
                 onText(transcript.text, isFinishing)
             }
+            if news.isSettled, !isFinishing { onSettled() }
         }
         guard news.isFinal || news.error != nil else { return isFinishing ? endOnceSettled() : () }
         hasTaskEnded = true
@@ -192,9 +195,9 @@ private final class DictationSession {
     }
 
     /// Ends without waiting for the recognizer's final text, as soon as nothing more should be on its way. When the text
-    /// takes a detour over the network, only the final text or the deadline can tell.
+    /// takes a detour over the network, only the final text or the deadline can tell. One that comes at once is worth waiting for in any case.
     private func endOnceSettled() {
-        guard isOnDevice, microphoneReport != nil else { return }
+        guard isOnDevice, !isQuickInTheEnd, microphoneReport != nil else { return }
         settling?.cancel()
         settling = Task { [weak self] in
             // Sound that comes in meanwhile can move the time back, so it is looked up again after each sleep.
@@ -238,6 +241,8 @@ final class Dictation: ObservableObject {
     /// Called with all that was understood so far. Later words can change earlier ones. The last ones often come after the keys were let go,
     /// which is the second value: they belong to that question then, while the next one may be listened to already.
     var onText: ((String, _ isReleased: Bool) -> Void)?
+    /// Called right after `onText`, or later, while the person still holds the keys but may well have said all that they want to say.
+    var onSettled: (() -> Void)?
     /// Called with each piece of sound while the person talks: how long only the room was heard, or nil while it may be the voice.
     var onVoice: ((Duration?) -> Void)?
 
@@ -254,6 +259,12 @@ final class Dictation: ObservableObject {
 
     /// Counts from the next `start()` on, too.
     func expect(_ words: [String]) { ears.expect(words) }
+
+    /// What Wisp hears with by itself.
+    var model: EarModel? { ears.model }
+
+    /// How much longer than macOS's a text can stand although more was said.
+    var textStep: Duration { ears.textStep }
 
     /// The language that is listened for, or nil if nobody knows.
     var language: Locale? { ears.language }
@@ -276,7 +287,7 @@ final class Dictation: ObservableObject {
                 // Rises at once and falls gently, but a microphone that is muted reads as silence.
                 self.level = loudness > 0 ? max(loudness, self.level * Self.decay) : 0
             },
-            onText: { [weak self] in self?.onText?($0, $1) },
+            onText: { [weak self] in self?.onText?($0, $1) }, onSettled: { [weak self] in self?.onSettled?() },
             onSpeech: { [weak self] in self?.onVoice?($0.quiet(at: .now)) },
             onLive: { [weak self] isLive in
                 self?.isReady = isLive

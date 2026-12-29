@@ -12,14 +12,18 @@ struct EarChoice: Equatable, Sendable {
     var microphone: Microphone?
     /// The id of a `ListeningLanguage`.
     var language: String?
+    /// Whether macOS turns speech into text, and not Wisp's own model.
+    var hearsWithMac = false
 
-    private enum Key { static let microphone = "microphone", microphoneName = "microphoneName", language = "listensFor" }
+    private enum Key {
+        static let microphone = "microphone", microphoneName = "microphoneName", language = "listensFor", hearsWithMac = "hearsWithMac"
+    }
 
     static func saved(in defaults: UserDefaults) -> EarChoice {
         let id = defaults.string(forKey: Key.microphone)
         return EarChoice(
             microphone: id.map { Microphone(id: $0, name: defaults.string(forKey: Key.microphoneName) ?? "The microphone you chose") },
-            language: defaults.string(forKey: Key.language)
+            language: defaults.string(forKey: Key.language), hearsWithMac: defaults.bool(forKey: Key.hearsWithMac)
         )
     }
 
@@ -27,6 +31,7 @@ struct EarChoice: Equatable, Sendable {
         defaults.set(microphone?.id, forKey: Key.microphone)
         defaults.set(microphone?.name, forKey: Key.microphoneName)
         defaults.set(language, forKey: Key.language)
+        defaults.set(hearsWithMac, forKey: Key.hearsWithMac)
     }
 }
 
@@ -43,4 +48,6 @@ extension Ears {
     func way() -> SpeechWay? { nil }
     func lookAgain() {}
     func expect(_ words: [String]) {}
+    var model: EarModel? { nil }
+    var textStep: Duration { .zero }
 }

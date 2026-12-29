@@ -50,7 +50,7 @@ extension AppState {
     func heardInTask(_ soFar: String) {
         stopping?.cancel()
         guard let press, instant.command(in: soFar)?.wish == .stop else { return }
-        let rest = drawings.motion.mayFreeze || drawings.isFilming ? Self.longWordRest : Self.wordRest
+        let rest = (drawings.motion.mayFreeze || drawings.isFilming ? Self.longWordRest : Self.wordRest) + dictation.textStep
         stopping = Task {
             do { try await pause(for: rest) } catch { return }  // there are more words, or other ones
             guard isActing, self.press?.startedAt == press.startedAt else { return }
