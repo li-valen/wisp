@@ -1,0 +1,193 @@
+# Setting up Wisp
+
+[Back to the README](../README.md)
+
+- [What you need](#what-you-need)
+- [Build and install](#build-and-install)
+- [Permissions](#permissions)
+- [The connection to Claude](#the-connection-to-claude)
+- [Your own shortcut](#your-own-shortcut)
+- [Other apps' shortcuts](#other-apps-shortcuts)
+- [Microphone and language](#microphone-and-language)
+- [Voice](#voice)
+- [VoiceOver](#voiceover)
+- [The panel and the menu bar icon](#the-panel-and-the-menu-bar-icon)
+- [Something not working?](#something-not-working)
+- [Uninstall](#uninstall)
+
+## What you need
+
+- macOS 14.2 or later.
+- Xcode 16 or later to build it (which needs macOS 14.5).
+- An Anthropic API key of your own. For your own personal use there is also the sign-in of a Claude
+  plan, see [below](#claude-plan-only-for-yourself).
+
+## Build and install
+
+There is no finished app to download. Build and install from the project folder:
+
+```sh
+git clone https://github.com/li-valen/wisp.git
+cd wisp
+scripts/build.sh --install
+```
+
+This signs the app with the first "Apple Development" certificate in your keychain. If you have
+none, a free Apple Account can create one in Xcode's account settings, under Manage Certificates.
+[Building Wisp](building.md#signing) says how to sign with another one, or without.
+
+Open Wisp from Applications. It has no Dock icon. Its panel opens by itself the first time, and from
+the menu bar icon after that.
+
+## Permissions
+
+In the panel, grant the four permissions:
+
+| Permission | What Wisp uses it for |
+| --- | --- |
+| Screen Recording | taking the picture that goes with each question, and following the screen while Wisp does something for you |
+| Microphone | hearing you while you hold the keys, or after you click the microphone in the panel |
+| Speech Recognition | turning what you said into text |
+| Accessibility | noticing your shortcut while you are in another app, clicking and typing for you, reading the web page in front when your question needs it, and reading the text you selected while Wisp checks a proof |
+
+A shortcut with an ordinary key, such as Control+Space, works without Accessibility: Wisp then
+cannot do things for you, and reads a proof from the picture alone.
+
+After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it
+also asks once more before the first picture. Click Continue in the panel to answer that during
+setup. macOS may repeat the question from time to time. On macOS 27.3 or later, allow Accessibility
+for all apps, or the shortcut cannot work.
+
+If a switch is on and Wisp still does not get the permission, the entry is mostly one of an older
+build: remove Wisp there with − and add it again with +.
+
+## The connection to Claude
+
+Choose the connection in the panel. Until you choose, Wisp uses the API key if you saved one, and
+otherwise the plan. Your first question settles it. What each of them costs is in [What Wisp
+costs](cost.md).
+
+Once the permissions and the connection are done, they are out of the way: you find them under More
+in the panel, behind Connection. If something of it stops working, it is on top again.
+
+### API key
+
+Create one in the [Claude Console](https://platform.claude.com/keys/api-keys), choose "API key" in
+the panel, paste it there and click Save. The key has to belong to a single workspace. One that
+covers the whole organization does not work in Wisp.
+
+Wisp asks Anthropic whether it knows the key before it saves it. One that is refused, or that covers
+the whole organization, stays in the field. Without a connection, or if Anthropic turns the check
+down for something else, such as your region, the key is saved all the same, and Wisp says why it is
+unchecked. Whether there is credit only shows with your first question.
+
+### Claude plan, only for yourself
+
+If you have a Claude plan, your own copy of Wisp on your own Mac can use it through [Claude
+Code](https://code.claude.com/docs/en/overview). **This is for your personal use only. Do not hand
+out a build of Wisp to other people with the Claude plan sign-in in it.** Everybody else should use
+an API key of their own.
+
+Claude Code has to be on this Mac. Wisp looks for it at `/opt/homebrew/bin/claude`,
+`/usr/local/bin/claude` and `~/.local/bin/claude`.
+
+In the panel, click Copy, run the command in Terminal, finish signing in in your browser, then click
+Check again. Wisp uses a sign-in of its own, so signing in or out here does not change your usual
+Claude Code.
+
+## Your own shortcut
+
+Open More in the panel and click Change next to Shortcut. Take Control+Option, right Option or Fn,
+or press your own:
+
+- two to four of Control, Option, Shift, Command and Fn;
+- right Option, right Command, right Control or Fn alone;
+- F1 to F20;
+- another key together with Control, Option or Command, such as Control+Space.
+
+The new keys work at once. While Wisp runs, no other app gets a shortcut with such an ordinary key:
+with Option+E you could not type é any more. On a MacBook, F1 to F12 change the brightness and the
+like, so hold Fn as well, when you choose one and when you ask. The panel then says "Fn and F5".
+Wisp turns down keys that macOS or another app takes first.
+
+## Other apps' shortcuts
+
+Many apps use Control+Option together with another key. Wisp drops the recording as soon as another
+key joins in, and asks nothing. A quick tap asks nothing either.
+
+- A single key such as right Option has to be down by itself for a moment before Wisp listens, so
+  you can still type accented letters with it.
+- With keys that change what a click does, such as right Option or Command+Shift, clicks and drags
+  count like another key.
+- Volume and brightness keys and scrolling do not count.
+
+More has an orange dot when Rectangle, Magnet or a similar app uses the same keys. It opens by
+itself when the shortcut does not work, or when the Globe key does something of its own.
+
+## Microphone and language
+
+Wisp listens in the first language in your system settings that macOS can recognize, and answers in
+the language of the question, with a voice for that language if one is installed.
+
+The microphone and the language are both under More in the panel, and both count from the next time
+you hold the keys. "Automatic" goes by your Mac.
+
+If the microphone you chose is not connected, Wisp takes the one of the Mac until it is back, also
+in the middle of a question. It does the same for that question when the chosen one gives no sound
+for a second and a half. A wireless one takes a second before it hears you, and the built-in one
+starts at once, so choosing that one is quicker with a headset on.
+
+Rest the pointer on Language to see that your voice stays on this Mac. If your Mac cannot turn a
+language into text by itself, the menu lists it under "Goes to Apple", and the panel says how to add
+it to your Mac.
+
+## Voice
+
+English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and
+macOS 15 or later (but not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361
+MB, the first time it opens, and shows how far it is in the panel. Until then, for other languages
+and whenever it fails, you hear the macOS voice. When the Mac is too busy for the natural one three
+times in a row, the macOS voice takes over for ten minutes.
+
+Choose the voice and its speed under More in the panel, and it says one line, so that you hear the
+difference. With "macOS voice", nothing is fetched. No voice can be copied or added.
+
+## VoiceOver
+
+VoiceOver uses Control+Option for its own commands, so a shortcut with both of these keys is off
+while VoiceOver is on. Choose another one, such as right Option, or click the microphone in the
+panel, or type. Wisp still speaks the answers, and VoiceOver reads out anything that goes wrong.
+With "Speak answers" off, VoiceOver reads out the answers.
+
+## The panel and the menu bar icon
+
+- **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice,
+  quickly, to open the panel. It comes up on the display with the pointer.
+- **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once,
+  and the panel then leads you there.
+
+## Something not working?
+
+Open More in the panel and click "Copy a report". It has the versions, the permissions, the
+switches, the connection, the last problem and how long each step of the last question took, as text
+that you can paste anywhere. There is nothing in it of what you said, what was on the screen or what
+Wisp answered, and no key.
+
+## Uninstall
+
+1. If you saved an API key, open More and Connection in the panel and click Remove.
+2. If "Open at login" is on under More, turn it off.
+3. Quit Wisp, and delete it from Applications.
+4. To sign out of the Claude plan and clear Wisp's permissions, settings, boards, questions and what
+   it remembers as well (pictures you saved stay in `~/Pictures/Wisp`), run this in Terminal:
+
+   ```sh
+   CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Wisp/claude" claude auth logout
+   claude mcp remove --scope user wisp
+   rm -r "$HOME/Library/Application Support/Wisp"
+   tccutil reset All com.valen.wisp
+   defaults delete com.valen.wisp
+   ```
+
+   The first line is only for a Claude plan sign-in, and the second only if you let Claude Code use
+   Wisp.
