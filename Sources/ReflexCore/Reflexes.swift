@@ -107,6 +107,8 @@ public final class Reflexes: ReflexRunning {
         let given = place.seen.flatMap { Self.given($0, in: whole) }
         return await onThread { [clock, reader] in
             let hands = GateHands(way, screen: place.screen, area: whole, app: place.app, fence: fence, clock: clock, lookout: ReflexLookout(scene, clock))
+            let trace = ReflexTrace(order, given: place.seen?.jpeg, area: whole, screen: place.screen, eyes: scene.eyes, clock: clock)
+            hands.trace = trace
             let parts = ReflexParts(clock: clock, eyes: scene.eyes, reader: reader, others: scene.others, hands: hands, isAllowed: hands.checkIsAllowed)
             guard let reflex = Reflex(parts, area: whole, given: given, seconds: Double(order.seconds)), let script = ReflexScript(reflex) else {
                 return ReflexReport(end: .refused(.noPictures))
@@ -119,6 +121,7 @@ public final class Reflexes: ReflexRunning {
             ), clock)
             defer { side.end() }
             let end = script.run(order.script) { way.gate.stopReason != nil || way.rest.breaksOff || fence.trouble != nil || clock.now() > reflex.end }
+            trace?.end("\(end), \(hands.clicks) clicks")
             Self.putBack(scene.pointer, hands, way.gate)
             return ReflexReport(end: end, clicks: hands.clicks, keys: hands.keys, seconds: clock.now() - reflex.begin)
         }

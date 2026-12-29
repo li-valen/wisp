@@ -19,6 +19,7 @@ final class GateHands: ReflexActing {
     private(set) var clicks = 0, keys = 0
     private(set) var lastPlace: CGPoint?
     private var lastClick = -Double.infinity
+    var trace: ReflexTrace?
     /// When letters, and Return, were last allowed for what has the focus.
     private var allowed: [Bool: Double] = [:]
 
@@ -60,6 +61,7 @@ final class GateHands: ReflexActing {
         // Never a pause between press and release: a page that draws anew in between would lose the click.
         try post([.move(to: point), .buttonDown(.left, at: point), .buttonUp(.left, at: point)], at: point)
         (lastClick, lastPlace, clicks, allowed) = (clock.now(), point, clicks + 1, [:])
+        trace?.note("click \(x),\(y)")
     }
 
     func press(_ chord: KeyChord) throws {
