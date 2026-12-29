@@ -1,8 +1,8 @@
 # Wisp
 
-<a href="docs/media/wisp-demo.mp4"><img src="docs/media/wisp-loop.gif" width="100%" alt="Somebody asks a Mac out loud, and a small flame flies over the screen, rings what was asked about and draws the answer."></a>
+<a href="https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4"><img src="docs/media/wisp-loop.gif" width="100%" alt="Somebody asks a Mac out loud, and a small flame flies over the screen, rings what was asked about and draws the answer."></a>
 
-**[Watch the whole film](docs/media/wisp-demo.mp4)**, 50 seconds with sound. It is drawn by Wisp's
+**[Watch the whole film](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4)**, 50 seconds with sound. It is drawn by Wisp's
 own code on made-up pages, with Claude's real answers, some of them shortened. The waits for Claude,
 a few seconds each, are cut out.
 
