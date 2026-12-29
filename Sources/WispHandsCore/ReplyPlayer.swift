@@ -193,7 +193,7 @@ final class ReplyPlayer {
             if case let .done(sentence) = step.command {
                 return try await runner.hasLostWhatItTyped() ? fail(.notFilledIn) : finish(saying: sentence)
             }
-            let leave = reading?.leave(for: step.command, asks: runner.settings.askBeforeRisky) ?? .free
+            let asks = runner.settings.askBeforeRisky, leave = reading?.leave(for: step.command, asks: asks) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
             guard leave != .strange else { return fail(.strangeAddress) }
             var hasAsked = false
@@ -204,7 +204,7 @@ final class ReplyPlayer {
                     return nil
                 }
                 overlap?.stepBegins()
-                hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
+                hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked(asks: asks) ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
             } catch let look as StepRunner.HasToLook {
@@ -237,7 +237,7 @@ final class ReplyPlayer {
 
     private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> AfterReflex {
         // A program can come from a page as any other step can. And only one for each reply: Claude has to see what came of it.
-        guard reading?.leave(for: ReflexOrder.asStep, asks: runner.settings.askBeforeRisky) ?? .free == .free else { return .ends(fail(.onlyAsked)) }
+        guard reading?.mayReflex(asks: runner.settings.askBeforeRisky) ?? true else { return .ends(fail(.onlyAsked)) }
         guard reflex == nil else {
             close()
             return .ends(nil)

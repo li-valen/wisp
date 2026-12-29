@@ -22,9 +22,6 @@ public struct ReflexOrder: Equatable, Sendable {
         return words.count > 1 && words[0] == mark.text && words[1].lowercased() == verb
     }
 
-    /// What it is as far as pages go: a click somewhere.
-    static let asStep = HandCommand.click(.pixel(PicturePixel(x: 0, y: 0)))
-
     /// Reads the line as it stands: a script has quotes and signs of its own, so it is never cut into words. Nil if anything is missing.
     init?(line: String, mark: StepMark) {
         guard Self.isMeant(in: line, mark: mark) else { return nil }

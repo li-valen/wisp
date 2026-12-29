@@ -24,7 +24,8 @@ final class TaskReading {
 
     /// The person's own.
     var words: String { start.words }
-    var isOnlyAsked: Bool { rule.isOnlyAsked }
+    func isOnlyAsked(asks: Bool) -> Bool { rule.isOnlyAsked(asks: asks) }
+    func mayReflex(asks: Bool) -> Bool { rule.mayReflex(asks: asks) }
     func leave(for command: HandCommand, asks: Bool) -> StepLeave { rule.leave(for: command, asks: asks) }
     func onlyLooks(_ command: HandCommand, in context: ActionContext) -> Bool { rule.looking.isOne(command, in: context) }
     /// The person has said yes to a step that was in doubt.

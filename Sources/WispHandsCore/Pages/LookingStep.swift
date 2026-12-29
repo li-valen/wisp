@@ -12,6 +12,15 @@ struct LookingStep {
     /// What Claude has read.
     let pages: [PageNote]
 
+    /// Whether it can be more than a look also before anything was read: a picture can fool Claude, and "price is shown in your cart" did.
+    static func mayDoSomething(_ command: HandCommand) -> Bool {
+        switch command {
+        case .click: return true
+        case let .key(chord, _): return chord.deletes
+        default: return false
+        }
+    }
+
     /// Whether it could be one, as far as that is known before anybody has looked at what it is aimed at.
     func mayBeOne(_ command: HandCommand) -> Bool {
         switch command {
@@ -23,6 +32,7 @@ struct LookingStep {
     }
 
     func isOne(_ command: HandCommand, in context: ActionContext) -> Bool {
+        if pages.isEmpty, Self.mayDoSomething(command) { return isHarmless(command, in: context) }
         guard mayBeOne(command) else { return false }
         switch command {
         case .click: return showsSomethingElse(context)
@@ -36,6 +46,16 @@ struct LookingStep {
     }
 
     private static let enter = KeyChord(.named(.enter))
+
+    /// Nothing was read: whatever does not say that it does something may be clicked, such as a row, "Next" or a day in a calendar.
+    private func isHarmless(_ command: HandCommand, in context: ActionContext) -> Bool {
+        if case .key = command { return [.search, .field, .combo].contains(context.kind) }
+        let name = RiskText(context.name)
+        // Most pages ask about cookies first.
+        if name.isAny(of: Self.noCookies), RiskJudge.isBrowser(context), !RiskJudge.isWebEditor(context) { return true }
+        let does = Self.saysThatItDoes(name) || context.kind != .link && name.firstWord.map(Self.presses.contains) ?? false
+        return !does && !(context.address.map(ActingLink.acts) ?? false)
+    }
 
     // MARK: - Links, tabs and fields
 
@@ -57,7 +77,7 @@ struct LookingStep {
     /// "Click here to unsubscribe" does, "How to unsubscribe" is a text about it, and so is a headline.
     private static func saysThatItDoes(_ name: RiskText) -> Bool {
         guard let first = name.firstWord, !asking.contains(first) else { return false }
-        return deeds.contains(first) || name.isAny(of: RiskWords.goAhead) || name.isAny(of: answers) || name.begins(with: agreeing)
+        return deeds.contains(first) || name.isAny(of: RiskWords.goAhead) || name.isAny(of: answers) || name.begins(with: agreeing) || name.begins(with: turning)
             || name.count <= longestOrder && (!orders.isDisjoint(with: name.words) || name.hasPhrase(of: ActingLink.leaving))
     }
 
@@ -109,6 +129,8 @@ struct LookingStep {
     private static let ways = list("best travel mode modes driving drive walking walk bicycling cycling bike transit flights flight train bus car")
     private static let lengths = list("min mins minute minutes h hr hrs hour hours d day days m km mi mile miles ft")
     private static let answers = ["no", "maybe"].map { RiskText($0) }
+    private static let turning = ["turn off", "turn on", "hand in"].map { RiskText($0) }
+    private static let noCookies = ["reject all", "decline all", "reject all cookies", "decline cookies", "reject cookies", "only necessary", "necessary only", "reject optional cookies", "decline optional cookies"].map { RiskText($0) }
     private static let agreeing = ["yes", "i accept", "i agree", "i confirm"].map { RiskText($0) }
     private static let orders = list("""
     cancel unsubscribe subscribe delete remove accept agree confirm approve logout signout deactivate withdraw revoke checkout purchase donate enroll reorder rsvp
@@ -120,8 +142,10 @@ struct LookingStep {
     /// At the beginning of a name they say what it does.
     private static let deeds = ActingLink.doing.union(list("""
     order post publish share reply report agree decline reject like follow join register sign log login book reserve upload download create edit update reset block
-    invite run allow enable disable start apply connect open save print export enroll drop deactivate withdraw revoke verify upgrade reactivate restart call dial rsvp
+    invite run allow enable disable start apply connect open save print export enroll drop deactivate withdraw revoke verify upgrade reactivate restart call dial rsvp request grant merge
     """))
+    /// As the name of a button. As that of a link it is a place.
+    private static let presses = list("archive trust")
     /// So many of these may stand beside their own words in a search.
     private static let mostUsual = 2
     private static let numbers: Set = ["1"]
@@ -165,6 +189,8 @@ enum PageSites {
 }
 
 private extension KeyChord {
+    var deletes: Bool { key == .named(.delete) || key == .named(.forwardDelete) }
+
     /// Back to the page before, and a page up or down.
     var onlyLooks: Bool {
         switch key {
