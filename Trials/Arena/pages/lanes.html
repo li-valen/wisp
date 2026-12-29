@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Thursday at the pool</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: none; box-shadow: none; border-radius: 0; display: grid; grid-template-columns: 380px 1fr; gap: 40px; padding: 4px 12px; }
+  aside { display: flex; flex-direction: column; } aside svg { margin-top: auto; width: 100%; }
+  h1 { font-size: 62px; } aside p { font-size: 19px; color: var(--soft); margin: 20px 0; } aside b { color: var(--plum); }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 30px; text-align: center; font-size: 14px; color: var(--soft); } .days span { padding: 8px 0; border-radius: 12px; line-height: 1.3; } .days b { display: block; font-size: 19px; } .days .on { background: var(--plum); color: var(--cream); } .days .on b { color: var(--cream); }
+  ol { list-style: none; padding: 0; display: grid; grid-template-rows: repeat(9, 1fr); gap: 9px; }
+  li { display: grid; grid-template-columns: 170px 1fr 170px; align-items: center; padding: 0 26px; border-radius: 18px; background: #FBEADB; color: #7D6679; }
+  li time { font: 700 27px var(--serif); font-variant-numeric: lining-nums tabular-nums; } li span { font-size: 17px; } li em { font-style: normal; justify-self: end; font-size: 16.5px; }
+  li.free { background: var(--card); color: var(--plum); box-shadow: inset 0 0 0 2px var(--plum); } li.mine { background: #D3E8DA; color: var(--plum); box-shadow: inset 0 0 0 2px var(--plum); }
+  li .press { justify-self: end; padding: 9px 26px 10px; font-size: 17px; border-radius: 13px; box-shadow: inset 0 0 0 2px var(--plum), 0 3px 0 var(--plum); }
+</style>
+<main id="field"><aside><h1>Thursday at the pool</h1><p>One lane for you alone, fifty minutes. When somebody gives a time back, it shows here at once.</p><p>The water has <b id="water">27.4 °C</b> right now.</p>
+  <div class="days"><span>Mon<b>28</b></span><span>Tue<b>29</b></span><span>Wed<b>30</b></span><span class="on">Thu<b>31</b></span><span>Fri<b>1</b></span><span>Sat<b>2</b></span><span>Sun<b>3</b></span></div>
+  <svg viewBox="0 0 380 190" aria-hidden="true"><rect x="1" y="1" width="378" height="188" rx="24" fill="#D3E8DA" stroke="#2A1A2E" stroke-width="1.8"/><path d="M22 49h336M22 95h336M22 141h336" stroke="#2A1A2E" stroke-opacity=".45" stroke-width="2" stroke-dasharray="13 9"/><path d="M34 73q10-8 20 0t20 0t20 0M150 120q10-8 20 0t20 0t20 0M262 27q10-8 20 0t20 0t20 0M214 167q10-8 20 0t20 0t20 0" fill="none" stroke="#2C6246" stroke-width="2" stroke-linecap="round"/><circle cx="246" cy="71" r="10" fill="#FF6B4A" stroke="#2A1A2E" stroke-width="1.8"/><path d="M233 78q-22 8-44-1m44 1q-6-16-22-15" fill="none" stroke="#2A1A2E" stroke-width="1.8" stroke-linecap="round"/></svg></aside>
+  <ol></ol></main>
+<script>
+const TIMES = ['07:00', '08:00', '09:00', '10:00', '12:00', '14:00', '16:00', '18:00', '19:00'], NAMES = ['Lane 2, by the window', 'Lane 4', 'Lane 1, shallow end', 'Lane 3', 'Lane 5', 'Lane 2, by the window', 'Lane 1, shallow end', 'Lane 4', 'Lane 3'];
+const list = $('ol'), HOLD = 1400; let isLooking = true;
+list.innerHTML = TIMES.map((t, i) => `<li><time>${t}</time><span>${NAMES[i]}</span><em>Taken</em></li>`).join('');
+R.lost = 0; addEventListener('DOMContentLoaded', () => readout({ Free: 0 }));
+function free() {
+  const row = pick(TIMES.length), li = list.children[row], shown = performance.now(); note('free', { time: TIMES[row] });
+  li.className = 'free'; li.lastElementChild.outerHTML = '<button class="press">Take it</button>'; readout({ Free: 1 });
+  const gone = setTimeout(() => { li.className = ''; li.lastElementChild.outerHTML = '<em>Taken</em>'; readout({ Free: 0 }); R.lost++; note('gone'); setTimeout(free, 1500 + chance() * 3000); }, HOLD);
+  $('.press', li).onclick = () => {
+    clearTimeout(gone); const ms = performance.now() - shown; isLooking = false; readout({ Yours: TIMES[row] });
+    li.className = 'mine'; li.lastElementChild.outerHTML = '<em><b>Yours</b></em>'; Object.assign(R, { done: true, score: ms, times: [ms], time: TIMES[row], ended: wall() }); note('hit', { ms });
+    $('aside p').innerHTML = `<b>${TIMES[row]} is yours.</b> Taken ${Math.round(ms)} ms after it became free.`;
+  };
+}
+(async () => { while (isLooking) { await rest(900 + chance() * 1500); if (isLooking) $('#water').textContent = (27 + pick(9) / 10).toFixed(1) + ' °C'; } })();
+setTimeout(free, +(query.get('after') || 3000 + chance() * 5000));
+</script></html>
