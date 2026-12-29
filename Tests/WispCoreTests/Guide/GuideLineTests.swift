@@ -41,6 +41,19 @@ final class GuideLineTests: XCTestCase {
         check("@next click menu item \"PDF\" \"And PDF.\"", .next(ForeseenStep(ends: [.click], kind: "item", name: "PDF", words: "And PDF.")))
     }
 
+    func testTheSentenceMayStandWithoutQuotes() {
+        check("@next click popup \"Schedule\" Open Schedule, further down.", .next(ForeseenStep(ends: [.click], kind: "popup", name: "Schedule", words: "Open Schedule, further down.")))
+        check("@next click popup \"Schedule\" Open \"Schedule\"", nil)
+    }
+
+    /// Claude has written each of these.
+    func testAKindInOtherWords() {
+        for (written, kind) in [("menuitem", "item"), ("Menu Item", "item"), ("popup button", "button"), ("pop-up", "popup"), ("textfield", "field")] {
+            guard case let .next(step)? = GuideLine("@next click \(written) \"PDF\" \"And PDF.\"") else { return XCTFail(written) }
+            XCTAssertEqual(step.kind, kind, written)
+        }
+    }
+
     /// Without a way the kind says it.
     func testAStepWithoutAWay() {
         check("@next item \"PDF\" \"And PDF.\"", .next(ForeseenStep(ends: [.click], kind: "item", name: "PDF", words: "And PDF.")))
