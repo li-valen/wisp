@@ -8,8 +8,15 @@ public enum HasteNote {
     }
 
     static func isPlainDeed(_ question: String) -> Bool {
-        QuestionPurpose(of: question) == .deed && question.count <= longest && !needsThought.matches(question.spokenWords.joined(separator: " "))
+        let words = question.spokenWords.joined(separator: " "), purpose = QuestionPurpose(of: question)
+        return (purpose == .deed || purpose == .unclear && order.matches(words)) && question.count <= longest && !needsThought.matches(words)
     }
+
+    /// Orders that `QuestionPurpose` leaves open, because the same words can stand on the screen. Here a mistake only costs Claude a thought.
+    private static let order = WordPattern("""
+    ^(?:please |can you |could you |hey wisp |wisp |okay |ok )*(?:tell|ask|text|message|email|mail|call|quit|archive|mark|turn|set|start|stop|pause|play|mute|take|move|rename|answer|clear|\
+    restart|commit|switch|change|log|sign|use|add|put) (?!me\\b|us\\b|on the\\b|is\\b|of\\b)[a-z0-9]
+    """)
 
     /// From platform.claude.com, "Prompting Claude Sonnet 5.6", section "Reduce thinking".
     private static let words = """
@@ -22,7 +29,7 @@ public enum HasteNote {
     private static let longest = 600
 
     private static let needsThought = WordPattern("""
-    \\b(?:tell|show|explain|whats?|which|where|wheres|why|how|when|who|look|find|check|see|search|google|compare|translate|summari[sz]e|summary|read|\
+    \\b(?:(?:tell|let) (?:me|us)|show|explain|whats?|which|where|wheres|why|how|when|who|look|find|check|see|search|google|compare|translate|summari[sz]e|summary|read|\
     fix|solve|prove|proof|sort|plan|calculate|compute|work out|figure out|total|essay|letter|poem|code|function|script|formula|equation|latex)\\b
     """)
 }

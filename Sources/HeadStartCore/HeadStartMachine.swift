@@ -7,7 +7,7 @@
 /// - Nothing is sent or opened for words that are, or can still become, something the app answers by itself.
 /// - At most two early requests in one hold, never two at a time.
 /// - A guess is only used if the final words are the same and the screen is too. Each one ends in exactly one outcome.
-/// - The only thing done early is to bring forward one app that was clearly named.
+/// - The only thing done early is to bring forward one app or page that was clearly named.
 public struct HeadStartMachine: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
         case pressed(HoldStart)
