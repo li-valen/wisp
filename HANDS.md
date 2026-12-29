@@ -764,13 +764,15 @@ Nobody has to choose anything, and Claude never knows.
 | Numbers 4 to 40, 37 rounds, 814 numbers, 4 runs | 5.1 to 6.0 s, no mistake |
 | the same on a page that takes a click only with its next frame | 15.9 s, one mistake in the first round |
 | Turns green, five times | 14 to 27 ms |
-| A round of lights, from the moment the page takes clicks to the first one | 700 and 290 ms in rounds 1 and 2, then 0 to 170 ms, 60 on average |
+| A round of lights, from the moment the page takes clicks to the first one | 700 and 290 ms in rounds 1 and 2, then 0 to 169 ms, 54 on average |
 | "Skip" and a free slot, once they are there | 55 and 45 ms |
 
 With the real Claude in front of other pages, 20 times each, from sending the question, on a busy Mac (median, worst): first click of the targets after 1.4 (1.7) s and of the numbers after 1.6 (3.5) s; the last of all 814 numbers after 9.1 s, 20 of 20 without losing. The worst, 39 s, was when
 pictures came 118 ms late. Hearing comes on top.
 
     WISP_REFLEX_TRIALS=1 swift test -c release -Xswiftc -enable-testing --filter ReflexTrials
+
+Those other pages are in `Trials/Arena`, with a player: `python3 play.py all 3`.
 
 **Not known until somebody tries it in the app:** how long the way of a real click takes and whether 3 ms between two of them lose any; how long a page takes to answer an Apple event; the stream of a whole page beside the one of the task; whether any of the rules stops it on a harmless page. For up to half a second a new button without words that somebody
 would call risky could be clicked. "Find the odd one" has no function, and Claude writes something wrong for it. On the pages of real games nothing was tried.
