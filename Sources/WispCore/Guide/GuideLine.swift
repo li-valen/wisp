@@ -2,13 +2,44 @@
 public enum GuideLine: Equatable, Sendable {
     /// `@guide "Export as PDF"`: what all of it is for, once.
     case goal(String)
-    /// `@until click or see "Export To"`: how the step before it is known to be done. One of these is enough.
+    /// `@until click or see "Export To"`: how the step beside it is known to be done. One of these is enough.
     case until([GuideEnd])
     /// `@next click item "Export To" "Now Export To, further down."`: a step that comes later.
     case next(ForeseenStep)
+    /// `@guide done`: nothing is left to do.
+    case finished
 
-    /// Nil for every other line. No line is one yet.
-    public init?(_ line: String) { return nil }
+    /// Nil for every other line, and for one of these that is not understood.
+    ///
+    /// Such a line is never taken for less than it says: any way of an `@until` is enough, and a step that counts as done too early is worse than
+    /// one that only the person can end.
+    public init?(_ line: String) {
+        guard let (mark, tokens) = GuideToken.line(line) else { return nil }
+        var fields = GuideFields(rest: tokens[...])
+        let read: GuideLine?
+        switch mark {
+        case .guide: read = Self.goal(&fields)
+        case .until: read = fields.ends().map(GuideLine.until)
+        case .next: read = Self.next(&fields)
+        }
+        guard let read, fields.rest.isEmpty else { return nil }
+        self = read
+    }
+
+    private static func goal(_ fields: inout GuideFields) -> GuideLine? {
+        let words = fields.words(), goal = words.isEmpty ? fields.text() : words.joined(separator: " ")
+        guard let goal, !goal.isEmpty else { return nil }
+        return goal.lowercased().filter(\.isLetter) == "done" ? .finished : .goal(goal)
+    }
+
+    private static func next(_ fields: inout GuideFields) -> GuideLine? {
+        let ends = fields.ends(), kind = fields.words().last ?? ""
+        guard kind.allSatisfy(\.isLetter), let name = fields.text(), !name.isEmpty, let words = fields.text(), !words.isEmpty else { return nil }
+        return .next(ForeseenStep(ends: ends ?? [typed.contains(kind) ? .type : .click], kind: kind, name: name, words: words))
+    }
+
+    /// What is typed into. Everything else is clicked, if nothing is said.
+    private static let typed: Set<String> = ["field", "area", "search", "combo", "password"]
 }
 
 /// How a step is known to be done.
@@ -27,7 +58,7 @@ public enum GuideEnd: Equatable, Sendable {
 /// A step that Claude knows ahead of time. It is looked for by its kind and name, and never by a place.
 public struct ForeseenStep: Equatable, Sendable {
     public let ends: [GuideEnd]
-    /// As in the list of controls: "item", "button". `ElementKind` in WispHandsCore knows them.
+    /// As in the list of controls: "item", "button". `ElementKind` in WispHandsCore knows them. "" if Claude named none.
     public let kind: String
     public let name: String
     /// What is said with it.
@@ -38,20 +69,103 @@ public struct ForeseenStep: Equatable, Sendable {
     }
 }
 
-/// A part of a streamed answer: what goes on to the screen and the voice, or a line of a guide.
-public enum GuidePiece: Equatable, Sendable {
-    /// Never empty, and may stop anywhere.
-    case text(String)
-    case line(GuideLine)
+/// How each of these lines begins.
+enum GuideMark: String, CaseIterable {
+    case guide = "@guide", until = "@until", next = "@next"
 }
 
-/// Takes the lines of a guide out of a streamed answer. Where the stream was cut never changes the result.
-public struct GuideSplitter: Sendable {
-    public init() {}
+/// Reads the words and texts of a line from left to right. What does not fit is left there, and then the line is none.
+private struct GuideFields {
+    var rest: ArraySlice<GuideToken>
 
-    /// Returns the splitter to use for the next piece, and what is certain by now.
-    public func appending(_ chunk: String) -> (GuideSplitter, [GuidePiece]) { (self, chunk.isEmpty ? [] : [.text(chunk)]) }
+    mutating func text() -> String? {
+        guard case let .text(text)? = rest.first else { return nil }
+        rest = rest.dropFirst()
+        return text
+    }
 
-    /// What is left at the end of the answer.
-    public func finish() -> [GuidePiece] { [] }
+    mutating func words() -> [String] {
+        let words = rest.prefix { if case .word = $0 { true } else { false } }
+        rest = rest.dropFirst(words.count)
+        return words.compactMap { if case let .word(word) = $0 { word } else { nil } }
+    }
+
+    private mutating func take(_ word: String) -> Bool {
+        guard case let .word(next)? = rest.first, next.lowercased() == word else { return false }
+        rest = rest.dropFirst()
+        return true
+    }
+
+    /// Ways with "or" between them. Nil without one, or if one is missing behind an "or".
+    mutating func ends() -> [GuideEnd]? {
+        guard let first = end() else { return nil }
+        var ends = [first]
+        while take("or") {
+            guard let another = end() else { return nil }
+            ends.append(another)
+        }
+        return ends
+    }
+
+    private static let plain: [(word: String, end: GuideEnd)] = [
+        ("click", .click), ("double", .double), ("right", .right), ("type", .type), ("hand", .hand), ("said", .said),
+    ]
+
+    private mutating func end() -> GuideEnd? {
+        for (word, end) in Self.plain where take(word) { return end }
+        if take("see") { return name().map(GuideEnd.see) }
+        return take("gone") ? name().map(GuideEnd.gone) : nil
+    }
+
+    /// Claude has just read `item "Export To"` in the list and may write it like that. The name is enough.
+    private mutating func name() -> String? {
+        if case .word? = rest.first, case .text? = rest.dropFirst().first { rest = rest.dropFirst() }
+        return text().flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
+/// A word, or a text in quotes.
+private enum GuideToken: Equatable {
+    case word(String), text(String)
+
+    private static let longestText = 200
+
+    /// Which line it is, and what stands behind its mark. Nil for any other line, and for quotes that do not close.
+    static func line(_ line: String) -> (GuideMark, [GuideToken])? {
+        var rest = line.unicodeScalars[...], tokens: [GuideToken] = []
+        while let start = rest.firstIndex(where: { !$0.properties.isWhitespace }) {
+            rest = rest[start...]
+            guard let token = rest.first == "\"" ? text(&rest) : word(&rest) else { return nil }
+            if let token = token.withoutComma { tokens.append(token) }
+        }
+        guard case let .word(first)? = tokens.first, let mark = GuideMark(rawValue: first.lowercased()) else { return nil }
+        return (mark, Array(tokens.dropFirst()))
+    }
+
+    /// `type, or gone "Export"` has a comma too many.
+    private var withoutComma: GuideToken? {
+        guard case let .word(word) = self, word.last == "," else { return self }
+        return word.count > 1 ? .word(String(word.dropLast())) : nil
+    }
+
+    private static func word(_ rest: inout Substring.UnicodeScalarView) -> GuideToken? {
+        let word = rest.prefix { !$0.properties.isWhitespace && $0 != "\"" }
+        rest = rest[word.endIndex...]
+        return .word(String(word))
+    }
+
+    private static func text(_ rest: inout Substring.UnicodeScalarView) -> GuideToken? {
+        var text = String.UnicodeScalarView()
+        rest.removeFirst()
+        while let scalar = rest.popFirst() {
+            if scalar == "\"" { return .text(tidy(String(text))) }
+            let isEscape = scalar == "\\" && (rest.first == "\"" || rest.first == "\\")
+            text.append(isEscape ? rest.removeFirst() : scalar)
+        }
+        return nil
+    }
+
+    private static func tidy(_ text: String) -> String {
+        String(text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(longestText))
+    }
 }

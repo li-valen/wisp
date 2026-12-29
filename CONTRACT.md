@@ -375,8 +375,11 @@ Remember/ (the sentences) RememberWords, RememberedClause, RememberedClause+Chec
   // 12 facts and 5 notes for each of 10 apps, 200 characters each. Too long is refused and never cut. What is said again moves to the end, because the later one counts, and a new name takes the place of the old one.
   // "On Friday" and "this semester" get the day on which they were said behind them, and then each question says what day it is. One word in common takes nothing off: the list opens.
   enum RememberReply { kept(_:in:), list(_:), refused(_:), forgotten(_:), again(_:) }  // what was understood or taken off is said back from Wisp's side ("Okay, you use Arc."), or plainly when that could go wrong
-Guide/GuideLine.swift, Guide/GuideCourse.swift
-  enum GuideLine { goal(String), until([GuideEnd]), next(ForeseenStep); init?(_ line:) }; enum GuideEnd { click, double, right, type, see(String), gone(String), hand, said }; struct GuideSplitter { appending(_:), finish() }; struct GuideCourse { goal, steps, ahead, step; taking(_:), saying(_:), goingOn(), goingBack() }  // names only: nothing reads or writes a guide yet
+Guide/GuideLine.swift, Guide/GuideSplitter.swift
+  enum GuideLine { goal(String), until([GuideEnd]), next(ForeseenStep), finished; init?(_ line:) }; enum GuideEnd { click, double, right, type, see(String), gone(String), hand, said }; struct ForeseenStep { ends, kind, name, words }
+  // `@guide "Export as PDF"`, `@until click or see "Export To"`, `@next click item "PDF" "And PDF."`, `@guide done`. Nil for one that is not understood: any way of an `@until` is enough, so half of it would end a step too early.
+  struct GuideSplitter { init(); appending(_:) -> (GuideSplitter, [GuidePiece]); finish() -> [GuidePiece] }; enum GuidePiece { text(String), line(GuideLine) }
+  // Takes them out of a reply, wherever it was cut. In a line of its own also one that makes no sense, behind a sentence only one that does, in a draw line none.
 HoldSplitter.swift, HintLadder.swift, TutorWords.swift
   struct HoldSplitter { func appending(_: String) -> (HoldSplitter, [HoldPiece]); func finish() -> [HoldPiece] }  // takes lines with only @hold out of the stream, wherever it was cut
   struct HintLadder: Equatable { left, heard, isArriving, isCut, hasUnheard; adding(_:), endingRung(), arrived(), cut(), next() }  // the rungs that wait. Its description never names one
