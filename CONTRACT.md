@@ -423,7 +423,7 @@ Adopted from a part of its own, together with its tests, but in another order: t
 LiveWatchFakes has a made-up feed and clock and does not go into the app.
 
 ## WispCanvas (the drawing engine; no app code) and CanvasShots (its pictures and timing, not in the app)
-A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, its contract. Never edit these files here: a newer
+Made for Wisp in a project of its own, by the same author, together with Tests/WispCanvasTests and CANVAS.md, its contract. The files here are a copy. Never edit these files here: a newer
 copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, but
 keep WispCanvas/Math and WispCanvas/SheetDrawing.swift, then run the tests: they notice a command that Wisp does not know or does not teach.
 These differ from the original because of the owner's rules, and a newer copy has to get the changes again:
@@ -453,7 +453,7 @@ finished sheet with its paper on any thread, for pictures and PDFs.
   the way only what is still there when a mark comes, and that never changes later, so nothing moves.
 
 ## WispMath, WispCanvas/Math (math on boards and in every label) and MathShots (its pictures, not in the app)
-A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
+Made for Wisp in another project of its own, by the same author, and copied here together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
 here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds three kinds of board, and is the only part
 of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
 math is shown as plain text. THIRD_PARTY.md has the licenses.

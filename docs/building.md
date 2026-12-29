@@ -68,10 +68,12 @@ over pictures of pages, moment by moment.
 - `Sources/Wisp` is the app, and `Sources/WispCore` holds the parts that need no Mac interface:
   building requests, reading replies, finding the point tag, mapping coordinates, and telling a
   question from another app's shortcut. [CONTRACT.md](../CONTRACT.md) describes all the modules.
-- `Sources/WispCanvas` is the drawing engine, a copy with a few changes that CONTRACT.md lists;
-  [CANVAS.md](../CANVAS.md) describes it.
-- `Sources/WispMath` and `Sources/WispCanvas/Math` put math on its boards; [MATH.md](../MATH.md)
-  describes them.
+- `Sources/WispCanvas` is the drawing engine. It was made for Wisp in a project of its own, by the
+  same author; this is a copy with a few changes that CONTRACT.md lists. [CANVAS.md](../CANVAS.md)
+  describes it.
+- `Sources/WispMath` and `Sources/WispCanvas/Math` put math on its boards, and come from another
+  project of the same author; [MATH.md](../MATH.md) describes them. What is by others is in
+  [THIRD_PARTY.md](../THIRD_PARTY.md).
 - `Sources/WispVisuals`, `WispPlots`, `WispLinear`, `WispSketch`, `WispPlayer` and `WispVideo` are
   for boards with numbers on them, which can move: what they are, who draws them, who plays them,
   and films of them.
