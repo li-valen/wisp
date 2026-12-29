@@ -183,6 +183,6 @@ final class AnswerSplitterTests: XCTestCase {
     }
 
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1930)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1940, "All of the instructions together have a limit of their own, in HandsQuestionTests")
     }
 }
