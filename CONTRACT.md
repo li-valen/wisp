@@ -491,6 +491,12 @@ WispPlayer   final class MotionDesk { answerBegins(isToldAlong:), show(_:for:_:)
   // One clock of the display and one press for the ink of all frames, only while something moves, at 60 frames a second at most. Frames are drawn away from the main thread into memory that the window
   // server shows as it is, on three layers over the still picture. Holds, pauses, scrubs, half and double speed. With Reduce Motion the same steps are still pictures.
 
+## WispModels (things that one can turn)
+A drawing that turns, and no shiny model: the same pen, three shades of a marker on paper, no reflections, no dark ground. **Not in the app yet.** It joins the boards together with what Claude writes for it.
+Solids/      struct Solid: box, rod, cone, ball, ring, turned, plate, block, tube, band, spring, line. Each is a `Mesh`: faces, how the pen shades across them, and `Crease`, the edges that a hand would draw
+Ink/Contours.swift   where a round form turns away from the eye, for each view anew
+  // Whoever adds a solid gets its volume, its normals and its number of edges checked in SolidTests.
+
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
 Door.swift, Door+Asking.swift, DoorVisitor.swift, DoorHands.swift, DoorSlip.swift, DoorTask.swift, DoorWords.swift, DoorHost.swift, DoorSight.swift, PanelDoor.swift, Connector+Guest.swift, Drawings+Guest.swift   Claude Code uses Wisp: DOOR.md. final class Door: ObservableObject { init(at: DoorAddress?, sight:); isOn, problem, lastVisit; connect(to:), turn(on:), close(), forget(); guest, begin(_:for:_:), leave(); isAsking, note, newsWasTold(), wasLast, hears(_:), answered(_:), signed(_:), asking(_:), refusal(of:at:reaching:) }; extension AppState { tutor, proofs, conversation, record } (of whoever is answered; the person's are `ownTutor` and so on)

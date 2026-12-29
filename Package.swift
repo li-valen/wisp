@@ -20,6 +20,8 @@ let package = Package(
         .target(name: "WispSketch", dependencies: ["WispVisuals", "WispCanvas"]),
         .target(name: "WispPlayer", dependencies: ["WispVisuals", "WispCanvas"]),
         .target(name: "WispVideo", dependencies: ["WispVisuals", "WispCanvas"]),
+        // Things that one can turn by hand, drawn by the same pen.
+        .target(name: "WispModels", dependencies: ["WispCanvas"]),
         .target(name: "WispHandsCore", dependencies: ["WispCore", "HeadStartCore"]),
         .target(name: "WispHands", dependencies: ["WispHandsCore"]),
         // What stand-ins for the hands do not need, for the tests, not in the app.
@@ -52,6 +54,7 @@ let package = Package(
         .testTarget(name: "WispSketchTests", dependencies: ["WispSketch", "WispVisuals"]),
         .testTarget(name: "WispPlayerTests", dependencies: ["WispPlayer", "WispVisuals", "WispPlots", "WispLinear", "WispSketch"]),
         .testTarget(name: "WispVideoTests", dependencies: ["WispVideo", "WispVisuals"]),
+        .testTarget(name: "WispModelsTests", dependencies: ["WispModels", "WispCanvas"]),
         .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore", "WispHandsFakes"]),
         .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore", "WispHandsFakes", "LiveWatchCore", "LiveWatchFakes"]),
         .testTarget(name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"]),
