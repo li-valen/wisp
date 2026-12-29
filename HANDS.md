@@ -413,7 +413,7 @@ quietly, never prompt.
 | --- | --- |
 | HandCommand, KeyChord | what a line can say: `HandCommand`, `HandTarget`, `HandStep`, `HandsPiece`, `LineLimits`; `KeyChord` |
 | StepMark, HandsSplitter, HandLine | what a line that acts starts with; a streamed reply to steps and text; one line to a `HandStep` |
-| HandsPrompt, ElementListText | the instructions, the text of a turn, the list |
+| HandsPrompt, HandsPrompt+Moments, ElementListText | the instructions, the text of a turn, what only some turns are told, the list |
 | HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim`. `ScreenElement.isFixed`: no scroll area or page around it, so a mark on it stays when something is scrolled |
 | NamedControl, ControlName | a control that is found again by its kind and name; which names count as the same |
 | FrontApp, Person, TheirDoing, UnusedYes | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |

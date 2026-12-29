@@ -23,7 +23,7 @@ public enum HandsPrompt {
     public static func message(for turn: HandsTurn) -> String {
         let look = turn.look
         let (opening, controls) = (opening(of: turn), look.written.map(\.text) ?? controls(look.list, on: look.screens))
-        let parts = turn.number <= 1 ? [controls, opening] : [opening, whereabouts(look), controls]
+        let parts = turn.number <= 1 ? [controls, moments(of: turn), opening] : [opening, moments(of: turn), whereabouts(look), controls]
         return parts.compactMap { $0 }.joined(separator: "\n\n")
     }
 

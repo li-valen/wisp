@@ -11,14 +11,19 @@ public struct HandsTurn: Sendable {
     public let earlier: [TurnRecord]
     /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
     public let isAgain: Bool
+    /// What the person has said since the turn before, while the task goes on, in their order. Nobody fills this in yet.
+    public let said: [String]
 
-    public init(number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false) {
+    public init(
+        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, said: [String] = []
+    ) {
         self.number = number
         self.request = request
         self.look = look
         self.results = results
         self.earlier = earlier
         self.isAgain = isAgain
+        self.said = said
     }
 }
 
