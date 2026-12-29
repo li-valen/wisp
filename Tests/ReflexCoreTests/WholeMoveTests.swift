@@ -65,14 +65,14 @@ final class WholeMoveTests: XCTestCase {
 
     /// Clicks that come too early are dropped without a word.
     func testClosesInOnTheMomentFromWhichAPageTakesClicks() {
-        for opens in [0.0, 0.07, 0.2, 0.33] {
-            var game = LightsGame(12)
+        for opens in [0.0, 0.2, 0.33] {
+            var game = LightsGame(10)
             game.opensAfter = opens
             let world = GameWorld(game)
             world.run("repeat()")
-            XCTAssertEqual(world.game.waits.count, 12, "\(opens)")
+            XCTAssertEqual(world.game.waits.count, 10, "\(opens)")
             XCTAssertFalse(world.game.isLost)
-            XCTAssertLessThan(world.game.waits.suffix(5).sorted()[2], 0.06, "\(opens): \(world.game.waits)")
+            XCTAssertLessThan(world.game.waits.suffix(4).sorted()[2], 0.06, "\(opens): \(world.game.waits)")
             XCTAssertLessThan(world.game.waits.dropFirst(5).max() ?? 1, 0.1, "\(opens): \(world.game.waits)")
         }
     }

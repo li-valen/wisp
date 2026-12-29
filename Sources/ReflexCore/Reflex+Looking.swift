@@ -45,7 +45,7 @@ extension Reflex {
         var watch = LightWatch(lights, calm: calm, area: area, clicked: clicked.boxes(since: now - 1), lastClick: lastAct)
         while !watch.isOver(picture, at: now) {
             let last = start + max(3, longest * 2), limit = watch.found.isEmpty && !watch.hasEcho ? last : now + 0.02
-            if goesOnByItself, watch.found.isEmpty, try goesOn(in: picture) { picture = try fresh() }
+            if goesOnByItself, watch.found.isEmpty, try goesOn(in: picture) == .pressed { picture = try fresh() }
             if let next = try next(after: picture, until: limit) { picture = next } else if watch.found.isEmpty, now >= last { throw Over(end: .quiet) }
         }
         longest = max(longest, now - start)

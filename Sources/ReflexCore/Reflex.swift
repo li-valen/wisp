@@ -8,6 +8,8 @@ final class Reflex {
     private static let slice = 0.008
     /// How long the last click may take to show.
     private static let reaction = 0.3
+    /// When no picture comes for so long, the page itself is asked whether it has moved on.
+    private static let glance = 0.04
     /// How far the time of a picture may be off: one frame.
     static let play = 0.02
 
@@ -25,6 +27,8 @@ final class Reflex {
     /// The picture right before the last click or key, until something has looked at what came of it.
     var before: ColorPicture?
     var lastAct = -Double.infinity
+    /// The number of the newest picture then.
+    private(set) var actedOn = -1
     var actions = 0
     /// The longest time that anybody had to wait for something.
     var longest = 0.0
@@ -32,6 +36,8 @@ final class Reflex {
     private var idleActions = 0
     /// How many single clicks went out since anybody has looked.
     var unseen = 0
+    /// The page has moved on and the picture has not come yet. Until it does, only what the page says about itself counts.
+    private(set) var isPageAhead = false
     /// What the last look of `wait` was at.
     var seen: ColorPicture?
     /// Where a text was found, and how it looked there.
@@ -83,15 +89,19 @@ final class Reflex {
         try check()
         var picture = newest
         guard let old = before else { return picture }
-        (before, unseen) = (nil, 0)
+        (before, unseen, isPageAhead) = (nil, 0, false)
         let limit = lastAct + Self.reaction
         while true {
             let hasChanged = picture.serial > old.serial && LookFinder.hasChanged(picture, old, in: area)
             if hasChanged, picture.at > lastAct { break }
             // It came after the click and says that it is older: it was on its way, or its time is that of the beginning of the frame, and what the click has done
             // is in it already. If no later one comes, that is it.
-            if let next = try next(after: picture, until: hasChanged ? min(limit, now + Self.play) : limit) { picture = next; continue }
+            let step = hasChanged ? Self.play : words.knowsThePage ? Self.glance : Self.reaction
+            if let next = try next(after: picture, until: min(limit, now + step)) { picture = next; continue }
             if hasChanged { break }
+            isPageAhead = words.hasMovedOn()
+            if isPageAhead { break }
+            if now < limit { continue }
             try hadNoEffect()
             return newest
         }
@@ -125,18 +135,18 @@ final class Reflex {
         let start = now
         var picture = try fresh()
         while true {
-            if goesOnByItself, try goesOn(in: picture) { picture = try fresh() }
+            if goesOnByItself, try goesOn(in: picture) == .pressed { picture = try fresh() }
             if let found = try look(picture) {
-                seen = picture
+                if !isPageAhead { seen = picture }
                 longest = max(longest, now - start)
                 return found
             }
             let idle = actions > 1 && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
             if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {
-                picture = next
+                (picture, isPageAhead) = (next, false)
             } else if now >= start + idle {
                 throw Over(end: .quiet)
-            } else if readsOn, now - start > 0.25, try readOnward(in: picture) {
+            } else if readsOn, now - start > 0.25, try readOnward(in: picture) == .pressed {
                 picture = try fresh()
             }
         }
@@ -158,7 +168,7 @@ final class Reflex {
     }
 
     func acted() {
-        lastAct = now
+        (lastAct, actedOn) = (now, newest.serial)
         actions += 1
     }
 }

@@ -8,6 +8,8 @@ final class WordEyes {
     private(set) var choices: [Kind: SourceChoice] = [.numbers: SourceChoice(), .lines: SourceChoice()]
     /// What was read last, so that a click without effect is held against it.
     private var last: Kind?
+    /// All that the other one has said last.
+    private var said: [SeenWords] = []
 
     init(_ reader: any PictureReading, _ other: any SecondEyes, _ clock: any ReflexClock) { (self.reader, self.other, self.clock) = (reader, other, clock) }
 
@@ -21,11 +23,24 @@ final class WordEyes {
         choices[last] = choice
     }
 
-    func numbers(_ picture: ColorPicture, in area: PixelRect) -> [SeenWords] {
-        read(.numbers, picture, in: area).sorted { ($0.number ?? 0) < ($1.number ?? 0) }
+    /// - Parameter isLate: The page has moved on and the picture has not: `hasMovedOn` has said so.
+    func numbers(_ picture: ColorPicture, in area: PixelRect, isLate: Bool = false) -> [SeenWords] {
+        (isLate ? Self.fitting(said, .numbers, area) : read(.numbers, picture, in: area)).sorted { ($0.number ?? 0) < ($1.number ?? 0) }
     }
 
-    func lines(_ picture: ColorPicture, in area: PixelRect) -> [SeenWords] { read(.lines, picture, in: area) }
+    func lines(_ picture: ColorPicture, in area: PixelRect, isLate: Bool = false) -> [SeenWords] {
+        isLate ? Self.fitting(said, .lines, area) : read(.lines, picture, in: area)
+    }
+
+    /// Whether the other one was right before, and may be asked now.
+    var knowsThePage: Bool { choices.values.contains { $0.current == .other } && choices.values.allSatisfy { $0.asksOther(at: clock.now()) } }
+
+    /// Whether the page has other words by now than when it was read last. That can be known before there is a picture of it.
+    func hasMovedOn() -> Bool {
+        guard knowsThePage, let words = other.answer(to: other.ask(), until: clock.now() + 0.03)?.words, !words.isEmpty, words != said else { return false }
+        said = words
+        return true
+    }
 
     private func read(_ kind: Kind, _ picture: ColorPicture, in area: PixelRect) -> [SeenWords] {
         var choice = choices[kind] ?? SourceChoice()
@@ -43,6 +58,7 @@ final class WordEyes {
             choice.wasLate()
             return seen
         }
+        self.said = sight.words ?? self.said
         guard let said = sight.words.map({ Self.fitting($0, kind, area) }) else {
             choice.isSilent(at: clock.now())
             return seen
@@ -64,6 +80,7 @@ final class WordEyes {
             choice.isSilent(at: clock.now())
             return nil
         }
+        self.said = words
         let said = Self.fitting(words, kind, area)
         // Where the next click goes there has to be something.
         guard let first = said.first(where: { kind == .lines || $0.number == said.compactMap(\.number).min() }), WordBoxes.hasInk(picture, in: first.box) else {
@@ -98,10 +115,14 @@ final class WordEyes {
         return isSame ? .same : .onlyOther
     }
 
-    /// How many of the words in the picture the other one has as well.
+    /// How many of the lines in the picture the other one has as well, at the same place. It may cut them in other ways, so one word of a line is enough.
     private static func shared(_ seen: [SeenWords], _ said: [SeenWords]) -> Double {
-        let words = { (all: [SeenWords]) in all.flatMap { $0.text.lowercased().split { !$0.isLetter && !$0.isNumber } } }
-        let (one, other) = (words(seen), Set(words(said)))
-        return one.isEmpty ? 1 : Double(one.filter(other.contains).count) / Double(one.count)
+        func words(_ line: SeenWords) -> Set<Substring> { Set(line.text.lowercased().split { !$0.isLetter && !$0.isNumber }) }
+        let lines = seen.map { ($0.box.padded(by: 8), words($0)) }.filter { !$0.1.isEmpty }, others = said.map { ($0.box.padded(by: 8), words($0)) }
+        guard !lines.isEmpty else { return 1 }
+        let found = lines.filter { box, line in
+            others.contains { place, other in (place.containsMiddle(of: box) || box.containsMiddle(of: place)) && !line.isDisjoint(with: other) }
+        }
+        return Double(found.count) / Double(lines.count)
     }
 }

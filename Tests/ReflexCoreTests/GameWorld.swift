@@ -54,6 +54,8 @@ final class GameWorld<Game: MadeUpGame>: ReflexClock, ReflexEyes, PictureReading
     var frame = 1.0 / 60, capture = 0.010, input = 0.002, numbersCost = 0.009, linesCost = 0.080
     /// A page that takes a click only when it draws the next time, and only one.
     var isLate = false
+    /// Every so many pictures one comes this late, as from a capture that has just handed one over.
+    var isSlow: (every: Int, by: Double)?
     /// How long the page needs to say what is on it. Nil if it says nothing.
     var trip: Double?
     /// What the page says in place of the truth.
@@ -86,8 +88,10 @@ final class GameWorld<Game: MadeUpGame>: ReflexClock, ReflexEyes, PictureReading
             if !isLate { deliver(sent.filter { $0.at <= time }) }
             if time >= nextFrame { draw() }
             for (picture, _) in coming where coming.first.map({ $0.at <= time }) ?? false {
-                newest = picture
                 coming.removeFirst()
+                // One that was overtaken never comes.
+                guard picture.serial > newest?.serial ?? 0 else { continue }
+                newest = picture
                 hear?(picture)
             }
         }
@@ -111,7 +115,8 @@ final class GameWorld<Game: MadeUpGame>: ReflexClock, ReflexEyes, PictureReading
         shown = game.shapes
         serial += 1
         onScreen[serial] = game.shapes
-        coming.append((Painter.picture(game.shapes, on: game.ground, area, at: time, serial: serial), time + capture))
+        coming.append((Painter.picture(game.shapes, on: game.ground, area, at: time, serial: serial), time + capture + (isSlow.map { serial % $0.every == 0 ? $0.by : 0 } ?? 0)))
+        coming.sort { $0.at < $1.at }
     }
 
     // MARK: - Eyes

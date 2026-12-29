@@ -70,6 +70,18 @@ final class SourceTests: XCTestCase {
         XCTAssertEqual(choice(world)?.current, .other, "it was right and quicker again")
     }
 
+    /// A picture that comes half a second late holds nobody up who can ask the page, and nobody clicks twice on what may be gone.
+    func testAskThePageWhenThePictureIsLate() {
+        let quick = order(0.004, to: 30), late = order(0.004, to: 30) { $0.isSlow = (7, 0.45) }, blind = order(nil, to: 30) { $0.isSlow = (7, 0.45) }
+        for (name, world) in [("quick", quick), ("late", late), ("blind", blind)] {
+            XCTAssertEqual(world.game.rounds, 27, name)
+            XCTAssertEqual(world.game.strikes, 0)
+            XCTAssertEqual(world.clicks.count, (4...30).reduce(0, +) + 27, "\(name): each of them once")
+        }
+        XCTAssertLessThan((late.clicks.last?.at ?? 99) - (quick.clicks.last?.at ?? 0), 2)
+        XCTAssertGreaterThan((blind.clicks.last?.at ?? 0) - (late.clicks.last?.at ?? 99), 1)
+    }
+
     func testAPageThatHasBecomeSlowIsLeft() {
         let world = order(0.004, to: 24) { world in
             world.lie = { [unowned world] words in

@@ -96,13 +96,14 @@ extension Reflex {
         (goesOnByItself, readsOn) = (true, true)
         while true {
             let board: [SeenWords] = try wait { picture in
-                let picture = try still(picture, 0.012)
-                if try goesOn(in: picture) { return [] }
-                let all = words.numbers(picture, in: area)
+                let picture = try settled(picture)
+                let known = try goesOn(in: picture)
+                if known != .none { return known == .pressed ? [] : nil }
+                let all = words.numbers(picture, in: area, isLate: isPageAhead)
                 // "NUMBERS 5, STRIKES 0 of 3" is no board, and there is something to press below it.
                 if Self.isRow(all.compactMap(\.number)) { return counted(all) }
-                if try readOnward(in: picture, area) { return [] }
-                return all.count < 2 ? nil : counted(all)
+                let found = try readOnward(in: picture, area)
+                return found == .pressed ? [] : found == .waits || all.count < 2 ? nil : counted(all)
             }
             if !board.isEmpty { try click(board.map(\.box)) }
         }

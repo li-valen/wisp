@@ -9,21 +9,29 @@ extension Reflex {
         var read: ColorPicture?
         return try wait { picture in
             if let found = knownText(key, in: picture) { return found }
-            let picture = words.isExact(.lines) ? picture : try still(picture)
+            let picture = words.isExact(.lines) || isPageAhead ? picture : try still(picture)
             if let found = knownText(key, in: picture) { return found }
-            if let read, !LookFinder.changes(read, picture, in: area).contains(where: { $0.count >= 12 }) { return nil }
+            if !isPageAhead, let read, !LookFinder.changes(read, picture, in: area).contains(where: { $0.count >= 12 }) { return nil }
             read = picture
-            let all = words.lines(picture, in: area).filter { fits($0.text) && !clicked.isStale($0.box, in: picture, at: now, isText: true) }
+            let all = words.lines(picture, in: area, isLate: isPageAhead).filter { fits($0.text) && !isStale($0.box, in: picture) }
             // A heading can have the same words as the button below it.
             guard let found = all.first(where: \.isButton) ?? all.min(by: { $0.text.count < $1.text.count }) else { return nil }
-            known[key] = picture.patch(found.box)
+            if !isPageAhead { known[key] = picture.patch(found.box) }
             return found
         }
     }
 
     private func knownText(_ key: String, in picture: ColorPicture) -> SeenWords? {
-        guard let look = known[key], picture.shows(look), !clicked.isStale(look.box, in: picture, at: now, isText: true) else { return nil }
+        guard !isPageAhead, let look = known[key], picture.shows(look), !isStale(look.box, in: picture) else { return nil }
         return SeenWords(key, look.box, isButton: true)
+    }
+
+    /// Whether the same button was clicked a moment ago and the page has not seen it yet. Nothing is, once the page says itself that it has moved on. As long as no
+    /// picture has come since, something else may be in its place by now.
+    private func isStale(_ box: PixelRect, in picture: ColorPicture) -> Bool {
+        if isPageAhead { return false }
+        if picture.serial <= actedOn, now - lastAct < 1, clicked.wasLast(box) { return true }
+        return clicked.isStale(box, in: picture, at: now, isText: true)
     }
 
     /// All lines that are there now, from top to bottom.
@@ -41,10 +49,10 @@ extension Reflex {
             var picture = first
             if mustBeNew, let old {
                 let isNew = { (picture: ColorPicture) in picture.serial > old.serial && LookFinder.hasChanged(picture, old, in: area) }
-                while !isNew(picture), let next = try next(after: picture, until: moment + 0.15) { picture = next }
-                if !isNew(picture), !LookFinder.hasChanged(picture, old, in: self.area) { return nil }
+                while !isPageAhead, !isNew(picture), let next = try next(after: picture, until: moment + 0.15) { picture = next }
+                if !isPageAhead, !isNew(picture), !LookFinder.hasChanged(picture, old, in: self.area) { return nil }
             }
-            let line = Self.line(of: words.lines(try still(picture, 0.012), in: area))
+            let line = Self.line(of: words.lines(try settled(picture), in: area, isLate: isPageAhead))
             return line.isEmpty ? nil : line
         }
     }
@@ -60,7 +68,7 @@ extension Reflex {
     /// Waits for whole numbers, the smallest first.
     func numbers(in area: PixelRect) throws -> [SeenWords] {
         try wait { picture in
-            let all = words.numbers(try still(picture, 0.012), in: area)
+            let all = words.numbers(try settled(picture), in: area, isLate: isPageAhead)
             return all.isEmpty ? nil : counted(all)
         }
     }
@@ -70,6 +78,9 @@ extension Reflex {
         pace.board(of: all.count)
         return all
     }
+
+    /// Nothing new for most of a frame's time. A picture that is late anyway is not waited for.
+    func settled(_ picture: ColorPicture) throws -> ColorPicture { isPageAhead ? picture : try still(picture, 0.012) }
 
     // MARK: - Leading on
 
@@ -85,33 +96,43 @@ extension Reflex {
         return words.count <= 3 && words.first.map(leads.contains) ?? false && !words.contains(where: restarts.contains)
     }
 
+    /// What came of looking for a button that leads on.
+    enum Onward {
+        case none, pressed
+        /// It is there, and was pressed a moment ago.
+        case waits
+    }
+
     /// Clicks what leads on, if it is there. From then on whoever waits does that as well when it comes. Whether there was one.
     @discardableResult
     func go(in area: PixelRect) throws -> Bool {
         (goesOnByItself, readsOn) = (true, true)
         var picture = try fresh()
-        if try goesOn(in: picture) { return true }
-        if !words.isExact(.lines) { picture = try still(picture) }
-        return try goesOn(in: picture) || readOnward(in: picture, area)
+        if try goesOn(in: picture) == .pressed { return true }
+        if !words.isExact(.lines), !isPageAhead { picture = try still(picture) }
+        return try goesOn(in: picture) == .pressed || readOnward(in: picture, area) == .pressed
     }
 
-    func goesOn(in picture: ColorPicture) throws -> Bool {
-        guard let look = onward.first(where: { picture.shows($0) && !clicked.isStale($0.box, in: picture, at: now, isText: true) }) else { return false }
+    /// By the looks that are known already.
+    func goesOn(in picture: ColorPicture) throws -> Onward {
+        guard !isPageAhead else { return .none }
+        let there = onward.filter { picture.shows($0) }
+        guard let look = there.first(where: { !isStale($0.box, in: picture) }) else { return there.isEmpty ? .none : .waits }
         try click([look.box])
-        return true
+        return .pressed
     }
 
-    /// Reads what is there to find such a button. Not twice in pictures that look the same.
-    func readOnward(in picture: ColorPicture, _ place: PixelRect? = nil) throws -> Bool {
+    /// Reads what is there to find one. Not twice in pictures that look the same.
+    func readOnward(in picture: ColorPicture, _ place: PixelRect? = nil) throws -> Onward {
         let area = place ?? self.area, most = 6
-        if let nothingThere, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return false }
-        let all = words.lines(picture, in: area).filter { Self.leadsOn($0.text) && !clicked.isStale($0.box, in: picture, at: now, isText: true) }
+        if !isPageAhead, let nothingThere, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return .none }
+        let there = words.lines(picture, in: area, isLate: isPageAhead).filter { Self.leadsOn($0.text) }, all = there.filter { !isStale($0.box, in: picture) }
         guard let found = all.first(where: \.isButton) ?? all.last else {
-            nothingThere = picture
-            return false
+            if there.isEmpty, !isPageAhead { nothingThere = picture }
+            return there.isEmpty ? .none : .waits
         }
-        onward = onward.suffix(most - 1) + [picture.patch(found.box)]
+        if !isPageAhead { onward = onward.suffix(most - 1) + [picture.patch(found.box)] }
         try click([found.box], called: found.text)
-        return true
+        return .pressed
     }
 }
