@@ -10,12 +10,13 @@ extension ElementReader {
         do {
             guard let app = try desktop.frontApp(), app.sight != .closed, !leavesOut(app.bundleID) else { throw HandsFailure.notThere }
             try desktop.showPage()
-            let walk = try walk(try desktop.frontWindow(), looksForList(until: now() + Self.time, nodes: Self.nodes))
+            let end = now() + Self.time, walk = try walk(try desktop.frontWindow(), looksForList(until: end, nodes: Self.nodes))
             let options = walk.found.filter { command.canUse($0.facts.kind) }
             let list = ElementList(app: app, elements: options.enumerated().map { index, one in
                 ScreenElement(id: ElementID(index), kind: one.facts.kind, name: one.facts.name, states: one.facts.states, frame: one.frame)
             })
-            // Where something was left out, nobody knows whether there is another one.
+            // Where something was left out, nobody knows whether there is another one. In a page that is too long for that, waiting helps nobody.
+            if walk.isCut, now() >= end { throw HandsFailure.system("too much is there to find it by its name: look, and use its id") }
             guard !walk.isCut, let found = NamedControl(nil, name).find(in: list) else { throw HandsFailure.notThere }
             guard !found.states.contains(.dimmed) else { throw HandsFailure.dimmed }
             // A form that Claude fills in without having seen it counts as much as any other.

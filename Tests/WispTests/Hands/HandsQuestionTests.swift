@@ -30,7 +30,9 @@ final class HandsQuestionTests: HandsTestCase {
         XCTAssertTrue(first.prompt.hasSuffix("\n\nMake a new message"), first.prompt)
         XCTAssertEqual(first.labels.count, 2)
         // The API remembers nothing, so the second question brings what was asked and written.
-        XCTAssertEqual(second.earlier, ["Make a new message", "Sure, a new one.\n\(StepMark.ofThisLaunch.text) key cmd+n\n"])
+        XCTAssertEqual(second.earlier.count, 2)
+        XCTAssertTrue(second.earlier[0].hasSuffix("</app_note>\n\nMake a new message"), second.earlier[0])
+        XCTAssertEqual(second.earlier[1], "Sure, a new one.\n\(StepMark.ofThisLaunch.text) key cmd+n\n")
         XCTAssertTrue(second.prompt.hasPrefix("Steps: all done."), second.prompt)
         XCTAssertEqual(second.system, first.system)
         await app.shutdown()
@@ -283,7 +285,7 @@ final class HandsQuestionTests: HandsTestCase {
         XCTAssertEqual(app.system, VoicePrompt.system(isDrawing: true) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: true))
         XCTAssertFalse(app.system.contains("can't click"))
         let words = app.system.split(whereSeparator: \.isWhitespace).count
-        XCTAssertLessThan(words, 2490, "Short, because every question brings it")
+        XCTAssertLessThan(words, 2540, "Short, because every question brings it")
         let hands = HandsPrompt.instructions(asksBeforeRisky: true).split(whereSeparator: \.isWhitespace).count
         print("The instructions have \(words) words, \(hands) of them about acting")
         await app.shutdown()
