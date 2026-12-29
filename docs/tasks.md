@@ -135,7 +135,8 @@ pages](web-pages.md#tricks-on-web-pages) has what a page could try.
 
 From its first step until it is done, Wisp follows what happens on the screen. It then waits for a
 page that is still loading, and clicks a thing where it is now, also if it has moved. For that time,
-and never for a mere question, macOS shows that your screen is being shared. Nobody else sees it.
+and never for an answer without steps, macOS shows that your screen is being shared. Nobody else
+sees it. A question can have steps, too: "how long to the airport?" opens a map.
 
 Turn off "Watch the screen during tasks" under More in the panel if you don't want this: Wisp then
 does the same with single pictures. While something else lies over the window it works in, it gets
