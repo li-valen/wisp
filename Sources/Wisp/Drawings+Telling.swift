@@ -85,6 +85,7 @@ extension Drawings {
         motion.hold()
         guard isTold else { return }
         isPaused = true
+        answer.ahead = nil  // it flies home for that, and sets out again after it
         following?.cancel()
         following = nil
         let now = now()
@@ -123,6 +124,7 @@ extension Drawings {
         following?.cancel()
         following = nil
         answer.queue.clears()
+        comesBack()
         let now = now(), left = screens.map { $0.stopped(at: now, within: PenQueue.Pace.stopping, keepsLabels: marksStayTogether) }
         guard left != screens else { return }
         screens = left
@@ -155,7 +157,7 @@ extension Drawings {
             let end = answer.queue.hurries(at: now)
             screens = screens.map { $0.hurried(to: end, at: now, keepsLabel: answer.marksStay) }
             onHurry?(end.timeIntervalSince(now))
-        case let .begin(job, haste): if !isTooEarly(for: job) { begin(job, haste, at: now) }
+        case let .begin(job, haste): if isTooEarly(for: job) { setsOut(for: job, haste) } else { begin(job, haste, at: now) }
         }
     }
 
@@ -164,15 +166,15 @@ extension Drawings {
     private func begin(_ job: PenQueue.Job, _ haste: PenQueue.Haste, at now: Date) {
         switch job.kind {
         case let .mark(layer, index):
-            guard let sent = screens.first(where: { $0.layer == layer }), sent.left.contains(index) else { return answer.queue.skips(job) }  // it was taken away meanwhile
+            guard let sent = screens.first(where: { $0.layer == layer }), sent.left.contains(index) else { return skips(job) }  // it was taken away meanwhile
             let screen = aim(index, on: sent, at: job.place)
-            // A highlighter without any words under it is left out, and the companion stays where it is.
+            // A highlighter without any words under it is left out, and the companion stays where it is, or comes back from there.
             guard let area = screen.area(of: screen.marks[index]), let staging = screen.staging(of: index) else {
                 screens = screens.map { $0.layer == layer ? $0.erasing([index]) : $0 }
-                return answer.queue.skips(job)
+                return skips(job)
             }
             willShow()
-            answer.isPointing = false
+            (answer.isPointing, answer.ahead) = (false, nil)
             let span = span(of: staging, on: screen, haste, at: now)
             answer.queue.begins(job, until: span.end, hasLabel: staging.hasLabel)
             onInk?(max(0, span.start.timeIntervalSince(now)))
@@ -189,8 +191,8 @@ extension Drawings {
     }
 
     private func point(at target: PointTarget, for job: PenQueue.Job, _ haste: PenQueue.Haste, at now: Date) {
-        guard !isLost(target) else { return answer.queue.skips(job) }
-        answer.rest = nil
+        guard !isLost(target) else { return skips(job) }
+        (answer.rest, answer.ahead) = (nil, nil)
         // While the companion is hidden, a mark takes its place and comes next, see `markPlace(_:at:)`.
         answer.queue.begins(job, until: marksPlaces ? now : now.addingTimeInterval(min(Self.pointTime, haste.flight * 2)), hasLabel: !marksPlaces)
         makeRoom(for: job.place)
@@ -203,16 +205,11 @@ extension Drawings {
 
     /// When the pen draws it: as soon as the companion is there. It does not fly over another app that covers the mark now.
     private func span(of staging: MarkStaging, on screen: DrawnScreen, _ haste: PenQueue.Haste, at now: Date) -> InkSpan {
-        let frame = screen.displayFrame
-        func place(_ point: CGPoint) -> CGPoint { CGPoint(x: frame.minX + point.x, y: frame.maxY - point.y) }
-        func area(_ rect: CGRect) -> CGRect { CGRect(origin: place(CGPoint(x: rect.minX, y: rect.maxY)), size: rect.size) }
-        // A pen that only stands there has the companion where it rests.
-        let way = staging.pen.mapped(place).within(haste.stroke), pen = staging.isStill ? way.mapped(PenHold.nib) : way
-        answer.rest = area(staging.covers)
+        answer.rest = screen.fromCorner(staging.covers)
         makeWay()
-        let job = PenJob(pen: pen, rest: place(staging.rest), lean: staging.lean, limit: haste.flight, label: staging.label.map(area))
+        let job = screen.job(for: staging, haste)
         let flight = keeper.hidden.contains(screen.layer) ? 0 : onDraw?(job) ?? 0
-        return InkSpan(start: now.addingTimeInterval(flight), length: pen.length)
+        return InkSpan(start: now.addingTimeInterval(flight), length: job.pen.length)
     }
 
     /// What was marked before goes, unless both belong to the same words or build one picture. Only one label stands there at a time.

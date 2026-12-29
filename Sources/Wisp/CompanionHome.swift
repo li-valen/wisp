@@ -32,6 +32,10 @@ extension CompanionMotion {
     }
 }
 
+extension CGPoint {
+    func gap(to other: CGPoint) -> Double { hypot(other.x - x, other.y - y) }
+}
+
 extension CGRect {
     func nearestPoint(to point: CGPoint) -> CGPoint {
         CGPoint(x: min(max(point.x, minX), maxX), y: min(max(point.y, minY), maxY))

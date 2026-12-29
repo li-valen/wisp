@@ -121,6 +121,8 @@ public struct FlightPath: Equatable, Sendable {
     private let heading: Double
     /// Height of the arc at its middle. Positive bows to the left of the heading, negative to the right.
     private let arcHeight: Double
+    /// For one that began in the middle of another flight: how far that would have gone in all the time of this one.
+    private let push: CGVector?
 
     /// - Parameter limit: The longest it may take, in seconds, for a flight that something waits for.
     public init(from start: CGPoint, to end: CGPoint, within limit: Double = .infinity) {
@@ -140,6 +142,18 @@ public struct FlightPath: Equatable, Sendable {
             Self.durationRange.upperBound,
             limit
         )
+        self.push = nil
+    }
+
+    /// Goes on from the middle of a flight, as fast as that was there, and ends in another place. So nothing jumps when an aim changes on the way.
+    /// - Parameters:
+    ///   - velocity: Of the companion at `start`, in points per second.
+    ///   - duration: In seconds, more than zero.
+    public init(from start: CGPoint, at velocity: CGVector, to end: CGPoint, lasting duration: Double) {
+        (self.start, self.end, self.duration) = (start, end, duration)
+        let (deltaX, deltaY) = (Double(end.x - start.x), Double(end.y - start.y))
+        (distance, heading, arcHeight) = (hypot(deltaX, deltaY), atan2(deltaY, deltaX), 0)
+        push = CGVector(dx: velocity.dx * duration, dy: velocity.dy * duration)
     }
 
     /// The position after the fraction `t` of the flight. Exactly the endpoints at 0 and 1.
@@ -147,9 +161,10 @@ public struct FlightPath: Equatable, Sendable {
         let progress = Self.eased(t)
         let remaining = 1 - progress
         let offset = 4 * arcHeight * progress * remaining
+        let (straight, drift) = (CGPoint(x: remaining * start.x + progress * end.x, y: remaining * start.y + progress * end.y), Self.drift(t))
         return CGPoint(
-            x: remaining * start.x + progress * end.x - offset * sin(heading),
-            y: remaining * start.y + progress * end.y + offset * cos(heading)
+            x: straight.x - offset * sin(heading) + drift * (push?.dx ?? 0),
+            y: straight.y + offset * cos(heading) + drift * (push?.dy ?? 0)
         )
     }
 
@@ -159,8 +174,16 @@ public struct FlightPath: Equatable, Sendable {
     /// points down, negate it.
     public func angle(at t: Double) -> Double {
         guard distance > 0 else { return 0 }
+        guard push == nil else { return heading }
         let climb = 4 * arcHeight * (1 - 2 * Self.eased(t))
         return heading + atan2(climb, distance)
+    }
+
+    /// How much of the push is still felt. It is all of the speed at the beginning, and nothing of it is left at the end.
+    private static func drift(_ t: Double) -> Double {
+        guard !t.isNaN else { return 0 }
+        let clamped = min(max(t, 0), 1)
+        return clamped * (1 - clamped) * (1 - clamped)
     }
 
     /// Smoothstep: slow at both ends, fastest in the middle.

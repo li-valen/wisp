@@ -38,9 +38,19 @@ final class PacedCompanion: Companion {
     func fly(to target: CGPoint, label: String, tint: MarkTint, within limit: Double) -> Double {
         catchUp()
         let perch = Perch(target: target, label: label, screen: CGRect(origin: target, size: .zero).insetBy(dx: -1000, dy: -1000))
-        let flight = FlightPath(from: motion.position, to: perch.center, within: limit).duration
-        motion = motion.departing(for: perch, within: limit)
-        return flight
+        let next = motion.departing(toPoint: perch, within: limit)
+        motion = next.motion
+        return next.wait
+    }
+
+    func setOut(for job: PenJob) { setOut(to: Perch(awaiting: job), within: job.limit) }
+    func setOut(to target: CGPoint, within limit: Double) {
+        setOut(to: Perch(awaiting: target, on: CGRect(origin: target, size: .zero).insetBy(dx: -1000, dy: -1000)), within: limit)
+    }
+
+    private func setOut(to perch: Perch, within limit: Double) {
+        catchUp()
+        motion = motion.settingOut(for: perch, within: limit, isMotionReduced: false)
     }
 
     func draw(_ job: PenJob) -> Double {

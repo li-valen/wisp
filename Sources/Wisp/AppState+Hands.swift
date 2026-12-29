@@ -110,7 +110,10 @@ extension AppState {
     // MARK: - Words and drawings
 
     /// Draws each draw line and speaks each sentence as soon as it is complete.
-    func play(_ text: String) { take(drawings.words(in: text)) }
+    func play(_ text: String) {
+        take(drawings.words(in: text))
+        drawings.wordsCame()
+    }
 
     /// - Parameter words: What is left to say once the draw lines are out.
     func take(_ words: String) {

@@ -44,6 +44,8 @@ final class Drawings: ObservableObject {
     var onInk: ((TimeInterval) -> Void)?
     /// Lets the companion draw a mark. Returns how long it flies there, in seconds.
     var onDraw: ((PenJob) -> TimeInterval)?
+    /// Sends the companion ahead, see Drawings+Ahead.swift.
+    var onSetOut: ((Way) -> Void)?
     /// What it draws now has to be done in so many seconds.
     var onHurry: ((TimeInterval) -> Void)?
     /// What the companion stands beside cannot be seen any more, because another window covers it or it has moved.

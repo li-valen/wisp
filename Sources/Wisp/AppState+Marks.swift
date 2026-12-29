@@ -22,6 +22,16 @@ extension AppState {
         return wait
     }
 
+    /// The companion flies ahead. No slip is there meanwhile, so nobody waits for one.
+    func setOut(on way: Drawings.Way, among screens: [CapturedScreen]) {
+        guard !isHidden else { return }
+        switch way {
+        case let .drawing(job): overlay?.setOut(for: job)
+        case let .pointing(target):
+            if let place = screens.place(of: target, on: camera.displayFrames()) { overlay?.setOut(to: place, within: Drawings.pointTime) }
+        }
+    }
+
     /// The voice is done. What it was ahead of is drawn all the same, but not in the middle of what somebody says.
     func tellTheRest() async throws {
         drawings.tellTheRest()

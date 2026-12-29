@@ -22,11 +22,29 @@ extension Overlay {
         if !isReading { clearBubble() }
         var perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
         (perch.spot, perch.tint) = (isRinged ? screen.nearestPoint(to: target) : nil, tint)
-        let way = hypot(perch.center.x - motion.position.x, perch.center.y - motion.position.y)
-        let flight = FlightPath(from: motion.position, to: perch.center, within: limit)
-        motion = motion.departing(for: perch, within: limit)
+        let way = motion.position.gap(to: perch.center), next = motion.departing(toPoint: perch, within: limit)
+        motion = next.motion
         wake()
-        return model.isMotionReduced || way <= Self.nearby ? 0 : flight.duration
+        return model.isMotionReduced || way <= Self.nearby ? 0 : next.wait
+    }
+
+    /// Sets out to where the pen of a mark will begin, although that can still change a little. It waits there with nothing beside it, until `draw` says where it
+    /// really is. Whoever sent it brings it back if nothing comes of it.
+    func setOut(for job: PenJob) { setOut(to: Perch(awaiting: job), within: job.limit) }
+
+    /// The same for a place that it will point at.
+    func setOut(to target: CGPoint, within limit: Double) {
+        guard let screen = screenFrame(near: target) else { return }
+        setOut(to: Perch(awaiting: screen.nearestPoint(to: target), on: screen), within: limit)
+    }
+
+    private func setOut(to perch: Perch, within limit: Double) {
+        guard isShown, !isReading, !model.isMotionReduced else { return }
+        homeward?.cancel()
+        clearBubble()
+        motion = motion.settingOut(for: perch, within: limit, isMotionReduced: model.isMotionReduced)
+        write(slip)
+        wake()
     }
 
     /// Flies to a mark, draws it and stays beside it. Returns how long it takes until the pen begins, in seconds.

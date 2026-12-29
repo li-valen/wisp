@@ -99,6 +99,7 @@ final class InkRun {
         drawings.voice = { [weak self] in self?.place ?? 0 }
         drawings.keeper.fit = { MarkFit(controls: page.controls, window: display.frame) }
         drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }
+        drawings.onSetOut = { [weak self] in self?.setOut(on: $0) }
         drawings.onPoint = { [weak self] in self?.point(at: $0) }
         _ = drawings.begin(question: "", on: [CapturedScreen(image: page.picture, displayFrame: display.frame, hasCursor: true)], isDrawing: true)
         // The words were read while Claude thought, which takes longer.
@@ -114,6 +115,7 @@ final class InkRun {
             let end = text.index(text.startIndex, offsetBy: piece.count, limitedBy: text.endIndex) ?? text.endIndex
             guard end > arrived else { continue }
             take(drawings.words(in: String(text[arrived ..< end])))
+            drawings.wordsCame()
             arrived = end
         }
         take(drawings.finish())
@@ -168,11 +170,21 @@ final class InkRun {
         return next.wait
     }
 
+    private func setOut(on way: Drawings.Way) {
+        result.departure = result.departure ?? time
+        switch way {
+        case let .drawing(job): companion = companion.settingOut(for: Perch(awaiting: job), within: job.limit, isMotionReduced: false)
+        case let .pointing(target):
+            let screen = CGRect(origin: .zero, size: page.size), place = CGPoint(x: target.x, y: page.size.height - target.y)
+            companion = companion.settingOut(for: Perch(awaiting: place, on: screen), within: Drawings.pointTime, isMotionReduced: false)
+        }
+    }
+
     private func point(at target: PointTarget) {
         result.departure = result.departure ?? time
         let place = CGPoint(x: target.x, y: page.size.height - target.y)
         var perch = Perch(target: place, label: target.label, screen: CGRect(origin: .zero, size: page.size))
         perch.spot = place
-        companion = companion.departing(for: perch, within: Drawings.pointTime)
+        companion = companion.departing(toPoint: perch, within: Drawings.pointTime).motion
     }
 }

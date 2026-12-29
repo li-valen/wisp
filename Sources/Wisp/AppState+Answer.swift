@@ -100,6 +100,7 @@ extension AppState {
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: places) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
         drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }
+        drawings.onSetOut = { [weak self] in self?.setOut(on: $0, among: places) }
     }
 
     /// All of the answer is here, and every step is done. Remembers it and waits until the voice is done, too.

@@ -118,6 +118,7 @@ extension Drawings {
             case .wipe: return false
             }
         }
+        comesBack()
     }
 
     /// Where a place that the companion is to point at was in the pictures, and on which display.

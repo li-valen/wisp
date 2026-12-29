@@ -20,9 +20,15 @@ protocol Companion: PenCompanion {
     /// Flies to a mark, draws it and stays beside it.
     /// - Returns: How long it takes until the pen begins, in seconds. 0 when nothing can be seen flying.
     func draw(_ job: PenJob) -> Double
+    /// Flies ahead to where the pen begins, or to a place, before it is certain where exactly that is.
+    func setOut(for job: PenJob)
+    func setOut(to target: CGPoint, within limit: Double)
 }
 
 extension Companion {
+    // Without a way to fly ahead it comes a little later.
+    func setOut(for job: PenJob) {}
+    func setOut(to target: CGPoint, within limit: Double) {}
     @discardableResult
     func fly(to target: CGPoint, label: String, within limit: Double) -> Double { fly(to: target, label: label, tint: .coral, within: limit) }
 }

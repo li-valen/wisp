@@ -119,6 +119,7 @@ extension AppState {
             let (next, sentences) = chunker.appending(drawings.words(in: line + "\n"))
             chunker = next
             told = hear(sentences, after: told)
+            drawings.wordsCame()
         }
         return hear(chunker.finish(), after: told)
     }
