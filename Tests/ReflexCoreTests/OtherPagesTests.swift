@@ -51,6 +51,24 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertLessThan(world.time, 6, "it goes on as quickly as it began")
     }
 
+    /// Numbers that do not count from 1, on a page that says something about itself and on one that does not. Both are played, the odd ones after a second look.
+    func testNumbersThatDoNotCountFromOneAreClickedInOrderToo() {
+        struct Prices: MadeUpGame {
+            var left = [12, 7, 30, 19], order: [Int] = []
+            var shapes: [Shape] { left.enumerated().map { Shape(box: PixelRect(x: 60 + $0 * 150, y: 180, width: 60, height: 48), color: .tile, text: "\($1)", isButton: true) } }
+            mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+                guard let index = shapes.firstIndex(where: { $0.box.contains(x: x, y: y) }) else { return }
+                order.append(left[index])
+            }
+        }
+        for trip in [nil, 0.004, 0.04] {
+            let world = GameWorld(Prices())
+            world.trip = trip
+            world.run("order()", seconds: 4)
+            XCTAssertEqual(world.game.order.prefix(4), [7, 12, 19, 30], "\(trip ?? -1)")
+        }
+    }
+
     /// A target that looks different after the first hit: Claude has to look again soon, and not when the time is up.
     func testNobodyWaitsLongIfNothingComesAfterTheFirstHit() {
         struct Changed: MadeUpGame {
