@@ -75,7 +75,7 @@ final class InstantHands {
     func remember(_ command: Command) { last = command.again.repeated(.same) == nil ? nil : (command.again, now()) }
     func forget() { last = nil }
     /// Whether "again" means a command that was done.
-    var canRepeat: Bool { last != nil }
+    var canRepeat: Bool { last.map { $0.at.duration(to: now()) <= Self.repeatTime } ?? false }
 
     // MARK: - Doing it
 

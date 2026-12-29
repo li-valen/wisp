@@ -45,6 +45,22 @@ final class GuideSaidTests: GuideTestCase {
         await app.shutdown()
     }
 
+    /// A page that was scrolled after the step is what "again" means, and "stop" is for an answer that was cut off.
+    func testWordsThatMeanSomethingElseByThen() async throws {
+        let app = try await atExport("It is a small film. It has no sound.")
+        let scroll = try XCTUnwrap(app.instant.command(in: "scroll down"))
+        app.instant.remember(scroll)
+        XCTAssertNil(app.guideAnswer(to: Sentence(text: "again")))
+        app.instant.forget()
+        app.ask("What is a GIF?")
+        try await eventually("it was answered") { self.heard.all.last == "It has no sound." }
+        XCTAssertNil(app.guideAnswer(to: Sentence(text: "stop", hasStoppedAnswer: true)))
+        XCTAssertNotNil(app.guide.course)
+        XCTAssertNotNil(app.guideAnswer(to: Sentence(text: "stop the guide")))
+        XCTAssertNil(app.guide.course)
+        await app.shutdown()
+    }
+
     func testStuckSendsANewPicture() async throws {
         let app = try await atGIF(Self.ring(Layout.gif, "GIF") + "It is the second line in the small menu.\n@until click")
         app.ask("I'm stuck")
