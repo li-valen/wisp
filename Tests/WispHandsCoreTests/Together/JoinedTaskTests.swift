@@ -18,6 +18,7 @@ final class JoinedTaskTests: XCTestCase {
         func getReady(for look: ScreenLook) {}
         func run(_ order: ReflexOrder, at place: ReflexPlace, _ way: ReflexWay) async -> ReflexReport {
             lock.withLock { count += 1 }
+            try? await Task.sleep(for: .milliseconds(50))  // Claude has long ended its reply by then
             return ReflexReport(end: .quiet, clicks: 9, seconds: 1)
         }
     }

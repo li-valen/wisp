@@ -183,8 +183,11 @@ final class ReplyPlayer {
                 continue  // the last one that counts, but the reply still has to end
             }
             if case let .reflex(order) = piece {
-                if let outcome = try await run(order, of: turn) { return outcome }
-                if isOpen { continue } else { return nil }
+                // Whether the reply is still open says nothing: Claude has mostly ended it long before the program is over.
+                switch try await run(order, of: turn) {
+                case .goesOn: continue
+                case let .ends(outcome): return outcome
+                }
             }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command {
@@ -225,13 +228,19 @@ final class ReplyPlayer {
         return stepsRead == 0 && !isExcuse ? .answered : nil
     }
 
-    /// Nil if the reply goes on, or Claude has to look, and then the reply is closed.
-    private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> HandsOutcome? {
+    private enum AfterReflex {
+        /// With whatever stands behind it in the reply.
+        case goesOn
+        /// The task with an outcome, or only the reply, and Claude looks again.
+        case ends(HandsOutcome?)
+    }
+
+    private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> AfterReflex {
         // A program can come from a page as any other step can. And only one for each reply: Claude has to see what came of it.
-        guard reading?.leave(for: ReflexOrder.asStep, asks: runner.settings.askBeforeRisky) ?? .free == .free else { return fail(.onlyAsked) }
+        guard reading?.leave(for: ReflexOrder.asStep, asks: runner.settings.askBeforeRisky) ?? .free == .free else { return .ends(fail(.onlyAsked)) }
         guard reflex == nil else {
             close()
-            return nil
+            return .ends(nil)
         }
         overlap?.stepBegins()
         let report: ReflexReport
@@ -240,19 +249,19 @@ final class ReplyPlayer {
         } catch let look as StepRunner.HasToLook {
             isDisturbed = look.isTheirDoing && stepsDone == 0
             close()
-            return nil
+            return .ends(nil)
         }
         reflex = report
         switch report.end {
-        case .refused, .broken: return fail(.reflex)
+        case .refused, .broken: return .ends(fail(.reflex))
         case let .finished(say?):
             stepsDone += 1
             close()
-            return try finish(saying: say)
+            return .ends(try finish(saying: say))
         case .finished, .quiet, .timeIsUp, .stopped:
             stepsDone += 1
             overlap?.stepLanded(isLast: stepsDone == stepsRead)
-            return nil
+            return .goesOn
         }
     }
 
