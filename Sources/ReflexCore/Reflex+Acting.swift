@@ -3,8 +3,10 @@ import WispHandsCore
 
 extension Reflex {
     /// Clicks all of them, one right after the other. The places are known by now, so nothing is looked at in between.
-    /// - Parameter text: What stands on it, if it was found by that.
-    func click(_ list: [PixelRect], called text: String? = nil) throws {
+    /// - Parameters:
+    ///   - text: What stands on it, if it was found by that.
+    ///   - areNumbers: They were just read, and are nothing else. A burst of them is not held up.
+    func click(_ list: [PixelRect], called text: String? = nil, areNumbers: Bool = false) throws {
         try check()
         // The same place once more only counts when the page has seen the first click. And nobody clicks here and there for long without a look.
         if let first = list.first, list.count == 1, before != nil {
@@ -16,10 +18,12 @@ extension Reflex {
             isRepeating = false
             try clickWhenReady(first)
         }
+        parts.hands.getReady(for: Array(rest))
         before = newest
         let picture = newest, start = now, gap = pace.seconds
         for (index, box) in rest.enumerated() {
             if index > 0 { if let gap { parts.clock.sleep(until: start + Double(index) * gap) } else { try waitsForPage() } }
+            if !areNumbers, text == nil || newest.serial != readIn { try readsWhatIsThere(box) }
             try press(box, in: picture, called: text)
         }
     }
@@ -92,16 +96,22 @@ extension Reflex {
     func each(_ look: Look, in area: PixelRect) throws {
         // Claude has pointed at the ground, and would only be told that nothing came of it.
         if let size = look.size, size.width * size.height * 3 > area.area { throw NothingThere() }
-        (goesOnByItself, readsOn) = (true, true)
+        (goesOnByItself, readsOn, expectsMore) = (true, true, true)
+        defer { expectsMore = false }
         if try all(look, in: area).isEmpty { try go(in: area) }
         while true { try click([try see(look, in: area)]) }
     }
 
     private static let settles = 0.12
+    /// So long a page may take to draw all of what a burst has done. What is left after that was not clicked.
+    private static let draws = 0.25
 
     /// Clicks numbers in order, all of them at once, round after round.
     func order(in area: PixelRect) throws {
-        (goesOnByItself, readsOn) = (true, true)
+        // A board that was misread stands still, so no new picture would come to read it again.
+        (goesOnByItself, readsOn, looksOn) = (true, true, true)
+        defer { looksOn = false }
+        var done: [SeenWords] = []
         while true {
             var doubted: [String] = []
             let board: [SeenWords] = try wait { picture in
@@ -109,6 +119,12 @@ extension Reflex {
                 let known = try goesOn(in: picture)
                 if known != .none { return known == .pressed ? [] : nil }
                 let isEarly = now - lastAct < Self.settles, board = NumberBoard.find(in: words.numbers(picture, in: area, isLate: isPageAhead))
+                // What was just clicked is no board, in a picture from before the page has drawn all that came of it.
+                let left = NumberBoard.left(of: done, in: board.numbers)
+                if !left.isEmpty {
+                    guard now - lastAct >= Self.draws else { return nil }
+                    if left.count < done.count { return left }
+                }
                 // "NUMBERS 5, STRIKES 0 of 3" is no board, and there is something to press below it.
                 if board.isRow { return counted(board.numbers) }
                 // Half of the clicks may show by now, and reading that picture takes longer than the rest needs to come. The button is known from the last round.
@@ -118,10 +134,15 @@ extension Reflex {
                 if found != .none || offersRestart { return found == .pressed ? [] : nil }
                 // Something else is counted here, or one was misread. That shows when it reads the same once more.
                 let texts = board.numbers.map(\.text)
-                guard texts.count > 2, texts == doubted else { doubted = texts; return nil }
+                guard texts.count > 2, texts == doubted else {
+                    doubted = texts
+                    // The page can still say what stood there a moment ago. Both have to say the same.
+                    words.doubts(.numbers)
+                    return nil
+                }
                 return counted(board.numbers)
             }
-            if !board.isEmpty { try click(board.map(\.box)) }
+            if !board.isEmpty { (done, _) = (board, try click(board.map(\.box), areNumbers: true)) }
         }
     }
 

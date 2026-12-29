@@ -12,7 +12,7 @@ extension Reflex {
             let picture = words.isExact(.lines) || isPageAhead ? picture : try still(picture)
             if let found = knownText(key, in: picture) { return found }
             if !isPageAhead, let read, !LookFinder.changes(read, picture, in: area).contains(where: { $0.count >= 12 }) { return nil }
-            read = picture
+            (read, readIn) = (picture, picture.serial)
             let all = words.lines(picture, in: area, isLate: isPageAhead).filter { fits($0.text) && !isStale($0.box, in: picture) }
             // A heading can have the same words as the button below it.
             guard let found = all.first(where: \.isButton) ?? all.min(by: { $0.text.count < $1.text.count }) else { return nil }
@@ -89,6 +89,12 @@ extension Reflex {
         "start", "begin", "next", "continue", "play", "go", "ok", "okay", "ready", "weiter", "los", "starten", "beginnen", "spielen", "suivant", "continuer", "commencer", "jouer",
         "siguiente", "continuar", "empezar", "comenzar", "jugar", "avanti", "inizia", "开始", "继续", "下一步", "スタート", "次へ", "시작", "계속",
     ]
+    /// What may stand behind one of them. Wisp presses these by itself, without Claude, so anything else is not for it: "Start free trial", "Go premium",
+    /// "Continue to checkout", "Continue as Maria".
+    private static let inGames: Set<String> = [
+        "game", "level", "round", "quiz", "test", "question", "challenge", "training", "practice", "puzzle", "turn", "stage", "now", "here", "the", "to", "playing", "typing",
+        "spiel", "runde", "frage", "jetzt", "geht", "s", "jeu", "partie", "niveau", "le", "la", "el", "juego", "nivel", "ronda", "pregunta",
+    ]
     /// These would begin all of it anew.
     private static let restarts: Set<String> = ["again", "retry", "restart", "new", "over", "erneut", "nochmal", "neu", "recommencer", "encore", "nuevo", "vez"]
 
@@ -99,7 +105,8 @@ extension Reflex {
 
     static func leadsOn(_ text: String) -> Bool {
         let words = text.lowercased().split { !$0.isLetter }.map(String.init)
-        return words.count <= 3 && words.first.map(leads.contains) ?? false && !words.contains(where: restarts.contains)
+        guard words.count <= 3, let first = words.first, leads.contains(first) else { return false }
+        return words.dropFirst().allSatisfy { leads.contains($0) || inGames.contains($0) }
     }
 
     /// What came of looking for a button that leads on.
@@ -133,6 +140,7 @@ extension Reflex {
         let area = place ?? self.area, most = 6
         if !isPageAhead, let nothingThere, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return .none }
         let lines = words.lines(picture, in: area, isLate: isPageAhead)
+        readIn = picture.serial
         offersRestart = actions > 1 && lines.contains { Self.beginsAnew($0.text) }
         let there = lines.filter { Self.leadsOn($0.text) }, all = there.filter { !isStale($0.box, in: picture) }
         guard let found = all.first(where: \.isButton) ?? all.last else {

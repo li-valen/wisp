@@ -41,6 +41,87 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertLessThan(world.time - (world.clicks.last?.at ?? 0), 1.5)
     }
 
+    /// A picture from just before the page has drawn shows the same board once more. No click was lost.
+    func testABoardThatIsNotDrawnYetIsNotClickedAgain() {
+        let world = GameWorld(SlowToDraw(OrderGame(from: 4, to: 20)))
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.game.rounds, 17)
+        XCTAssertEqual(world.game.game.strikes, 0)
+        XCTAssertEqual(world.clicks.count, (4...20).reduce(0, +) + 17, "each number once, and each button")
+        XCTAssertLessThan(world.time, 6, "it goes on as quickly as it began")
+    }
+
+    /// Numbers that do not count from 1, on a page that says something about itself and on one that does not. Both are played, the odd ones after a second look.
+    func testNumbersThatDoNotCountFromOneAreClickedInOrderToo() {
+        struct Prices: MadeUpGame {
+            var left = [12, 7, 30, 19], order: [Int] = []
+            var shapes: [Shape] { left.enumerated().map { Shape(box: PixelRect(x: 60 + $0 * 150, y: 180, width: 60, height: 48), color: .tile, text: "\($1)", isButton: true) } }
+            mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+                guard let index = shapes.firstIndex(where: { $0.box.contains(x: x, y: y) }) else { return }
+                order.append(left[index])
+            }
+        }
+        for trip in [nil, 0.004, 0.04] {
+            let world = GameWorld(Prices())
+            world.trip = trip
+            world.run("order()", seconds: 4)
+            XCTAssertEqual(world.game.order.prefix(4), [7, 12, 19, 30], "\(trip ?? -1)")
+        }
+    }
+
+    /// A target that looks different after the first hit: Claude has to look again soon, and not when the time is up.
+    func testNobodyWaitsLongIfNothingComesAfterTheFirstHit() {
+        struct Changed: MadeUpGame {
+            var hits = 0
+            var shapes: [Shape] { [Shape(box: PixelRect(x: hits == 0 ? 350 : 100, y: 180, width: 60, height: 60), color: hits == 0 ? .white : .scarlet)] }
+            mutating func pressed(_ x: Int, _ y: Int, at now: Double) { hits += 1 }
+        }
+        let world = GameWorld(Changed())
+        XCTAssertEqual(world.run("each(380,210)"), .quiet)
+        XCTAssertEqual(world.clicks.count, 1)
+        XCTAssertLessThan(world.time, 3.5)
+    }
+
+    /// The numbers stay on the tiles in the first round, so what is left of it looks like a board without its 1.
+    func testWhatIsLeftOfABoardIsNoNewBoard() {
+        let done = words([("1", 30), ("2", 30), ("3", 30), ("4", 30)]), wrong = SeenWords("1", PixelRect(x: 700, y: 400, width: 9, height: 24))
+        XCTAssertEqual(NumberBoard.left(of: done, in: Array(done.dropFirst()) + [wrong]).map(\.text), ["2", "3", "4"])
+        XCTAssertEqual(NumberBoard.left(of: done, in: done).count, 4)
+        XCTAssertEqual(NumberBoard.left(of: done, in: words([("3", 30), ("1", 30), ("2", 30), ("5", 30), ("4", 30)])).count, 0, "another board")
+        XCTAssertEqual(NumberBoard.left(of: [], in: done).count, 0)
+    }
+
+    func testAPageThatDrawsInPartsIsPlayedWithoutAMistake() {
+        let world = GameWorld(DrawsInParts(OrderGame(from: 4, to: 20)))
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.game.rounds, 17)
+        XCTAssertEqual(world.game.game.strikes, 0)
+        XCTAssertEqual(world.clicks.count, (4...20).reduce(0, +) + 17)
+    }
+
+    /// The page says what stood there before, and then the picture stands still.
+    func testABoardIsReadAgainIfThePageSaidWhatStoodThereBefore() {
+        let world = GameWorld(OrderGame(from: 4, to: 14))
+        world.trip = 0.004
+        var before: [SeenWords] = [], isOld = true
+        world.lie = { words in
+            defer { (before, isOld) = (words, !isOld) }
+            return isOld && !before.isEmpty ? before : words
+        }
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.rounds, 11)
+        XCTAssertEqual(world.game.strikes, 0)
+    }
+
+    /// Pictures go on coming then, although nothing of the game does.
+    func testAGameIsOverAlsoWhileAnAdMovesBesideIt() {
+        let world = GameWorld(BesideAnAd(OrderGame(from: 4, to: 12)))
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.game.rounds, 9)
+        XCTAssertEqual(world.game.game.strikes, 0)
+        XCTAssertLessThan(world.time - (world.clicks.last?.at ?? 0), 2)
+    }
+
     /// The whole row changes when something gets free, and its middle is no button.
     func testTheButtonOfARowIsClickedAndNotItsMiddle() {
         let row = PixelRect(x: 60, y: 160, width: 680, height: 60), button = PixelRect(x: 610, y: 172, width: 110, height: 36)

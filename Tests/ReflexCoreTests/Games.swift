@@ -217,3 +217,53 @@ struct RecallGame: MadeUpGame {
         if page == .start || page == .right, Self.button("").box.contains(x: x, y: y) { show(at: now) }
     }
 }
+
+/// The same game on a page where something else never stands still, such as an advertisement.
+struct BesideAnAd<Game: MadeUpGame>: MadeUpGame {
+    var game: Game, step = 0
+    init(_ game: Game) { self.game = game }
+    var ground: PixelColor { game.ground }
+    var shapes: [Shape] { game.shapes + [Shape(box: PixelRect(x: 20 + step % 40 * 8, y: 425, width: 40, height: 26), color: .scarlet)] }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) { game.pressed(x, y, at: now) }
+    mutating func typed(_ text: String, at now: Double) { game.typed(text, at: now) }
+    mutating func cameTooEarly() { game.cameTooEarly() }
+    mutating func tick(at now: Double) {
+        game.tick(at: now)
+        step += 1
+    }
+}
+
+/// A page that rings what was pressed at once, and shows only a moment later what has come of it.
+struct SlowToDraw<Game: MadeUpGame>: MadeUpGame {
+    private static var lag: Double { 0.045 }
+    var game: Game, waiting: [(x: Int, y: Int, at: Double)] = [], ring: PixelRect?
+    init(_ game: Game) { self.game = game }
+    var ground: PixelColor { game.ground }
+    var shapes: [Shape] { game.shapes + (ring.map { [Shape(box: $0, color: .white)] } ?? []) }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+        if waiting.isEmpty { ring = PixelRect(x: x - 24, y: y - 27, width: 48, height: 3) }
+        waiting.append((x, y, now))
+    }
+    mutating func tick(at now: Double) {
+        guard let first = waiting.first, now - first.at >= Self.lag else { return }
+        for one in waiting { game.pressed(one.x, one.y, at: now) }
+        (waiting, ring) = ([], nil)
+    }
+}
+
+/// A page that draws the first of several clicks at once and the others only a moment later.
+struct DrawsInParts<Game: MadeUpGame>: MadeUpGame {
+    private static var lag: Double { 0.05 }
+    var game: Game, waiting: [(x: Int, y: Int, at: Double)] = [], first = -1.0
+    init(_ game: Game) { self.game = game }
+    var ground: PixelColor { game.ground }
+    var shapes: [Shape] { game.shapes }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+        if waiting.isEmpty, now - first > Self.lag { (first, _) = (now, game.pressed(x, y, at: now)) } else { waiting.append((x, y, now)) }
+    }
+    mutating func tick(at now: Double) {
+        guard !waiting.isEmpty, now - first >= Self.lag else { return }
+        for one in waiting { game.pressed(one.x, one.y, at: now) }
+        waiting = []
+    }
+}

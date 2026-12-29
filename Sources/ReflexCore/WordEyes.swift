@@ -23,6 +23,13 @@ final class WordEyes {
         choices[last] = choice
     }
 
+    /// What was read makes no sense. The next time the other one reads.
+    func doubts(_ kind: Kind) {
+        guard var choice = choices[kind] else { return }
+        choice.failed(choice.current)
+        choices[kind] = choice
+    }
+
     /// - Parameter isLate: The page has moved on and the picture has not: `hasMovedOn` has said so.
     func numbers(_ picture: ColorPicture, in area: PixelRect, isLate: Bool = false) -> [SeenWords] {
         (isLate ? Self.fitting(said, .numbers, area) : read(.numbers, picture, in: area)).sorted { ($0.number ?? 0) < ($1.number ?? 0) }

@@ -15,15 +15,20 @@ final class GateHands: ReflexActing {
     private let app: FrontApp
     private let fence: ReflexFence
     private let clock: any ReflexClock
+    private let lookout: ReflexLookout?
     private(set) var clicks = 0, keys = 0
     private(set) var lastPlace: CGPoint?
     private var lastClick = -Double.infinity
     /// When letters, and Return, were last allowed for what has the focus.
     private var allowed: [Bool: Double] = [:]
 
-    init(_ way: ReflexWay, screen: ScreenFrame, area: PixelRect, app: FrontApp, fence: ReflexFence, clock: any ReflexClock) {
-        (self.way, self.screen, self.area, self.app, self.fence, self.clock) = (way, screen, area, app, fence, clock)
+    init(_ way: ReflexWay, screen: ScreenFrame, area: PixelRect, app: FrontApp, fence: ReflexFence, clock: any ReflexClock, lookout: ReflexLookout? = nil) {
+        (self.way, self.screen, self.area, self.app, self.fence, self.clock, self.lookout) = (way, screen, area, app, fence, clock, lookout)
     }
+
+    private func point(_ x: Int, _ y: Int) -> CGPoint? { screen.point(of: PicturePixel(x: Double(x), y: Double(y), screen: screen.number)) }
+
+    func getReady(for burst: [PixelRect]) { lookout?.getReady(for: burst.compactMap { point($0.midX, $0.midY) }) }
 
     /// Throws after a stop. While the person talks to Wisp it waits.
     func checkIsAllowed() throws {
@@ -45,7 +50,7 @@ final class GateHands: ReflexActing {
     }
 
     func click(_ x: Int, _ y: Int) throws {
-        guard area.contains(x: x, y: y), let point = screen.point(of: PicturePixel(x: Double(x), y: Double(y), screen: screen.number)) else {
+        guard area.contains(x: x, y: y), let point = point(x, y) else {
             throw Over(end: .broken("RangeError"))
         }
         if fence.isClosed(point) { throw Over(end: .refused(.risky(nil))) }
@@ -53,7 +58,7 @@ final class GateHands: ReflexActing {
         let least = 1 / Double(ReflexLimits.clicksInASecond)
         if clock.now() - lastClick < least { clock.sleep(until: lastClick + least) }
         // Never a pause between press and release: a page that draws anew in between would lose the click.
-        try post([.move(to: point), .buttonDown(.left, at: point), .buttonUp(.left, at: point)])
+        try post([.move(to: point), .buttonDown(.left, at: point), .buttonUp(.left, at: point)], at: point)
         (lastClick, lastPlace, clicks, allowed) = (clock.now(), point, clicks + 1, [:])
     }
 
@@ -75,9 +80,13 @@ final class GateHands: ReflexActing {
         if keys >= ReflexLimits.letters { throw Over(end: .refused(.limit)) }
     }
 
-    private func post(_ events: [InputEvent]) throws {
+    private func post(_ events: [InputEvent], at place: CGPoint? = nil) throws {
         do {
-            try checkIsAllowed()
+            try checkIsAllowed()  // while they talk it waits in there, so what is around comes after it
+            if let trouble = lookout?.refusal(at: place) {
+                fence.trouble = trouble
+                throw Over(end: .refused(trouble))
+            }
             for event in events { try way.gate.post(event) }
         } catch let over as Over { throw over } catch is HandsStopped { throw Over(end: .stopped) } catch { throw Over(end: .broken("Error")) }
     }

@@ -82,6 +82,102 @@ final class ReflexMacTests: XCTestCase {
         for one in found { XCTAssertTrue(places.contains { $0.number == one.number && $0.box.containsMiddle(of: one.box) }, one.text) }
     }
 
+    /// A disc with rings and a cross in thin lines. Wherever it jumps to, its lines fall on the pixels in another way.
+    private static func target(_ x: Double, _ y: Double, _ context: CGContext) {
+        context.setFillColor(red: 0.58, green: 0.765, blue: 0.91, alpha: 1)
+        context.fillEllipse(in: CGRect(x: x - 44, y: y - 44, width: 88, height: 88))
+        context.setStrokeColor(gray: 1, alpha: 1)
+        context.setLineWidth(1.8)
+        for radius in [43.0, 29, 14] { context.strokeEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)) }
+        context.strokeLineSegments(between: [CGPoint(x: x - 43, y: y), CGPoint(x: x + 43, y: y), CGPoint(x: x, y: y - 43), CGPoint(x: x, y: y + 43)])
+    }
+
+    /// Whatever somebody may be asked to click again and again. Each is about 80 pixels wide around its middle.
+    private static let things: [(name: String, draw: (Double, Double, CGContext) -> Void)] = [
+        ("target", target),
+        ("badge of two colors", { x, y, context in
+            context.setFillColor(red: 0.95, green: 0.75, blue: 0.1, alpha: 1)
+            context.fill(CGRect(x: x - 40, y: y - 40, width: 80, height: 40))
+            context.setFillColor(red: 0.75, green: 0.1, blue: 0.2, alpha: 1)
+            context.fill(CGRect(x: x - 40, y: y, width: 80, height: 40))
+        }),
+        ("ball with a shade", { x, y, context in
+            for step in 0..<40 {
+                let part = Double(step) / 40
+                context.setFillColor(red: 0.35 + part * 0.6, green: 0.1 + part * 0.7, blue: 0.1 + part * 0.6, alpha: 1)
+                context.fillEllipse(in: CGRect(x: x - 40 + part * 30, y: y - 40 + part * 30, width: 80 - part * 70, height: 80 - part * 70))
+            }
+        }),
+        ("star", { x, y, context in
+            context.setFillColor(red: 1, green: 0.85, blue: 0.2, alpha: 1)
+            for corner in 0..<10 {
+                let far = corner % 2 == 0 ? 42.0 : 17, turn = Double(corner) * .pi / 5, place = CGPoint(x: x + far * sin(turn), y: y + far * cos(turn))
+                if corner == 0 { context.move(to: place) } else { context.addLine(to: place) }
+            }
+            context.fillPath()
+        }),
+        ("face", { x, y, context in
+            context.setFillColor(red: 0.98, green: 0.8, blue: 0.3, alpha: 1)
+            context.fillEllipse(in: CGRect(x: x - 40, y: y - 40, width: 80, height: 80))
+            context.setFillColor(gray: 0.1, alpha: 1)
+            for eye in [-16.0, 16] { context.fillEllipse(in: CGRect(x: x + eye - 6, y: y + 6, width: 12, height: 14)) }
+            context.fill(CGRect(x: x - 18, y: y - 20, width: 36, height: 7))
+        }),
+        ("ring", { x, y, context in
+            context.setStrokeColor(red: 0.9, green: 0.2, blue: 0.3, alpha: 1)
+            context.setLineWidth(7)
+            context.strokeEllipse(in: CGRect(x: x - 36, y: y - 36, width: 72, height: 72))
+        }),
+    ]
+
+    /// Nothing here knows of any game: whatever it is, and wherever in it Claude has pointed, the next one like it is found, and only that.
+    func testAnyThingIsFoundAgainWhereverItWasPointedAt() throws {
+        let frame = PixelRect(x: 0, y: 0, width: 900, height: 500), grounds = [(0.17, 0.53, 0.82), (0.97, 0.97, 0.98), (0.08, 0.08, 0.1)]
+        for (red, green, blue) in grounds {
+            for thing in Self.things {
+                func page(_ x: Double, _ y: Double) throws -> ColorPicture {
+                    try XCTUnwrap(Self.picture(frame) { context in
+                        context.setFillColor(red: red, green: green, blue: blue, alpha: 1)
+                        context.fill(CGRect(x: 0, y: 0, width: 900, height: 500))
+                        thing.draw(x, y, context)
+                    })
+                }
+                let first = try page(450, 250), next = try page(203.4, 131.7)
+                for (across, down) in [(0, 0), (0, -33), (17, 9), (-12, 15), (8, -5)] {
+                    // A program that is given a place beside the thing is told so, and that is another test.
+                    guard first.color(450 + across, 250 + down).distance(to: first.color(5, 5)) > 60,
+                          let look = LookFinder.sample(first, 450 + across, 250 + down, in: frame) else { continue }
+                    let found = LookFinder.things(next, look, in: frame), message = "\(thing.name) at \(across),\(down) on \(red)"
+                    XCTAssertFalse(found.isEmpty, message)
+                    for box in found.prefix(1) { XCTAssertLessThan(max(abs(Double(box.midX) - 203.4), abs(Double(box.midY) - 368.3)), 32, message) }
+                }
+            }
+        }
+    }
+
+    func testATargetOfThinLinesIsFoundWhereverItJumpsTo() throws {
+        let frame = PixelRect(x: 0, y: 0, width: 900, height: 500)
+        func page(_ x: Double, _ y: Double) throws -> ColorPicture {
+            try XCTUnwrap(Self.picture(frame) { context in
+                context.setFillColor(red: 0.17, green: 0.53, blue: 0.82, alpha: 1)
+                context.fill(CGRect(x: 0, y: 0, width: 900, height: 500))
+                Self.target(x, y, context)
+                Self.draw("30", in: PixelRect(x: 420, y: 10, width: 60, height: 50), context, 500)
+            })
+        }
+        let first = try page(450, 250), places = [(200.4, 120.6), (703.5, 310.3), (311.7, 402.5), (120.2, 77.9), (640.05, 150.55)]
+        // The middle, where the lines cross, one of the lines, a field between them, and the smallest one.
+        for (x, y) in [(450, 250), (450, 222), (475, 233), (456, 244)] {
+            let look = try XCTUnwrap(LookFinder.sample(first, x, y, in: frame), "\(x),\(y)")
+            for (left, bottom) in places {
+                let found = LookFinder.things(try page(left, bottom), look, in: frame)
+                XCTAssertEqual(found.count, 1, "from \(x),\(y) at \(left),\(bottom)")
+                guard let box = found.first else { continue }
+                XCTAssertLessThan(abs(Double(box.midX) - left) + abs(Double(box.midY) - (500 - bottom)), 5)
+            }
+        }
+    }
+
     private static func draw(_ text: String, in box: PixelRect, _ context: CGContext, _ height: Int) {
         context.setStrokeColor(red: 0.5, green: 0.72, blue: 0.9, alpha: 1)
         context.setLineWidth(4)

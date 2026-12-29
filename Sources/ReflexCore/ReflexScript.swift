@@ -160,12 +160,16 @@ final class ReflexScript {
             try reflex.click([.around(Int(first.toInt32()), Int(all[1].toInt32()))])
         } else if first.isArray {
             let count = min(Int(first.forProperty("length")?.toInt32() ?? 0), ReflexLimits.clicks)
-            try reflex.click(try (0..<count).map { try box(first.atIndex($0)) })
+            let all = (0..<count).map { first.atIndex($0) }
+            try reflex.click(try all.map(box), areNumbers: all.allSatisfy(isNumber))
         } else {
-            try reflex.click([try box(first)], called: first.forProperty("text").flatMap { $0.isString ? $0.toString() : nil })
+            try reflex.click([try box(first)], called: first.forProperty("text").flatMap { $0.isString ? $0.toString() : nil }, areNumbers: isNumber(first))
         }
         return nil
     }
+
+    /// Whether `numbers()` has read it.
+    private func isNumber(_ value: JSValue?) -> Bool { value?.forProperty("n")?.isNumber ?? false }
 
     private func box(_ value: JSValue?) throws -> PixelRect {
         guard let value, let x = value.forProperty("x"), let y = value.forProperty("y"), x.isNumber, y.isNumber else { throw WrongCall() }

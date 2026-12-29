@@ -12,6 +12,18 @@ public enum ReflexEnd: Equatable, Sendable {
     case refused(ReflexRefusal)
     /// A mistake in the program. Only its kind: the text could hold words of the page.
     case broken(String)
+
+    /// For the log, without any word of the program or the page.
+    public var kind: String {
+        switch self {
+        case .finished: "finished"
+        case .quiet: "nothing came any more"
+        case .timeIsUp: "time is up"
+        case .stopped: "stopped"
+        case let .refused(why): "refused, \(why.kind)"
+        case let .broken(kind): "broken, \(kind)"
+        }
+    }
 }
 
 /// Why it did not begin, or had to end at once.
@@ -22,6 +34,8 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
     case notInFront
     /// Something came in front, or the window has moved.
     case covered, moved
+    /// The window shows another site by now, as after a click on an ad.
+    case otherSite
     case typingIsProtected
     /// It checks whether somebody is human.
     case human
@@ -33,6 +47,13 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
     /// More clicks or letters than anything needs.
     case limit
 
+    var kind: String {
+        switch self {
+        case .risky: "risky"
+        default: String(describing: self)
+        }
+    }
+
     var words: String {
         switch self {
         case .notAsked: return "they did not ask for something that needs it: use ordinary steps"
@@ -40,11 +61,12 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
         case .notInFront: return "its window has to be in front"
         case .covered: return "something came in front"
         case .moved: return "the window moved"
+        case .otherSite: return "another site came up in the window"
         case .typingIsProtected: return "macOS protects typing right now"
         case .human: return "this page checks that somebody is human: only they can do that"
         case .pays: return "this page asks for a payment"
         case .queue: return "this is a sale or a queue with others in it"
-        case .risky(nil): return "it was about to press something that signs in or changes an account"
+        case .risky(nil): return "it was about to press something that signs in, agrees, deletes or begins a purchase"
         case let .risky(risk?): return "it was about to press something that \(risk.rawValue)"
         case .noPictures: return "there are no live pictures"
         case .limit: return "it did more than anything needs"

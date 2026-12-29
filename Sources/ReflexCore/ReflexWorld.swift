@@ -69,9 +69,15 @@ public struct NoSecondEyes: SecondEyes {
 protocol ReflexActing {
     /// What stands on something that is about to be clicked because of that.
     func mayPress(_ text: String) throws
+    /// These will be clicked right after each other.
+    func getReady(for burst: [PixelRect])
     func click(_ x: Int, _ y: Int) throws
     func press(_ chord: KeyChord) throws
     func type(_ letters: String) throws
+}
+
+extension ReflexActing {
+    func getReady(for burst: [PixelRect]) {}
 }
 
 /// The program is over. Thrown through the script, whatever it catches.

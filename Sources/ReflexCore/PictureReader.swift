@@ -33,7 +33,11 @@ public struct PictureReader: PictureReading {
         let board = NumberBoard.find(in: seen)
         if board.isRow { return seen }
         // Words beside the board are none of its numbers, and trying each of them takes longer than all the rest.
-        let open = words.filter { word in word.number == nil && word.text.filter(\.isLetter).count < 2 && board.numbers.contains { NumberBoard.isLike($0, word) } }
+        let grounds = board.numbers.map { Self.ground(of: $0.box, in: picture) }
+        let open = words.filter { word in
+            word.number == nil && word.text.filter(\.isLetter).count < 2 && board.numbers.contains { NumberBoard.isLike($0, word) }
+                && grounds.contains { $0.distance(to: Self.ground(of: word.box, in: picture)) < Self.otherGround }  // a chart elsewhere on the page is none of them
+        }
         if let last = NumberBoard.missing(in: seen, open.map(\.box)) { return seen + [last] }
         // More than a few that were missed are no numbers, and each takes longer than all the others together.
         guard open.count <= max(2, board.numbers.count / 3) else { return seen }
@@ -41,6 +45,14 @@ public struct PictureReader: PictureReading {
         if NumberBoard.find(in: all).isRow { return all }
         let left = open.map(\.box).filter { box in !late.contains { $0.box == box } }
         return all + (NumberBoard.missing(in: all, left).map { [$0] } ?? [])
+    }
+
+    private static let otherGround = 60
+
+    /// The color that it stands on, right beside its corner.
+    private static func ground(of box: PixelRect, in picture: ColorPicture) -> PixelColor {
+        let frame = picture.frame
+        return picture.color(min(max(box.x - 3, frame.x), frame.maxX - 1), min(max(box.y - 3, frame.y), frame.maxY - 1))
     }
 
     /// What the sheet did not give is looked at once more by itself.

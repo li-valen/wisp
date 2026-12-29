@@ -26,7 +26,7 @@ public final class ReflexFence: @unchecked Sendable {  // everything mutable is 
 
 /// Looks after a running program from beside it: whether its window is still there and on top, and what has come up in it. Call `look` again and again.
 struct ReflexWatch {
-    private static let betweenLists = 0.5, betweenReadings = 2.0
+    private static let betweenLists = 0.5, betweenReadings = 2.0, betweenSites = 2.0
 
     let fence: ReflexFence
     let app: FrontApp?
@@ -36,15 +36,18 @@ struct ReflexWatch {
     let list: () -> ElementList?
     /// What stands in the newest picture, if that is a new one. Costs a tenth of a second.
     let words: () -> [String]
+    /// Whether the window shows another site than at the beginning. Asks the browser, so only once its title has changed.
+    let hasLeft: () -> Bool
     /// Only what lies in there counts.
     let area: CGRect?
-    private var listed = -Double.infinity, read: Double
+    private var listed = -Double.infinity, read: Double, asked = -Double.infinity, title: String?
 
     init(
         fence: ReflexFence, app: FrontApp?, area: CGRect?, at now: Double, around: @escaping () -> ReflexRefusal?, list: @escaping () -> ElementList?,
-        words: @escaping () -> [String]
+        words: @escaping () -> [String], hasLeft: @escaping () -> Bool = { false }
     ) {
-        (self.fence, self.app, self.area, self.around, self.list, self.words, read) = (fence, app, area, around, list, words, now)
+        (self.fence, self.app, self.area, self.around, self.list, self.words, self.hasLeft, read) = (fence, app, area, around, list, words, hasLeft, now)
+        title = app?.window
     }
 
     /// False once there is a reason to end.
@@ -54,6 +57,11 @@ struct ReflexWatch {
             listed = now
             fence.trouble = ReflexGuard.refusal(in: list, area: area)
             fence.close(ReflexGuard.outOfBounds(in: list))
+            // Some games count in their title all the time.
+            if let next = list.app?.window, next != title, now - asked >= Self.betweenSites {
+                (title, asked) = (next, now)
+                if hasLeft() { fence.trouble = .otherSite }
+            }
         }
         if now - read >= Self.betweenReadings {
             read = now

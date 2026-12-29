@@ -17,10 +17,10 @@ public enum ReflexGuard {
         return nil
     }
 
-    /// Everything that sends, deletes, hands in or signs in, and password fields, a little larger than they are. In Quartz points.
+    /// Everything that sends, deletes, hands in, agrees or signs in, and password fields, a little larger than they are. In Quartz points.
     public static func outOfBounds(in list: ElementList) -> [CGRect] {
         list.elements.filter { element in
-            element.kind == .password || risk(of: element, in: list.app) != nil || pressable.contains(element.kind) && signsIn(element.name)
+            element.kind == .password || risk(of: element, in: list.app) != nil || pressable.contains(element.kind) && (signsIn(element.name) || commits(element.name))
         }.map { $0.frame.insetBy(dx: -margin, dy: -margin) }
     }
 
@@ -29,7 +29,7 @@ public enum ReflexGuard {
         if isHumanCheck(words) { return .human }
         let context = ActionContext(app: app, kind: .button, name: words)
         if let risk = RiskJudge.risk(of: HandStep(.click(.pixel(PicturePixel(x: 0, y: 0)))), in: context, typed: "") { return .risky(risk) }
-        return signsIn(words) ? .risky(nil) : nil
+        return signsIn(words) || commits(words) ? .risky(nil) : nil
     }
 
     /// For a key that goes to whatever has the focus.
@@ -53,7 +53,8 @@ public enum ReflexGuard {
     private static func phrases(_ all: [String]) -> [RiskText] { all.map { RiskText($0) } }
 
     private static let human = phrases([
-        "captcha", "recaptcha", "hcaptcha", "not a robot", "i am human", "you are human", "you re human", "security check", "are you a robot", "human verification", "select all images", "select all squares",
+        "captcha", "recaptcha", "hcaptcha", "not a robot", "not a bot", "are you human", "you are a human", "i am a human", "slide to verify",
+        "characters you see in this image", "characters you see below", "i am human", "you are human", "you re human", "security check", "are you a robot", "human verification", "select all images", "select all squares",
         "kein roboter", "bin ein mensch", "sicherheitsuberprufung", "pas un robot", "etes humain", "verification de securite", "no soy un robot", "eres humano",
         "non sono un robot", "nao sou um robo", "人机验证", "安全验证", "我不是机器人", "ロボットではありません", "로봇이 아닙니다",
     ])
@@ -65,6 +66,16 @@ public enum ReflexGuard {
         "sign in", "log in", "login", "sign up", "create account", "continue with google", "continue with apple", "continue with facebook", "continue with microsoft", "change password", "reset password",
         "delete account", "anmelden", "einloggen", "registrieren", "se connecter", "s inscrire", "iniciar sesion", "registrarse", "accedi", "entrar", "登录", "注册", "ログイン", "로그인",
     ])
+
+    /// A single step asks the person before some of these, or can be taken back. A program presses them in passing, and nobody has asked it to.
+    private static let committing = phrases([
+        "add to cart", "add to basket", "add to bag", "checkout", "check out", "place bet", "bet now", "continue as",
+        "authorize", "authorise", "i agree", "agree and continue", "accept all", "accept and continue", "accept terms", "accept cookies", "delete", "remove",
+        "in den warenkorb", "zur kasse", "alle akzeptieren", "zustimmen", "loschen", "entfernen", "ajouter au panier", "tout accepter", "supprimer",
+        "anadir al carrito", "agregar al carrito", "aceptar todo", "eliminar", "加入购物车", "结算", "同意", "删除",
+    ])
+
+    static func commits(_ name: String) -> Bool { RiskText(name).hasPhrase(of: committing) }
 
     static func isHumanCheck(_ text: String) -> Bool {
         let text = RiskText(text)

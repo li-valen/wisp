@@ -14,6 +14,13 @@ enum NumberBoard {
         return (groups.max { ($0.count, height($0)) < ($1.count, height($1)) } ?? [], false)
     }
 
+    /// Which numbers of a board that was clicked still stand where they stood. None if this is another board: with one of its numbers it may share the place.
+    static func left(of done: [SeenWords], in seen: [SeenWords]) -> [SeenWords] {
+        let left = done.filter { old in seen.contains { $0.text == old.text && old.box.padded(by: 4).containsMiddle(of: $0.box) } }
+        // One more may be there that was only taken for a number, because the first ones are gone.
+        return left.count >= max(1, seen.count - 1) ? left : []
+    }
+
     static func isLike(_ one: SeenWords, _ other: SeenWords, by play: Double = play) -> Bool {
         abs(Double(one.box.height - other.box.height)) <= play * Double(max(one.box.height, other.box.height))
     }
