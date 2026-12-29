@@ -233,6 +233,9 @@ final class WordsInTaskTests: XCTestCase {
         XCTAssertTrue(both.asked.includes(.restart, for: "Restart"), "A question in between takes nothing back")
         later.showing = .atOnce
         XCTAssertEqual(first.adding(later).showing, .atOnce)
+        (first.showing, later.showing) = (.ifTheyRest, .atTheEnd)
+        XCTAssertEqual(first.adding(later).showing, .atTheEnd, "\"And book it\": the page is a tool from now on")
+        XCTAssertEqual(later.adding(first).showing, .atTheEnd, "\"What does kernel mean?\" shows them nothing")
         later.asked = AskedChanges(in: "No, don't restart it")
         XCTAssertFalse(first.adding(later).asked.includes(.restart, for: "Restart"))
     }

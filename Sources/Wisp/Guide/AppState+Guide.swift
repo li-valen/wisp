@@ -12,8 +12,8 @@ extension AppState {
         guide.isHandedOver = isForGuide && guide.isOn && wantsThisStep(sentence.text)
         guard isForGuide, let wish = guideWish(in: sentence), guide.takes(wish) else { return nil }
         switch wish {
-        // It is about the answer that they have just cut off, or about a page that they have just scrolled.
-        case .stop where sentence.hasStoppedAnswer && !drawings.answer.isStep: return nil
+        // It is about the step that Wisp was doing or the answer that they have just cut off, or about a page that they have just scrolled.
+        case .stop where isAboutWork(sentence): return nil
         case .again where instant.canRepeat || drawings.shownMotion != nil: return nil
         case .doThis: return nil
         case .next, .goOn, .back, .again, .stuck, .howMany, .stop:
@@ -21,6 +21,12 @@ extension AppState {
             let words = guide.hear(wish)
             return words.isEmpty ? .done : .says(words)
         }
+    }
+
+    /// "Stop" and not "stop the guide", while there was something else to stop.
+    private func isAboutWork(_ sentence: Sentence) -> Bool {
+        guard sentence.hasStoppedTask || sentence.hasStoppedAnswer && !drawings.answer.isStep else { return false }
+        return instant.command(in: sentence.text, isSpoken: sentence.isSpoken, askedIn: sentence.askedIn?.app)?.wish == .stop
     }
 
     /// What needs neither the ring nor the hands. Everything else that they say then is for the task.

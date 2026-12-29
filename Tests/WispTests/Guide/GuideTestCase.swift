@@ -86,7 +86,8 @@ class GuideTestCase: HandsTestCase {
     }
 
     /// At the third step, which only Claude can go on from.
-    func atGIF(_ answers: String...) async throws -> AppState {
+    func atGIF(_ answers: String...) async throws -> AppState { try await atGIF(answers) }
+    func atGIF(_ answers: [String]) async throws -> AppState {
         let app = try await atExport(answers)
         try await cutter.clicks(Layout.export)
         try await shows("GIF", app)

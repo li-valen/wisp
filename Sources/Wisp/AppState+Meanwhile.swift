@@ -47,6 +47,8 @@ extension AppState {
     /// "Stop", "pause", "stop writing", and also "stop, and say which one it is". Whoever says the word wants an end first of all.
     private func stopsTask(_ sentence: Sentence) -> Bool {
         let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken, askedIn: sentence.askedIn?.app)
+        // "I got it from here", while Wisp does a step of a guide for them, is about both.
+        if guide.isOn, GuideWords.wish(in: sentence.text) == .stop { return true }
         return command?.wish == .stop || MotionRequest(sentence.text) == .stop || InstantWords.beginsWithStop(sentence.text)
     }
 
