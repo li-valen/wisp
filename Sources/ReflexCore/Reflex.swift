@@ -56,6 +56,8 @@ final class Reflex {
     var readsOn = false
     /// Whether it looks again and again at a picture that stands still.
     var looksOn = false
+    /// Whether more has to come soon after the first click, as in a game. Otherwise the first one may have been all of it for a long while.
+    var expectsMore = false
     /// The last picture that had nothing to go on with.
     var nothingThere: ColorPicture?
     var hasRead = false
@@ -153,7 +155,7 @@ final class Reflex {
                 (longest, offersRestart) = (max(longest, now - start), false)
                 return found
             }
-            let idle = offersRestart ? max(0.5, longest * 1.5) : actions > 1 && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
+            let idle = offersRestart ? max(0.5, longest * 1.5) : actions > (expectsMore ? 0 : 1) && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
             // Something beside the game may move for ever, and then there is always another picture.
             if offersRestart, now >= start + idle { throw Over(end: .quiet) }
             if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {

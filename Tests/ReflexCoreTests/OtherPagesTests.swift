@@ -51,6 +51,19 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertLessThan(world.time, 6, "it goes on as quickly as it began")
     }
 
+    /// A target that looks different after the first hit: Claude has to look again soon, and not when the time is up.
+    func testNobodyWaitsLongIfNothingComesAfterTheFirstHit() {
+        struct Changed: MadeUpGame {
+            var hits = 0
+            var shapes: [Shape] { [Shape(box: PixelRect(x: hits == 0 ? 350 : 100, y: 180, width: 60, height: 60), color: hits == 0 ? .white : .scarlet)] }
+            mutating func pressed(_ x: Int, _ y: Int, at now: Double) { hits += 1 }
+        }
+        let world = GameWorld(Changed())
+        XCTAssertEqual(world.run("each(380,210)"), .quiet)
+        XCTAssertEqual(world.clicks.count, 1)
+        XCTAssertLessThan(world.time, 3.5)
+    }
+
     /// The numbers stay on the tiles in the first round, so what is left of it looks like a board without its 1.
     func testWhatIsLeftOfABoardIsNoNewBoard() {
         let done = words([("1", 30), ("2", 30), ("3", 30), ("4", 30)]), wrong = SeenWords("1", PixelRect(x: 700, y: 400, width: 9, height: 24))

@@ -14,6 +14,8 @@ struct Look: Sendable {
     var size: Size?
     /// Whether Claude has written the color as numbers, without having seen it there: then anything of that name does if nothing else comes.
     var isGuess = false
+    /// Whether it is all that stands out from the ground, and may be in pieces: its own lines can have the color of the ground.
+    private(set) var isFigure = false
     /// Yes or no for each of 32 x 32 x 32 colors, so that a pixel costs one look.
     let table: [Bool]
 
@@ -27,6 +29,12 @@ struct Look: Sendable {
     init(name: ColorName) {
         (color, self.name) = (nil, name)
         table = Self.table { ColorName(of: $0) == name }
+    }
+
+    /// Something of several colors, such as a target with rings: all that is not the ground around it. One of its lines alone looks different at every place.
+    init(on ground: PixelColor, at color: PixelColor, size: Size) {
+        (self.color, name, self.size, isFigure) = (color, ColorName(of: color), size, true)
+        table = Self.table { $0.distance(to: ground) >= Self.near }
     }
 
     private static func table(_ fits: (PixelColor) -> Bool) -> [Bool] {
@@ -94,20 +102,63 @@ enum LookFinder {
         }
     }
 
+    /// The pieces of figures put together: what lies so close belongs together.
+    private static func pieces(_ picture: ColorPicture, _ look: Look, in area: PixelRect) -> [PicturePart] {
+        let parts = parts(picture, look, in: area), gap = 5, most = 600
+        // So many are a page full of text, and none of them is a target.
+        guard look.isFigure, parts.count <= most else { return parts }
+        return parts.sorted { $0.box.x < $1.box.x }.reduce(into: [PicturePart]()) { whole, part in
+            var one = part
+            while let index = whole.firstIndex(where: { $0.box.padded(by: gap).intersection(one.box) != nil }) {
+                let other = whole.remove(at: index)
+                one = PicturePart(box: one.box.union(other.box), count: one.count + other.count)
+            }
+            whole.append(one)
+        }
+    }
+
     /// What is at that pixel: its color, and the part of that color which holds it, with a little play.
     static func sample(_ picture: ColorPicture, _ x: Int, _ y: Int, in area: PixelRect) -> Look? {
         guard picture.frame.contains(x: x, y: y) else { return nil }
         let look = Look(color: picture.color(x, y)), play = 3
         let part = parts(picture, look, in: area).filter { $0.box.padded(by: play).contains(x: x, y: y) }.min { $0.box.area < $1.box.area }
-        guard let part else { return look }
-        return Look(color: picture.color(x, y), size: Look.Size(width: part.box.width, height: part.box.height, fill: fill(of: part)))
+        if let part, fill(of: part) >= solid, min(part.box.width, part.box.height) >= smallestSolid { return Look(color: picture.color(x, y), size: size(of: part)) }
+        if let figure = figure(picture, x, y, in: area) { return figure }
+        return part.map { Look(color: picture.color(x, y), size: size(of: $0)) } ?? look
+    }
+
+    /// What fills most of its box is a thing of one color. A line, a ring or a bit of a pattern is only a part of one.
+    private static let solid = 0.75, smallestSolid = 20, largestFigure = 240, around = 320
+
+    private static func size(of part: PicturePart) -> Look.Size { Look.Size(width: part.box.width, height: part.box.height, fill: fill(of: part)) }
+
+    /// All that stands out from the ground around that pixel, if it is no larger than a thing to click.
+    private static func figure(_ picture: ColorPicture, _ x: Int, _ y: Int, in area: PixelRect) -> Look? {
+        guard let ground = ground(picture, around: x, y, in: area) else { return nil }
+        let color = picture.color(x, y), any = Look(on: ground, at: color, size: Look.Size(width: 0, height: 0, fill: 0))
+        guard let part = pieces(picture, any, in: area).filter({ $0.box.contains(x: x, y: y) }).min(by: { $0.box.area < $1.box.area }),
+              max(part.box.width, part.box.height) <= largestFigure, part.count * step * step >= least else { return nil }
+        return Look(on: ground, at: color, size: size(of: part))
+    }
+
+    /// The color that there is most of.
+    private static func ground(_ picture: ColorPicture, around x: Int, _ y: Int, in area: PixelRect) -> PixelColor? {
+        guard let near = PixelRect.around(x, y, around).intersection(area)?.intersection(picture.frame) else { return nil }
+        var counts: [Int: (count: Int, color: PixelColor)] = [:]
+        for row in stride(from: near.y, to: near.maxY, by: 4) {
+            for column in stride(from: near.x, to: near.maxX, by: 4) {
+                let color = picture.color(column, row), key = (color.red >> 4) << 8 | (color.green >> 4) << 4 | color.blue >> 4
+                counts[key, default: (0, color)].count += 1
+            }
+        }
+        return counts.values.max { $0.count < $1.count }?.color
     }
 
     private static func fill(of part: PicturePart) -> Double { Double(part.count * step * step) / Double(max(part.box.area, 1)) }
 
     /// The largest first.
     static func things(_ picture: ColorPicture, _ look: Look, in area: PixelRect) -> [PixelRect] {
-        parts(picture, look, in: area).filter { part in
+        pieces(picture, look, in: area).filter { part in
             guard let size = look.size else { return part.count * step * step >= least }
             let isNear = { (one: Int, other: Int) in abs(one - other) <= max(4, other * 3 / 10) }
             return isNear(part.box.width, size.width) && isNear(part.box.height, size.height) && abs(fill(of: part) - size.fill) < 0.25

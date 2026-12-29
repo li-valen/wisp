@@ -96,7 +96,8 @@ extension Reflex {
     func each(_ look: Look, in area: PixelRect) throws {
         // Claude has pointed at the ground, and would only be told that nothing came of it.
         if let size = look.size, size.width * size.height * 3 > area.area { throw NothingThere() }
-        (goesOnByItself, readsOn) = (true, true)
+        (goesOnByItself, readsOn, expectsMore) = (true, true, true)
+        defer { expectsMore = false }
         if try all(look, in: area).isEmpty { try go(in: area) }
         while true { try click([try see(look, in: area)]) }
     }
