@@ -495,7 +495,10 @@ WispPlayer   final class MotionDesk { answerBegins(isToldAlong:), show(_:for:_:)
 A drawing that turns, and no shiny model: the same pen, three shades of a marker on paper, no reflections, no dark ground. **Not in the app yet.** It joins the boards together with what Claude writes for it.
 Solids/      struct Solid: box, rod, cone, ball, ring, turned, plate, block, tube, band, spring, line. Each is a `Mesh`: faces, how the pen shades across them, and `Crease`, the edges that a hand would draw
 Ink/Contours.swift   where a round form turns away from the eye, for each view anew
-  // Whoever adds a solid gets its volume, its normals and its number of edges checked in SolidTests.
+Model.swift  struct Model { parts: [ModelPart], view, ground, zoom }; struct ModelPart { id, name, paint, apart, moves }; struct ModelPose { apart, handles }: whatever moves is a function of the pose, so a key lifts its pins; struct ModelPaint
+Ink/Strokes.swift    StrokeMaker makes strokes of contours and creases: heavier away from the light and near by, uneven by places of the model (`Hand`), so nothing trembles while it turns
+Metal/       ModelRenderer draws which part is where and how far, then on the paper the shadow as one wash, the paint with its hatching, and the strokes. Each corner of a stroke looks up in the first picture whether something stands before it, and there the pen is lifted. The shaders are text and compiled at run time, so the app has no file for them
+  // The same picture for the same view, to the byte. Whoever adds a solid gets its volume, its normals and its number of edges checked in SolidTests.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
