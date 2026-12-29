@@ -140,6 +140,7 @@ extension AppState {
     }
 
     private func beginStep(on screens: [CapturedScreen]) {
+        speaker.stop()  // or a caption would go on with the words of the step before
         speaker.expectAnswer(to: guide.course?.goal ?? "")
         aimDrawings(at: screens)
         _ = drawings.begin(question: "", on: screens, isDrawing: true)
