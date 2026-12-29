@@ -12,6 +12,8 @@ final class ChoosyEars: Ears {
     private(set) var used: [EarChoice] = []
     private(set) var looks = 0, expected: [String] = []
     private(set) var language: Locale?
+    /// Nil, so that only macOS hears.
+    var model: EarModel?
 
     func check() throws {}
     func use(_ choice: EarChoice) { used += [choice] }

@@ -18,6 +18,10 @@ struct HearingSection: View {
                 .help(HearingWords.whereItStays(ears.way))
             }
             SpeechWayNote(ears: ears)
+            if let model = ears.model {
+                EarRow(ears: ears, model: model)
+                EarNotice(model: model)
+            }
         }
         .onAppear(perform: ears.shown)  // and `EarSettings.follow` notices when More is closed
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in ears.look() }
