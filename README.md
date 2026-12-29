@@ -1,10 +1,11 @@
 # Wisp
 
-<a href="https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4"><img src="docs/media/wisp-loop.gif" width="100%" alt="Somebody asks a Mac out loud, and a small flame flies over the screen, rings what was asked about and draws the answer."></a>
+<a href="https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4"><img src="docs/media/wisp-loop.gif" width="100%" alt="Somebody on Harvard's website asks a Mac out loud how long the drive from Philly takes. A small flame opens Google Maps, rings the time and traces the road. Then many boards that it has drawn lie side by side."></a>
 
-**[Watch the whole film](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4)**, 50 seconds with sound. It is drawn by Wisp's
-own code on made-up pages, with Claude's real answers, some of them shortened. The waits for Claude,
-a few seconds each, are cut out.
+**[Watch the whole film](https://cdn.jsdelivr.net/gh/li-valen/wisp@main/docs/media/wisp-demo.mp4)**, 68 seconds with sound. It shows real websites as they were on
+29 December 2026, the leaderboard on 27 December, with Claude's real answers, some of them shortened.
+Wisp's own code draws the marks. Waits are cut out where you see a cut. The chimp test is one take in
+real time.
 
 **[Download Wisp](https://github.com/li-valen/wisp/releases/latest)** for a Mac with Apple silicon. [How to open it the first
 time](#download-and-set-up)
@@ -17,18 +18,18 @@ you ask it to. Claude, the AI from Anthropic, does the thinking.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/still-1.png" alt="A map of a town with a river. A coral line runs along the road to the airport, with a small label: northeast."><br><b>“How long to Aster Airport, and which way?”</b><br>Opens a map, rings the time and traces the road.</td>
-    <td width="50%" valign="top"><img src="docs/media/still-2.png" alt="A full account page. A coral ring around the small gray link Manage renewal, labeled quietly tucked away."><br><b>“How do I turn off auto-renew?”</b><br>Shows where to click. Say “do it for me”, and it clicks.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-1.png" alt="Google Maps with the drive from Philadelphia to Harvard, 5 hr 30 min. A coral line runs along the road, labeled I-95 north."><br><b>“How long is the drive here from Philly? Show me the way.”</b><br>Opens the map, finds the time and traces the road.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-2.png" alt="A chart from a training run in Weights &amp; Biases. A coral ring around its title, ppo/entropy, labeled randomness."><br><b>“What is this graph?”</b><br>Circle it while you ask. Wisp tells you what it shows.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/still-3.png" alt="An engraving of a watch with a coral ring around one small part, labeled pallet fork."><br><b>“What does this little part do?”</b><br>Circle it while you ask. Wisp names it and tells you what it does.</td>
-    <td width="50%" valign="top"><img src="docs/media/still-4.png" alt="A board on which 1, 3, 5 and 7 wrap around each other as colored layers and make a square of four by four."><br><b>“Show me why it’s always a square.”</b><br>Draws the reason, and moves it if that helps.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-3.png" alt="A board with a bar chart, Net big blinds by pot. The bar for pots over 200 is by far the longest, 15,085."><br><b>“How’s my poker bot doing in big pots?”</b><br>Reads the whole page and draws the numbers.</td>
+    <td width="50%" valign="top"><img src="docs/media/still-4.png" alt="A board over a page of algebra: a cube with its four diagonals in four colors, in the middle of a quarter turn."><br><b>“Show me a quarter turn moving the four diagonals of the cube.”</b><br>Draws it, and moves it if that helps.</td>
   </tr>
 </table>
 
 | It also | Say, for example |
 | --- | --- |
-| reads the whole web page, not only what is in view | “Skip the story. What do I need?” |
+| shows where to click, and clicks it if you say so | “How do I download this?” “Click it for me.” |
 | looks up what isn't on your screen | “When does the library close?” |
 | plays what is too fast to look each time | “Play this for me.” “Take the first free slot.” |
 | works in one window while you type in another | “Add those to my shopping note.” |
@@ -153,6 +154,8 @@ Code](docs/claude-code.md) · [Cost](docs/cost.md) · [Privacy](docs/privacy.md)
 - Formulas are set by [SwiftMath](https://github.com/mgriebling/SwiftMath), under the MIT license,
   in the font KpMath Light, under the SIL Open Font License. Both are in
   [THIRD_PARTY.md](THIRD_PARTY.md).
+- The film and the pictures show pages of Harvard College, Google Maps (map data ©2026 Google),
+  Weights & Biases, Open Poker, Human Benchmark and GitHub, which belong to their owners.
 
-The name, design and text here are Wisp's own. Wisp is not affiliated with Clicky, HeyClicky or
-Anthropic.
+The name, design and text here are Wisp's own. Wisp is not affiliated with Clicky, HeyClicky,
+Anthropic or the sites in the film.
