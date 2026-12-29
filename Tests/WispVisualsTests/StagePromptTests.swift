@@ -60,7 +60,7 @@ final class StagePromptTests: XCTestCase {
     func testTeachesEveryWord() throws {
         let rules = StagePrompt.rules, request = StagePrompt.request(for: Stage(kind: .plot))
         let taught = ["arrow", "line", "path", "polygon", "blob", "circle", "angle", "area", "bars", "text", "matrix", "span", "stamp", "gone", "dashed", "faint", "play", "sum("]
-            + StageKind.allCases.map(\.rawValue) + Tint.allCases.filter { $0 != .ink }.map(\.rawValue)
+            + StageKind.allCases.map(\.rawValue) + Tint.turns.map(\.rawValue)
         for word in taught { XCTAssertTrue(rules.contains(word), word) }
         for word in ["slow", "fast", "with", "caption"] { XCTAssertTrue(request.contains(word), word) }
         for motion in motions {

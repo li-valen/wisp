@@ -47,9 +47,9 @@ public struct Brush: Equatable, Sendable {
     /// The names of the axes. "" for none.
     public let xName: String, yName: String
 
-    /// Dark enough on this paper for lines and words.
+    /// Dark enough on this paper for lines. The four inks are for words as well.
     public func ink(_ figure: Figure) -> InkColor {
-        let ink = figure.tint == .ink ? theme.ink : marker(figure.tint).ink
+        let ink = figure.tint == .ink ? theme.ink : NamedInk(figure.tint)?.line ?? marker(figure.tint).ink
         return figure.isFaint ? theme.paper.mixed(with: ink, by: 0.42) : ink
     }
 
@@ -78,6 +78,7 @@ public struct Brush: Equatable, Sendable {
         case .sage: return theme.sage
         case .lilac: return theme.lilac
         case .apricot: return theme.apricot
+        default: return NamedInk(tint)?.marker ?? theme.coral
         }
     }
 

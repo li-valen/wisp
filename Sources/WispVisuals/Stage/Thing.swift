@@ -8,7 +8,9 @@ public struct Thing: Equatable, Sendable, Identifiable {
     /// The color it got when it arrived, so that nothing changes color because something else came or went.
     public internal(set) var tint: Tint
 
+    /// What is called red is red, whatever ink Claude has written.
     public init(id: String, shape: ThingShape, label: String = "", look: Look = Look()) {
+        let look = Tint.named(in: label).map(look.tinted) ?? look
         (self.id, self.shape, self.label, self.look) = (id, shape, label, look)
         tint = look.tint ?? .ink
     }
@@ -37,13 +39,17 @@ public struct Look: Equatable, Sendable {
     public init(tint: Tint? = nil, isDashed: Bool = false, isFaint: Bool = false, isBelow: Bool = false) {
         (self.tint, self.isDashed, self.isFaint, self.isBelow) = (tint, isDashed, isFaint, isBelow)
     }
+
+    func tinted(_ tint: Tint) -> Look { Look(tint: tint, isDashed: isDashed, isFaint: isFaint, isBelow: isBelow) }
 }
 
 /// The markers of Wisp's paper. Raw values are the words of the stream.
 public enum Tint: String, CaseIterable, Sendable {
     case coral, sage, lilac, apricot, ink
+    /// What things are called, see NamedTint.swift. Nothing gets one of these by itself, and Claude is not told of them.
+    case red, orange, yellow, green, blue, indigo, violet, purple, pink, brown, black, gray, white
 
-    /// The order in which things get one by themselves.
+    /// The order in which things get one by themselves, which are also the ones that Claude is told of.
     static let turns: [Tint] = [.coral, .sage, .lilac, .apricot]
 }
 

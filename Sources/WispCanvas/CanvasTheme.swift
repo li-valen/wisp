@@ -20,7 +20,9 @@ public struct CanvasTheme: Equatable, Sendable {
         public let tint: InkColor
         public let ink: InkColor
         /// For a hue that turns gray when its tint is laid thinly over the paper: a deeper one, laid on thicker.
-        var deepWash: InkColor?
+        let deepWash: InkColor?
+
+        public init(tint: InkColor, ink: InkColor, deepWash: InkColor? = nil) { (self.tint, self.ink, self.deepWash) = (tint, ink, deepWash) }
     }
 
     public let paper: InkColor

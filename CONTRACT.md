@@ -537,7 +537,7 @@ Math/BoardParts.swift is Wisp's own: struct BoardPart { kind, id, text, frame, m
 WispCanvas/Visuals is their way into the ink engine. Keep it when a newer copy of that goes in. The boards `plot`, `grid` and `sketch` are stages: `@put` lines are the finished picture, and
 `@move` lines say how something gets to its place in it, never where it goes from there. So stopping, Esc, "Never", Reduce Motion and a lost connection all mean the same: the still picture.
 A plot shows axes, numbers and dots only once something measured is on it (`Thing.isMeasured`, `Stage.hasAxes`): lines, circles and words with places are a drawing. Names keep clear of the axes all the same, so
-nothing moves when they come.
+nothing moves when they come. What is called by a color has it, whatever ink Claude wrote (`Tint.named(in:)`, `NamedInk`), and the same words are read as a last word. Claude is told of the four inks alone.
 WispPlayer   final class MotionDesk { answerBegins(isToldAlong:), show(_:for:_:) -> StagePlayer, keep(_:), voiceReached(_:), answerEnded(), voiceEnded(), hold(), letGo(), quiet(), freeze(), end(_:), planeBegins(_:seconds:end:), stepsFailed(_:),
   settingChanged(); isOpen, setting, reducesMotion, onWantsSteps }; final class StagePlayer { play(), replay(), pause(), end(), click(), press(at:), drag(to:), release(), pointerMoved(to:), leftAt, playName }; struct StageView, StillStage
   // One clock of the display and one press for the ink of all frames, only while something moves, at 60 frames a second at most. Frames are drawn away from the main thread into memory that the window
