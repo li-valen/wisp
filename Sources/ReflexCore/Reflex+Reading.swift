@@ -12,7 +12,7 @@ extension Reflex {
             let picture = words.isExact(.lines) || isPageAhead ? picture : try still(picture)
             if let found = knownText(key, in: picture) { return found }
             if !isPageAhead, let read, !LookFinder.changes(read, picture, in: area).contains(where: { $0.count >= 12 }) { return nil }
-            read = picture
+            (read, readIn) = (picture, picture.serial)
             let all = words.lines(picture, in: area, isLate: isPageAhead).filter { fits($0.text) && !isStale($0.box, in: picture) }
             // A heading can have the same words as the button below it.
             guard let found = all.first(where: \.isButton) ?? all.min(by: { $0.text.count < $1.text.count }) else { return nil }
@@ -140,6 +140,7 @@ extension Reflex {
         let area = place ?? self.area, most = 6
         if !isPageAhead, let nothingThere, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return .none }
         let lines = words.lines(picture, in: area, isLate: isPageAhead)
+        readIn = picture.serial
         offersRestart = actions > 1 && lines.contains { Self.beginsAnew($0.text) }
         let there = lines.filter { Self.leadsOn($0.text) }, all = there.filter { !isStale($0.box, in: picture) }
         guard let found = all.first(where: \.isButton) ?? all.last else {

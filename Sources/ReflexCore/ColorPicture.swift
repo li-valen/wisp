@@ -95,6 +95,9 @@ public final class ColorPicture: @unchecked Sendable {
     struct Patch {
         let box: PixelRect
         fileprivate let bytes: [UInt8]
+
+        /// The same look at another place. Nil if that is not as large.
+        func moved(to other: PixelRect) -> Patch? { (box.width, box.height) == (other.width, other.height) ? Patch(box: other, bytes: bytes) : nil }
     }
 
     func patch(_ box: PixelRect) -> Patch {

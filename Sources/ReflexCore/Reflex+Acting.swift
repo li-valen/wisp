@@ -3,8 +3,10 @@ import WispHandsCore
 
 extension Reflex {
     /// Clicks all of them, one right after the other. The places are known by now, so nothing is looked at in between.
-    /// - Parameter text: What stands on it, if it was found by that.
-    func click(_ list: [PixelRect], called text: String? = nil) throws {
+    /// - Parameters:
+    ///   - text: What stands on it, if it was found by that.
+    ///   - areNumbers: They were just read, and are nothing else. A burst of them is not held up.
+    func click(_ list: [PixelRect], called text: String? = nil, areNumbers: Bool = false) throws {
         try check()
         // The same place once more only counts when the page has seen the first click. And nobody clicks here and there for long without a look.
         if let first = list.first, list.count == 1, before != nil {
@@ -21,6 +23,7 @@ extension Reflex {
         let picture = newest, start = now, gap = pace.seconds
         for (index, box) in rest.enumerated() {
             if index > 0 { if let gap { parts.clock.sleep(until: start + Double(index) * gap) } else { try waitsForPage() } }
+            if !areNumbers, text == nil || newest.serial != readIn { try readsWhatIsThere(box) }
             try press(box, in: picture, called: text)
         }
     }
@@ -138,7 +141,7 @@ extension Reflex {
                 }
                 return counted(board.numbers)
             }
-            if !board.isEmpty { (done, _) = (board, try click(board.map(\.box))) }
+            if !board.isEmpty { (done, _) = (board, try click(board.map(\.box), areNumbers: true)) }
         }
     }
 

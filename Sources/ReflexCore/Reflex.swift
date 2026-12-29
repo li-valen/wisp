@@ -46,6 +46,10 @@ final class Reflex {
     var seen: ColorPicture?
     /// Where a text was found, and how it looked there.
     var known: [String: ColorPicture.Patch] = [:]
+    /// Words that were read before a click on them, and that may be clicked.
+    var harmless: [ColorPicture.Patch] = []
+    /// The number of the picture in which a text was found last.
+    var readIn = -1
     /// The buttons that lead on, how they looked, and whether whoever waits presses them as well.
     var onward: [ColorPicture.Patch] = [], goesOnByItself = false
     /// Whether whoever waits also reads what is there, to find a button of that kind that it has not seen yet. That takes a moment in which nothing is seen.
