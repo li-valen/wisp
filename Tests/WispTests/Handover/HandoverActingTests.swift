@@ -63,6 +63,22 @@ final class HandoverActingTests: HandsTestCase {
         }
     }
 
+    /// The words of the README, and those that answer an offer. The click was refused, Claude asked once more, and so it went on.
+    func testEveryWayToHandItOverSendsAfterOneQuestion() async throws {
+        saysYes = true
+        for words in ["Do the next step", "Do step one", "Can you do that for me?", "Do the rest", "Please do"] {
+            StubAPI.reset()
+            questions = []
+            let hands = NotedHands()
+            StubAPI.script([[Self.shown + " Shall I do it?"], ["\(StepMark.ofThisLaunch.text) click e1\n\(StepMark.ofThisLaunch.text) done \"It is sent.\""]])
+            let app = try await explained(hands)
+            try await ask(app, words)
+            XCTAssertEqual([questions.count, hands.performed.count], [1, 1], words)
+            XCTAssertEqual(app.lastReply, "It is sent.", words)
+            await app.shutdown()
+        }
+    }
+
     func testOneStepAfterTheOther() async throws {
         let step = "@do key cmd+s\n@do done \"That was one.\""
         answer(Self.shown, step, step)

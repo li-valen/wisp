@@ -66,7 +66,7 @@ private struct Sentence {
     /// Only if nothing in it could be a wish.
     var wantsAnswer: Bool {
         guard let first = parts.first?.words, Self.asking.matches(first) || Self.telling.matches(first) else { return false }
-        return !parts.contains { Self.verb.matches($0.words) || Self.suggestion.matches($0.words) || Self.target.matches($0.words) }
+        return !parts.contains { part in Self.wishes.contains { $0.matches(part.words) } }
     }
 
     // MARK: - The words
@@ -115,4 +115,30 @@ private struct Sentence {
     private static let target = WordPattern("""
     \\binto\\b|\\b(?:in|as|to) (?:(?:an?|my|the) )?(?:new |draft )?(?:notes?|e ?mail|message|document|doc|reminders?|calendar|file|list|spreadsheet|slack|word|pages)\\b
     """)
+
+    // MARK: - Handing something over
+
+    /// What a task can be called, and what may come after that: "do the steps in the other window" is one, and "do the steps work on Windows?" is not.
+    private static let task = """
+    (?:(?:both|all|all three)(?: of (?:them|these|those))?|(?:one|all) steps?|(?:all )?(?:of )?the (?:rest|same|others?|steps)(?: of (?:it|this|that|them))?|\
+    the (?:next|last|first|second|other|same|whole)(?: (?:two|three|few))?(?: (?:steps?|ones?|thing|part))?)\
+    (?:$| (?:for|with|in|on|to|too|as well|again|first|then|there|here)\\b)
+    """
+    /// "Do that", "do the next step", and "please do", which says yes to an offer.
+    private static let handover = WordPattern("""
+    ^do(?:$| (?:that|this|so|it|them|as|me|everything|step|go ahead|all (?:of )?(?:it|that|this)|the (?:payment|checkout|booking|transfer))\\b| \(task)|\
+     (?:the|my|our) [a-z]+$| (?:\(orders)) (?:it|this|that|them|these|those|him|her|the|my)\\b)|^(?:can|could|would|will) you$|^why not$
+    """)
+    /// "Have it sent", "can we get rid of these?", "could I have this printed?"
+    private static let passive = WordPattern("""
+    ^have (?:it|this|that|them|these|those|him|her) |^(?:can|could|shall|may) (?:we|i) (?:get rid of|(?:get|have) (?:it|this|that|them|these|those) (?:[a-z]+ed|sent|done|paid|bought|sold|gone|out))\\b
+    """)
+    /// Behind a question they are a wish as well: "read this email and answer it", "... and let Anna know". "And tell me" is none.
+    private static let afterwards = WordPattern("""
+    ^(?:get|accept|confirm|finish|cancel|archive|notify|invite)\\b|^(?:answer|let|tell|give|hand|ask)\\b(?! (?:me|us)\\b)|\
+    ^(?:forward|clear|empty|decline|clean up) (?:it|this|that|them|these|those|the|my|all)\\b
+    """)
+
+    /// Whoever says one of these may want something done.
+    private static let wishes = [verb, suggestion, target, handover, passive, afterwards]
 }

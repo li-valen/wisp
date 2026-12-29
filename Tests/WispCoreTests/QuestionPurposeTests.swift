@@ -40,6 +40,37 @@ final class QuestionPurposeTests: XCTestCase {
         assert(.unclear, ["Find the contact form", "Find me a table for two at seven", "Find the refund policy on this page"])
     }
 
+    /// They were taken for mere questions, because most of those begin with "do" as well. So nothing was sent, paid or deleted, and nobody was asked about it.
+    func testWhoeverHandsSomethingOverMayWantIt() {
+        assert(.unclear, [
+            "Do the next step", "Do step one", "Now do step two, please", "Do that", "Do that for me", "Can you do that for me?", "Do this for me", "Do the rest", "Do everything", "Do the whole thing",
+            "Do the steps", "Do all the steps", "Do all of that", "Do the first one", "Do the next", "Do the last two steps", "Do both", "Do both of them", "Do the rest of it", "Do one step", "Do the same for Bob",
+            "Do the same in the other window", "Do them too", "Do as he says", "Do the payment", "Do my taxes",
+        ])
+    }
+
+    /// "Shall I send it?" was asked again and again, because none of these was a yes.
+    func testWhoeverTakesAnOfferMayWantIt() {
+        assert(.unclear, ["Please do", "Do", "Do so", "Can you do that?", "Would you?", "Could you, please?", "Will you?", "Why not?", "Do send it", "Do go ahead", "Have it sent", "Could you have it sent?"])
+    }
+
+    func testAWishBehindAQuestionCounts() {
+        assert(.unclear, [
+            "Read this email and answer it", "Read this and answer", "Summarize it and let Anna know", "What does it cost? And tell Bob", "Read this, then forward it to Anna", "Is it still there, and get rid of it",
+            "Read the list and empty the trash", "Can we get rid of these files?", "Could I have this printed?",
+        ])
+    }
+
+    /// Whoever only asks must not be asked back, and a page or a picture that fools Claude gets nothing done for them.
+    func testAQuestionWithTheSameWordsStaysOne() {
+        assert(.answer, [
+            "Do you see it?", "Do these work?", "Do they do that?", "Do I need this?", "Do the two plans differ?", "Do the last two rows match?", "Do the same rules apply?", "Do the other plans have it?",
+            "Do the steps work on Windows?", "Do both plans include it?", "Do all of them work?", "Do the rest of them work?", "Should I get rid of these files?", "Do a lot of people use it?", "Do my files stay here?", "What is this?", "How do I send this?", "How do I do that?",
+            "Can I get a refund?", "Can we get there by train?", "Can I have a dog there?", "Have they sent it?", "Have a look at this", "Is it short and clear?", "Why not this one?",
+            "Read this and let me know what it says", "Read this and give me the short version", "What does it say, and tell me who wrote it",
+        ])
+    }
+
     /// The thing is named before it is said what becomes of it.
     func testWhatIsMovedOrComparedIsAWish() {
         assert(.deed, [

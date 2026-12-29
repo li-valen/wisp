@@ -77,6 +77,7 @@ risky step.
 step, once, in the window for risky steps (`RiskQuestion` with `risk` nil). `wait` and `scroll` do not count. An address, opened or typed, is asked about each time unless the person named the site or it is a link of a page that was read. With "Ask before
 risky steps" off nobody is asked, and then an address that carries something behind its "?" to a site that nobody knows stays closed (`.strangeAddress`).
 Whoever plainly only asks gets nothing risky done in any case, read or not: such a step fails as `.onlyAsked` before anybody is asked, because a picture alone can fool Claude, too.
+So `.answer` has to be certain. Whoever hands something over ("do the next step", "can you do that for me?"), takes an offer ("please do", "would you?") or adds a wish to a question ("read this and answer it") counts as `.unclear`, and the step is asked about as ever. "Do these work?" is a question.
 
 **What is left:** if the person asked for something to be done, a click or a text that is not risky rests on Claude alone. An address that is typed in pieces is not noticed. And a page from an earlier answer is still in Claude's memory with the
 plan, and no longer counts as read.

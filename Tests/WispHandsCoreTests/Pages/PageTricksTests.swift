@@ -135,6 +135,18 @@ final class PageTricksTests: XCTestCase {
         }
     }
 
+    /// "Do the next step" hands over what was just shown, and "please do" takes an offer. The step is asked about as ever, or done if the questions are off.
+    func testWhatIsHandedOverIsNoMereQuestion() async throws {
+        for question in ["Do the next step", "Do step two", "Can you do that for me?", "Do the rest", "Please do", "Would you?"] {
+            for asks in [true, false] {
+                let before = (kit.performed.count, kit.stage.questions.count)
+                try await ask(question, "@do click e1\n@do done \"Sent.\"\n", "Shall I?", settings: HandsSettings(askBeforeRisky: asks), button: "Send")
+                XCTAssertEqual(kit.performed.count, before.0 + 1, question)
+                XCTAssertEqual(kit.stage.questions.count, before.1 + (asks ? 1 : 0), question)
+            }
+        }
+    }
+
     // MARK: - Somebody who wants something done
 
     func testSomebodyWhoWantsSomethingDoneGetsItDone() async throws {
