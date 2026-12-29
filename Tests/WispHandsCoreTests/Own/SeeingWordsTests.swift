@@ -54,6 +54,28 @@ final class SeeingWordsTests: XCTestCase {
         ] { XCTAssertTrue(SeeingWords.asksToKnow(words), words) }
     }
 
+    /// People say something first, or only a few words. All the same they want to know something and look on: 24 of these stayed behind.
+    func testAStatementInFrontOrAFewWordsAreAQuestionAsWell() {
+        for words in [
+            "I'm hungry, any good pizza around here", "I have to be at the airport at six, when should I leave", "my head hurts, is there a pharmacy open", "we're going to Bergen on Friday, what's the weather gonna be like",
+            "so I need a haircut, who's open today", "I forgot, when's Mum's birthday", "I'm bored, what's on at the cinema tonight", "the kettle broke, how much is a new one", "hey, quick question, what time does the library close",
+            "I want to know how long it takes to get to the airport", "I'd like to know if it's going to rain", "I wonder how far the harbor is", "I was wondering when the next bus goes", "not sure, did Priya write back",
+            "I think Leo sent me the wifi password, what was it", "can you find out when the library closes", "can you check if Priya wrote back", "can you look up the weather for Saturday", "look up when the library closes",
+            "find out how much a flight to Oslo is", "see if there's a train to Lindau tonight", "check my calendar for tomorrow", "directions to the airport", "weather tomorrow", "and tomorrow", "what about Jonas", "and by train",
+            "Lakers score", "cheapest flight to Oslo next weekend", "I need a hotel in Bergen for Friday", "yo what's the traffic like", "okay so what's the weather", "thanks, and when does it close", "actually how long by bike",
+            "no I meant the one in Springfield", "how long does it take me to get to Springfield from where I'm at now", "um so how long does it take me to get to Springfield from where I'm at now",
+            "I'm meeting someone in Springfield at three, how long does it take me to get there", "the gooseneck one, is that a good price or can I get it cheaper on Amazon",
+        ] { XCTAssertEqual(SeeingWords.showing(for: words), .ifTheyRest, words) }
+    }
+
+    func testATaskStaysBehindWhateverStandsInFrontOfIt() {
+        for words in [
+            "Put milk on my list", "We're out of milk, so put it on my list", "I'm running late, tell Ben", "I'm late, can you let Ann know", "When is the exam? Put it in my calendar", "Tell Ben the door is open", "Do it for me", "Yes", "",
+            "Find out when the shop opens and put it in my notes", "Is it Friday? Then remind me to call Ann", "Reply to Ann that I'm late", "Fill in this form", "Make it bold", "Book a table for two", "Cancel my booking",
+            "Schreib Milch auf meine Liste", "Ajoute du lait à ma liste", "Pon leche en mi lista", "把牛奶加到清单",
+        ] { XCTAssertEqual(SeeingWords.showing(for: words), .atTheEnd, words) }
+    }
+
     /// For these an app is a tool, and they think about their next sentence.
     func testATaskIsNoQuestion() {
         for words in [

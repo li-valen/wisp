@@ -12,17 +12,41 @@ public enum SeeingWords {
     }
 
     /// Whether all they want is to know something: "how long does it take to get there", "any good Thai places near me". A task beside it makes an app a tool again.
+    /// What they say first, as in "I'm hungry, any good pizza around here", is no task.
     public static func asksToKnow(_ words: String) -> Bool {
-        let parts = AskedWords(words).parts
-        return QuestionPurpose(of: words) == .answer || !parts.isEmpty && parts.allSatisfy { $0.isQuestion || knowing.matches($0.core) }
+        if QuestionPurpose(of: words) == .answer { return true }
+        let parts = AskedWords(words).parts, knows = { (part: AskedWords.Part) in part.isQuestion || knowing.matches(part.core) }
+        return parts.contains(where: knows) && parts.allSatisfy { knows($0) || statement.matches($0.words) && !wanting.matches($0.words) && !isTask($0) }
     }
 
+    /// Whoever does not ask for something to be done wants to know something, also with a few bare words: "directions to the airport", "Lakers score".
     public static func showing(for words: String, after last: Exchange? = nil) -> Showing {
-        asksToSee(words, after: last) ? .atOnce : asksToKnow(words) ? .ifTheyRest : .atTheEnd
+        if asksToSee(words, after: last) { return .atOnce }
+        return asksToKnow(words) || !asksForWork(words) ? .ifTheyRest : .atTheEnd
     }
+
+    private static func asksForWork(_ words: String) -> Bool {
+        let parts = AskedWords(words).parts
+        // "Yes" and "do it for me" are about something that Wisp has offered. And in a script without orders that are known here, it may be one.
+        return parts.isEmpty || AskedWords.isYes(words) || HandoverWords.scope(of: words, after: .howTo) != nil || words.contains { $0.isLetter && !isLatin($0) }
+            || parts.contains { !$0.isQuestion && !knowing.matches($0.core) && isTask($0) }
+    }
+
+    private static func isTask(_ part: AskedWords.Part) -> Bool { QuestionPurpose(of: part.core) == .deed || task.matches(part.core) }
+    private static func isLatin(_ letter: Character) -> Bool { letter.unicodeScalars.allSatisfy { $0.value < 0x250 || (0x1E00...0x1EFF).contains($0.value) || (0x300...0x36F).contains($0.value) } }
+
+    /// Orders that `QuestionPurpose` leaves open, because the same words can stand on the screen, and those of other languages.
+    private static let task = WordPattern("""
+    ^(?:(?:tell|let|ask|text|message|mail|email|call|answer|invite|notify) (?!me\\b|us\\b)[a-z]|(?:mark|turn|set|start|stop|pause|play|mute|take|move|rename|clear|restart|commit|change|log|sign|use|book|reserve|order|cancel|\
+    forward|finish|archive|share|post|copy|print|export|fix|get rid of|fill|do) (?!on the\\b|is\\b|of\\b)[a-z0-9]|\
+    (?:schreibe?|setze?|fuge?|stelle?|antworte|schicke?|sende|mache?|erinnere|trage?|losche?|buche|sag(?! mir)|ecris|ajoute|mets|envoie|reponds|rappelle|supprime|reserve|escribe|anade|agrega|pon|envia|\
+    responde|recuerdame|borra|elimina) )
+    """)
+    /// "I want you to send it", "it has to go out today".
+    private static let wanting = WordPattern("\\b(?:you|please|must|should|(?:has|have|needs?|want|wants) (?:it|them|this|that|to be|to go))\\b")
 
     private static let knowing = WordPattern("""
-    ^(?:any|anyone|anybody|anything|am i|hows|wheres|whens|whos|theres|check|look (?:it |that |this )?up|look for|find|google|search|tell me|let me know|i wonder|\
+    ^(?:any|anyone|anybody|anything|am i|hows|wheres|whens|whos|theres|check(?! (?:in|out|off|all|every)\\b)|see if|look (?:it |that |this )?up|look for|find|google|search|tell me|let me know|i wonder|\
     wann|welche\\w*|wer|sag mir|quand|quel\\w*|combien|dime|cuando|cuanto|quien)\\b
     """)
 
