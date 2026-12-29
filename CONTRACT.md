@@ -380,6 +380,10 @@ Guide/GuideLine.swift, Guide/GuideSplitter.swift
   // `@guide "Export as PDF"`, `@until click or see "Export To"`, `@next click item "PDF" "And PDF."`, `@guide done`. Nil for one that is not understood: any way of an `@until` is enough, so half of it would end a step too early.
   struct GuideSplitter { init(); appending(_:) -> (GuideSplitter, [GuidePiece]); finish() -> [GuidePiece] }; enum GuidePiece { text(String), line(GuideLine) }
   // Takes them out of a reply, wherever it was cut. In a line of its own also one that makes no sense, behind a sentence only one that does, in a draw line none.
+Guide/GuideCourse.swift
+  struct GuideCourse { goal, steps, ahead, step, turn, isFinished; static after(_ line:, _ course:); hearing(), taking(_:), saying(_:), heardAll(hasMarked:); about(kind:name:), goingOn(by:), goingBack() }; struct GuideStep { number, words, ends, kind, name }
+  // A value. `after` is for a line of an answer to the person, where a goal begins a new guide, and `taking` for one of a look, where it changes nothing. `hearing` when Claude begins to write, `heardAll` at its end. A step begins with its `@until`: a reply without one is a word about the step at hand,
+  // unless it has marked something. Whoever asks Claude keeps `turn`, and throws the answer away if there is another one by then: `number` is only for the slip, and is the same again after going back.
 HoldSplitter.swift, HintLadder.swift, TutorWords.swift
   struct HoldSplitter { func appending(_: String) -> (HoldSplitter, [HoldPiece]); func finish() -> [HoldPiece] }  // takes lines with only @hold out of the stream, wherever it was cut
   struct HintLadder: Equatable { left, heard, isArriving, isCut, hasUnheard; adding(_:), endingRung(), arrived(), cut(), next() }  // the rungs that wait. Its description never names one
