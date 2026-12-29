@@ -9,7 +9,7 @@ final class HandsTask {
     private let limits: HandsLimits
     private let mark: StepMark
     private let canAct: Bool
-    private let looksAhead: Bool
+    private let looksAhead: Bool, mayReflex: Bool
     /// The pages that Claude reads for this answer.
     private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
@@ -23,7 +23,7 @@ final class HandsTask {
         parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool, reading: TaskReading,
         openConnection: @escaping @MainActor () -> Void = {}
     ) {
-        (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
+        (looksAhead, mayReflex, self.openConnection) = (settings.looksAhead, settings.mayReflex && canAct, openConnection)
         self.parts = parts
         self.reading = reading
         self.limits = limits
@@ -96,10 +96,12 @@ final class HandsTask {
         var look = first
         var results: [StepResult] = []
         var earlier: [TurnRecord] = []
+        var reflex: ReflexReport?
         var (failedInARow, disturbedInARow, again) = (0, 0, SameAgain())
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
-            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
+            var turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
+            (turn.mayReflex, turn.reflex) = (mayReflex, reflex)
             let overlap = overlap(on: look.screens)
             defer { overlap.stop() }
             let player = ReplyPlayer(
@@ -116,7 +118,7 @@ final class HandsTask {
             if disturbedInARow >= limits.disturbedTurnsInARow { return .gaveUp(.busy) }
             runner.isOftenDisturbed = disturbedInARow > 0
             if number >= limits.turns { break }
-            results = player.results
+            (results, reflex) = (player.results, player.reflex)
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
             if !player.hasOnlyRead {

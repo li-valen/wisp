@@ -107,6 +107,7 @@ private extension HandsFailure {
         case .theirWindow: "it would have opened in the window you are using"
         case .sentTooEarly: "the first line went out by itself"
         case .unwantedLoss: "it would have lost something for good"
+        case .reflex: "it could not go on by itself there"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked, .strangeAddress: nil
         }

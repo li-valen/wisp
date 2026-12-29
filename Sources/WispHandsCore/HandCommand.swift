@@ -87,6 +87,8 @@ public enum HandsPiece: Equatable, Sendable {
     case step(HandStep)
     /// Claude wants to read the page in front. Whatever follows in the reply does not count.
     case read(PageWish)
+    /// A program that Wisp carries out by itself, against live pictures.
+    case reflex(ReflexOrder)
     /// An "@do" line that makes no sense. Never spoken. Claude is told, and the steps after it do not run.
     case unreadable
 }

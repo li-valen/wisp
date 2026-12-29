@@ -30,6 +30,8 @@ final class ReplyPlayer {
     private var hasAskedToRead = false
     /// Whether it ended before any step, because the person uses the window.
     private(set) var isDisturbed = false
+    /// How its reflex went, if there was one.
+    private(set) var reflex: ReflexReport?
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
@@ -60,9 +62,10 @@ final class ReplyPlayer {
 
     /// Returns how the task ended, or nil when Claude has to see the screen again.
     func play(_ turn: HandsTurn) async throws -> HandsOutcome? {
+        if turn.mayReflex { runner.parts.reflexes.getReady(for: turn.look) }
         let (steps, queue) = AsyncStream.makeStream(of: HandsPiece.self)
         async let reading: Void = readReply(to: turn, into: queue)
-        let outcome = try await carryOut(steps)
+        let outcome = try await carryOut(steps, of: turn)
         if isBroken { try await reading }
         // If it is still reading, a step failed. Returning cancels it, which ends the question, and waits until it is over.
         return outcome ?? (stage.isHoldingBack ? .answered : nil)
@@ -129,7 +132,7 @@ final class ReplyPlayer {
 
     // MARK: - Acting
 
-    private func carryOut(_ steps: AsyncStream<HandsPiece>) async throws -> HandsOutcome? {
+    private func carryOut(_ steps: AsyncStream<HandsPiece>, of turn: HandsTurn) async throws -> HandsOutcome? {
         for await piece in steps {
             // The connection failed halfway, so it is not known what the steps still waiting would have been part of.
             if isBroken { return nil }
@@ -142,6 +145,10 @@ final class ReplyPlayer {
                 self.wish = wish
                 stepsDone += 1
                 continue  // the last one that counts, but the reply still has to end
+            }
+            if case let .reflex(order) = piece {
+                if let outcome = try await run(order, of: turn) { return outcome }
+                if isOpen { continue } else { return nil }
             }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command { return try finish(saying: sentence) }
@@ -175,6 +182,37 @@ final class ReplyPlayer {
         return stepsRead == 0 ? .answered : nil
     }
 
+    /// Nil if the reply goes on, or Claude has to look, and then the reply is closed.
+    private func run(_ order: ReflexOrder, of turn: HandsTurn) async throws -> HandsOutcome? {
+        // A program can come from a page as any other step can. And only one for each reply: Claude has to see what came of it.
+        guard reading?.leave(for: ReflexOrder.asStep, asks: runner.settings.askBeforeRisky) ?? .free == .free else { return fail(.onlyAsked) }
+        guard reflex == nil else {
+            close()
+            return nil
+        }
+        overlap?.stepBegins()
+        let report: ReflexReport
+        do { report = try await runner.run(order, mayRun: turn.mayReflex, on: turn.look) } catch let refusal as StepRunner.CannotStart {
+            throw refusal.reason
+        } catch let look as StepRunner.HasToLook {
+            isDisturbed = look.isTheirDoing && stepsDone == 0
+            close()
+            return nil
+        }
+        reflex = report
+        switch report.end {
+        case .refused, .broken: return fail(.reflex)
+        case let .finished(say?):
+            stepsDone += 1
+            close()
+            return try finish(saying: say)
+        case .finished, .quiet, .timeIsUp, .stopped:
+            stepsDone += 1
+            overlap?.stepLanded(isLast: stepsDone == stepsRead)
+            return nil
+        }
+    }
+
     private func mustLook() async throws -> Bool {
         if runner.needsLook { return true }
         if try await runner.makeRoom(), stepsDone == 0 { isDisturbed = true }
@@ -200,7 +238,7 @@ private extension HandsPiece {
     /// Whatever comes after "done" is ignored, and after a line that makes no sense nothing runs anyway.
     var endsReply: Bool {
         switch self {
-        case .text, .read: return false
+        case .text, .read, .reflex: return false
         case .unreadable: return true
         case .step: return isDone
         }
@@ -216,7 +254,7 @@ private extension HandsPiece {
     /// Whether it makes no difference to it what is on the screen.
     var standsAlone: Bool {
         switch self {
-        case .text, .read: return false
+        case .text, .read, .reflex: return false
         case .unreadable: return true
         case let .step(step): return step.command.standsAlone
         }
