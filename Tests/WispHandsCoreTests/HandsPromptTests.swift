@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 2_740
+    private let longest = 2_920
 
     // MARK: - The system prompt
 
@@ -277,6 +277,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [10621664450257004658, 14551028783932598538])
+        XCTAssertEqual(sums, [483707139964754409, 12450203106262891249])
     }
 }

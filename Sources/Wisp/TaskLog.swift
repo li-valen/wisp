@@ -88,9 +88,11 @@ private extension HandsFailure {
     var inWords: String? {
         switch self {
         case .gone: "something I needed was no longer there"
+        case .notThere: "I could not find something I needed"
         case .covered: "something else was in front of it"
         case .dimmed: "a button I needed was dimmed"
         case .passwordField: "it needs your password"
+        case .notFilledIn: "a field did not take what I typed"
         case .noFocus, .focusLeft: "no text field took what I typed"
         case .noSuchApp: "I could not find the app"
         case .noSuchMenu: "I could not find the menu item"

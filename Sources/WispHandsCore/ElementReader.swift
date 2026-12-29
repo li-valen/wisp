@@ -15,7 +15,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     /// What the last aim went through on its way up, for the one right after it.
     var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
     let now: @Sendable () -> ContinuousClock.Instant
-    private let leavesOut: @Sendable (_ bundleID: String) -> Bool
+    let leavesOut: @Sendable (_ bundleID: String) -> Bool
     let waking: any WindowWaking
     var isAwake = false
     /// Every call to an app blocks until it answers. Here that holds up neither the main thread nor Swift's few shared ones.
@@ -200,11 +200,11 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         parents.flatMap { $0.at + AimLimits.parentsAge > now() ? $0 : nil }
     }
 
-    private func looksForList(until end: ContinuousClock.Instant) -> NodeLooks<Node> {
-        NodeLooks(nodes: ListLimits.nodes, until: end, label: label, now: now)
+    func looksForList(until end: ContinuousClock.Instant, nodes: Int = ListLimits.nodes) -> NodeLooks<Node> {
+        NodeLooks(nodes: nodes, until: end, label: label, now: now)
     }
 
-    private func walk(_ window: Node?, _ looks: NodeLooks<Node>) throws -> ElementWalk<Node> {
+    func walk(_ window: Node?, _ looks: NodeLooks<Node>) throws -> ElementWalk<Node> {
         var onTop: [Node] = []
         var isCut = false
         do {

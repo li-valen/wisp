@@ -144,7 +144,9 @@ final class ReplyPlayer {
                 continue  // the last one that counts, but the reply still has to end
             }
             guard case let .step(step) = piece else { return fail(.unreadable) }
-            if case let .done(sentence) = step.command { return try finish(saying: sentence) }
+            if case let .done(sentence) = step.command {
+                return try await runner.hasLostWhatItTyped() ? fail(.notFilledIn) : finish(saying: sentence)
+            }
             let leave = reading?.leave(for: step.command, asks: runner.settings.askBeforeRisky) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
             guard leave != .strange else { return fail(.strangeAddress) }

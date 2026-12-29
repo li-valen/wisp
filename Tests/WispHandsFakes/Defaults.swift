@@ -4,6 +4,7 @@ import WispHandsCore
 // defaults there nobody would notice if it does not. The compiler does.
 
 extension ElementListing {
+    public func number(of name: String, for command: HandCommand) async throws -> ElementID { throw HandsFailure.notThere }
     public func inFront() async -> FrontApp? { nil }
     public func workplace() async -> FrontApp? { await inFront() }
     public func work(in app: FrontApp?) async {}

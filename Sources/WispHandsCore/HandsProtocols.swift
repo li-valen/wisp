@@ -40,6 +40,9 @@ public protocol ElementListing: Sendable {
     func adopt(_ list: ElementList) async
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
+    /// The one control in the window of the task that is called this and that the command can use, as it is now. Throws `HandsFailure.notThere`, also if there
+    /// are several, and `.dimmed`. Claude never saw it, so it may turn into something else: `aim` compares it with what it was a moment ago.
+    func number(of name: String, for command: HandCommand) async throws -> ElementID
     /// The app that the person has in front: its name, bundle id and process, and since when. Asks that app for nothing. Nil when it is not known, as
     /// while an app quits. A listing that wraps another one passes this and everything below on. None of it has a default here, or nobody would notice
     /// if one does not: those that the tests need are in Tests/WispHandsFakes.
@@ -241,6 +244,8 @@ public enum HandsTiming {
     public static let effect: Duration = .seconds(2)
     /// How long macOS may take to tell that the desktop has changed, once another app is in front because of it. Not measured.
     public static let desktop: Duration = .milliseconds(150)
+    /// How long something that Claude has named may take to show up, counted from the last change that the app has reported, and in all.
+    public static let toCome: (quiet: Duration, limit: Duration) = (.milliseconds(1500), .seconds(4))
     /// How long the person has to have touched nothing before Wisp borrows their mouse, keyboard or front.
     public static let rest: Duration = .seconds(1)
     /// The same for a click or a scroll in the window that is in front anyway.

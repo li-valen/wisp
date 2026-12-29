@@ -74,6 +74,12 @@ final class StepRunner {
     var canLookAgain = true
     /// The last step that chose from a pop-up, as Claude wrote it, and what it came to.
     private var chosen: (command: HandCommand, meaning: HandCommand)?
+    /// The last step whose target Claude has only named, as it was written and as it was done, and whether there was one since Claude looked.
+    var numbered: (written: HandCommand, done: HandCommand)?, goesByNames = false
+    /// What it has chosen from a list.
+    var hasChosen: String?
+    /// What it has typed into fields.
+    var filled = FilledFields()
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
     private var opening: Opening?
 
@@ -107,7 +113,7 @@ final class StepRunner {
     func begin(on look: ScreenLook) {
         if shown == nil { shown = look.list.app }
         openedBehind?.isSeen = true
-        mayHaveChangedTab = false
+        (mayHaveChangedTab, goesByNames, hasChosen, filled) = (false, false, nil, FilledFields())
         screens = look.screens
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         // An app that was busy just then says nothing about itself, and is still the one of the task.
@@ -151,11 +157,12 @@ final class StepRunner {
         }
     }
 
-    private func carryOut(_ step: HandStep, isDoubted: Bool, isOnlyAsked: Bool) async throws {
+    private func carryOut(_ written: HandStep, isDoubted: Bool, isOnlyAsked: Bool) async throws {
         (lastPlace, typedInto) = (nil, nil)
         memory.stepBegins()
         try await rests()
-        try await begins(with: step.command)
+        try await begins(with: written.command)
+        let step = try await withNumber(written)
         if case let .wait(seconds) = step.command { return try await wait(seconds) }
 
         var cutter = StepParts()
@@ -170,6 +177,7 @@ final class StepRunner {
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let found = isAllowed ? nil : concern(of: part, in: first.context)
             if isOnlyAsked, found != nil { throw HandsFailure.onlyAsked }
+            try checkIsSeen(found, in: first.context)
             if !asks { try checkIsWanted(found) }
             // With the question turned off nobody is asked, but Wisp knows what it has done.
             let concern = asks ? found : nil
@@ -213,7 +221,8 @@ final class StepRunner {
             try await parts.settling.settle(moment)
             return try checkGate()
         }
-        let command = chosen.flatMap { $0.command == written ? $0.meaning : nil } ?? written
+        let done = numbered.flatMap { $0.written == written ? $0.done : nil } ?? written
+        let command = chosen.flatMap { $0.command == done ? $0.meaning : nil } ?? done
         try await parts.settling.settle(.after(command))
         try checkGate()
         noteClipboard()
@@ -319,6 +328,8 @@ final class StepRunner {
             throw error
         }
         memory.hasDone(meaning, in: aim.context)
+        filled.note(command, in: aim.context)
+        noteChoice(command, in: aim.context)
         if meaning.mayBringSomethingUp { noteEnd() }
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()

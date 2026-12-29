@@ -20,6 +20,7 @@ extension MacHands {
                 guard try await probe.getsFocus(node) else { throw HandsFailure.noFocus }
             }
             try await typist.type(text, in: node, replacing: outline.kind?.isOneLine == true)
+        case .named: throw HandsFailure.notThere
         case let .pixel(pixel):
             let kind = step.aim.context.kind
             if kind == .password { throw HandsFailure.passwordField }
