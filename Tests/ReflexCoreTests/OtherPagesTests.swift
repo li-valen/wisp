@@ -61,6 +61,17 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertFalse(world.game.isLost)
     }
 
+    /// On a busy Mac a picture shows something that was long ago.
+    func testLightsAreRightWithLatePicturesToo() {
+        for capture in [0.05, 0.16] {
+            let world = GameWorld(LightsGame(9))
+            world.capture = capture
+            world.run("repeat()")
+            XCTAssertEqual(world.game.waits.count, 9, "\(capture)")
+            XCTAssertFalse(world.game.isLost)
+        }
+    }
+
     func testTypesWhatWasShownOnceItHasGone() {
         let world = GameWorld(RecallGame(8))
         XCTAssertEqual(world.run("recall()"), .quiet)

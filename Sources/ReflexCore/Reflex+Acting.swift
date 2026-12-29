@@ -24,14 +24,15 @@ extension Reflex {
         }
     }
 
-    /// Until the last click can be seen. In a page that shows nothing of it that takes a moment.
+    /// Until the last click can be seen. A page that has shown nothing of two in a row does not get much time for the next.
     private func waitsForPage() throws {
-        let longest = 0.06, sent = lastAct, old = newest
+        let longest = notShown < 2 ? 0.25 : 0.06, sent = lastAct, old = newest
         var picture = old
         while let next = try next(after: picture, until: sent + longest) {
             picture = next
-            if next.at > sent - Self.play / 2, LookFinder.hasChanged(next, old, in: area) { return }
+            if next.at > sent - Self.play / 2, LookFinder.hasChanged(next, old, in: area) { return notShown = 0 }
         }
+        notShown += 1
     }
 
     private func press(_ box: PixelRect, in picture: ColorPicture, called text: String? = nil) throws {

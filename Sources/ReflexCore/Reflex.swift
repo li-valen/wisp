@@ -36,6 +36,8 @@ final class Reflex {
     private var idleActions = 0
     /// How many single clicks went out since anybody has looked.
     var unseen = 0
+    /// How many in a row the page has shown nothing of, although somebody waited for it.
+    var notShown = 0
     /// The page has moved on and the picture has not come yet. Until it does, only what the page says about itself counts.
     private(set) var isPageAhead = false
     /// What the last look of `wait` was at.

@@ -20,8 +20,8 @@ struct LightWatch {
 
     // How much a cell has to differ to be lit, and to be not quite out yet, and how many cells that has to be.
     private static let bright = (by: 120, cells: 25), dim = (by: 30, cells: 8)
-    /// A page lights up what is clicked as well. That is no part of the next round.
-    private static let echo = 0.15
+    /// A page lights up what is clicked as well. That is no part of the next round. So long until nobody waits for that any more: pictures may come late.
+    private static let echo = 0.3
     private static let waits = (first: 0.8, least: 0.12, most: 1.2, stays: 1.5)
 
     private(set) var known: Known
@@ -32,7 +32,8 @@ struct LightWatch {
     private(set) var lastOut = 0.0
     private let area: PixelRect
     private let lastClick: Double
-    private var clicked: [PixelRect]
+    /// What was clicked, and whether it has been seen lit because of that.
+    private var clicked: [(box: PixelRect, isLit: Bool)]
     private var lit: [PixelRect] = []
     private var lastLit = 0.0
     private var looked: (serial: Int, parts: (bright: [PixelRect], dim: [PixelRect]))?
@@ -42,14 +43,17 @@ struct LightWatch {
 
     /// - Parameter clicked: Where something was clicked a moment ago.
     init(_ known: Known, calm: ColorPicture, area: PixelRect, clicked: [PixelRect] = [], lastClick: Double = -.infinity) {
-        (self.known, self.calm, self.area, self.clicked, self.lastClick) = (known, calm, area, clicked, lastClick)
+        (self.known, self.calm, self.area, self.clicked, self.lastClick) = (known, calm, area, clicked.map { ($0, false) }, lastClick)
     }
 
     /// Call it with each new picture, and again and again while none comes. True once the round is over.
     mutating func isOver(_ picture: ColorPicture, at now: Double) -> Bool {
         let (bright, dim) = parts(of: picture)
-        if now - lastClick > Self.echo { clicked.removeAll { place in !dim.contains { $0.containsMiddle(of: place) } } }
-        for box in bright where !lit.contains(where: { $0.containsMiddle(of: box) }) && !clicked.contains(where: { $0.containsMiddle(of: box) }) {
+        clicked = clicked.compactMap { place, wasLit in
+            let isLit = dim.contains { $0.containsMiddle(of: place) }
+            return isLit || !wasLit && now - lastClick < Self.echo ? (place, isLit || wasLit) : nil
+        }
+        for box in bright where !lit.contains(where: { $0.containsMiddle(of: box) }) && !clicked.contains(where: { $0.box.containsMiddle(of: box) }) {
             goesOn(box, at: picture.at)
         }
         let still = lit.filter { box in dim.contains { $0.containsMiddle(of: box) } }
