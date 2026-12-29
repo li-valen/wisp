@@ -14,7 +14,8 @@ extension Reflex {
             if clicked.wasLast(first) || unseen > 3 { _ = try fresh() }
         }
         var rest = list[...]
-        if isRepeating, let first = rest.popFirst() {
+        let isRound = isRepeating
+        if isRound, let first = rest.popFirst() {
             isRepeating = false
             try clickWhenReady(first)
         }
@@ -23,8 +24,33 @@ extension Reflex {
         let picture = newest, start = now, gap = pace.seconds
         for (index, box) in rest.enumerated() {
             if index > 0 { if let gap { parts.clock.sleep(until: start + Double(index) * gap) } else { try waitsForPage() } }
+            if isRound, isBoardGone { return }
             if !areNumbers, text == nil || newest.serial != readIn { try readsWhatIsThere(box) }
             try press(box, in: picture, called: text)
+        }
+        if isRound { try clicksWhatWasLost(of: list) }
+    }
+
+    /// Some pages mark what they have taken until the round is through. If some of a round is marked there and some is not, that was lost, and goes out once more,
+    /// each when the one before can be seen. Others only flash for a moment, and there nothing is known.
+    private func clicksWhatWasLost(of round: [PixelRect]) throws {
+        let answer = 0.35, tries = 4
+        guard let calm, marksWhatItTakes else { return }
+        for _ in 0..<tries {
+            var picture = newest, marked: Set<PixelRect> = []
+            while true {
+                let now = Set(round.filter { !picture.shows(calm, in: $0) })
+                marksWhatItTakes = marked.isSubset(of: now)
+                marked.formUnion(now)
+                guard marksWhatItTakes, marked.count < Set(round).count, !isBoardGone else { return }
+                guard let next = try next(after: picture, until: lastAct + answer) else { break }
+                picture = next
+            }
+            guard !marked.isEmpty else { return }
+            for box in round where !marked.contains(box) {
+                try press(box, in: picture)
+                try waitsForPage()
+            }
         }
     }
 
@@ -47,8 +73,15 @@ extension Reflex {
         clicked.clicked(box, in: picture, at: lastAct)
     }
 
+    /// None of the places that ever lit up looks as it did, leaving out what was just clicked: one click was wrong, and there is another page by now.
+    private var isBoardGone: Bool {
+        guard let calm else { return false }
+        let picture = newest, fresh = clicked.boxes(since: now - 0.5), others = lights.places.filter { place in !fresh.contains { place.containsMiddle(of: $0) } }
+        return !others.isEmpty && others.allSatisfy { !picture.shows(calm, in: $0) }
+    }
+
     /// After a round of lights a page takes a moment until it takes clicks, and drops those that come before. Then nothing changes at all, so the first one goes
-    /// out again.
+    /// out again. If none of them is answered, that was no light, and nothing else of the round is clicked either.
     private func clickWhenReady(_ box: PixelRect) throws {
         let (tries, answer) = (12, ready.answer)
         parts.clock.sleep(until: lightsOut + ready.next)
@@ -60,12 +93,16 @@ extension Reflex {
             var picture = old
             while let next = try next(after: picture, until: sent + answer) {
                 picture = next
-                guard next.at > sent - Self.play, let calm, LookFinder.changes(next, calm, in: area).contains(where: { $0.count >= 12 }) else { continue }
+                guard next.at > sent - Self.play, let calm, LookFinder.changes(next, calm, in: area).contains(where: isAnswer) else { continue }
                 return ready.hasWorked(at: sent - lightsOut, after: now - sent)
             }
             ready.wasDropped(at: sent - lightsOut)
         }
+        throw Over(end: .quiet)
     }
+
+    /// Whatever has changed by itself before is none.
+    private func isAnswer(_ part: PicturePart) -> Bool { part.count >= 12 && !lights.others.contains { $0.containsMiddle(of: part.box) } }
 
     func key(_ chord: KeyChord) throws { try act { try parts.hands.press(chord) } }
 

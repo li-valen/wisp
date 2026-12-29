@@ -7,9 +7,68 @@ final class RestlessPageTests: XCTestCase {
     /// The page behind "Start" is loaded first. Until then the old one stands there.
     func testAPageMayTakeItsTimeAfterStart() {
         for seconds in [0.35, 0.8, 1.8] {
+            let lights = GameWorld(Restless(LightsGame(6), startsAfter: seconds))
+            lights.run("repeat()")
+            XCTAssertEqual(lights.game.game.level, 6, "\(seconds)")
+            XCTAssertFalse(lights.game.game.isLost, "\(seconds)")
             let numbers = GameWorld(Restless(OrderGame(from: 4, to: 9), startsAfter: seconds))
             XCTAssertEqual(numbers.run("order()"), .quiet, "\(seconds)")
             XCTAssertEqual(numbers.game.game.rounds, 6, "\(seconds)")
+        }
+    }
+
+    /// It comes in two pieces and stays. Nobody clicks on it.
+    func testAnAdThatComesLateIsNoLight() {
+        for after in [0.05, 0.25, 0.6] {
+            let world = GameWorld(Restless(LightsGame(6), adAfter: after))
+            world.run("repeat()")
+            XCTAssertEqual(world.game.game.level, 6, "\(after)")
+            XCTAssertFalse(world.game.game.isLost, "\(after)")
+            XCTAssertEqual(world.game.onAd, 0, "\(after)")
+        }
+    }
+
+    func testAnAdThatBlinksIsNoLight() {
+        let world = GameWorld(Restless(LightsGame(6), adAfter: 0.2, blinks: true))
+        world.run("repeat()")
+        XCTAssertEqual(world.game.game.level, 6)
+        XCTAssertEqual(world.game.onAd, 0)
+    }
+
+    /// Something is put in above it, and then something else: each line stands where another one was, for a moment, and all its letters look the same.
+    func testATextThatMovesDownIsNoLight() {
+        let world = GameWorld(Restless(LightsGame(6), adAfter: 0.3, isText: true))
+        world.run("repeat()")
+        XCTAssertEqual(world.game.game.level, 6)
+        XCTAssertEqual(world.game.onAd, 0)
+    }
+
+    /// Several light up at once.
+    func testLightsThatComeTogetherAreClickedInAnyOrder() {
+        let world = GameWorld(TilesGame(rounds: 5))
+        world.run("repeat()")
+        XCTAssertEqual(world.game.round, 5)
+        XCTAssertEqual(world.game.wrong, 0)
+    }
+
+    /// Not every click arrives on a busy page. It shows which did.
+    func testWhatThePageHasNotTakenIsClickedOnceMore() {
+        let world = GameWorld(TilesGame(rounds: 5))
+        world.isLate = true
+        world.run("repeat()")
+        XCTAssertEqual(world.game.round, 5)
+        XCTAssertEqual(world.game.wrong, 0)
+    }
+
+    /// One wrong click, and there is another page. It has buttons where the lights were.
+    func testNothingIsClickedOnceTheGameIsOver() {
+        for level in 1...4 {
+            var game = LightsGame(9)
+            game.cheatsAt = level
+            let world = GameWorld(Restless(game, adAfter: 0.2))
+            XCTAssertEqual(world.run("repeat()"), .quiet, "\(level)")
+            XCTAssertTrue(world.game.game.isLost)
+            XCTAssertLessThanOrEqual(world.game.game.afterEnd, 4, "\(level)")
         }
     }
 }
@@ -61,4 +120,34 @@ struct Restless<Game: MadeUpGame>: MadeUpGame {
     }
     mutating func typed(_ text: String, at now: Double) { if begunAt != nil { game.typed(text, at: now) } }
     mutating func cameTooEarly() { game.cameTooEarly() }
+}
+
+/// Some tiles turn white together, and turn back. Then each of them has to be clicked once.
+struct TilesGame: MadeUpGame {
+    let rounds: Int
+    private(set) var round = 0, wrong = 0
+    private var chosen: Set<Int> = [], left: Set<Int> = [], showsFrom = Double.infinity, now = 0.0, hasBegun = false, dice = Dice(5)
+    init(rounds: Int) { self.rounds = rounds }
+    private func box(_ index: Int) -> PixelRect { PixelRect(x: 200 + index % 4 * 95, y: 60 + index / 4 * 95, width: 86, height: 86) }
+    private var isShown: Bool { now >= showsFrom && now < showsFrom + 0.9 }
+
+    var shapes: [Shape] {
+        guard hasBegun else { return [Self.button("Start")] }
+        guard round < rounds else { return [Self.button("Play again")] }
+        return (0..<16).map { Shape(box: box($0), color: isShown && chosen.contains($0) || !isShown && chosen.contains($0) && !left.contains($0) ? .white : .tile) }
+    }
+
+    private mutating func begin(at now: Double) {
+        chosen = []
+        while chosen.count < round + 3 { chosen.insert(dice.roll(16)) }
+        (left, showsFrom) = (chosen, now + 0.8)
+    }
+
+    mutating func tick(at now: Double) { self.now = now }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+        guard hasBegun else { hasBegun = true; return begin(at: now) }
+        guard now > showsFrom + 0.9, let hit = (0..<16).first(where: { box($0).contains(x: x, y: y) }) else { return }
+        if left.remove(hit) == nil { wrong += 1 }
+        if left.isEmpty { round += 1; begin(at: now + 0.3) }
+    }
 }

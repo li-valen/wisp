@@ -69,6 +69,8 @@ final class Reflex {
     var nothingThere: ColorPicture?, lookedForNothing = 0.0, isSureOfNothing = false
     var hasRead = false
     var lights = LightWatch.Known(), calm: ColorPicture?, lightsOut = 0.0, ready = ReadyTime(), isRepeating = false
+    /// Whether the places that were clicked stay marked until the round is through, as far as anybody knows.
+    var marksWhatItTakes = true
     /// "Once more" stands there and nothing to go on with, so the game is over unless something comes soon.
     var offersRestart = false
 

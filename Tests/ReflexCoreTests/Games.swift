@@ -88,6 +88,10 @@ struct LightsGame: MadeUpGame {
     var opensAfter = 0.2
     /// The same square again and again.
     var isAlwaysTheSame = false
+    /// In that round no click is right.
+    var cheatsAt: Int?
+    /// Clicks on the page that says how it went.
+    private(set) var afterEnd = 0
     private(set) var now = 0.0
     init(_ most: Int) { self.most = most }
 
@@ -101,7 +105,8 @@ struct LightsGame: MadeUpGame {
     }
 
     var shapes: [Shape] {
-        guard hasBegun, !isLost else { return [Self.button(isLost ? "Try again" : "Start")] }
+        if isLost { return [Shape(box: PixelRect(x: 250, y: 90, width: 300, height: 90), color: .ground, text: "Level \(row.count)"), Self.button("Save score", 270), Self.button("Try again", 420)] }
+        guard hasBegun else { return [Self.button("Start")] }
         return (0..<9).map { Shape(box: box($0), color: litNow == $0 ? .white : .tile) } + [Shape(box: PixelRect(x: 330, y: 44, width: 120, height: 30), color: .ground, text: "Level \(row.count)")]
     }
 
@@ -118,9 +123,10 @@ struct LightsGame: MadeUpGame {
 
     mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
         guard hasBegun else { hasBegun = true; return nextRound(at: now) }
+        if isLost { afterEnd += 1 }
         guard isOpen, let hit = (0..<9).first(where: { box($0).contains(x: x, y: y) }) else { early += 1; return }
         if at == 0 { waits.append(now - openedAt) }
-        guard hit == row[at] else { isLost = true; return }
+        guard hit == row[at], cheatsAt != row.count else { isLost = true; return }
         (at, echo) = (at + 1, (hit, now + 0.12))
         if at == row.count { nextRound(at: now + 0.3) }
     }
