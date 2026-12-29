@@ -150,6 +150,27 @@ final class GuideRingTests: MarkTestCase {
         XCTAssertNil(guide)
     }
 
+    func testWhatWasDraggedOutOfItIsNotMarkedAnyMore() {
+        showRing(isControl: false)
+        let start = CGPoint(x: 440, y: 612)
+        XCTAssertNil(ring.dragged(from: CGPoint(x: 900, y: 300), to: start), "Something else was dragged")
+        XCTAssertNil(ring.dragged(from: start, to: CGPoint(x: 460, y: 612)))
+        XCTAssertNotNil(guide)
+        XCTAssertEqual(ring.dragged(from: start, to: CGPoint(x: 240, y: 612))?.place.minX ?? 0, 200, accuracy: 1)
+        XCTAssertNil(guide)
+        ring.restore()
+        look(chrome.moved(by: 40), slack)
+        look(chrome.moved(by: 40), slack)
+        XCTAssertNil(guide)
+    }
+
+    /// A slider has its place in the list, wherever its knob is.
+    func testAControlKeepsItWhenItIsDragged() {
+        showRing()
+        XCTAssertNil(ring.dragged(from: CGPoint(x: 440, y: 612), to: CGPoint(x: 240, y: 612)))
+        XCTAssertNotNil(guide)
+    }
+
     func testNothingIsLookedForAfterTheEnd() async throws {
         showRing()
         scroll()

@@ -10,7 +10,7 @@ final class GuideWatchTests: XCTestCase {
     private static let app = WispHandsCore.FrontApp(name: "Cutter", bundleID: "com.example.cutter", window: "Beach", pid: 100, windowNumber: 7)
 
     private var hears: ((OutsideClick) -> Void)?
-    private var isDown = false, isInAnotherApp = false, hurries = 0, changed: ContinuousClock.Instant?, touched: ContinuousClock.Instant?
+    private var isDown = false, isInAnotherApp = false, hurries = 0, dragged: [CGPoint] = [], changed: ContinuousClock.Instant?, touched: ContinuousClock.Instant?
     private var list = GuideWatchTests.list()
     private var reads = 0, listening: [Bool] = [], news: [GuideWatch.News] = []
     private lazy var watch: GuideWatch = {
@@ -29,6 +29,7 @@ final class GuideWatchTests: XCTestCase {
         ))
         watch.onNews = { [unowned self] in news += [$0] }
         watch.onHurry = { [unowned self] in hurries += 1 }
+        watch.onDrag = { [unowned self] in dragged = [$0, $1] }
         return watch
     }()
 
@@ -126,6 +127,7 @@ final class GuideWatchTests: XCTestCase {
         press(CGPoint(x: 420, y: 210), isDown: false)
         XCTAssertEqual(news, [])
         XCTAssertEqual(watch.signs, [.drag(from: CGPoint(x: 120, y: 210), to: CGPoint(x: 420, y: 210))])
+        XCTAssertEqual(dragged, [CGPoint(x: 120, y: 790), CGPoint(x: 420, y: 790)])
     }
 
     /// With a key, or because the app has done it.

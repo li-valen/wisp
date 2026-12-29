@@ -71,8 +71,31 @@ class GuideTestCase: HandsTestCase {
     static let astray = ring(Layout.close, "Close") + "That is only the preview. Close it here.\n@until click\n@next click button \"Next\" \"And now Next.\""
     static let done = "@guide done\nThat's it, your GIF is saved."
 
+    // MARK: In the middle of one
+
+    /// At the second step: "Export To" in the open menu.
+    func atExport(_ answers: String...) async throws -> AppState { try await atExport(answers) }
+    private func atExport(_ answers: [String]) async throws -> AppState {
+        let app = try wisp(Self.first)
+        for text in answers { answer(text) }
+        app.ask(Self.howTo)
+        try await shows("File", app)
+        try await cutter.clicks(Layout.file)
+        try await shows("Export To", app)
+        return app
+    }
+
+    /// At the third step, which only Claude can go on from.
+    func atGIF(_ answers: String...) async throws -> AppState {
+        let app = try await atExport(answers)
+        try await cutter.clicks(Layout.export)
+        try await shows("GIF", app)
+        return app
+    }
+
     // MARK: What can be seen
 
+    func slip(_ app: AppState) -> String? { app.drawings.workSlips[.guide]?.words }
     func label(_ app: AppState) -> String? { app.drawings.guideMark?.label }
 
     /// Until the ring is on this and its sentence was said.

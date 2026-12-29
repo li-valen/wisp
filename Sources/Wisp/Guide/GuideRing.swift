@@ -68,6 +68,17 @@ final class GuideRing {
         look(after: Self.quiet)
     }
 
+    /// What was marked was dragged away, so the ring goes. Nobody can say where that is now, unless it is a control.
+    /// - Returns: Where it probably is.
+    func dragged(from start: CGPoint, to end: CGPoint) -> Drawings.GuideMark? {
+        guard let thing, thing.control == nil, thing.mark.place.contains(start), !thing.mark.place.contains(end) else { return nil }
+        finding?.cancel()
+        self.thing = nil
+        drawings.dropGuideMark()
+        let place = thing.mark.place.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
+        return Drawings.GuideMark(place: place, label: thing.mark.label, display: thing.mark.display)
+    }
+
     /// Where all windows are, twice a second.
     func looked(at windows: [DeskWindow]) {
         defer { before = windows }

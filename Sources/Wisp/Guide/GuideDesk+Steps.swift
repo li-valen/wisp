@@ -58,7 +58,7 @@ extension GuideDesk {
             guard isAsked || state.isLookingAlong && fruitless < Limits.looks else { return ring?.restore() ?? () }
             work?.cancel()
             look(why, isAsked: isAsked)
-        case .again: showAgain()
+        case let .again(isBack): showAgain(isBack: isBack)
         }
     }
 
@@ -123,11 +123,11 @@ extension GuideDesk {
         case .goOn:
             guard liesSince != nil else { stepIsDone(isAsked: true); return "" }
             liesSince = nil
-            does(.again)
+            does(.again(isBack: false))
         case .back:
             guard course?.steps.count ?? 0 > 1 else { return GuideSayings.atTheFirstStep }
             goBack()
-        case .again: does(.again)
+        case .again: does(.again(isBack: false))
         case .stuck: does(.look(.stuck, isAsked: true))
         case .howMany: return course.map { GuideSayings.howMany(in: $0) } ?? ""
         case .doThis: break
@@ -138,11 +138,11 @@ extension GuideDesk {
 
     private func goBack() {
         course = course?.goingBack()
-        does(.again)
+        does(.again(isBack: true))
     }
 
     /// Ring and sentence once more, from memory. If the thing is not there any more, Claude shows the way.
-    private func showAgain() {
+    private func showAgain(isBack: Bool) {
         work?.cancel()
         work = Task { [weak self] in
             guard let self, let state, let step = course?.step else { return }
@@ -157,7 +157,7 @@ extension GuideDesk {
                 state.showStep(at: place)
                 return shown(at: place, in: list)
             }
-            does(.look(.back, isAsked: true))
+            does(.look(isBack ? .back : .stuck, isAsked: true))
         }
     }
 
@@ -176,6 +176,6 @@ extension GuideDesk {
     func handedBack() {
         isHandedOver = false
         guard let state else { return }
-        if state.hands.log.trace.hasDone { does(.next(isAsked: true)) } else if watch?.step == nil { does(.again) }
+        if state.hands.log.trace.hasDone { does(.next(isAsked: true)) } else if watch?.step == nil { does(.again(isBack: false)) }
     }
 }

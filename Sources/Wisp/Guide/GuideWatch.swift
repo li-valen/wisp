@@ -63,6 +63,8 @@ final class GuideWatch {
     var onNews: (News) -> Void = { _ in }
     /// Called with every list that was read, before anything is made of it.
     var onList: (ElementList) -> Void = { _ in }
+    /// They have dragged something, in AppKit coordinates.
+    var onDrag: (_ from: CGPoint, _ to: CGPoint) -> Void = { _, _ in }
     /// They have clicked something although no step was shown.
     var onHurry: () -> Void = {}
     private let senses: GuideSenses
@@ -167,6 +169,7 @@ final class GuideWatch {
         let (from, to) = (onQuartz(click.place), onQuartz(end)), way = hypot(from.x - to.x, from.y - to.y)
         signs += [way > Pace.slip ? .drag(from: from, to: to) : .click(at: from, count: click.count, isRight: click.isRight)]
         if StepProof.of(step, after: signs, now: nil) == .done { return tell(.done) }
+        if way > Pace.slip { onDrag(click.place, end) }
         look(afterSettling: true)
     }
 

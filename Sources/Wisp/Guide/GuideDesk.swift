@@ -22,7 +22,7 @@ final class GuideDesk: ObservableObject {
         case next(isAsked: Bool)
         case look(GuideNote.Why, isAsked: Bool)
         /// The step at hand once more.
-        case again
+        case again(isBack: Bool)
     }
 
     static let log = Logger(subsystem: "com.valen.wisp", category: "guide")
@@ -85,6 +85,9 @@ final class GuideDesk: ObservableObject {
             return await state.markFinder.place(of: state.isLookingAlong ? thing : .init(control: thing.control), on: display)
         }
         watch.onNews = { [weak self] in self?.heard($0) }
+        watch.onDrag = { [weak self, weak ring] in
+            if let mark = ring?.dragged(from: $0, to: $1) { self?.wasDragged(to: mark) }
+        }
         watch.onHurry = { [weak self] in self?.wentOn() }
         watch.onList = { [weak self, weak ring] in
             self?.seen = $0
@@ -138,7 +141,7 @@ final class GuideDesk: ObservableObject {
         guard next != course else { return }
         if case .goal = line { begins() }
         // Claude has looked and found it done.
-        if isChecking, next?.turn != course?.turn, let mark = ring?.mark { state.drawings.tick = GuideTick(beside: mark) }
+        if isChecking, next?.turn != course?.turn, let mark = ring?.mark ?? course?.step.flatMap({ places[$0.number] }) { state.drawings.tick = GuideTick(beside: mark) }
         (course, isChecking) = (next, isChecking && next?.turn == course?.turn)
         if state.isLookingAlong { watch?.hears() }
         state.drawings.answer.isStep = course?.isFinished == false
@@ -228,6 +231,13 @@ final class GuideDesk: ObservableObject {
             watch?.windowClosed()
         }
         watch?.tick()
+    }
+
+    /// Their next try begins there.
+    private func wasDragged(to mark: Drawings.GuideMark) {
+        guard let step = course?.step, let list = seen ?? before else { return }
+        places[step.number] = mark
+        watch?.moves(to: QuartzSpace.flipped(mark.place, mainHeight: TaskCamera.mainHeight), in: list)
     }
 
     private func ringMoved(to place: CGRect) {

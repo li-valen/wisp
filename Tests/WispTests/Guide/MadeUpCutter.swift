@@ -14,7 +14,7 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
     enum Place { case editing, fileMenu, exportMenu, exporting, preview, saved }
 
     struct Scene {
-        var place = Place.editing, length = 1.0, name = "", isInName = false, isMessagesInFront = false
+        var place = Place.editing, length = 1.0, name = "", isInName = false, isMessagesInFront = false, isButtonDown = false
         /// How far the window was moved, and how far the page in it was scrolled.
         var moved = CGVector.zero, scrolled: CGFloat = 0
         var changedAt: ContinuousClock.Instant?, touchedAt: ContinuousClock.Instant?
@@ -53,7 +53,7 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
 
     @MainActor var hearing: ClickHearing {
         ClickHearing(
-            follow: { [weak self] act in self?.listener = act; return "clicks" }, unfollow: { [weak self] _ in self?.listener = nil },
+            follow: { [weak self] act in self?.listener = act; return "clicks" }, unfollow: { [weak self] _ in self?.listener = nil }, isButtonDown: { [weak self] in self?.now.isButtonDown == true },
             isOfAnother: { [weak self] _, app in app == 100 && self?.now.isMessagesInFront == true }
         )
     }
@@ -70,7 +70,7 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
     @MainActor func desktop(_ point: CGPoint) -> CGPoint { CGPoint(x: display.minX + point.x, y: display.maxY - point.y) }
 
     @MainActor private func presses(_ point: CGPoint, isDown: Bool, count: Int = 1) {
-        scene.withLock { $0.touchedAt = .now }
+        scene.withLock { ($0.touchedAt, $0.isButtonDown) = (.now, isDown) }
         listener?(OutsideClick(isDown: isDown, place: desktop(point), count: count, isRight: false))
     }
 
