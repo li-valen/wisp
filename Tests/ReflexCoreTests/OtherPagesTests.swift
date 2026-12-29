@@ -88,6 +88,14 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertEqual(world.keys.count, (1...8).reduce(0, +) + 8)
     }
 
+    func testANumberThatHoldsTheLastOneIsANewOne() {
+        var game = RecallGame(8)
+        (game.isGrowing, game.isBusy) = (true, true)
+        let world = GameWorld(game)
+        world.run("recall()")
+        XCTAssertEqual(world.game.rounds, 8)
+    }
+
     func testALongTextIsTypedToItsEnd() {
         let world = GameWorld(RecallGame(1)), text = String(repeating: "The ferry leaves at six. ", count: 12)
         world.run("type(\"\(text)\")")

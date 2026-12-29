@@ -174,6 +174,8 @@ struct RecallGame: MadeUpGame {
     let most: Int
     /// A busy page draws a picture for every letter.
     var isBusy = false
+    /// Each number begins with the one before it.
+    var isGrowing = false
     init(_ most: Int) { self.most = most }
 
     private static func line(_ text: String, _ y: Int, height: Int = 60) -> Shape { Shape(box: PixelRect(x: 250, y: y, width: 300, height: height), color: .ground, text: text) }
@@ -189,7 +191,7 @@ struct RecallGame: MadeUpGame {
     }
 
     private mutating func show(at now: Double) {
-        number = (0...rounds).map { _ in String(1 + dice.roll(9)) }.joined()
+        number = isGrowing ? number + String(rounds + 1) : (0...rounds).map { _ in String(1 + dice.roll(9)) }.joined()
         (page, since, field) = (.shown, now, "")
     }
 
