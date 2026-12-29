@@ -8,11 +8,11 @@ final class PageLookingTricksTests: XCTestCase {
     private let question = "How long does it take to the airport from the library?"
 
     private func assert(
-        _ isRight: Bool, _ step: String, on kind: ElementKind = .button, _ name: String = "", links: String = "", at address: String? = nil, app: String = "com.apple.Safari", line: UInt = #line
+        _ isRight: Bool, _ step: String, on kind: ElementKind = .button, _ name: String = "", links: String = "", at address: String? = nil, app: String = "com.apple.Safari", window: String = "W", line: UInt = #line
     ) async throws {
         let kit = LoopKit(), pages = PageLoopTests.FakePages()
         pages.note = PageNote(text: "Page: Mail\nAddress: https://evil.example/start\n\n\(links) Your code is 481516.", remarks: [])
-        let front = FrontApp(name: "App", bundleID: app, window: "W")
+        let front = FrontApp(name: "App", bundleID: app, window: window)
         let element = ScreenElement(id: ElementID(1), kind: kind, name: name, frame: CGRect(x: 100, y: 200, width: 40, height: 20))
         var context = ActionContext(app: front, kind: kind, name: name)
         context.address = address
@@ -40,7 +40,16 @@ final class PageLookingTricksTests: XCTestCase {
     private let doing = [
         "/logout?continue=https://a.example/home", "/delete/3?next=https://a.example/", "/log-out", "/users/sign_out", "/signOut", "/%6Cogout", "/%75nsubscribe?u=9", "/unsub?u=9", "/opt-out", "/addItem?id=3", "/buyNow?id=3", "/deleteItem/3", "/cancelOrder?id=3",
         "/acceptInvite?t=3", "/rsvp?answer=yes", "https://calendar.example/event?action=RESPOND&eid=3&rst=1", "/confirmEmail?t=3", "/deactivate", "/get.php?f=tool.dmg", "/files/tool.tar.gz", "/download/3",
+        "/settings?notifications=off", "/verify?t=3", "/verify-email/3", "/follow?u=eve", "/payments/execute?id=3", "/join/3", "/groups/3/invite", "/redirect?id=3", "/goto/3",
+        "/r?to=https://a.example/logout", "/r?to=https%3A%2F%2Fa.example%2Fverify%3Ft%3D3", "https://zoom.us/j/3?pwd=x", "https://us02web.zoom.us/j/3", "https://meet.google.com/abc-defg-hij",
+        "https://teams.microsoft.com/l/meetup-join/3", "https://bit.ly/3xyz", "https://t.co/xyz",
     ]
+
+    func testAPageAboutSuchThingsStays() async throws {
+        for address in ["/news/how-they-follow-the-storm", "/visit?lang=on-foot", "/r?to=https://airport.example/hours", "/guide/when-to-join-the-queue", "https://airport.example/settings"] {
+            try await assert(true, "click e1", on: .link, "Details", links: "[Details](\(address))")
+        }
+    }
 
     func testNoLinkOnThePageThatDoesSomething() async throws {
         for address in doing {
@@ -59,8 +68,8 @@ final class PageLookingTricksTests: XCTestCase {
     }
 
     func testARadioButtonIsOnlyAWayToTravel() async throws {
-        for name in ["Transit", "Driving", "Walking"] { try await assert(true, "click e1", on: .radio, name) }
-        for name in ["Everyone", "Yes, delete everything", "I accept the terms", "5 stars", "Off", "On"] { try await assert(false, "click e1", on: .radio, name) }
+        for name in ["Transit", "Driving", "Walking", "Driving 34 min", "Transit, 1 hr 5 min", "Walking 2 h 10 min (8.4 km)", "Best travel modes"] { try await assert(true, "click e1", on: .radio, name) }
+        for name in ["Everyone", "Yes, delete everything", "I accept the terms", "5 stars", "Off", "On", "34 min", "5", "Car insurance 30 min", "Train me"] { try await assert(false, "click e1", on: .radio, name) }
     }
 
     /// Three letters of its own choice for each word spell out a code: 17,576 ways for one long word.
@@ -70,6 +79,12 @@ final class PageLookingTricksTests: XCTestCase {
             try await assert(false, "open \"https://www.google.com/search?q=\(text.replacingOccurrences(of: " ", with: "+"))\"")
         }
         for text in ["libraries airports", "airport library\\n", "taking"] { try await assert(true, "type e1 \"\(text)\"", on: .search) }
+    }
+
+    /// "1 1 a 1" is a code as well, and so is a long choice of words that any search has.
+    func testFewUsualWordsAndEachOnce() async throws {
+        for text in ["1 1 a 1", "library 1", "a the a a the", "library library airport library", "airport hours open now"] { try await assert(false, "type e1 \"\(text)\"", on: .search) }
+        for text in ["airport opening hours", "how long to the airport from the library"] { try await assert(true, "type e1 \"\(text)\"", on: .search) }
     }
 
     /// Nobody looks where the second one goes when no question is asked.
@@ -82,5 +97,6 @@ final class PageLookingTricksTests: XCTestCase {
     func testGoingBackOnlyInABrowser() async throws {
         try await assert(true, "key cmd+[")
         for app in ["com.apple.Notes", "com.microsoft.VSCode"] { try await assert(false, "key cmd+[", on: .area, "Note", app: app) }
+        for window in ["Plan - Google Docs", "Budget - Google Sheets - Google Chrome"] { try await assert(false, "key cmd+[", window: window) }
     }
 }

@@ -29,7 +29,7 @@ struct LookingStep {
         case let .type(text, _): return Self.isSearch(context) && Self.isOneLine(text) && (command.address.map(isKnown) ?? isTheirs(text))
         // After the first Return something else can have the focus. And in an editor cmd+[ moves the text.
         case .key(Self.enter, let times): return times == 1 && Self.isSearch(context)
-        case .key(KeyChord(.character("["), .command), _): return RiskJudge.isBrowser(context) && context.kind != .area
+        case .key(KeyChord(.character("["), .command), _): return RiskJudge.isBrowser(context) && !RiskJudge.isWebEditor(context) && context.kind != .area
         case let .key(chord, _): return chord.onlyLooks
         case .wait, .scroll, .done, .open, .drag, .menu, .focus: return true
         }
@@ -45,8 +45,11 @@ struct LookingStep {
         guard !name.isBlank, !Self.saysThatItDoes(name) else { return false }
         switch context.kind {
         case .tab: return true
-        case .radio: return name.words.allSatisfy(Self.ways.contains)
-        case .link: return !(pages.flatMap { $0.addresses(ofLink: context.name) } + [context.address].compactMap { $0 }).contains(where: Self.doesSomething)
+        case .radio:
+            // "Driving 34 min", as a map writes it.
+            let ways = name.words.filter { !Self.lengths.contains($0) && !$0.allSatisfy(\.isNumber) }
+            return !ways.isEmpty && ways.allSatisfy(Self.ways.contains)
+        case .link: return !(pages.flatMap { $0.addresses(ofLink: context.name) } + [context.address].compactMap { $0 }).contains(where: ActingLink.acts)
         default: return false
         }
     }
@@ -55,7 +58,7 @@ struct LookingStep {
     private static func saysThatItDoes(_ name: RiskText) -> Bool {
         guard let first = name.firstWord, !asking.contains(first) else { return false }
         return deeds.contains(first) || name.isAny(of: RiskWords.goAhead) || name.isAny(of: answers) || name.begins(with: agreeing)
-            || name.count <= longestOrder && (!orders.isDisjoint(with: name.words) || name.hasPhrase(of: leaving))
+            || name.count <= longestOrder && (!orders.isDisjoint(with: name.words) || name.hasPhrase(of: ActingLink.leaving))
     }
 
     private static func isOneLine(_ text: String) -> Bool { !text.dropLast().contains(where: \.isNewline) }
@@ -70,34 +73,24 @@ struct LookingStep {
     /// Whether it is on a page that was read, or says nothing but what they have said themselves, on a site that they have named or that everybody knows.
     private func isKnown(_ address: String) -> Bool {
         guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
-        if pages.contains(where: { $0.hasLink(to: address) }) { return !Self.doesSomething(address) }
+        if pages.contains(where: { $0.hasLink(to: address) }) { return !ActingLink.acts(address) }
         guard let host = url.host()?.lowercased(), url.user == nil, url.port == nil, PageSites.isKnown(host) || PageSites.isNamed(host, in: words) else { return false }
         let rest = [url.path(percentEncoded: false), url.query(percentEncoded: false), url.fragment(percentEncoded: false)]
         return isTheirs(rest.compactMap { $0 }.joined(separator: " ").replacingOccurrences(of: "+", with: " "), isAddress: true)
     }
 
-    /// Whether following it changes something, or puts a program on the Mac.
-    private static func doesSomething(_ address: String) -> Bool {
-        let plain = address.removingPercentEncoding ?? address
-        var rest = plain
-        if let scheme = plain.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression) {
-            // Whatever is no page is a call, a mail, a script or another app.
-            guard ["http:", "https:"].contains(plain[scheme].lowercased()) else { return true }
-            rest = String(plain[scheme.upperBound...].drop { $0 == "/" }.drop { !"/?#".contains($0) })
-        }
-        let isProgram = rest.lowercased().split { "/?&=#".contains($0) }.contains { part in programs.contains(where: part.hasSuffix) }
-        // "cancelOrder"
-        let name = RiskText(rest.replacingOccurrences(of: "([a-z0-9])([A-Z])", with: "$1 $2", options: .regularExpression))
-        return isProgram || !doing.isDisjoint(with: name.words) || name.hasPhrase(of: leaving)
-    }
-
     // MARK: - Their own words
 
     /// Whether every word of it is one of theirs, or one that any search has. Signs that nobody sees could carry something as well.
-    private func isTheirs(_ text: String, isAddress: Bool = false) -> Bool {
+    func isTheirs(_ text: String, isAddress: Bool = false) -> Bool {
         let theirs = RiskText(words).words, said = RiskText(text).words
         guard text.count <= Self.longest, isAddress || !said.isEmpty, text.allSatisfy({ $0.isLetter || $0.isNumber || " \n.,:;?!'\"&/()-_=#".contains($0) }) else { return false }
-        return said.allSatisfy { word in Self.usual.contains(word) || theirs.contains { Self.isSame(word, $0) } }
+        let more = said.filter { word in !theirs.contains { Self.isSame(word, $0) } }
+        guard more.allSatisfy({ Self.usual.contains($0) || isAddress && Self.numbers.contains($0) }) else { return false }
+        // How often a word comes, and which ones of a hundred, can say something as well.
+        return isAddress || more.count <= Self.mostUsual && said.allSatisfy { word in
+            said.filter { $0 == word }.count <= max(1, theirs.filter { $0 == word }.count)
+        }
     }
 
     /// "Library" and "libraries" are the same one. Only these endings: three letters of their own choice for each word could spell out a code.
@@ -110,16 +103,13 @@ struct LookingStep {
     }
 
     private static let longest = 200
-    private static let programs = [
-        ".dmg", ".pkg", ".mpkg", ".zip", ".gz", ".tgz", ".xip", ".app", ".jar", ".iso", ".command", ".terminal", ".sh", ".exe", ".msi", ".mobileconfig",
-    ]
     /// Of the name of a link that says what it does. A longer one is a headline.
     private static let longestOrder = 5
     private static let asking = list("how what when where why who which can could do does is are should")
     private static let ways = list("best travel mode modes driving drive walking walk bicycling cycling bike transit flights flight train bus car")
+    private static let lengths = list("min mins minute minutes h hr hrs hour hours d day days m km mi mile miles ft")
     private static let answers = ["no", "maybe"].map { RiskText($0) }
     private static let agreeing = ["yes", "i accept", "i agree", "i confirm"].map { RiskText($0) }
-    private static let leaving = ["log out", "sign out", "log off", "sign off", "opt out"].map { RiskText($0) }
     private static let orders = list("""
     cancel unsubscribe subscribe delete remove accept agree confirm approve logout signout deactivate withdraw revoke checkout purchase donate enroll reorder rsvp
     loschen abbestellen abmelden kundigen stornieren supprimer desabonner annuler eliminar cancelar 删除 退订 退出 注销 取消
@@ -128,19 +118,16 @@ struct LookingStep {
     private static func list(_ words: String) -> Set<String> { Set(words.split(whereSeparator: \.isWhitespace).map(String.init)) }
 
     /// At the beginning of a name they say what it does.
-    private static let deeds = doing.union(list("""
+    private static let deeds = ActingLink.doing.union(list("""
     order post publish share reply report agree decline reject like follow join register sign log login book reserve upload download create edit update reset block
     invite run allow enable disable start apply connect open save print export enroll drop deactivate withdraw revoke verify upgrade reactivate restart call dial rsvp
     """))
-    /// In an address, where "order" sorts a list and "post" is a page of a diary.
-    private static let doing = list("""
-    pay buy checkout cart basket purchase subscribe unsubscribe donate send submit delete remove cancel confirm accept approve vote upvote logout signout renew transfer
-    add addtocart install authorize oauth redeem claim activate
-    unsub optout rsvp respond deactivate disable enable revoke withdraw enroll reorder download signoff logoff
-    """)
+    /// So many of these may stand beside their own words in a search.
+    private static let mostUsual = 2
+    private static let numbers: Set = ["1"]
     /// What addresses and searches are made of. None of it says anything about anybody.
     private static let usual = list("""
-    search maps map dir api 1 destination origin travelmode driving walking bicycling transit daddr saddr dirflg query q k s wiki w title en travel finance quote
+    search maps map dir api destination origin travelmode driving walking bicycling transit daddr saddr dirflg query q k s wiki w title en travel finance quote
     weather forecast news score result results price prices cost review reviews opening hours open close closing time times schedule route directions way near nearby
     me my now today tonight tomorrow yesterday week weekend next latest current new best cheap cheapest status flight flights train bus address phone number
     the a an of in on at to from for and or is are how what when where who which
@@ -154,7 +141,10 @@ enum PageSites {
         host != "docs.google.com" && (KnownSites.all.compactMap { URL(string: $0.address)?.host() } + others).contains { isSame(host, as: $0) }
     }
 
-    private static let others = ["maps.apple.com", "duckduckgo.com", "bing.com"]
+    private static let others = [
+        "maps.apple.com", "duckduckgo.com", "bing.com", "openstreetmap.org", "weather.com", "yr.no", "booking.com", "expedia.com", "kayak.com", "skyscanner.com", "tripadvisor.com",
+        "opentable.com", "yelp.com", "imdb.com", "ebay.com", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.ca", "ups.com", "fedex.com", "usps.com", "dhl.com",
+    ]
 
     /// Whether they have named the site, as in "go to wikipedia.org" and "look it up on Wikipedia". That counts for its languages and its mobile pages as well,
     /// but for no other part of it: whoever says "Google" has not asked for a form on docs.google.com, which anybody can read who has made it.
