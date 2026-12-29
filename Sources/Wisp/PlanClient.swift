@@ -111,7 +111,8 @@ actor PlanClient {
         model: ClaudeModel,
         system: String,
         isFollowUp: Bool = false,
-        meter: TokenMeter? = nil
+        meter: TokenMeter? = nil,
+        onEnd: @escaping @Sendable () -> Void = {}
     ) -> AsyncThrowingStream<String, Error> {
         cancel()
         let (stream, reply) = AsyncThrowingStream<String, Error>.makeStream()
@@ -120,6 +121,7 @@ actor PlanClient {
             id: nextID(), images: images, prompt: prompt, history: history, settings: settings, reply: reply, isFollowUp: isFollowUp, meter: meter
         )
         reply.onTermination = { [weak self] reason in
+            onEnd()
             guard case .cancelled = reason else { return }
             Task { [weak self] in await self?.cancel(question: question.id) }
         }

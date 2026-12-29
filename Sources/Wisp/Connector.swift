@@ -25,8 +25,8 @@ final class Connector: ObservableObject {
     private var isScoutAsked = false
     /// Whether an early question has used up a scout since one was last made ready.
     private var needsScout = false
-    /// The process for somebody at the door, see Connector+Guest.swift.
-    var guest: Guest?
+    /// The processes for others than the person's own talk, and who waits for one: Connector+Guest.swift.
+    var guests: [Guest] = [], waitingGuests: [WaitingGuest] = []
     /// Processes that nobody needs any more, while they quit. No question waits for them.
     private var leaving: Task<Void, Never>?
     private var keyChanges: AnyCancellable?
@@ -71,13 +71,16 @@ final class Connector: ObservableObject {
         }
     }
 
-    /// - Parameter guest: Whoever asks, if it is not the person.
-    func ask(_ question: ScreenQuestion, for guest: UUID? = nil) async throws -> AsyncThrowingStream<String, Error> {
+    /// - Parameters:
+    ///   - guest: Whoever asks, if it is not the person's own talk. The same one always gets the same process, which remembers what it was asked.
+    ///   - rank: Who comes first if more of them ask at once than there are processes for.
+    func ask(_ question: ScreenQuestion, for guest: UUID? = nil, as rank: GuestRank = .visitor) async throws -> AsyncThrowingStream<String, Error> {
         if state.choice == nil, state.kind == .plan { await finishPlanCheck() }
         await errands?.value
         try Task.checkCancellation()
         if state.choice == nil { settle(on: state.kind) }
-        return try await connection(for: guest).ask(question)
+        guard let guest, state.kind == .plan else { return try await current.ask(question) }
+        return try await ask(question, asGuest: guest, rank)
     }
 
     /// Call it once an answer is over and nothing more of it can be asked. What takes a moment is done now, and not at the next question.
@@ -94,7 +97,7 @@ final class Connector: ObservableObject {
     /// Returns once nothing is left running outside Wisp, the sign-in check included.
     func shutdown() async {
         retireScout()
-        endGuest()
+        endGuests()
         let connections: [any Connection] = [plan, key]
         let check = planCheck
         check?.cancel()
@@ -204,7 +207,7 @@ final class Connector: ObservableObject {
         guard isChange else { return }
         addErrand { await old.shutdown() }
         retireScout()
-        endGuest()
+        endGuests()
         refreshPlan()
     }
 

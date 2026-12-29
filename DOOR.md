@@ -53,7 +53,7 @@ Between `Door.begin` and `Door.leave` a visitor is the `guest`, and what an answ
 
 | | A guest has |
 | --- | --- |
-| Conversation, with the plan also the `claude` process (`Connector+Guest`, ended after 10 minutes without a question) | their own, for each connection. Nobody can ask what the person has asked |
+| Conversation, with the plan also the `claude` process (`Connector+Guest`, ended after 10 minutes without a question, or when another visitor asks) | their own, for each connection. Nobody can ask what the person has asked |
 | What became of a task (`TaskLog`), an open check of a proof, what was shown and could be handed over | their own |
 | What it costs and how long it takes (`AnswerRecord`) | their own. The line under the last answer and a report stay about the person's, but a report names the last thing that went wrong, whoever had asked: the panel shows that, too |
 | What Wisp remembers (`Memory`) | nothing. No fact is in their instructions (`systemForWhoeverAsks`), no note comes along with a question, and no sentence of theirs keeps or forgets one: any program could ask what it says |

@@ -96,7 +96,7 @@ final class Door: ObservableObject {
         leave()
         (visitors, current, news) = ([:], nil, nil)
         (problem, lastVisit) = (nil, nil)
-        state?.connector.endGuest()
+        state?.connector.endGuests(.visitor)
     }
 
     /// The person forgets the conversation, and nobody else shall remember it for them.
@@ -104,7 +104,7 @@ final class Door: ObservableObject {
         leave()
         visitors.values.forEach { $0.forget() }
         news = nil
-        state?.connector.endGuest()
+        state?.connector.endGuests()
     }
 
     // MARK: - Whoever comes in

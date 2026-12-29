@@ -30,12 +30,15 @@ protocol Connection: Sendable {
 // MARK: - Claude plan
 
 extension PlanClient: Connection {
-    func ask(_ question: ScreenQuestion) throws -> AsyncThrowingStream<String, Error> {
+    func ask(_ question: ScreenQuestion) throws -> AsyncThrowingStream<String, Error> { try ask(question, onEnd: {}) }
+
+    /// - Parameter onEnd: Called once the answer is over, whichever way, or when nobody reads it any more.
+    func ask(_ question: ScreenQuestion, onEnd: @escaping @Sendable () -> Void) throws -> AsyncThrowingStream<String, Error> {
         // A question that was cancelled on its way here must not push out the one that replaced it.
         try Task.checkCancellation()
         return ask(
             images: question.images, prompt: question.prompt, history: question.history,
-            model: question.model, system: question.system, isFollowUp: question.isFollowUp, meter: question.meter
+            model: question.model, system: question.system, isFollowUp: question.isFollowUp, meter: question.meter, onEnd: onEnd
         )
     }
 }
