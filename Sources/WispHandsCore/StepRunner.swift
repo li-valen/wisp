@@ -107,8 +107,8 @@ final class StepRunner {
         theirs = TheirDoing(at: now(), clipboard: clipboardBefore)
     }
 
-    /// Much may have changed: nothing is as Claude has seen it.
-    func didReflex() { (hasActed, needsLook, mayHaveChangedTab, isOftenDisturbed) = (true, true, true, false) }
+    /// Much may have changed: nothing is as Claude has seen it, and what was typed before may be sent.
+    func didReflex() { (hasActed, needsLook, mayHaveChangedTab, isOftenDisturbed, filled) = (true, true, true, false, FilledFields()) }
 
     func checkGate() throws {
         try stop.gate.check()

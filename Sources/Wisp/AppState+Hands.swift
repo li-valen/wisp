@@ -26,7 +26,7 @@ extension AppState {
         let isFirst = turn.number == 1
         try await waitWhilePaused()
         if !isFirst {
-            hands.log.looksAgain()
+            if !turn.isSecondTry { hands.log.looksAgain() }  // nothing was done yet
             lookAgain(at: turn.look, isNew: !turn.hasSameLook)
         }
         let question = screenQuestion(for: turn, answering)

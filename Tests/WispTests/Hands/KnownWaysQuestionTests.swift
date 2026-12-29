@@ -35,6 +35,19 @@ final class KnownWaysQuestionTests: HandsTestCase {
         await other.shutdown()
     }
 
+    /// Nothing says which clicks the program made, and a way without them would not lead there.
+    func testATaskWithAReflexTeachesNothing() {
+        let log = TaskLog()
+        log.asks(for: "Play the number game")
+        log.looksAgain()
+        log.note(.began(.key(KeyChord(.character("n"), .command), times: 1), Aim()))
+        log.note(.ended(hasWorked: true))
+        log.reflexBegan("Playing")
+        log.reflexEnded(ReflexReport(end: .quiet, clicks: 9, seconds: 1))
+        log.end(.finished)
+        XCTAssertEqual(log.ways, KnownWays())
+    }
+
     func testAPlainWishIsAskedToBeginAtOnce() async throws {
         let app = try app(NotedHands()), questions = ["Put milk on my list", "Is it going to rain tonight?", "Explain this proof"]
         answer("Sure.", "Sure.", "Sure.")

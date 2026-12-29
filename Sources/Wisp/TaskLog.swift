@@ -15,7 +15,12 @@ final class TaskLog {
 
     /// How earlier tasks were done, and the one that goes on: what they asked for, its steps, and whether Claude had to look again for it.
     private(set) var ways = KnownWays()
-    private var way: (request: String, steps: [KnownWays.Step], hasLooked: Bool) = ("", [], false)
+    private var way = Way()
+    private struct Way {
+        var request = "", steps: [KnownWays.Step] = [], hasLooked = false
+        /// Then nobody knows which clicks led there.
+        var hasReflex = false
+    }
 
     /// What went out with the last question, until that was answered.
     private var told: String?
@@ -30,11 +35,11 @@ final class TaskLog {
     func recall(_ note: String?) { told = note }
     func forget() {
         (told, trace, lastStep, lastQuestion) = (nil, TaskTrace(), nil, nil)
-        (ways, way) = (KnownWays(), ("", [], false))
+        (ways, way) = (KnownWays(), Way())
     }
 
     /// Claude is asked for the first time about these words of theirs, or once more in the same task.
-    func asks(for request: String) { way = (request, [], false) }
+    func asks(for request: String) { way = Way(request: request) }
     func looksAgain() { way.hasLooked = true }
 
     func note(_ news: HandsNews) {
@@ -53,7 +58,7 @@ final class TaskLog {
     }
 
     /// A program goes on by itself, with any number of clicks. For the log it is one step.
-    func reflexBegan(_ words: String) { trace = trace.beginningReflex(words) }
+    func reflexBegan(_ words: String) { (trace, way.hasReflex) = (trace.beginningReflex(words), true) }
     func reflexEnded(_ report: ReflexReport) { trace = trace.endingReflex(report) }
 
     func answered(_ question: RiskQuestion, isYes: Bool) { (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil) }
@@ -67,8 +72,9 @@ final class TaskLog {
         trace = trace.ended(end)
         if end == .finished { told = nil }
         // What Claude has written in one go it knows already.
-        if trace.end == .finished, way.hasLooked, trace.failure == nil, trace.doneRisk == nil { ways = ways.adding(way.steps, for: way.request) }
-        way = ("", [], false)
+        let isWorthKeeping = way.hasLooked && !way.hasReflex && trace.failure == nil && trace.doneRisk == nil
+        if trace.end == .finished, isWorthKeeping { ways = ways.adding(way.steps, for: way.request) }
+        way = Way()
     }
 
     // MARK: - What Wisp says
