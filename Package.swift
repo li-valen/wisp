@@ -43,9 +43,14 @@ let package = Package(
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
+        // Runs Apple's recognizer and Parakeet over the same recordings. Not in the app.
+        .executableTarget(name: "EarsBench", dependencies: [
+            .product(name: "FluidAudio", package: "FluidAudio"), "WispEars", "WispCore", "HeadStartCore",
+        ]),
         .executableTarget(name: "HeadStartSimulation", dependencies: ["HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
         .testTarget(name: "WispEarsTests", dependencies: ["WispEars", "WispCore"]),
+        .testTarget(name: "EarsBenchTests", dependencies: ["EarsBench"]),
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
