@@ -21,7 +21,9 @@ final class ForeseenStepTests: XCTestCase {
         let menu = list([(.item, "Export To…"), (.item, "Print…"), (.button, "PDF")])
         XCTAssertEqual(step("item", "Export To").find(in: menu, after: list([]))?.name, "Export To…")
         XCTAssertTrue(isFound(step("", "PDF"), in: menu))
-        XCTAssertFalse(isFound(step("item", "PDF"), in: menu))
+        XCTAssertTrue(isFound(step("popup", "PDF"), in: menu), "Claude has guessed its kind, and there is only one of that name")
+        XCTAssertFalse(isFound(step("item", "PDF"), in: list([(.row, "PDF")])), "A row says what something is called, and not what it does")
+        XCTAssertFalse(isFound(step("field", "PDF"), in: menu), "Nobody can type into a button")
         XCTAssertFalse(isFound(step("menu", "Print"), in: menu), "A word that the list does not know is no kind")
     }
 
@@ -32,6 +34,13 @@ final class ForeseenStepTests: XCTestCase {
         XCTAssertTrue(isFound(step("item", "PDF"), in: list([(.item, "PDF")], isCut: true, isOnTop: true)), "What an open menu holds is never left out")
         XCTAssertFalse(isFound(step("item", "PDF"), in: list([(.item, "PDF")], app: FrontApp(name: "Mail", bundleID: "com.apple.mail"))), "Another app")
         XCTAssertFalse(isFound(step("button", "Page 2"), in: list([(.button, "Page 1")])), "The number is all that tells them apart")
+    }
+
+    /// They have opened a pop-up button and have to choose something first. The next step is behind it, and there already.
+    func testWhatIsBehindAnOpenMenuIsNotNext() {
+        let menu = list([(.item, "Too big")], isOnTop: true).elements
+        XCTAssertFalse(isFound(step("checkbox", "I have the box"), in: ElementList(app: Self.app, elements: menu + list([(.checkbox, "I have the box")]).elements)))
+        XCTAssertTrue(isFound(step("item", "Too big"), in: ElementList(app: Self.app, elements: menu + list([(.checkbox, "I have the box")]).elements)))
     }
 
     func testClaudeLooksFirstAtWhatCannotBeTakenBack() {
@@ -55,6 +64,13 @@ final class ForeseenStepTests: XCTestCase {
         XCTAssertEqual(course.nextThere(in: list([(.item, "Export To"), (.button, "Next")]), after: list([]), signs: [click, click]), 1)
         XCTAssertEqual(course.nextThere(in: list([(.button, "Print")]), after: list([]), signs: [click]), 0)
         XCTAssertEqual(GuideCourse(goal: "A").nextThere(in: list([(.item, "PDF")]), after: list([]), signs: [click]), 0)
+    }
+
+    /// Claude has named the step at hand as the next one, too. Nobody wants to be told the same twice.
+    func testTheSameButtonOnceMoreIsLookedAt() {
+        let menu = list([(.item, "Export To")])
+        XCTAssertEqual(course.about(kind: "item", name: "Export to").nextThere(in: menu, after: list([]), signs: [click]), 0)
+        XCTAssertEqual(course.about(kind: "item", name: "Export").nextThere(in: menu, after: list([]), signs: [click]), 1)
     }
 
     /// The first click was the step at hand, so there has to be one for each step that is left out.

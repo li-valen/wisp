@@ -193,7 +193,12 @@ private struct GuideName {
 
     init(_ name: String) { (control, words) = (NamedControl(nil, name), Self.words(name)) }
 
-    func isName(of element: ScreenElement) -> Bool { control.fits(element) }
+    /// A pop-up button is often known by what is chosen in it. What somebody has typed is never looked at.
+    func isName(of element: ScreenElement) -> Bool {
+        if control.fits(element) { return true }
+        guard element.kind == .popup, let value = element.value else { return false }
+        return !words.isEmpty && Self.words(value) == words
+    }
 
     /// "Export" is a window called "Export Your Document", too.
     func isTitle(of app: FrontApp) -> Bool {
