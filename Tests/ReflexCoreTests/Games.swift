@@ -170,8 +170,10 @@ struct LaterGame: MadeUpGame {
 /// A number that is shown for a moment, and then a field for it. One digit more each round.
 struct RecallGame: MadeUpGame {
     enum Page { case start, shown, asked, right, over }
-    var page = Page.start, number = "", since = 0.0, field = "", rounds = 0, dice = Dice(9), rests: [Double] = []
+    var page = Page.start, number = "", since = 0.0, field = "", coming = "", rounds = 0, dice = Dice(9), rests: [Double] = []
     let most: Int
+    /// A busy page draws a picture for every letter.
+    var isBusy = false
     init(_ most: Int) { self.most = most }
 
     private static func line(_ text: String, _ y: Int, height: Int = 60) -> Shape { Shape(box: PixelRect(x: 250, y: y, width: 300, height: height), color: .ground, text: text) }
@@ -191,11 +193,18 @@ struct RecallGame: MadeUpGame {
         (page, since, field) = (.shown, now, "")
     }
 
-    mutating func tick(at now: Double) { if page == .shown, now > since + 1 { (page, since) = (.asked, now) } }
+    mutating func tick(at now: Double) {
+        if page == .shown, now > since + 1 { (page, since) = (.asked, now) }
+        if !coming.isEmpty { take(String(coming.removeFirst())) }
+    }
 
     mutating func typed(_ text: String, at now: Double) {
         guard page == .asked else { return }
         if field.isEmpty { rests.append(now - since) }
+        if isBusy { coming += text } else { take(text) }
+    }
+
+    private mutating func take(_ text: String) {
         guard text == "\n" else { return field += text }
         guard field == number else { return page = .over }
         rounds += 1

@@ -93,9 +93,10 @@ final class ReflexScript {
             do {
                 if let over { throw Over(end: over) }
                 return try work(arguments) ?? JSValue(undefinedIn: context)
-            } catch let wrong as WrongCall {
+            } catch is WrongCall {
                 context.exception = context.evaluateScript("new TypeError()")
-                _ = wrong
+            } catch is Reflex.NothingThere {
+                context.exception = context.evaluateScript("new RangeError()")
             } catch {
                 over = (error as? Over)?.end ?? .stopped
                 context.exception = JSValue(newErrorFromMessage: "over", in: context)

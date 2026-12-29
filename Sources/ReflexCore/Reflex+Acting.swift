@@ -68,7 +68,7 @@ extension Reflex {
     /// Letter by letter, with a line break as Return.
     func type(_ text: String) throws {
         try act {
-            for letter in text.prefix(ReflexLimits.lettersAtOnce) {
+            for letter in text {
                 try check()
                 if letter.isNewline { try parts.hands.press(KeyChord(.named(.enter))) } else { try parts.hands.type(String(letter)) }
             }
@@ -85,8 +85,13 @@ extension Reflex {
 
     // MARK: - Whole moves
 
+    /// The pixel that a program names belongs to no thing.
+    struct NothingThere: Error {}
+
     /// Clicks each thing of that look as it comes. Ends like all of these: when nothing comes any more.
     func each(_ look: Look, in area: PixelRect) throws {
+        // Claude has pointed at the ground, and would only be told that nothing came of it.
+        if let size = look.size, size.width * size.height * 3 > area.area { throw NothingThere() }
         (goesOnByItself, readsOn) = (true, true)
         if try all(look, in: area).isEmpty { try go(in: area) }
         while true { try click([try see(look, in: area)]) }

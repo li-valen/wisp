@@ -30,7 +30,7 @@ extension Reflex {
     /// picture has come since, something else may be in its place by now.
     private func isStale(_ box: PixelRect, in picture: ColorPicture) -> Bool {
         if isPageAhead { return false }
-        if picture.serial <= actedOn, now - lastAct < 1, clicked.wasLast(box) { return true }
+        if picture.serial <= actedOn, now - lastAct < Self.unanswered, clicked.wasLast(box) { return true }
         return clicked.isStale(box, in: picture, at: now, isText: true)
     }
 

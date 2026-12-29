@@ -72,6 +72,51 @@ final class OtherPagesTests: XCTestCase {
         }
     }
 
+    /// Where there is only the ground, Claude has copied the place of an example. It hears of that at once and can look again.
+    func testAPlaceWithNothingAtItIsAMistakeInTheProgram() {
+        let world = GameWorld(AimGame())
+        XCTAssertEqual(world.run("each(40,60)"), .broken("RangeError"))
+        XCTAssertEqual(world.clicks.count, 0)
+    }
+
+    func testLettersThatAreStillComingInAreNoNewNumber() {
+        var game = RecallGame(8)
+        game.isBusy = true
+        let world = GameWorld(game)
+        XCTAssertEqual(world.run("recall()"), .quiet)
+        XCTAssertEqual(world.game.rounds, 8)
+        XCTAssertEqual(world.keys.count, (1...8).reduce(0, +) + 8)
+    }
+
+    func testALongTextIsTypedToItsEnd() {
+        let world = GameWorld(RecallGame(1)), text = String(repeating: "The ferry leaves at six. ", count: 12)
+        world.run("type(\"\(text)\")")
+        XCTAssertEqual(world.keys.joined(), text)
+    }
+
+    /// Now and then a picture is more than half a second late. What was typed is not typed again because of that, and the button is found also if no other comes.
+    func testNumbersAreKeptWithLatePicturesToo() {
+        for every in 2...6 {
+            var game = RecallGame(8)
+            game.isBusy = true
+            let world = GameWorld(game)
+            world.isSlow = (every, 0.7)
+            XCTAssertEqual(world.run("recall()"), .quiet)
+            XCTAssertEqual(world.game.rounds, 8, "\(every)")
+            XCTAssertEqual(world.keys.count, (1...8).reduce(0, +) + 8, "\(every)")
+        }
+    }
+
+    /// The same moment can be too early once and late enough the next time.
+    func testAMomentThatWasLuckIsNotKept() {
+        var ready = ReadyTime()
+        ready.wasDropped(at: 0.28)
+        ready.hasWorked(at: 0.3175, after: 0.02)
+        ready.wasDropped(at: 0.31749)
+        ready.hasWorked(at: 0.4675, after: 0.02)
+        XCTAssertEqual(ready.next, 0.3925, accuracy: 0.001)
+    }
+
     func testTypesWhatWasShownOnceItHasGone() {
         let world = GameWorld(RecallGame(8))
         XCTAssertEqual(world.run("recall()"), .quiet)

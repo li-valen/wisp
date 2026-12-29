@@ -59,8 +59,10 @@ final class WholeMoveTests: XCTestCase {
         XCTAssertEqual(world.run("repeat()"), .quiet)
         XCTAssertFalse(world.game.isLost)
         XCTAssertEqual(world.game.waits.count, 9)
-        // From the third round on it knows how many come.
-        XCTAssertLessThan(world.game.waits.dropFirst(2).max() ?? 1, 0.1, "\(world.game.waits)")
+        // From the third round on it knows how many come. A click that came too early costs a moment, now and then.
+        let waits = world.game.waits.dropFirst(2)
+        XCTAssertLessThan(waits.reduce(0, +) / Double(waits.count), 0.08, "\(waits)")
+        XCTAssertLessThan(waits.max() ?? 1, 0.17, "\(waits)")
     }
 
     /// Clicks that come too early are dropped without a word.
@@ -72,8 +74,8 @@ final class WholeMoveTests: XCTestCase {
             world.run("repeat()")
             XCTAssertEqual(world.game.waits.count, 10, "\(opens)")
             XCTAssertFalse(world.game.isLost)
-            XCTAssertLessThan(world.game.waits.suffix(4).sorted()[2], 0.06, "\(opens): \(world.game.waits)")
-            XCTAssertLessThan(world.game.waits.dropFirst(5).max() ?? 1, 0.1, "\(opens): \(world.game.waits)")
+            XCTAssertLessThan(world.game.waits.suffix(3).sorted()[1], 0.07, "\(opens): \(world.game.waits)")
+            XCTAssertLessThan(world.game.waits.dropFirst(3).max() ?? 1, 0.17, "\(opens): \(world.game.waits)")
         }
     }
 

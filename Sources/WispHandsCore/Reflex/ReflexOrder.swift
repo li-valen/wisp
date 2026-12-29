@@ -48,6 +48,4 @@ public enum ReflexLimits {
     public static let clicks = 5_000
     public static let clicksInASecond = 400
     public static let letters = 2_000
-    /// Of one call.
-    public static let lettersAtOnce = 200
 }

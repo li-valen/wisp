@@ -1,13 +1,13 @@
 import LiveWatchCore
 
 extension Reflex {
-    private static let longestShown = 30.0, taking = 0.5
+    private static let longestShown = 30.0
 
     /// Keeps what is shown for a moment, types it once it has gone, and goes on, round after round.
     func recall(in area: PixelRect) throws {
         (goesOnByItself, readsOn) = (true, true)
         try go(in: area)
-        var typed = ""
+        var typed = "", question: ColorPicture?
         while true {
             let shown: (text: String, look: ColorPicture.Patch) = try wait(patience: (4, 4)) { picture in
                 if isPageAhead { return nil }
@@ -19,15 +19,16 @@ extension Reflex {
                 if lines.contains(where: { Self.leadsOn($0.text) }) { _ = try readOnward(in: picture, area); return nil }
                 // A single digit is no line to the recognizer.
                 let single = words.numbers(picture, in: area).filter { number in !lines.contains { $0.box.containsMiddle(of: number.box) } }
-                guard let largest = Self.largest(lines + single) else { return nil }
-                // The page has not taken yet what was typed.
-                if !typed.isEmpty, now - lastAct < Self.taking, largest.text.contains(typed) { return nil }
+                // What it asks with is nothing to keep, nor are the letters that are still coming in below it.
+                let new = (lines + single).filter { line in question.map { !$0.shows(picture.patch(line.box)) } ?? true }
+                guard let largest = Self.largest(new) else { return nil }
+                if !typed.isEmpty, now - lastAct < Self.unanswered, largest.text.contains(typed) || typed.hasPrefix(largest.text) { return nil }
                 return (largest.text, picture.patch(largest.box))
             }
             var picture = newest
             let limit = now + Self.longestShown
             while picture.shows(shown.look) { if let next = try next(after: picture, until: limit) { picture = next } else { throw Over(end: .quiet) } }
-            _ = try still(picture)
+            question = try still(picture)
             try type(shown.text + "\n")
             typed = shown.text
         }

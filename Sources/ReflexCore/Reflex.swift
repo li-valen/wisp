@@ -10,6 +10,8 @@ final class Reflex {
     private static let reaction = 0.3
     /// When no picture comes for so long, the page itself is asked whether it has moved on.
     private static let glance = 0.04
+    /// So long after a click what stood there counts as clicked, if no picture has come since.
+    static let unanswered = 1.0
     /// How far the time of a picture may be off: one frame.
     static let play = 0.02
 
@@ -159,7 +161,7 @@ final class Reflex {
     /// What was clicked counts again after a moment, also in the very same picture.
     private func looksAgain(at now: Double, since start: Double) -> Double {
         if now < lastAct + ClickMemory.echo { return lastAct + ClickMemory.echo + 0.001 }
-        return now < lastAct + ClickMemory.longest + 0.1 || readsOn && now < start + 0.3 ? now + 0.1 : .infinity
+        return now < lastAct + Self.unanswered + 0.1 || readsOn && now < start + 0.3 ? now + 0.1 : .infinity
     }
 
     // MARK: - Acting
