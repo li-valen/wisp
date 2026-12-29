@@ -96,6 +96,8 @@ final class Drawings: ObservableObject {
     var onExport: ((OpenBoard, BoardExport.Way) async -> String?)?
     /// Makes a film of what moves on a board, in the background. The second value is whether it is to be silent.
     var onFilm: ((OpenBoard, Bool) -> Void)?
+    /// Called for a click on something on a board that somebody can hear more about, see BoardPartClick.swift.
+    var onPartClick: ((OpenBoard, BoardPart) -> Void)?
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
     var closesShelf: () -> Bool = { false }
     /// The board that moved or can move, and that "again" means now, see PlayAgain.swift. Nothing else sets it.
@@ -260,6 +262,7 @@ final class Drawings: ObservableObject {
     func stop(keepsMarks: Bool = false, isForGuest: Bool = false) {
         hiding?.cancel()
         if outline != nil { outline = nil }
+        mark(nil)
         isPaused = false
         notesTheRest()
         forgetTheRest()

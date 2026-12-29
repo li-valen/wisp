@@ -99,7 +99,7 @@ final class PlaneBoardTests: PlanTestCase {
         var place = CGPoint(x: board.frame.midX, y: board.frame.midY)
         stage.pointer = { place }
         stage.onMove = { [drawings] in drawings.move(board.id, to: $0) }
-        stage.onClick = { [drawings] in drawings.playAgain(board.id) }
+        stage.onClick = { [drawings] _ in drawings.playAgain(board.id) }
 
         stage.mouseDown(with: try mouse(.leftMouseDown))
         place.x += 1  // no hand is quite still

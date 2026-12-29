@@ -15,7 +15,10 @@ final class AppState: ObservableObject {
     @Published var phase: Phase = .idle {
         // The answer to a new question stands where the settings are. As long as an answer waits, nobody knows whether there is one. One for a guest
         // stands nowhere.
-        didSet { if phase == .thinking, oldValue != .speaking, paused == nil, door.guest == nil, isShowingMore { isShowingMore = false } }
+        didSet {
+            if phase == .thinking, oldValue != .speaking, paused == nil, door.guest == nil, isShowingMore { isShowingMore = false }
+            if !isAnswering, paused == nil { drawings.mark(nil) }  // whatever was said about a part of a board is over
+        }
     }
     @Published var lastReply = ""
     @Published var lastQuestion = ""

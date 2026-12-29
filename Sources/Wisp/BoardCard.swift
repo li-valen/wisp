@@ -22,6 +22,8 @@ struct BoardCard: View {
     var onClose: () -> Void = {}
     /// Copies or saves the board, and returns what went wrong.
     var onExport: (BoardExport.Way) async -> String? = { _ in nil }
+    /// Where the part is that Wisp says more about.
+    var asked: CGRect?
     /// What a still picture shows of the last copy or save.
     var exported = ExportButtons.Outcome.none
     /// A fixed moment for a still picture. Nil plays every arrival live.
@@ -55,8 +57,10 @@ struct BoardCard: View {
             ZStack(alignment: .topLeading) {
                 PaperSheet()
                 BoardInkView(laidOut: laidOut, player: player, progress: progress)
+                if let asked { PartOutline(place: asked).id("\(asked)").transition(PartOutline.change) }
             }
             .frame(width: paper.width, height: paper.height, alignment: .topLeading)
+            .animation(.default, value: asked)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
@@ -70,7 +74,7 @@ extension BoardCard {
             laidOut: board.shown, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
             player: drawings.motion.player(for: board.id), canPlay: drawings.motion.setting() != .never, film: Self.film(of: board, in: drawings),
             onReplay: { drawings.playAgain(board.id) }, onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) },
-            onExport: { await drawings.export(board.id, $0) }, progress: board.isAtRest ? 1 : nil
+            onExport: { await drawings.export(board.id, $0) }, asked: board.askedPlace, progress: board.isAtRest ? 1 : nil
         )
     }
 

@@ -13,7 +13,9 @@ public extension StageScene {
             let middles = middles(of: figure, ink, name)
             guard !middles.isEmpty else { return nil }
             let frame = ink.map(\.bounds).filter { !$0.isNull }.reduce(name ?? .null) { $0.union($1) }
-            return frame.isNull ? nil : BoardPart(thing: figure.id, Self.words(for: figure), frame: frame, middles: middles)
+            return frame.isNull ? nil : BoardPart(
+                thing: figure.id, Self.words(for: figure), called: figure.label, frame: frame, spot: figure.form.isEverywhere ? name : nil, middles: middles
+            )
         }
     }
 
@@ -52,6 +54,14 @@ public extension StageScene {
 }
 
 private extension StageForm {
+    /// It is long or lies under all the rest, so the box around it says nothing.
+    var isEverywhere: Bool {
+        switch self {
+        case .line, .path, .graph, .trail, .contour, .span, .arrow, .outline(_, false), .grid, .field: true
+        default: false
+        }
+    }
+
     /// What it is called when it is talked about.
     var noun: String {
         switch self {

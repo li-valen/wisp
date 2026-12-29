@@ -49,7 +49,7 @@ struct TraceNote {
         "They mean this board of yours. Its draw lines are only for reading:\n" + BoardText.lines(of: board).joined(separator: "\n")
     }
 
-    private static func words(for place: Place) -> String {
+    static func words(for place: Place) -> String {
         switch place {
         case let .screen(screen, x, y, width, height, isLine):
             return "\(x) \(y) \(width) \(height) on screen \(screen)" + (isLine ? ", a line of text" : "")

@@ -121,8 +121,10 @@ extension Drawings {
         startPlane(board.showing(board.board, plane, paper: board.paper, in: board.frame))
     }
 
-    /// A click on the paper ends what moves there, and plays it again when nothing does.
-    func clicked(_ id: OpenBoard.ID) {
+    /// A click on the paper ends what moves there, and plays it again when nothing does. On a board that stands still it asks about what is there.
+    /// - Parameter place: In points from the top left corner of the paper.
+    func clicked(_ id: OpenBoard.ID, at place: CGPoint? = nil) {
+        if let place, askAboutPart(of: id, at: place) { return }
         if let player = motion.player(for: id) {
             player.click()
             return noteMotion(on: id)

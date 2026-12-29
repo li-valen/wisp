@@ -176,6 +176,8 @@ struct OpenBoard: Equatable, Identifiable {
     private(set) var words = ""
     /// What of it can be seen, while the rest waits for its words. Nil for all of it.
     private(set) var seen: LiveBoard?
+    /// What was clicked on it, while the answer about that goes on.
+    private(set) var asked: BoardPart?
 
     init(
         id: UUID, board: LiveVisual, laidOut: LaidOutVisual, paper: CGSize, room: BoardRoom, frame: CGRect, isPinned: Bool = false, isHandPlaced: Bool = false,
@@ -206,6 +208,7 @@ struct OpenBoard: Equatable, Identifiable {
     func saying(_ words: String) -> OpenBoard { with { $0.words = words } }
     func resting(_ isAtRest: Bool) -> OpenBoard { with { $0.isAtRest = isAtRest } }
     func continuing(_ other: UUID?) -> OpenBoard { with { $0.continues = other } }
+    func asking(about part: BoardPart?) -> OpenBoard { with { $0.asked = part } }
     func seeing(_ seen: LiveBoard?) -> OpenBoard { with { $0.seen = seen } }
 }
 

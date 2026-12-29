@@ -183,7 +183,7 @@ private final class BoardWindow {
         panel.setFrame(board.frame, display: false)
         stage.onHover = onHover
         stage.onMove = { drawings.move(board.id, to: $0) }
-        stage.onClick = { drawings.clicked(board.id) }
+        stage.onClick = { drawings.clicked(board.id, at: $0) }
         stage.player = { drawings.motion.player(for: board.id) }
         stage.onPress = { drawings.noteMotion(on: board.id) }
         panel.orderFrontRegardless()
@@ -220,8 +220,8 @@ final class BoardStage: NSView {
     let host: FirstClickHost<BoardCard>
     var onHover: ((Bool) -> Void)?
     var onMove: ((CGPoint) -> Void)?
-    /// The paper was clicked and not dragged.
-    var onClick: (() -> Void)?
+    /// The paper was clicked and not dragged, so many points from its top left corner.
+    var onClick: ((CGPoint) -> Void)?
     /// What moves on it, and what to do when one of its controls was pressed.
     var player: () -> StagePlayer? = { nil }
     var onPress: (() -> Void)?
@@ -287,7 +287,7 @@ final class BoardStage: NSView {
 
     override func mouseUp(with event: NSEvent) {
         if isOnStrip { player()?.release() }
-        if pressedAt != nil { onClick?() }
+        if let pressedAt { onClick?(onPaper(pressedAt)) }
         (grip, pressedAt, isOnStrip) = (nil, nil, false)
     }
 

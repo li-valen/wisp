@@ -16,10 +16,21 @@ struct Traced: Sendable {
     let items: [Item]
     /// Sent after the pictures of the screens, never among them: those are numbered.
     var closeUps: [ScreenImage] = []
+    /// The one part that was clicked and not circled, see BoardPartClick.swift.
+    private(set) var clicked: BoardPart?
 
     /// `boards` are the open ones, the topmost last.
     init(_ marks: [PointerMark], on boards: [OpenBoard]) {
         items = marks.map { Item(mark: $0, boards: boards.marked(by: $0)) }
+    }
+
+    /// A click on something on a board. It counts as a loop right around it.
+    init(_ part: BoardPart, on board: OpenBoard) {
+        let (paper, spot) = (board.paperFrame, part.outline)
+        let area = CGRect(x: paper.minX + spot.minX, y: paper.maxY - spot.maxY, width: spot.width, height: spot.height)
+        let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY), CGPoint(x: area.maxX, y: area.maxY), CGPoint(x: area.minX, y: area.maxY)]
+        items = [Item(mark: .loop(corners), boards: [board])]
+        clicked = part
     }
 
     /// Every board that was circled, once. The last one is what the question is about.
@@ -30,6 +41,7 @@ struct Traced: Sendable {
     /// What was marked on this board. Empty when that is all of it, or nothing in particular.
     func parts(on board: OpenBoard?) -> [BoardPart] {
         guard let board else { return [] }
+        if let clicked { return [clicked] }
         let marks = items.filter { $0.boards.last?.id == board.id }
         guard !marks.contains(where: { $0.boards.count > 1 || board.isWhole(in: $0.mark) }) else { return [] }
         return marks.flatMap { board.parts(in: $0.mark) }.reduce([]) { $0.contains($1) ? $0 : $0 + [$1] }
@@ -50,6 +62,9 @@ struct Traced: Sendable {
     }
 
     func note(on screens: [CapturedScreen]) -> String? {
+        if let clicked, let board = boards.last {
+            return PartQuestion.note(for: TraceNote.words(for: .board(title: board.board.title, parts: [clicked])))
+        }
         let places = items.enumerated().compactMap { index, item in
             (Self.place(of: item) ?? Self.place(of: item.mark, on: screens)).map { (index + 1, $0) }
         }
@@ -148,8 +163,4 @@ extension OpenBoard {
         return things.filter { $0.frame.minY <= line && line - $0.frame.maxY <= Self.underlining && isAlong($0.frame) }
             .max { $0.frame.maxY < $1.frame.maxY }
     }
-}
-
-private extension BoardPart {
-    var isLink: Bool { if case .link = kind { true } else { false } }
 }
