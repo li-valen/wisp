@@ -160,6 +160,12 @@ final class Hands {
         screens.enumerated().map { TaskCamera.frame(of: $1, number: $0 + 1) }
     }
 
+    /// What can be used in the window in front now, for whoever has neither a question nor a task. No number in it means anything to these, and no window is
+    /// woken for it.
+    func controlsInFront() async throws -> ElementList {
+        try await ShortDoing.$isOn.withValue(true) { try await besideTools.listing.list(in: nil) }
+    }
+
     /// Call it with the pictures as soon as they are there. The list is then ready to be sent when the words are.
     func pictured(_ screens: [CapturedScreen]) {
         loop.expect(Self.frames(of: screens))
