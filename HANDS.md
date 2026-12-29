@@ -395,11 +395,11 @@ If more than one fits, the order is pays, deletes, sends, submits. Words in the 
 
 ## 6. Stopping
 
-Esc twice within a second, "stop" in words, Stop in the panel, and a question or another task for Claude (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. Before the first step nobody listens yet, and Esc twice ends the question that is still thought about (`Drawings.escape`). `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
+Esc twice within a second, "stop" in words, Stop in the panel or on the slip under the menu bar, and a question or another task for Claude (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. Before the first step nobody listens yet, and Esc twice ends the question that is still thought about (`Drawings.escape`). `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task. While a question is on the screen, and while Wisp waits for the person, the clock stands still.
 
 **Resting** (`HandsRest`). From the press of the talk shortcut until it is known what was said, and until that is done, the hands of a task rest. No step begins, none is asked about, and nobody looks. A text that is being typed waits before its next letters, 200 at most (`InputGate.waitsForRest`), and then looks where the cursor is, as ever. What else is under way is finished: a click, a drag, a loan, an app that opens.
-The time of the task stands still. All three ways to stop work meanwhile. Afterwards the step is aimed anew, as after a yes, and if they have used the window, Claude looks first. Something that is done for them in between waits until no step is under way (`isAtRest`), and has a set of tools of its own: `HandsTools.mac()` once more, with its own workplace, watcher and numbers. The task hears of it as of something that they have done themselves
+The time of the task stands still. All ways to stop work meanwhile. Afterwards the step is aimed anew, as after a yes, and if they have used the window, Claude looks first. Something that is done for them in between waits until no step is under way (`isAtRest`), and has a set of tools of its own: `HandsTools.mac()` once more, with its own workplace, watcher and numbers. The task hears of it as of something that they have done themselves
 (`HandsTools.didForThem`). If the hold turns out to be nothing, nobody ever hears of it.
 
 `StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. Moves of the mouse do not pass through it. It compares key codes with Esc and with those that can change apps (Return, the function keys, Command, Control and Option)
@@ -475,6 +475,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
 | Drawings+Hands.swift | which marks go with a step: those in its window, and only the one on the very thing if a button is pressed or a field is filled in; boards stay; new pictures for the next reply |
+| WorkNews.swift, TaskSlip.swift | what the slip under the menu bar says about a task, and Stop on it: CONTRACT.md, "What goes on for a while" |
 | EndNote.swift | how a task ended: in the panel at once, and beside the ember what nobody has just heard or read |
 | RiskPanel.swift, Asks/RiskWindow+Button.swift, Asks/CommandCard.swift | the question before a risky step, away from the pointer and off the button, with the command that it is about |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
@@ -491,7 +492,7 @@ At the first task ever, "Press Esc twice to stop me." hangs beside the ember: th
 
 While Wisp acts (`AppState.isActing`), Escape is not taken by a board, because a step may press it and the user stops Wisp with it. `Keyboard.keyPressesByHand` leaves out what Wisp types,
 or the keys that are held to stop it would look like another app's shortcut. The panel closes with the first step, unless something is being typed in it, and so does the shelf. Both can be opened again, for Stop for example, and boards can be closed and moved. While one of Wisp's windows has the
-keyboard, a step is carried out as if the window of the task were behind, and one that needs the real mouse or keyboard waits. Only while such a step is on its way (`HandsStage.lends`, `Drawings.isLending`) does everything of Wisp's let clicks through; if something lies at its place, it waits 20 ms, because
+keyboard, a step is carried out as if the window of the task were behind, and one that needs the real mouse or keyboard waits. Only while such a step is on its way (`HandsStage.lends`, `Drawings.isLending`) does everything of Wisp's let clicks through, the slip under the menu bar only where the step uses the mouse; if something lies at its place, it waits 20 ms, because
 macOS has to know that. Not while an app starts: Stop has to work then.
 
 While the person has something else in front, the companion stays with them and no step waits for its flight, and nothing new is marked, because a mark would sit on their own window: Claude hears that and puts on a board what they want to know (`AppState.noteForBehind`). What was marked there before stays with its words, as long as its own window does not change (`Drawings.screenChanges(_:isCovered:)`). If a step or a task waits for them for longer than three seconds, a notice beside the companion says so (`AppState.waits`), and
@@ -587,6 +588,9 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 61. "Open Word" with Word quit, and "volume 40" right after it: Word comes forward once it is there.
 62. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 63. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
+64. A task that takes longer than a second, with a browser that fills the display in front. The slip has to hang under the menu bar beside the address field and the tabs. **If it lies on them**, the list of controls was empty or of another window: `WorkSlipWindow.frame(near:)`.
+65. Stop on that slip while Wisp types a long text in the window in front: one click, and not one letter more. Then while it asks, while it waits for you to pause, and while an app starts. The cursor has to stay where it is in your own window each time.
+66. The same on a second display, in a full-screen app, and with a menu bar that hides itself: the slip under it must not cover it when it comes down.
 
 ## 9. Speed
 
@@ -630,7 +634,7 @@ Whether a browser in full screen would open the new window for a link without mo
 Elements are only listed for the window of the task; anything else on the screen goes by pixel. So do apps without an accessibility tree
 (games, remote desktops, some Java apps), rows and cells of tables in web pages, and lists that pages draw themselves. A field in
 a native form has a name only if the app connects it with its label. While macOS protects typing, as in a password field, Esc is
-not heard, and the talk shortcut may not be: then only Stop in the panel is sure. Esc twice in vim stops the task by accident. Chat and mail on web pages are known by the title of the window and the name of the field, so
+not heard, and the talk shortcut may not be: then only Stop on the slip or in the panel is sure. Esc twice in vim stops the task by accident. Chat and mail on web pages are known by the title of the window and the name of the field, so
 a service that is on no list is only recognized by the name of a button and Claude's own mark. Opening an address is not asked about. Risk words
 for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types in the same window, a letter or two can end up in the text before Wisp stops. Whoever clicked there without typing, and left again before the next step, is not noticed.
 An app that comes up by itself within two seconds after a click or key of Wisp is taken for its effect. If it is there for calls it stays in front all the same, but a program for calls that `ComingApps` does not know goes behind their window then. A browser that a button and not a link has opened gets what they type until the step has settled, up to 0.7 s, because it may have begun to ring.

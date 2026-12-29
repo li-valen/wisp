@@ -81,6 +81,8 @@ final class AppState: ObservableObject {
     let ownRecord = AnswerRecord()  // what the last answer cost, how long it took and what went wrong
     /// What clicks, types and opens things.
     let hands: Hands
+    /// Says under the menu bar what a task does.
+    let taskSlip: TaskSlip
     /// Does short commands without Claude, see AppState+Instant.swift.
     let instant: InstantHands
     /// Asks the person before a risky step.
@@ -160,6 +162,7 @@ final class AppState: ObservableObject {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        taskSlip = TaskSlip(on: senses.drawings.workSlips)
         (diary, memory) = (senses.diary, senses.memory)
         (ownProofs, ownTutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard, loginItem, door) = (senses.shelf, senses.clipboard, senses.loginItem, senses.door)
@@ -187,6 +190,7 @@ final class AppState: ObservableObject {
         connectShelf()
         connectDiary()
         connectHandover()
+        connectTaskSlip()
         connectMotion()
         connectVoice(senses.hearing)
         connectMarks()

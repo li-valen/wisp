@@ -63,6 +63,7 @@ extension AppState {
         diary.forgetConversation()
         forgetBoards()
         hands.log.forget()
+        taskSlip.forget()
         (ownDeed, recalled, instant.answered) = (nil, nil, nil)
         connector.resetConversation()
     }
