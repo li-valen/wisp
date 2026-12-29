@@ -141,6 +141,64 @@ final class SpeakerVoicesTests: XCTestCase {
         XCTAssertEqual(made.flatMap(\.said).first?.rate, VoiceStyle(speed: 1.2).macRate)
     }
 
+    // MARK: - Another pace in the middle
+
+    /// All of it was made long before it is heard, so it would go on as fast as before.
+    func testWhatWasMadeAlreadyIsMadeAnewInTheNewPace() async throws {
+        ["Open the File menu.", "Then choose Export.", "Pick a name."].forEach(speaker.enqueue)
+        try await until("all are made") { rig.output.waiting.count == 3 }
+        rig.output.finishNext()
+        let place = speaker.place
+        speaker.pause()
+        rig.natural.use(VoiceStyle(speed: 0.9))
+        speaker.changesPace()
+        speaker.resume()
+        XCTAssertEqual(speaker.place, place, "Marks and steps of a board do not go back")
+        XCTAssertTrue(speaker.isSpeaking)
+        try await until("the rest is made") { rig.output.waiting.count == 2 }
+        XCTAssertEqual(rig.voice.said.suffix(2), ["Then choose Export.", "Pick a name."])
+        XCTAssertEqual(rig.voice.speeds, [1.15, 1.15, 1.15, 0.9, 0.9])
+        XCTAssertEqual(rig.output.log.filter { $0 != "wake" && $0 != "play" }, ["pause", "stop", "resume"])
+        XCTAssertEqual(macSaid, [])
+        rig.output.finishAll()
+        XCTAssertFalse(speaker.isSpeaking)
+    }
+
+    func testTheMacVoiceTakesTheNewPaceAsWell() throws {
+        rig.natural.use(VoiceStyle(name: nil, speed: 1.2))
+        ["Open the File menu.", "Then choose Export."].forEach(speaker.enqueue)
+        speaker.pause()
+        rig.natural.use(VoiceStyle(name: nil, speed: 0.9))
+        speaker.changesPace()
+        XCTAssertEqual(macSaid.count, 2, "Not before it may go on")
+        speaker.resume()
+        XCTAssertEqual(macSaid.suffix(2), ["Open the File menu.", "Then choose Export."])
+        XCTAssertEqual(made.flatMap(\.said).suffix(2).map(\.rate), Array(repeating: VoiceStyle(speed: 0.9).macRate, count: 2))
+        XCTAssertTrue(try XCTUnwrap(made.first { !$0.said.isEmpty }).isStopped)
+        XCTAssertTrue(speaker.isSpeaking)
+    }
+
+    /// The macOS voice has the rest already, so what the natural one made before is heard to its end.
+    func testAfterAChangeOfVoiceTheOrderStays() async throws {
+        rig.voice.when("Then choose Export.", .fail)
+        ["Open the File menu.", "Then choose Export.", "Pick a name."].forEach(speaker.enqueue)
+        try await until("the second failed") { rig.voice.said.count == 2 && rig.output.waiting.count == 1 && !rig.natural.unheard.contains("Pick a name.") }
+        speaker.pause()
+        rig.natural.use(VoiceStyle(speed: 0.9))
+        speaker.changesPace()
+        speaker.resume()
+        XCTAssertEqual([rig.output.waiting.count, macSaid.count], [1, 0])
+        rig.output.finishAll()
+        XCTAssertEqual(macSaid, ["Then choose Export.", "Pick a name."])
+        XCTAssertEqual(made.flatMap(\.said).map(\.rate), Array(repeating: VoiceStyle(speed: 0.9).macRate, count: 2))
+    }
+
+    func testANewPaceWithNothingToSayChangesNothing() {
+        speaker.changesPace()
+        XCTAssertFalse(speaker.isSpeaking)
+        XCTAssertEqual(rig.output.log, ["wake"])
+    }
+
     func testQuittingTurnsTheVoiceOff() {
         speaker.shutdown()
         XCTAssertEqual(rig.natural.status, .off)

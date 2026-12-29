@@ -174,6 +174,17 @@ final class Speaker: NSObject, ObservableObject {
         sayHeld()
     }
 
+    /// The style is another one in the middle of an answer. What is left of it is said in the new pace, from the piece on that was too fast or too slow. Call it
+    /// before `resume()`.
+    func changesPace() {
+        guard isTalking else { return }
+        guard staysWithMac else { natural?.makeAnew(); return }
+        let rest = queue
+        silenceMac()
+        rest.forEach { queueForMac($0.speechString, voice: $0.voice) }
+        sayHeld()
+    }
+
     /// Stops at once and forgets everything queued. The next sentence gets a new synthesizer, because one that is still
     /// stopping can swallow what it is given next. It is made ready right away.
     func stop() {
@@ -196,6 +207,10 @@ final class Speaker: NSObject, ObservableObject {
 
     private func silence() {
         natural?.stop()
+        silenceMac()
+    }
+
+    private func silenceMac() {
         held = []
         guard !queue.isEmpty else { return }
         synthesizer?.delegate = nil
@@ -276,12 +291,16 @@ final class Speaker: NSObject, ObservableObject {
 
     private func sayWithMac(_ text: String, in language: Locale) {
         staysWithMac = true
+        queueForMac(text, voice: installedVoice(for: language) ?? usersVoice)
+        sayHeld()
+    }
+
+    private func queueForMac(_ text: String, voice: AVSpeechSynthesisVoice?) {
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = installedVoice(for: language) ?? usersVoice
+        utterance.voice = voice
         utterance.rate = natural?.style.macRate ?? AVSpeechUtteranceDefaultSpeechRate
         queue += [utterance]
         held += [utterance]
-        sayHeld()
     }
 
     private func sayHeld() {

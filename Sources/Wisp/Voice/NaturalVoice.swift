@@ -62,6 +62,8 @@ final class NaturalVoice: ObservableObject {
     private var waiting: [Piece] = []
     private var playing: [Piece] = []
     private var lastNumber = 0
+    /// They have heard the beginning of this one, and it is made anew.
+    private var begunBefore: Int?
     private var failures = 0, slowAnswers = 0
     private var restsUntil: ContinuousClock.Instant?
     private let now: () -> ContinuousClock.Instant
@@ -174,7 +176,7 @@ final class NaturalVoice: ObservableObject {
     var isSpeaking: Bool { !waiting.isEmpty || !playing.isEmpty }
     /// What was not heard to its end, in its order, and whether the first of it can be heard now.
     var unheard: [String] { (playing + waiting).map(\.text) }
-    var isPlaying: Bool { !playing.isEmpty }
+    var isPlaying: Bool { !playing.isEmpty || waiting.first.map { $0.number == begunBefore } ?? false }
 
     private var isResting: Bool { restsUntil.map { now() < $0 } ?? false }
 
@@ -197,11 +199,13 @@ final class NaturalVoice: ObservableObject {
     var breath: Int { Int(Double(BreathGroups.longest) * min(1, style.speed)) }
 
     func speak(_ sentence: String) {
-        waiting += BreathGroups.split(sentence, longest: breath).map { text in
-            lastNumber += 1
-            return Piece(number: lastNumber, text: text)
-        }
+        waiting += BreathGroups.split(sentence, longest: breath).map(numbered)
         makeNext()
+    }
+
+    private func numbered(_ text: String) -> Piece {
+        lastNumber += 1
+        return Piece(number: lastNumber, text: text)
     }
 
     /// Makes the sound of a sentence and plays nothing. Nil while the voice is not ready.
@@ -213,6 +217,17 @@ final class NaturalVoice: ObservableObject {
 
     func pause() { output.pause() }
     func resume() { output.resume() }
+
+    /// All of an answer is made long before it is heard, so what is left of it would be as fast as before. The piece that is being heard comes once more.
+    func makeAnew() {
+        guard isSpeaking else { return }
+        let hasBegun = isPlaying
+        stopMaking()
+        (waiting, playing) = (unheard.map(numbered), [])
+        begunBefore = hasBegun ? waiting.first?.number : nil
+        output.stop()
+        makeNext()
+    }
 
     /// Silent at once. Everything is forgotten.
     func stop() {

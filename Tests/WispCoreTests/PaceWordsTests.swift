@@ -29,4 +29,10 @@ final class PaceWordsTests: XCTestCase {
         for sentence in ["Slower", "A bit faster", "Slow down", "Speed up a bit"] { XCTAssertTrue(PaceWords.isVague(sentence), sentence) }
         for sentence in ["Speak slower", "You talk too fast", "Say that again"] { XCTAssertFalse(PaceWords.isVague(sentence), sentence) }
     }
+
+    /// An answer waits for as long as the words can still ask for another pace.
+    func testHalfASentenceMayStillChangeThePace() {
+        for words in ["", "speak", "You talk", "You talk too fast", "can you", "slow", "A bit"] { XCTAssertTrue(PaceWords.mayChangePace(words), words) }
+        for words in ["Say that", "What did you", "speak about", "Can you explain", "slowly"] { XCTAssertFalse(PaceWords.mayChangePace(words), words) }
+    }
 }

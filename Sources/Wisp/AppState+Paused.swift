@@ -8,7 +8,7 @@ struct PausedAnswer {
 }
 
 /// "Scroll down" in the middle of an answer is no new question: it is done, and the answer goes on. So holding the keys only pauses the answer, both
-/// its voice and what still arrives. As soon as the words cannot become such a command any more, the answer is over.
+/// its voice and what still arrives. "Speak slower" is one as well. As soon as the words cannot become such a command any more, the answer is over.
 extension AppState {
     static let wordsForLater = "I'll copy it when it is all there."
     static let poll: Duration = .milliseconds(30)
@@ -104,7 +104,7 @@ extension AppState {
     /// answered until then.
     func heardWhilePaused(_ soFar: String) {
         if isActing { return heardInTask(soFar) }
-        guard paused != nil, !instant.mayTake(soFar), !(isWritingText && CopyWords.mayBecomeWish(soFar)) else { return }
+        guard paused != nil, !instant.mayTake(soFar), !mayChangePace(soFar), !(isWritingText && CopyWords.mayBecomeWish(soFar)) else { return }
         dropPaused()
     }
 
@@ -113,7 +113,7 @@ extension AppState {
     /// Does it beside the answer, which then goes on. False for every other sentence.
     func doBesideAnswer(_ sentence: Sentence) async throws -> Bool {
         if isActing { return try await doBesideTask(sentence) }
-        if copiesLater(sentence) { return true }
+        if copiesLater(sentence) || changesPaceOfAnswer(sentence) { return true }
         guard let command = commandBeside(sentence) else { return false }
         headStart.stopAnswer()
         instant.remember(command)
@@ -141,7 +141,7 @@ extension AppState {
     /// The same for a typed one. Nobody has held the keys, so nothing waits yet.
     func doBesideAnswer(typed sentence: Sentence) -> Bool {
         if isActing { return doBesideTask { besideTask(sentence) } }
-        guard canPause, !isHeld, isLater(sentence) || commandBeside(sentence) != nil else { return false }
+        guard canPause, !isHeld, isLater(sentence) || isAboutPace(sentence) || commandBeside(sentence) != nil else { return false }
         pauseAnswer()
         typed.answered()
         run { [self] in _ = try await doBesideAnswer(sentence) }

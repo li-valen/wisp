@@ -13,12 +13,14 @@ final class FakeVoice: SentenceVoice, @unchecked Sendable {
     private let lock = NSLock()
     private var behaviors: [String: Behavior] = [:]
     private var log: [String] = []
+    private var paces: [Double] = []
     private var isBroken = false
     private var letterTime: Duration = .zero
 
     /// How long it takes for each letter. Without this it is done at once.
     func take(_ letterTime: Duration) { lock.withLock { self.letterTime = letterTime } }
     var said: [String] { lock.withLock { log } }
+    var speeds: [Double] { lock.withLock { paces } }
     func when(_ text: String, _ behavior: Behavior) { lock.withLock { behaviors[text] = behavior } }
     func breakLoading(_ isBroken: Bool = true) { lock.withLock { self.isBroken = isBroken } }
 
@@ -29,6 +31,7 @@ final class FakeVoice: SentenceVoice, @unchecked Sendable {
     func samples(for text: String, name: VoiceName, speed: Double) async throws -> [Float] {
         let behavior = lock.withLock {
             log += [text]
+            paces += [speed]
             return behaviors[text] ?? .speak
         }
         switch behavior {

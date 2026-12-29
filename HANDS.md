@@ -516,7 +516,7 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 7. Ask for something, and press **Esc twice while the ring still turns**. "Stopped." comes up, and nothing of it is said or done. With two boards open, one of them stays, however often you press within a second.
 8. **"How do I export this as a PDF?"** in Preview, and then **"do it for me"**, or a click on the slip that hangs there. First Wisp only shows where, then it looks anew and does it. The slip is under the label and off the button, and the first click elsewhere takes it away, also one on a menu. "Do the next step" does only one.
 9. **"What is a derivative? Show it moving"**, and when it has moved, something that takes Wisp a while in another window. Meanwhile **"again"**, **"slower"**, **"pause"**, **"animate it"**, **"clear that"**: each happens on the board at once, and Wisp goes on behind. After that **"speak slower"** and **"say that again"**: the slider under More has moved, and the last answer
-   comes once more in the new pace.
+   comes once more in the new pace. Say **"speak slower"** in the middle of a long answer as well: the last few words come again, slower, and then the rest.
 10. In Claude Code, with "Let Claude Code use Wisp" on: **"ask Wisp to show me where I can print and export here"**. The ember draws one ring after the other, both stay with their names, nobody says a word, and Claude Code gets the answer. A plot of yours that moves goes on.
 
 **Then these.** In this order, because many need the one before:

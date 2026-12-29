@@ -29,6 +29,31 @@ extension AppState {
         return .says(isSlower ? Pace.slower : Pace.faster)
     }
 
+    // MARK: - In the middle of an answer
+
+    /// Whether an answer waits for these words because they can still ask for another pace.
+    func mayChangePace(_ soFar: String) -> Bool { speaker.natural != nil && PaceWords.mayChangePace(soFar) }
+
+    /// "Speak slower" is mostly said in the middle of what is too fast. "Slower" alone is about what moves, if that was shown last.
+    func isAboutPace(_ sentence: Sentence) -> Bool {
+        guard speaker.natural != nil, !sentence.isAboutScreen, let wish = PaceWords.wish(in: sentence.text), wish != .again else { return false }
+        return !PaceWords.isVague(sentence.text) || !isAboutMotion(sentence)
+    }
+
+    /// The answer goes on in the new pace. That can be heard, so nobody has to be told.
+    func changesPaceOfAnswer(_ sentence: Sentence) -> Bool {
+        let before = speaker.natural?.style
+        guard isAboutPace(sentence), case let .says(words)? = paceAnswer(to: sentence, isVague: PaceWords.isVague(sentence.text)) else { return false }
+        headStart.stopAnswer()
+        let isAnother = speaker.natural?.style != before
+        if isAnother { speaker.changesPace() }
+        goOn()
+        if isAnother { notice = words } else { showNews(words) }
+        return true
+    }
+
+    // MARK: - Once more
+
     /// The same words once more, and what they are about stays on the screen. Beside a task it is what was said of that. Nil if nothing was said.
     private func saysAgain() -> OwnAnswer? {
         let words = isBesideTask ? draft?.interrupted?.assistant ?? lastReply : lastReply

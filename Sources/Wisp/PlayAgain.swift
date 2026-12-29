@@ -51,6 +51,9 @@ extension AppState {
         return [sentence.board, shown, movedLast].compactMap { $0 }.first { $0.laidOut.motion?.isOffered == true }
     }
 
+    /// Whether `motionAnswer` would take "slower".
+    func isAboutMotion(_ sentence: Sentence) -> Bool { MotionRequest(sentence.text) != nil && shownMotion(sentence) != nil }
+
     /// What Wisp does for a task is nothing that they have asked to see, so a board that moves is meant all the same. Nil without a task: then Claude knows
     /// what came last.
     private var movedLast: OpenBoard? { isBesideTask ? drawings.movedLast : nil }

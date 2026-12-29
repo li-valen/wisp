@@ -47,4 +47,10 @@ public enum PaceWords {
         let words = words(of: soFar)
         return known.keys.contains { $0.hasPrefix(words) }
     }
+
+    /// The same for another pace alone.
+    public static func mayChangePace(_ soFar: String) -> Bool {
+        let words = words(of: soFar)
+        return known.contains { $0.value != .again && $0.key.hasPrefix(words) }
+    }
 }
