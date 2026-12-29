@@ -21,10 +21,10 @@ extension AppState {
 }
 
 extension Drawings {
-    /// For live pictures, clicks and the page itself. Never clicks on a window of Wisp's own.
+    /// For live pictures, clicks and the page itself. Never clicks on the slip with the Stop button.
     var reflexes: any ReflexRunning {
         MacReflexes.running { [weak self] in
-            self?.windowFrames.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) } ?? []
+            self?.framesThatStop.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) } ?? []
         }
     }
 }

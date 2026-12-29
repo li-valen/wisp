@@ -103,20 +103,27 @@ enum LookFinder {
         }
     }
 
-    /// The pieces of figures put together: what lies so close belongs together.
+    /// The pieces of figures put together: what lies so close belongs together. Never with something that is larger than any figure, and never to something larger
+    /// than one: a line along the edge of a window has a box as large as the window, and all of the page would be in it.
     private static func pieces(_ picture: ColorPicture, _ look: Look, in area: PixelRect) -> [PicturePart] {
-        let parts = parts(picture, look, in: area), gap = 5, most = 600
-        // So many are a page full of text, and none of them is a target.
-        guard look.isFigure, parts.count <= most else { return parts }
-        return parts.sorted { $0.box.x < $1.box.x }.reduce(into: [PicturePart]()) { whole, part in
+        let parts = parts(picture, look, in: area), gap = 5
+        guard look.isFigure else { return parts }
+        var whole = parts.filter { !isPiece($0.box) }, open: [PicturePart] = []
+        for part in parts.filter({ isPiece($0.box) }).sorted(by: { $0.box.x < $1.box.x }) {
+            // From left to right, so whatever has ended before this one gets no more.
+            whole += open.filter { $0.box.maxX + gap < part.box.x }
+            open = open.filter { $0.box.maxX + gap >= part.box.x }
             var one = part
-            while let index = whole.firstIndex(where: { $0.box.padded(by: gap).intersection(one.box) != nil }) {
-                let other = whole.remove(at: index)
+            while let index = open.firstIndex(where: { $0.box.padded(by: gap).intersection(one.box) != nil && isPiece($0.box.union(one.box)) }) {
+                let other = open.remove(at: index)
                 one = PicturePart(box: one.box.union(other.box), count: one.count + other.count)
             }
-            whole.append(one)
+            open.append(one)
         }
+        return whole + open
     }
+
+    private static func isPiece(_ box: PixelRect) -> Bool { max(box.width, box.height) <= largestFigure }
 
     /// What is at that pixel: its color, and the part of that color which holds it, with a little play.
     static func sample(_ picture: ColorPicture, _ x: Int, _ y: Int, in area: PixelRect) -> Look? {

@@ -110,4 +110,15 @@ final class ReflexTaskTests: TogetherTestCase {
         XCTAssertTrue(log.note?.contains("go on by itself, \"Playing the number game\", 12 clicks and 0 keys: done") ?? false, log.note ?? "")
         XCTAssertEqual(log.wordsForStop, "Stopped. Part of it is done.")
     }
+
+    /// The panel closes a moment after a question was typed into it, and lets clicks through until then. What it covered at the beginning is part of the game.
+    func testOnlyTheSlipIsNeverClicked() async throws {
+        let app = try await wisp(PlayingHands()), slip = CGRect(x: 740, y: 1100, width: 320, height: 40)
+        app.drawings.panelFrame = { CGRect(x: 600, y: 500, width: 320, height: 500) }
+        app.drawings.ownWindows = [.shelf: CGRect(x: 0, y: 0, width: 300, height: 300), .work: slip]
+        XCTAssertEqual(app.drawings.framesThatStop, [slip])
+        app.drawings.ownWindows = [:]
+        XCTAssertEqual(app.drawings.framesThatStop, [])
+        await app.shutdown()
+    }
 }

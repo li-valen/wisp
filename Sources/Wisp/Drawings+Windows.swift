@@ -38,6 +38,9 @@ extension Drawings {
     /// Everything of Wisp's that is no board. Nothing new is put there.
     var windowFrames: [CGRect] { [panelFrame()].compactMap { $0 } + ownWindows.values }
 
+    /// What still takes clicks while Wisp uses the mouse itself: the slip, for its Stop button. All others let them through, see `isLending`.
+    var framesThatStop: [CGRect] { ownWindows[.work].map { [$0] } ?? [] }
+
     /// Whether something of Wisp's that takes clicks lies at one of these places.
     func covers(_ places: [CGPoint]) -> Bool {
         let own = boards.map(\.frame) + windowFrames
