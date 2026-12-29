@@ -65,7 +65,8 @@ final class ReflexScript {
         set("each") { [unowned self] all in
             // each(640,312), each("red") and each(look(640,312)) all mean the same.
             let isPlace = all.count > 1 && all[0].isNumber, look = try isPlace ? sample(all) : look(all.first)
-            return try move { try reflex.each(look, in: area(all, isPlace ? 2 : 1)) }
+            let place = isPlace ? (x: Int(all[0].toInt32()), y: Int(all[1].toInt32())) : nil
+            return try move { try reflex.each(look, at: place, in: area(all, isPlace ? 2 : 1)) }
         }
         set("order") { [unowned self] all in try move { try reflex.order(in: area(all, 0)) } }
         set("repeat") { [unowned self] all in try move { try reflex.repeatLights(in: area(all, 0)) } }
@@ -83,7 +84,7 @@ final class ReflexScript {
 
     /// A whole move ends when nothing comes any more, and the program goes on behind it.
     private func move(_ work: () throws -> Void) throws -> JSValue? {
-        do { try work() } catch let over as Over where over.end == .quiet { isQuiet = true }
+        do { try reflex.playing(work) } catch let over as Over where over.end == .quiet { isQuiet = true }
         return nil
     }
 

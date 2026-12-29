@@ -103,6 +103,8 @@ extension Reflex {
         return words.count <= 3 && (words.contains(where: restarts.contains) || words == ["once", "more"]) && words != ["new"]
     }
 
+    static func isOfAGame(_ word: String) -> Bool { restarts.contains(word) || leads.contains(word) || inGames.contains(word) }
+
     static func leadsOn(_ text: String) -> Bool {
         let words = text.lowercased().split { !$0.isLetter }.map(String.init)
         guard words.count <= 3, let first = words.first, leads.contains(first) else { return false }
@@ -156,6 +158,7 @@ extension Reflex {
         let lines = words.lines(picture, in: area, isLate: isPageAhead)
         readIn = picture.serial
         offersRestart = actions > 1 && lines.contains { Self.beginsAnew($0.text) }
+        isLastGameOver = !hasDoneSomething && !hasBegunAnew && lines.contains { Self.beginsAnother($0.text) }
         let there = lines.filter(leadsOnHere)
         // The page names it before it can be seen, as long as it comes in slowly, and what it looks like then is only the ground.
         let all = there.filter { !isStale($0.box, in: picture) && (isPageAhead || WordBoxes.canBeSeen(picture, in: $0.box)) }
@@ -167,7 +170,7 @@ extension Reflex {
             }
             return there.isEmpty ? .none : .waits
         }
-        offersRestart = false
+        (offersRestart, isLastGameOver) = (false, false)
         if !isPageAhead { onward = onward.suffix(most - 1) + [picture.patch(found.box)] }
         let look = picture.patch(found.box)
         try click([found.box], called: found.text)

@@ -101,7 +101,7 @@ public final class Reflexes: ReflexRunning {
     private func run(_ order: ReflexOrder, at place: ReflexPlace, _ way: ReflexWay, in scene: ReflexScene) async -> ReflexReport {
         let whole = scene.area, frame = place.screen.place(of: whole)
         let words = await wordsThere(place, in: whole)
-        if let refusal = ReflexGuard.refusal(in: place.list, words: words, area: frame) { return ReflexReport(end: .refused(refusal)) }
+        if let refusal = ReflexGuard.refusal(in: place.list, words: words.map(\.text), area: frame) { return ReflexReport(end: .refused(refusal)) }
         let fence = ReflexFence(always: scene.closed)
         fence.close(ReflexGuard.outOfBounds(in: place.list))
         let given = place.seen.flatMap { Self.given($0, in: whole) }
@@ -110,7 +110,7 @@ public final class Reflexes: ReflexRunning {
             let trace = ReflexTrace(order, given: place.seen?.jpeg, area: whole, screen: place.screen, eyes: scene.eyes, clock: clock)
             hands.trace = trace
             let parts = ReflexParts(clock: clock, eyes: scene.eyes, reader: reader, others: scene.others, hands: hands, isAllowed: hands.checkIsAllowed)
-            guard let reflex = Reflex(parts, area: whole, given: given, seconds: Double(order.seconds)), let script = ReflexScript(reflex) else {
+            guard let reflex = Reflex(parts, area: whole, given: given, words: words, seconds: Double(order.seconds)), let script = ReflexScript(reflex) else {
                 return ReflexReport(end: .refused(.noPictures))
             }
             let side = Self.watch(ReflexWatch(
@@ -128,12 +128,12 @@ public final class Reflexes: ReflexRunning {
     }
 
     /// Read ahead of time mostly. Otherwise nobody waits for long: the watch reads as well.
-    private func wordsThere(_ place: ReflexPlace, in area: PixelRect) async -> [String] {
+    private func wordsThere(_ place: ReflexPlace, in area: PixelRect) async -> [SeenWords] {
         guard let seen = place.seen else { return [] }
         let early = early.withLock { $0 }
         let reading = early?.jpeg == seen.jpeg ? early : nil
         let words = await (reading ?? self.reading(of: seen)).words.value
-        return words.filter { area.contains(x: $0.box.midX, y: $0.box.midY) }.map(\.text)
+        return words.filter { area.contains(x: $0.box.midX, y: $0.box.midY) }
     }
 
     /// Unless they have it in their hand by now.

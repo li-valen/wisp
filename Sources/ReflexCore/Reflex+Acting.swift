@@ -134,7 +134,9 @@ extension Reflex {
     struct NothingThere: Error {}
 
     /// Clicks each thing of that look as it comes. Ends like all of these: when nothing comes any more.
-    func each(_ look: Look, in area: PixelRect) throws {
+    /// - Parameter place: Where Claude has pointed for that look.
+    func each(_ look: Look, at place: (x: Int, y: Int)? = nil, in area: PixelRect) throws {
+        let look = try self.look(look, at: place)
         // Claude has pointed at the ground, and would only be told that nothing came of it.
         if let size = look.size, size.width * size.height * 3 > area.area { throw NothingThere() }
         (goesOnByItself, readsOn, expectsMore) = (true, true, true)

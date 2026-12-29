@@ -182,7 +182,8 @@ final class GameWorld<Game: MadeUpGame>: ReflexClock, ReflexEyes, PictureReading
     @discardableResult
     func run(_ script: String, seconds: Double = 60, given: ColorPicture? = nil, file: StaticString = #filePath, line: UInt = #line) -> ReflexEnd {
         let parts = ReflexParts(clock: self, eyes: self, reader: self, others: self, hands: self, isAllowed: { [unowned self] in try isAllowed(self) })
-        guard let reflex = Reflex(parts, area: area, given: given ?? newest, seconds: seconds), let program = ReflexScript(reflex) else {
+        let words = given == nil ? newest.map { seen($0, area) } ?? [] : []
+        guard let reflex = Reflex(parts, area: area, given: given ?? newest, words: words, seconds: seconds), let program = ReflexScript(reflex) else {
             XCTFail("No program", file: file, line: line)
             return .stopped
         }

@@ -15,6 +15,8 @@ final class Reflex {
     private static let glance = 0.04
     /// So long after a click what stood there counts as clicked, if no picture has come since.
     static let unanswered = 1.0
+    /// So long something may still come on a page that offers to begin anew, before the first click.
+    private static let lastGame = 1.5
     /// How far the time of a picture may be off: one frame.
     static let play = 0.02
 
@@ -24,6 +26,8 @@ final class Reflex {
     /// The picture that Claude had, or the first one if that is gone.
     let given: ColorPicture
     let words: WordEyes
+    /// What was written in the picture that Claude had.
+    let givenWords: [SeenWords]
     let clicked = ClickMemory()
     let begin: Double, end: Double
 
@@ -73,10 +77,14 @@ final class Reflex {
     var marksWhatItTakes = true
     /// "Once more" stands there and nothing to go on with, so the game is over unless something comes soon.
     var offersRestart = false
+    /// The same before the program has done anything: then that was the last game, and whoever asks for one wants another.
+    var isLastGameOver = false, hasBegunAnew = false
+    /// Whether the page has answered a click or key, whatever it was.
+    private(set) var hasDoneSomething = false
 
-    init?(_ parts: ReflexParts, area: PixelRect, given: ColorPicture?, seconds: Double) {
+    init?(_ parts: ReflexParts, area: PixelRect, given: ColorPicture?, words givenWords: [SeenWords] = [], seconds: Double) {
         guard let first = given ?? parts.eyes.newest else { return nil }
-        (self.parts, self.area, self.given) = (parts, area, first)
+        (self.parts, self.area, self.given, self.givenWords) = (parts, area, first, givenWords)
         words = WordEyes(parts.reader, parts.others, parts.clock)
         begin = parts.clock.now()
         end = begin + seconds
@@ -132,7 +140,7 @@ final class Reflex {
             try hadNoEffect()
             return newest
         }
-        (idleActions, lastAnswer) = (0, now - lastAct)
+        (idleActions, lastAnswer, hasDoneSomething) = (0, now - lastAct, true)
         return picture
     }
 
@@ -152,7 +160,7 @@ final class Reflex {
             isPageAhead = asksPage && words.hasMovedOn()
             if isPageAhead { break }
         }
-        idleActions = 0
+        (idleActions, hasDoneSomething) = (0, true)
         return picture
     }
 
@@ -203,12 +211,12 @@ final class Reflex {
             if goesOnByItself, try goesOn(in: picture) == .pressed { picture = try fresh() }
             if let found = try look(picture) {
                 if !isPageAhead { seen = picture }
-                (longest, offersRestart) = (max(longest, now - start), false)
+                (longest, offersRestart, isLastGameOver) = (max(longest, now - start), false, false)
                 return found
             }
-            let idle = offersRestart ? max(0.5, longest * 1.5) : actions > (expectsMore ? 0 : 1) && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
+            let idle = isLastGameOver ? Self.lastGame : offersRestart ? max(0.5, longest * 1.5) : actions > (expectsMore ? 0 : 1) && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
             // Something beside the game may move for ever, and then there is always another picture.
-            if offersRestart, now >= start + idle { throw Over(end: .quiet) }
+            if offersRestart || isLastGameOver, now >= start + idle { throw Over(end: .quiet) }
             if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {
                 (picture, isPageAhead) = (next, false)
             } else if now >= start + idle {
