@@ -15,6 +15,21 @@ enum FrontWindow {
         }
     }
 
+    /// Whether a window of another app than this one is on top at that place, in Quartz global points. Menus count. What belongs to macOS or stays in the background does not:
+    /// an Open panel has a process of its own, and still is a part of the app.
+    static func isOfAnother(_ place: CGPoint, than app: pid_t) -> Bool {
+        isOfAnother(place, than: app, in: windows()) { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular }
+    }
+
+    static func isOfAnother(_ place: CGPoint, than app: pid_t, in windows: [[String: Any]], isOrdinary: (pid_t) -> Bool) -> Bool {
+        let owners = windows.lazy.compactMap { window -> pid_t? in
+            guard let owner = window[kCGWindowOwnerPID as String] as? pid_t, window[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds), frame.contains(place) else { return nil }
+            return owner
+        }
+        return owners.first { $0 == app || $0 != getpid() && isOrdinary($0) }.map { $0 != app } ?? false
+    }
+
     private static func windows() -> [[String: Any]] {
         CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
     }

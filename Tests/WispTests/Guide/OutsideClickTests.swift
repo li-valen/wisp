@@ -18,4 +18,24 @@ final class OutsideClickTests: XCTestCase {
     }
 
     func testAMoveIsNoClick() throws { XCTAssertNil(try click(.mouseMoved)) }
+
+    // MARK: Whose window it was in
+
+    private func window(_ app: pid_t, _ frame: CGRect, opacity: Double = 1) -> [String: Any] {
+        [kCGWindowOwnerPID as String: app, kCGWindowBounds as String: frame.dictionaryRepresentation, kCGWindowAlpha as String: opacity]
+    }
+
+    /// The window of the guide is that of 100. 200 is another app, 300 is a part of macOS, and Wisp's marks lie over all of it.
+    func testTheWindowOnTopSaysWhoseClickItWas() {
+        let all = CGRect(x: 0, y: 0, width: 1000, height: 800), menu = CGRect(x: 100, y: 20, width: 200, height: 200), place = CGPoint(x: 150, y: 100)
+        func isOfAnother(_ windows: [String: Any]..., at place: CGPoint = place) -> Bool { FrontWindow.isOfAnother(place, than: 100, in: windows) { $0 != 300 } }
+        XCTAssertFalse(isOfAnother(window(100, all), window(200, all)))
+        XCTAssertTrue(isOfAnother(window(200, all), window(100, all)))
+        XCTAssertFalse(isOfAnother(window(100, menu), window(200, all)), "A menu can hang over the window of another app")
+        XCTAssertTrue(isOfAnother(window(100, menu), window(200, all), at: CGPoint(x: 600, y: 600)))
+        XCTAssertFalse(isOfAnother(window(300, menu), window(100, all)), "An Open panel has a process of its own")
+        XCTAssertFalse(isOfAnother(window(getpid(), all), window(100, all)))
+        XCTAssertFalse(isOfAnother(window(200, all, opacity: 0), window(100, all)))
+        XCTAssertFalse(isOfAnother(), "When in doubt it counts")
+    }
 }

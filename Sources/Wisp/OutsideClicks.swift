@@ -11,6 +11,23 @@ struct OutsideClick: Equatable, Sendable {
     let isRight: Bool
 }
 
+/// Where a guide hears clicks. Not at all, so that no test depends on what the person clicks.
+struct ClickHearing {
+    let follow: (@escaping (OutsideClick) -> Void) -> Any?
+    var unfollow: (Any) -> Void = { _ in }
+    var isButtonDown: () -> Bool = { false }
+    /// Whether a window of another app than this one is on top there. In AppKit global coordinates.
+    var isOfAnother: (CGPoint, pid_t) -> Bool = { _, _ in false }
+
+    static let none = ClickHearing { _ in nil }
+    @MainActor static var mac: ClickHearing {
+        ClickHearing(
+            follow: OutsideClicks.follow, unfollow: { NSEvent.removeMonitor($0) }, isButtonDown: { NSEvent.pressedMouseButtons != 0 },
+            isOfAnother: { place, app in FrontWindow.isOfAnother(QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight), than: app) }
+        )
+    }
+}
+
 /// Tells of clicks in other apps, which close whatever of Wisp's is open for a moment only. Mouse events need no permission, and nothing of them is looked
 /// at but whose they are: what Wisp clicks while it carries out a task must not close the panel in the middle of a question. Only a guide that waits for a
 /// click also looks at where it was.
