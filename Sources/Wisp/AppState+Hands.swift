@@ -34,6 +34,7 @@ extension AppState {
         try Task.checkCancellation()  // or for the newer one
         if isFirst { mark(.asked) }
         drawings.handover.replyBegan(isFirst: isFirst)
+        guide.replyBegins()
         return AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
     }
 
@@ -72,15 +73,15 @@ extension AppState {
             try Task.checkCancellation()
             guard let piece else {
                 reply.isOver = true
-                return restForNow(readingOn: reply.pieces)
+                return lastForNow(of: reply)
             }
             if reply.isNew { firstPiece(of: reply) }
-            let words = tutor.words(in: piece)
+            let words = forNow(piece)
             guard tutor.isHolding else { return words }
             reply.isOver = true
             answering?.isHoldingBack = true
             drawings.handover.holdsBack()
-            return words + restForNow(readingOn: reply.pieces)
+            return words + lastForNow(of: reply)
         } catch {
             if !(error is CancellationError) { try await waitWhilePaused() }  // nobody wants to hear of it in the middle of a sentence
             let failure = connector.failure(from: error) as? ClaudeError
@@ -93,6 +94,10 @@ extension AppState {
             }
         }
     }
+
+    /// The one place where lines are taken out of a reply before anything of it is drawn, spoken or carried out.
+    private func forNow(_ piece: String) -> String { tutor.words(in: guide.words(in: piece)) }
+    private func lastForNow(of reply: ArrivingReply) -> String { tutor.words(in: guide.lastWords()) + restForNow(readingOn: reply.pieces) }
 
     private func firstPiece(of reply: ArrivingReply) {
         reply.isNew = false

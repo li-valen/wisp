@@ -66,6 +66,8 @@ final class AppState: ObservableObject {
     let drawings: Drawings
     /// The person's own. An answer goes by `proofs`, `tutor` and `record`, which are somebody else's while a guest is answered: DoorVisitor.swift.
     let ownProofs: ProofDesk, ownTutor: Tutor
+    /// Shows them one step after the other.
+    let guide = GuideDesk()
     let shelf: BoardShelf
     let diary: Diary
     let memory: Memory
@@ -230,131 +232,6 @@ final class AppState: ObservableObject {
         await shelf.settle()
         await diary.settle()
         await connector.shutdown()
-    }
-
-    // MARK: - Asking
-
-    /// Asks a typed question about what is on screen.
-    func ask(_ text: String) {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isShutDown else { return }
-        // A guest's words say nothing of what the person has just done with their hands.
-        let askedAt = door.guest == nil ? ContinuousClock.now : .now - HandsTiming.rest
-        let (askedIn, hadTask, hadAnswer, hadCommand, opening) = (frontPlace, isActing, isAnswering, instant.isAtWork, instant.opening)
-        // The pointer is where the list was, and not on what lay under it. A guest has none.
-        let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
-        if doBesideAnswer(typed: Sentence(text: question, board: hadTask ? pointedAt : nil, askedAt: askedAt, askedIn: askedIn)) { return }
-        stopEverything(keepsMarks: true)
-        record.begin(isSpoken: false)
-        let sentence = Sentence(
-            text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, hasStoppedCommand: hadCommand,
-            stillOpening: opening, askedAt: askedAt, askedIn: askedIn
-        )
-        switch ownAnswer(to: sentence) {
-        case .done: return
-        case let .says(words): return runCommand { [self] in try await tell(words, answering: question) }
-        case nil: tutor.cut()
-        }
-        refreshSetup()
-        if let problem = setupProblem(for: .typing) { return fail(problem) }
-        phase = .thinking
-        run { [self, page = hands.pageAhead(seenIn: hands.lookAhead())] in
-            try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt, page: page)
-        }
-    }
-
-    /// Stops listening, thinking, speaking and pointing. Whatever answers a sentence by itself calls it first. Beside a task it stops nothing.
-    func cancel() {
-        guard !isBesideTask else { return }
-        stopEverything()
-        typed.answered()
-        phase = .idle
-    }
-
-    /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
-    /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
-    /// just now and is still being turned into text, and the reason why one failed. Marks stay until the words are known.
-    /// After that the answer still waits for the first words, see AppState+Paused.swift, and a task for all of them, see AppState+BesideTask.swift. What Wisp
-    /// does on the Mac rests at once, whatever the keys turn out to be for. A click is always meant, so then nothing waits for a longer hold.
-    func beginListening(by way: Press.Way = .keys) {
-        guard !isShutDown, !isTalking else { return }
-        hands.isResting = true  // first, because opening the microphone takes a moment
-        let isAnswering = self.isAnswering
-        if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
-        refreshSetup()
-        let problem = setupProblem(for: .speaking) ?? openMicrophone()
-        let takeover = problem == nil ? Task {
-            do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
-            if way == .keys {
-                takeOver()
-                onHold?()
-            }
-            readyHeadStart()
-        } : nil
-        let displays = problem == nil ? Task { try await camera.find() } : nil
-        press = Press(
-            way: way, startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase,
-            hasStoppedAnswer: isAnswering && !isActing, hasStoppedCommand: instant.isAtWork, stillOpening: instant.opening
-        )
-        if problem != nil, way == .click { finishListening() }  // which says it
-        guard problem == nil else { return }
-        trail.begin()
-        if !isActing { connector.warm(model: model, system: system) }  // a task keeps its process, which has its pictures
-        hands.getReady()
-        cues.play(.listen)
-        if way == .click { takeOver() } else if !isAnswering { phase = .listening }
-        beginHeadStart(found: displays)
-    }
-
-    /// The keys are down, so an answer that begins to use the Mac now is not wanted any more.
-    var isHeld: Bool { press != nil }
-
-    func finishListening() {
-        guard let press = pressAtRelease() else { return }  // stopped while the keys were down
-        mark(.released)
-        let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way == .click)
-        guard isHold || isClick else { return finishTap(press) }
-        // The circle of the last question fades, and this one's stays until the answer begins.
-        if !hasTaskWaiting, paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
-        typed.answered()
-        let marks = trail.finish()
-        endPress()
-        record.begin(isSpoken: true, besideAnswer: paused != nil)
-        if let problem = press.problem { return hasTaskWaiting ? leaveTaskAlone(saying: problem.message) : fail(problem) }
-        if !isClick { onHold?() }  // the timer can be a moment later than the keys
-        cues.play(.heard)
-        phase = .thinking
-        let traced = Traced(marks, on: drawings.boards)
-        let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
-        // Looking ahead ends whatever still goes on, and an answer that waits may go on.
-        let isWaiting = paused != nil, list = isWaiting ? hands.peek() : hands.lookAhead()
-        let look = lookAtRelease(with: list, marked: traced, pointingAt: pointedAt, found: press.displays)
-        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now, askedIn = frontPlace] in
-            defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
-            guard let transcript = try await transcript(askedIn: askedIn?.app) else { return }
-            mark(.transcript)
-            let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-            var sentence = Sentence(
-                text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
-                isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
-                hasStoppedCommand: press.hasStoppedCommand, stillOpening: press.stillOpening, isSpoken: true, askedAt: askedAt, askedIn: askedIn
-            )
-            if question.isEmpty, hasTaskWaiting { return leaveTaskAlone(saying: press.nothingHeard(keys: shortcutName)) }
-            if paused != nil, try await doBesideAnswer(sentence) { return }
-            if hasTaskWaiting { sentence.hasStoppedTask = true }
-            dropPaused()
-            if isWaiting { hands.use(list) }
-            guard !question.isEmpty else {
-                return fail(Problem(press.nothingHeard(keys: shortcutName), cause: NothingHeard()))
-            }
-            try await answer(sentence, about: look)
-        }
-    }
-
-    func endPress() {
-        press?.takeover?.cancel()
-        press = nil
-        trail.drop()  // `finish()` came first if there is a question
     }
 
     // MARK: - Work in flight

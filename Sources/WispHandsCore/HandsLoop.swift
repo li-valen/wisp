@@ -18,12 +18,12 @@ public final class HandsLoop {
     public init(
         brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
         settling: any ScreenSettling, watcher: any StopWatching, stage: any HandsStage, poster: any EventPosting, person: Person = .away,
-        rest: HandsRest = HandsRest(), settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch,
+        rest: HandsRest = HandsRest(), reflexes: any ReflexRunning = NoReflexes(), settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch,
         prepare: @escaping @Sendable () -> Void = {}
     ) {
         parts = HandsParts(
             brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher,
-            stage: stage, poster: poster, person: person, rest: rest
+            stage: stage, poster: poster, person: person, rest: rest, reflexes: reflexes
         )
         self.settings = settings
         self.limits = limits
@@ -38,7 +38,7 @@ public final class HandsLoop {
     ) {
         self.init(
             brain: brain, pictures: pictures, listing: tools.listing, hands: tools.hands, settling: tools.settling,
-            watcher: tools.watcher, stage: stage, poster: tools.poster, person: tools.person, rest: tools.rest, settings: settings,
+            watcher: tools.watcher, stage: stage, poster: tools.poster, person: tools.person, rest: tools.rest, reflexes: tools.reflexes, settings: settings,
             limits: limits, mark: mark, prepare: tools.prepare
         )
     }
@@ -85,8 +85,10 @@ public final class HandsLoop {
     public func expect(_ screens: [ScreenFrame]) { ahead?.list.screens = screens }
 
     /// What Claude would get for the first turn, if `run` were called now with this list. Changes nothing.
-    public static func firstTurn(_ request: String, pictures: [HandsPicture], list: EarlyList?) -> HandsTurn {
-        HandsTurn(number: 1, request: request, look: list?.look(with: pictures) ?? .withoutList(pictures))
+    public static func firstTurn(_ request: String, pictures: [HandsPicture], list: EarlyList?, mayReflex: Bool = false) -> HandsTurn {
+        var turn = HandsTurn(number: 1, request: request, look: list?.look(with: pictures) ?? .withoutList(pictures))
+        turn.mayReflex = mayReflex
+        return turn
     }
 
     /// `pictures` are of every screen, taken when the user finished asking. A task that is still running is stopped first.
@@ -154,6 +156,8 @@ public struct HandsTools {
     public let dropsStarting: @Sendable () -> Void
     /// What `HandsLoop.getReady` does. Must not block.
     public let prepare: @Sendable () -> Void
+    /// What carries out a program of Claude's by itself.
+    public private(set) var reflexes: any ReflexRunning = NoReflexes()
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
@@ -174,12 +178,15 @@ public struct HandsTools {
 
     /// The same with something around some of its parts. Everything else goes along, so that nobody can forget it.
     public func with(
-        listing: (any ElementListing)? = nil, hands: (any HandsActing)? = nil, settling: (any ScreenSettling)? = nil, rest: HandsRest? = nil
+        listing: (any ElementListing)? = nil, hands: (any HandsActing)? = nil, settling: (any ScreenSettling)? = nil, rest: HandsRest? = nil,
+        reflexes: (any ReflexRunning)? = nil
     ) -> HandsTools {
-        HandsTools(
+        var next = HandsTools(
             listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
             person: person, rest: rest ?? self.rest, didForThem: didForThem, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, prepare: prepare
         )
+        next.reflexes = reflexes ?? self.reflexes
+        return next
     }
 }
 
@@ -195,4 +202,5 @@ struct HandsParts {
     let poster: any EventPosting
     let person: Person
     var rest = HandsRest()
+    var reflexes: any ReflexRunning = NoReflexes()
 }

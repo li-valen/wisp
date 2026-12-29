@@ -10,7 +10,8 @@ import WispCore
 /// two sentences if the second one has not arrived yet.
 @MainActor
 final class Speaker: NSObject, ObservableObject {
-    @Published private(set) var isSpeaking = false {
+    // What can be set here is set only in this file and in Speaker+Mac.swift.
+    @Published var isSpeaking = false {
         didSet {
             guard !isSpeaking else { return }
             captions.voiceEnded()
@@ -41,23 +42,23 @@ final class Speaker: NSObject, ObservableObject {
     var sampling: Task<Void, Never>?
     /// Looks whether the Mac is still heard, while something is being said.
     private var listening: Task<Void, Never>?
-    private let makeSynthesizer: () -> AVSpeechSynthesizer
-    private var synthesizer: AVSpeechSynthesizer?
+    let makeSynthesizer: () -> AVSpeechSynthesizer
+    var synthesizer: AVSpeechSynthesizer?
     /// What the macOS voice has to say. The natural voice keeps its own list.
-    private var queue: [AVSpeechUtterance] = []
+    var queue: [AVSpeechUtterance] = []
     /// The part of `queue` that the synthesizer does not have yet: sentences that arrived during a pause, because an idle
     /// synthesizer cannot be paused, and those that wait for the natural voice to finish.
-    private var held: [AVSpeechUtterance] = []
-    private var isPaused = false
+    var held: [AVSpeechUtterance] = []
+    var isPaused = false
     /// One answer changes its voice once at most.
-    private var staysWithMac = false
+    var staysWithMac = false
     /// Everything since the last `stop()`. A whole answer tells its language better than one short sentence.
-    private var answer = ""
-    private var question = ""
+    var answer = ""
+    var question = ""
     /// Whether there was any sound since the last `stop()`.
-    private var isHeard = false
+    var isHeard = false
     /// One voice per locale. An entry without a voice means that none is installed.
-    private var voices: [String: AVSpeechSynthesisVoice?] = [:]
+    var voices: [String: AVSpeechSynthesisVoice?] = [:]
     private var voiceChanges: AnyCancellable?
 
     init(natural: NaturalVoice? = nil, makeSynthesizer: @escaping () -> AVSpeechSynthesizer = { AVSpeechSynthesizer() }) {
@@ -146,7 +147,7 @@ final class Speaker: NSObject, ObservableObject {
     private var isHeardNow: Bool { natural?.unheard.isEmpty ?? true ? queue.count > held.count : natural?.isPlaying == true }
 
     /// The voice begins another piece, or another word of this one.
-    private func voiceMoved(past part: String = "") {
+    func voiceMoved(past part: String = "") {
         guard isTalking else { return }
         captions.hears(at: passed + part.letterCount, breath: natural?.breath ?? BreathGroups.longest)
         onMove?()
@@ -282,69 +283,6 @@ final class Speaker: NSObject, ObservableObject {
         case .off, .preparing, .downloading: return true
         case .ready, .failed, .unsupported: return false
         }
-    }
-
-    // MARK: - The macOS voice
-
-    var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
-    var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
-
-    private func sayWithMac(_ text: String, in language: Locale) {
-        staysWithMac = true
-        queueForMac(text, voice: installedVoice(for: language) ?? usersVoice)
-        sayHeld()
-    }
-
-    private func queueForMac(_ text: String, voice: AVSpeechSynthesisVoice?) {
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
-        utterance.rate = natural?.style.macRate ?? AVSpeechUtteranceDefaultSpeechRate
-        queue += [utterance]
-        held += [utterance]
-    }
-
-    private func sayHeld() {
-        guard !isPaused, natural?.isSpeaking != true else { return }
-        let next = held
-        held = []
-        next.forEach { currentSynthesizer().speak($0) }
-    }
-
-    private func takeOver(_ sentences: [String]) {
-        let language = SpokenLanguage.locale(ofAnswer: answer, to: question, user: user)
-        sentences.forEach { sayWithMac($0, in: language) }
-    }
-
-    private func naturalVoiceEnded() {
-        sayHeld()
-        isSpeaking = !queue.isEmpty
-    }
-
-    func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
-        if let known = voices[locale.identifier] { return known }
-        let best = VoicePicker.best(for: locale)
-        voices = voices.merging([locale.identifier: best]) { _, new in new }
-        return best
-    }
-
-    private func currentSynthesizer() -> AVSpeechSynthesizer {
-        if let synthesizer { return synthesizer }
-        let created = makeSynthesizer()
-        created.delegate = self
-        synthesizer = created
-        return created
-    }
-
-    private func soundStarted() {
-        guard !isHeard else { return }
-        isHeard = true
-        onFirstSound?()
-    }
-
-    private func ended(_ utterance: AVSpeechUtterance) {
-        guard queue.contains(where: { $0 === utterance }) else { return }
-        queue = queue.filter { $0 !== utterance }
-        if queue.isEmpty { isSpeaking = false } else { onMove?() }
     }
 }
 

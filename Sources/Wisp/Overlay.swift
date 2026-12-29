@@ -9,37 +9,34 @@ import WispCore
 /// has settled, so a still pointer costs nothing.
 @MainActor
 final class Overlay {
-    private let model = CompanionModel()
-    private var motion: CompanionMotion
+    // What is not private here is for Overlay+Flight.swift, and nobody else changes it.
+    let model = CompanionModel()
+    var motion: CompanionMotion
     private var sway = EmberSway()
     private var stages: [any CompanionStage] = []
     private let screens: () -> [CGRect]
     private let makeStage: MakeStage
     /// Whether the ember is to be seen. Hidden, only what is written comes, for as long as it stands there.
-    private var isShown = false
+    var isShown = false
     private var isUp: Bool { !stages.isEmpty }
     private var mouseMonitors: [Any] = []
     private var subscriptions: Set<AnyCancellable> = []
-    private var noteTimeout: Task<Void, Never>?
-    private var homeward: Task<Void, Never>?
+    var noteTimeout: Task<Void, Never>?
+    var homeward: Task<Void, Never>?
     /// Hidden, the windows go once the last slip has faded.
     private var leaving: Task<Void, Never>?
     private static let fade: Duration = .milliseconds(200)
     /// What Wisp has said by itself last. It is there for as long as it takes to read, also when the voice is done, or until it is taken back.
-    private var note: CompanionNote?
+    var note: CompanionNote?
     private var hasNotice: Bool { note != nil }
     /// While Wisp acts, the companion flies from step to step, and what it has to say comes along. The names of the buttons wait until that was
     /// read: nobody misses one, and "press Esc twice" would be gone at once.
     private var isActing = false
-    private var isReading: Bool { (isActing || note?.takesTime == true) && hasNotice && (noteTimeout != nil || note?.stays == true) }
+    var isReading: Bool { (isActing || note?.takesTime == true) && hasNotice && (noteTimeout != nil || note?.stays == true) }
     /// While Wisp works, or somebody else has it work.
     private let aside: CompanionAside
-    /// In points. A flight this short is not worth waiting for.
-    private static let nearby = 6.0
-    /// The way there, and long enough to see where it is.
-    private static let visitLength: Duration = .seconds(4)
     /// What is written now, also while it cannot be seen.
-    private var slip: WrittenVoice.Slip?
+    var slip: WrittenVoice.Slip?
     /// What the person circled, which the companion must not hide.
     private var circled: [CGRect] = []
     /// What else is there while it writes.
@@ -81,64 +78,6 @@ final class Overlay {
         motion = .resting(at: home() ?? motion.position)
         write(slip)
         render()  // a sentence that is being read stays, beside the pointer
-    }
-
-    /// Sends the companion to a point on the desktop, in AppKit global coordinates, where it shows `label`.
-    /// A point that is on no screen is moved to the edge of the closest one.
-    /// - Parameters:
-    ///   - tint: What can be seen on the screen there.
-    ///   - isRinged: Whether the very place gets a small ring.
-    ///   - limit: The longest the flight may take, in seconds, when something waits for it.
-    /// - Returns: How long it takes. 0 when nothing can be seen flying: the companion is hidden, is there already, or only fades.
-    @discardableResult
-    func fly(to target: CGPoint, label: String, tint: MarkTint = .coral, isRinged: Bool = true, within limit: Double = .infinity) -> Double {
-        homeward?.cancel()
-        guard isShown, target.x.isFinite, target.y.isFinite, let screen = screenFrame(near: target) else { return 0 }
-        if !isReading { clearBubble() }
-        var perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
-        (perch.spot, perch.tint) = (isRinged ? screen.nearestPoint(to: target) : nil, tint)
-        let way = hypot(perch.center.x - motion.position.x, perch.center.y - motion.position.y)
-        let flight = FlightPath(from: motion.position, to: perch.center, within: limit)
-        motion = motion.departing(for: perch, within: limit)
-        wake()
-        return model.isMotionReduced || way <= Self.nearby ? 0 : flight.duration
-    }
-
-    /// Flies to a mark, draws it and stays beside it. Returns how long it takes until the pen begins, in seconds.
-    func draw(_ job: PenJob) -> Double {
-        homeward?.cancel()
-        guard isShown else { return 0 }
-        if !isReading { clearBubble() }
-        let next = motion.departing(toDraw: job, isMotionReduced: model.isMotionReduced)
-        motion = next.motion
-        write(slip)
-        wake()
-        return next.wait
-    }
-
-    /// The voice is ahead: what it draws now has to be done in so many seconds.
-    func hurry(within limit: Double) { motion = motion.hurrying(within: limit) }
-
-    /// The same for a place that no answer is about: the companion comes back by itself, unless it is sent elsewhere before.
-    func visit(_ target: CGPoint, label: String) {
-        fly(to: target, label: label, isRinged: false)
-        homeward = Task { [weak self] in
-            // Sleeping only fails when it was cancelled, and it can end normally although the cancellation came first.
-            do { try await Task.sleep(for: Self.visitLength) } catch { return }
-            if !Task.isCancelled { self?.returnHome() }
-        }
-    }
-
-    /// Brings the companion back to the pointer and clears its label. A message that is still being read comes along. Does nothing more when it is already there.
-    func returnHome() {
-        homeward?.cancel()
-        let isBeingRead = note?.stays == false && noteTimeout != nil
-        if !isBeingRead { clearBubble() }
-        motion = motion.headingHome()
-        // Wisp still waits for them.
-        if isShown, let left = note?.afterReading { setBubble(left) }
-        write(slip)
-        wake()
     }
 
     // MARK: - Observing
@@ -243,7 +182,7 @@ final class Overlay {
     }
 
     /// - Parameter tint: For the name of what it points at. A message is a slip of paper.
-    private func setBubble(_ text: String, tint: MarkTint? = nil) {
+    func setBubble(_ text: String, tint: MarkTint? = nil) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let placement = bubblePlacement() else { return }
         model.bubble = CompanionModel.Bubble(text: trimmed, placement: placement, tint: tint)
@@ -253,7 +192,7 @@ final class Overlay {
     /// Puts a written slip where it hides nothing that is shown, or takes it away. What Wisp says is written without the ember, too, because nobody
     /// could hear it, and so is what somebody else has done here. The person's own words are not. It comes once a mark is drawn, or it would swing along
     /// with the pen.
-    private func write(_ newest: WrittenVoice.Slip?) {
+    func write(_ newest: WrittenVoice.Slip?) {
         slip = newest
         let slip = isShown || newest?.isQuestion == false || newest?.isTask == true ? newest : nil, wasWritten = model.written != nil
         aside.hasTask = slip?.isTask == true
@@ -280,7 +219,7 @@ final class Overlay {
         }
     }
 
-    private func clearBubble() {
+    func clearBubble() {
         noteTimeout?.cancel()
         noteTimeout = nil
         if model.bubble != nil { model.bubble = nil }
@@ -308,7 +247,7 @@ final class Overlay {
     }
 
     /// Starts producing frames, unless the companion is already where it belongs.
-    private func wake() {
+    func wake() {
         guard isUp, let home = home(), motion.isMoving(home: home) || isSwaying else { return }
         let position = motion.position
         ticker.start(on: NSScreen.screens.first { $0.frame.contains(position) } ?? NSScreen.main)
@@ -389,7 +328,7 @@ final class Overlay {
     }
 
     /// The screen that contains a point, or the closest one: a point on an outer edge belongs to no screen.
-    private func screenFrame(near point: CGPoint) -> CGRect? {
+    func screenFrame(near point: CGPoint) -> CGRect? {
         stages.map(\.frame).min { $0.distance(to: point) < $1.distance(to: point) }
     }
 }

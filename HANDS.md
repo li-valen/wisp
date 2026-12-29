@@ -33,6 +33,7 @@ draw line. The prompt and `HandsLoop` have to use the same mark; both take `Step
     @do done "result"      one sentence; it is spoken, so it is not said twice. Alone or with "": all of it was said before
     @do read page          the text of the web page in front. page "words": the parts about them
     @do read html T        code and layout of one element. html "name", or html alone for the outline
+    @do reflex 60 "Playing" order()   a program that Wisp carries out by itself, see section 12
 
 - `read` is no step: PAGES.md.
 - `T` is an element, `e12`, or a pixel of the picture, `640 312` or `640,312` as the list writes it, on another screen
@@ -415,8 +416,10 @@ quietly, never prompt.
 | --- | --- |
 | HandCommand, KeyChord | what a line can say: `HandCommand`, `HandTarget`, `HandStep`, `HandsPiece`, `LineLimits`; `KeyChord` |
 | StepMark, HandsSplitter, HandLine | what a line that acts starts with; a streamed reply to steps and text; one line to a `HandStep` |
-| HandsPrompt, ElementListText | the instructions, the text of a turn, the list |
+| HandsPrompt, HandsPrompt+Moments, ElementListText | the instructions, the text of a turn, what only some turns are told, the list |
 | HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim`. `ScreenElement.isFixed`: no scroll area or page around it, so a mark on it stays when something is scrolled |
+| NamedControl, ControlName | a control that is found again by its kind and name; which names count as the same |
+| Guide/StepProof | whether the person has done a step of a guide. Only its names, nothing uses it yet |
 | FrontApp, Person, TheirDoing, UnusedYes | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
@@ -469,7 +472,8 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 
 | File in Sources/Wisp | Holds |
 | --- | --- |
-| Hands.swift | `Hands`, which every question goes through, `HandsLink`, `TaskCamera` |
+| Hands.swift | `Hands`, which every question goes through, `HandsLink` |
+| TaskCamera.swift | the pictures between two turns |
 | TaskWatch.swift | the live view while a task is carried out: WATCH.md |
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
@@ -716,3 +720,61 @@ down to the comments", said quickly: **if it only scrolls**, `SpeechEnd.shortLag
 stays behind**, macOS ignores both ways of `AppLauncher.call`, and after two seconds a slip says that it is behind your window. "Open Slack" while you go on typing elsewhere: every letter has to arrive there. 7. "Type see you at five" in a chat, and "type it here" with a letter of several paragraphs: nothing may be sent. 8. "Volume 40" on the
 speakers, with headphones and on a display. 9. "Type see you at five" in Messages, and at once a click into Notes, where you go on writing: the words have to be in Messages and nothing of them in Notes. "New tab" in Chrome in the same way: a short flash once you pause, or a
 slip that says that nothing was done.
+
+## 12. Reflexes
+
+For what goes too fast to look each time: a game, a button that will come, a free slot, "tell me when it's done". Claude looks once and writes one line. Wisp carries it out on this Mac against live pictures, with no network in between. **Claude writes the rule, and Wisp's reflexes
+carry it out**: say it like that wherever it is told.
+
+    @do reflex 60 "Hitting each target" each(640,312)
+
+`ReflexOrder` reads the line as it stands (seconds up to 300, words for the person, JavaScript to the end of the line), before `HandLine` would cut it into words. It is a `HandsPiece` of its own and never a `HandCommand`.
+
+**When Claude hears of it.** Only if the person's own words may ask for something of the kind: `ReflexWords.mayNeed`, wide on purpose, because too often costs some 700 tokens and nothing else. `HandsSettings.mayReflex` has the answer, never for a guest at the door, and the early question is made the same way.
+`ReflexPrompt` goes through `HandsPrompt.moments`, with Anthropic's words for thinking less at its end.
+
+**What it can say.** Six whole moves (`each`, `order`, `repeat`, `signal`, `recall`, `tap`), of which all but the last play every round by themselves, and functions for everything else (`see`, `all`, `text`, `texts`, `read`, `numbers`, `lights`, `change`, `go`, `click`, `key`, `type`, `pause`). `ReflexPrompt` explains them, `ReflexScript` has them, and `Reflex` does the work. Each of them looks after itself:
+- Whoever looks after a click waits for the picture that shows what it has done, 0.3 s at most (`fresh`).
+- What was clicked is left out until its place has looked different (`ClickMemory`), or a target would be hit twice.
+- A burst is planned once and goes out at 3 ms from click to click, press and release together. If the same board comes again, the page has lost one, and from then on each click waits until it can be seen (`ReflexPace`).
+- Not every number belongs to the board: a level or a score stands in another size (`NumberBoard`). If one number is missing and one box could not be read, that is it.
+- When a round of lights is over a page takes a moment until it takes clicks. The first click goes out again until something answers it, and the moment is learned round by round (`ReadyTime`).
+- A button that leads on (Start, Next, Continue) is pressed as it comes. One that would begin anew ("Try again") never is: it means that the game is over.
+- It ends by itself when nothing comes any more or three clicks have changed nothing. `return "words"` ends the task as `done` does.
+
+**Three ways to see** (`WordEyes`). *When* something happens the live pictures know first, 120 a second, a change after some 10 ms. *What is written where* comes from the picture (numbers are cut out and read in some 9 ms, `PictureReader`) or from the window itself (`SecondEyes`): in a browser from the page (`PageGaze`, PAGES.md), if its switch
+for that is on, elsewhere from the list of controls. The first board is read both ways at once. `SourceChoice` compares them and goes on with the quicker one that was right. It is left when it is late or empty, when the picture shows nothing at the place of the next click, or when a click has done nothing, and it comes back once it was right and quicker twice in a row.
+Nobody has to choose anything, and Claude never knows.
+
+**What it may do.** One area: the visible page in a browser, otherwise the window without its title bar.
+- It does not begin when the words did not ask for it, when the window is not in front or something lies over it, while typing is protected, when Claude has read a page that could have asked for it, on a page that checks whether somebody is human, that asks for a payment, or that sells something against others in a queue (`ReflexGuard`). One for each reply, three for each task, and five minutes for all of them. The clock of the task stands still meanwhile.
+- Whatever sends, deletes, hands in or signs in, and password fields, are out of bounds with 6 points around them (`ReflexFence`). A click there ends the program before it is posted. So does a button whose words say something like that, and Return where a chat or a form with personal details has the focus (`GateHands`). No shortcuts.
+- Beside it `ReflexWatch` looks every 100 ms whether the window is still on top and in its place, twice a second at the controls, and every two seconds at the words in the picture.
+- 400 clicks a second, 5,000 in a program, 2,000 keys.
+
+**Every way to stop it** shuts the gate of the task, and from then on nothing is posted: Esc twice, Stop on the slip and in the panel, "stop", a new question, and **the person's own mouse anywhere in that window** (`ReflexTap`: a press, or a move of 4 points within 0.2 s). A script that never calls anything is asked every 20 ms (`ScriptLimit`). While they talk to Wisp it waits.
+
+**What the person sees.** The slip under the menu bar with Claude's words and Stop, which never gets a click of the program's; the companion in the corner of the window; macOS's sharing sign. The pointer goes back to where it was. Claude then gets new pictures and one line of Wisp's own: "The reflex ran 6.3 s: 854 clicks. It ended because nothing came any more."
+
+**Files.** `WispHandsCore/Reflex`: the line, the words, the rules, the step. `ReflexCore`: everything that needs no Mac, with JavaScriptCore; tested with made-up games that have a clock of their own (`GameWorld`). `WispHands/Reflex`: the window, the person's mouse, the page. `ReflexMac`: the live pictures, Vision, and all of it put together.
+
+**How fast.** Pages of our own in a headless Chrome, release build, M5 Pro, input over DevTools and not through macOS, night of 28 December 2026:
+
+| | |
+| --- | --- |
+| 30 targets, first to last hit, 3 runs | 0.49, 0.68 and 0.69 s, none missed; 17 to 20 ms for most, 38 at worst |
+| Numbers 4 to 40, 37 rounds, 814 numbers, 4 runs | 5.1 to 6.0 s, no mistake |
+| the same on a page that takes a click only with its next frame | 15.9 s, one mistake in the first round |
+| Turns green, five times | 14 to 27 ms |
+| A round of lights, from the moment the page takes clicks to the first one | 700 and 290 ms in rounds 1 and 2, then 0 to 169 ms, 54 on average |
+| "Skip" and a free slot, once they are there | 55 and 45 ms |
+
+With the real Claude in front of other pages, 20 times each, from sending the question, on a busy Mac (median, worst): first click of the targets after 1.4 (1.7) s and of the numbers after 1.6 (3.5) s; the last of all 814 numbers after 9.1 s, 20 of 20 without losing. The worst, 39 s, was when
+pictures came 118 ms late. Hearing comes on top.
+
+    WISP_REFLEX_TRIALS=1 swift test -c release -Xswiftc -enable-testing --filter ReflexTrials
+
+Those other pages are in `Trials/Arena`, with a player: `python3 play.py all 3`.
+
+**Not known until somebody tries it in the app:** how long the way of a real click takes and whether 3 ms between two of them lose any; how long a page takes to answer an Apple event; the stream of a whole page beside the one of the task; whether any of the rules stops it on a harmless page. For up to half a second a new button without words that somebody
+would call risky could be clicked. "Find the odd one" has no function, and Claude writes something wrong for it. On the pages of real games nothing was tried.

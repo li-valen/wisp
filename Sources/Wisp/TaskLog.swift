@@ -36,6 +36,10 @@ final class TaskLog {
         }
     }
 
+    /// A program goes on by itself, with any number of clicks. For the log it is one step.
+    func reflexBegan(_ words: String) { trace = trace.beginningReflex(words) }
+    func reflexEnded(_ report: ReflexReport) { trace = trace.endingReflex(report) }
+
     func answered(_ question: RiskQuestion, isYes: Bool) { (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil) }
     func asked(_ question: RiskQuestion) { (lastQuestion, openQuestion) = (question, question) }
     func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
@@ -107,6 +111,7 @@ private extension HandsFailure {
         case .theirWindow: "it would have opened in the window you are using"
         case .sentTooEarly: "the first line went out by itself"
         case .unwantedLoss: "it would have lost something for good"
+        case .reflex: "it could not go on by itself there"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked, .strangeAddress: nil
         }

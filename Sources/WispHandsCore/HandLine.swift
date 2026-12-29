@@ -10,6 +10,7 @@ public enum HandLine {
     /// The steps of one line and what Claude wants to read. Sometimes the next one comes right behind the first, each with its mark. Ends with
     /// `.unreadable` at the first one that makes no sense.
     static func pieces(in line: String, mark: StepMark) -> [HandsPiece] {
+        if ReflexOrder.isMeant(in: line, mark: mark) { return [ReflexOrder(line: line, mark: mark).map(HandsPiece.reflex) ?? .unreadable] }
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
               tokens.first == .word(mark.text) else { return [.unreadable] }
         var pieces: [HandsPiece] = []

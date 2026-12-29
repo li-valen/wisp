@@ -51,6 +51,15 @@ or a name, with every character but letters, digits and blanks as `\uXXXX`. It a
 - `PageSecrets` has the names of what is private, once for addresses and for the script. One table in `PageAddressTests` checks both.
 - **In Safari the page can replace every method that the script uses.** So `ask.text` is made small in Swift and only compared, sign by sign, and no text is asked for a sign behind its end: both would show the page what Claude looks for.
 
+## Where things are, for a reflex
+
+While a reflex (HANDS.md, section 12) works in a page, a second script of Wisp's own may be asked again and again where buttons, numbers and texts are: `PageEyes`, over the same Apple event, on a thread of its own (`PageGaze`). It is a constant as well and gets the address of the page and two limits, the same each time, so a page cannot learn
+what is looked for. It only reads, for 60 ms at most, and never tells what stands in a field, only that there is one.
+- `PageSight` is the only place that reads its answer. A line that does not fit makes all of it void, and places are cut to what can be seen: the worst that a forged one does is a click elsewhere in the same page.
+- It never makes macOS or anybody ask. Without the browser's switch or macOS's permission it says nothing, and the picture does.
+- A page that is a canvas, a film or a frame of another site for 30% or more says nothing either, and neither does one that is hidden or was cut off. After two answers that took longer than 0.25 s it is left alone.
+- The script took 0.1 ms for 40 tiles in Chrome, and some 4 ms for 3,000 elements. **How long the event takes to a real browser and back has not been measured.**
+
 ## How long it takes
 
 A debug build on an M5 Pro, from the first call to the finished text, with waking the tree / without. Own test pages, not real sites. Not measured again after the last changes, except as below the table.

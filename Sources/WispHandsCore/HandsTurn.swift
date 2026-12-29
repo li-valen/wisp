@@ -11,14 +11,30 @@ public struct HandsTurn: Sendable {
     public let earlier: [TurnRecord]
     /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
     public let isAgain: Bool
+    /// What the person has said since the turn before, while the task goes on, in their order. Nobody fills this in yet.
+    public let said: [String]
+    /// Whether the person's own words ask for something that may be too fast to look each time. Only then a reflex may run.
+    public var mayReflex = false
+    /// How the reflex of the turn before went.
+    public var reflex: ReflexReport?
 
-    public init(number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false) {
+    public init(
+        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, said: [String] = []
+    ) {
         self.number = number
         self.request = request
         self.look = look
         self.results = results
         self.earlier = earlier
         self.isAgain = isAgain
+        self.said = said
+    }
+
+    /// The same turn with another look, as when a picture is left out. Everything else goes along.
+    public func with(_ look: ScreenLook) -> HandsTurn {
+        var next = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, said: said)
+        (next.mayReflex, next.reflex) = (mayReflex, reflex)
+        return next
     }
 }
 
@@ -101,6 +117,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case sentTooEarly
     /// Something would go for good that nobody has asked for, and the question about it is turned off.
     case unwantedLoss
+    /// A reflex did not begin or broke off. Why, stands in its note.
+    case reflex
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -133,6 +151,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .theirWindow: return "it would open in the window they are using: ask them first"
         case .sentTooEarly: return "the key for a new line sent the first line: tell them, and write the rest without line breaks"
         case .unwantedLoss: return "it loses something for good, and they didn't ask for that: leave it, and tell them"
+        case .reflex: return "see below"
         case .system(let reason): return reason
         }
     }

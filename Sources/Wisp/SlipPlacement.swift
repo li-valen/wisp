@@ -75,7 +75,7 @@ enum SlipPlacement {
         let label = label(of: perch), size = HandoverSlip.size
         let isRight = perch.placement.side == .right
         // The paper lines up with the label, not its window.
-        let left = isRight ? label.minX - HandoverSlip.edges.left : label.maxX - size.width + HandoverSlip.edges.right
+        let left = isRight ? label.minX - TornPaper.edges.left : label.maxX - size.width + TornPaper.edges.right
         let wishes = [
             CGPoint(x: left, y: label.minY - gap - size.height), CGPoint(x: left, y: label.maxY + gap),
             CGPoint(x: isRight ? label.maxX + gap : label.minX - gap - size.width, y: label.midY - size.height / 2),
@@ -139,7 +139,7 @@ private extension ShownMark {
     var covered: CGRect { place.isEmpty ? whole.union(CGRect(center: place, size: SlipPlacement.control)) : whole }
 }
 
-private extension Display {
+extension Display {
     /// Also a spot on its outermost edge.
     func holds(_ spot: CGPoint) -> Bool { frame.contains(spot) || NSMouseInRect(spot, frame, false) }
 }

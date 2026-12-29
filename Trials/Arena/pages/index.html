@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Quickfire</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: none; box-shadow: none; border-radius: 0; padding: 0 12px; display: grid; grid-template-rows: auto 1fr; gap: 26px; overflow: visible; }
+  .head { display: flex; align-items: end; justify-content: space-between; gap: 60px; } .head p { font-size: 20px; color: var(--soft); max-width: 40ch; margin-bottom: 6px; }
+  nav { display: grid; grid-template: repeat(2, 1fr) / repeat(4, 1fr); gap: 20px; min-height: 0; }
+  nav a { border-radius: 24px; box-shadow: inset 0 0 0 1.8px var(--plum); color: inherit; text-decoration: none; padding: 22px 24px; display: flex; flex-direction: column; min-height: 0; }
+  nav a:hover { box-shadow: inset 0 0 0 3.2px var(--plum); } nav svg { flex: 1; min-height: 0; width: 100%; } nav b { font: 700 25px var(--serif); margin-top: 12px; } nav span { font-size: 15.5px; color: var(--soft); }
+</style>
+<main id="field"><div class="head"><h1>Eight things for<br>fast hands</h1><p>Six small games, a form and a list that changes. Each one keeps its own time.</p></div><nav></nav></main>
+<script>
+const line = 'stroke="#2A1A2E" stroke-width="2"', tile = (x, y, t = '', fill = '#FFFCF7') => `<g transform="translate(${x} ${y})"><rect width="38" height="38" rx="9" fill="${fill}" ${line}/><text x="19" y="27" text-anchor="middle" font-family="Iowan Old Style" font-weight="700" font-size="22" fill="#2A1A2E">${t}</text></g>`;
+const CARDS = [
+  ['embers', 'Catch the embers', 'Thirty targets, one by one', '#FDEBDA', `<path d="M40 100L120 40L206 88" fill="none" stroke="#2A1A2E" stroke-opacity=".3" stroke-width="1.6"/><circle cx="40" cy="100" r="4" fill="#A4310F"/><circle cx="120" cy="40" r="4" fill="#A4310F"/><circle cx="206" cy="88" r="30" fill="#FF6B4A" ${line}/><circle cx="206" cy="88" r="19" fill="#FFF4E8" ${line}/><circle cx="206" cy="88" r="9" fill="#FF6B4A" ${line}/>`],
+  ['green', 'Wait for green', 'Then click at once', '#D3E8DA', `<circle cx="70" cy="70" r="32" fill="#FF6B4A" ${line}/><circle cx="180" cy="70" r="32" fill="#8FBF9F" ${line}/><path d="M112 70h26m-9-8l9 8l-9 8" fill="none" ${line} stroke-linecap="round" stroke-linejoin="round"/>`],
+  ['lanterns', 'Lanterns', 'Repeat the order they light up in', '#E9DDF3', [...Array(9)].map((_, i) => tile(60 + i % 3 * 46, 2 + (i / 3 | 0) * 46, '', i === 2 || i === 4 ? '#FFF4E8' : '#B79FD8')).join('')],
+  ['order', 'In order', 'Numbers that go blank, up to forty', '#FFE3C4', tile(20, 60, '1') + tile(92, 12, '2') + tile(122, 84, '3', '#FF6B4A') + tile(196, 38, '4', '#FF6B4A')],
+  ['number', 'Keep the number', 'A digit more each time', '#DDEBDF', '<text x="125" y="84" text-anchor="middle" font-family="Iowan Old Style" font-weight="700" font-size="58" fill="#2A1A2E">40718</text><rect x="65" y="106" width="120" height="7" rx="3.500" fill="#BCD8C5"/><rect x="65" y="106" width="74" height="7" rx="3.500" fill="#2C6246"/>'],
+  ['typing', 'Type along', 'A short text, letter by letter', '#FFFCF7', '<text x="18" y="66" font-family="Iowan Old Style" font-size="30" fill="#B79FAF">The ferry <tspan fill="#2A1A2E">leaves</tspan></text><rect x="146" y="40" width="2.500" height="34" fill="#FF6B4A"/><text x="18" y="108" font-family="Iowan Old Style" font-size="30" fill="#2A1A2E">the old harbour</text>'],
+  ['form', 'A week at Fern Cottage', 'Fifteen fields, from a letter', '#FFE9CF', [0, 1, 2, 3, 4, 5].map(i => `<rect x="${22 + i % 2 * 108}" y="${12 + (i / 2 | 0) * 42}" width="98" height="28" rx="8" fill="#FFF" ${line}/>${i < 3 ? `<path d="M${32 + i % 2 * 108} ${26 + (i / 2 | 0) * 42}h${[50, 64, 38][i]}" ${line} stroke-linecap="round"/>` : ''}`).join('')],
+  ['lanes', 'Thursday at the pool', 'Take the first lane that gets free', '#FFF4E8', [0, 1, 2].map(i => `<rect x="20" y="${10 + i * 40}" width="210" height="31" rx="10" fill="${i === 1 ? '#FFFCF7' : '#FBEADB'}" ${i === 1 ? line : ''}/>`).join('') + '<rect x="166" y="56" width="54" height="19" rx="6" fill="#FF6B4A" stroke="#2A1A2E" stroke-width="1.800"/>'],
+];
+$('nav').innerHTML = CARDS.map(([page, name, words, color, art]) => `<a href="${page}.html${location.search}" style="background:${color}"><svg viewBox="0 0 250 140">${art}</svg><b>${name}</b><span>${words}</span></a>`).join('');
+</script></html>

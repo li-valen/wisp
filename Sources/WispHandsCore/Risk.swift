@@ -25,6 +25,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var mayCopy = true
     /// Whether something may go for good without a question, once that is turned off: their words ask for it, or the steps are their own.
     public var mayLose = true
+    /// Whether their own words ask for something that a reflex may be needed for: `ReflexWords`. Never for somebody else.
+    public var mayReflex = false
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky

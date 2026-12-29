@@ -68,7 +68,7 @@ public final class LiveParts {
     fileprivate func passing(_ turn: HandsTurn) async -> HandsTurn {
         guard let sent = await gate.sending(turn.look, beginning: turn.number == 1 ? answer : nil) else { return turn }
         origins = sent.origins
-        return HandsTurn(number: turn.number, request: turn.request, look: sent.look, results: turn.results, earlier: turn.earlier)
+        return turn.with(sent.look)
     }
 }
 

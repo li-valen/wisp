@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><title>Aim test</title><link rel=stylesheet href=base.css><div id=bar><i></i><i></i><i></i><b>quickhands.example/aim</b></div>
+<style>#hero{background:#2b87d1;height:520px;position:relative;color:#fff}#t{position:absolute;width:100px;height:100px;border-radius:50%;background:radial-gradient(#fff 12%,#95c3e8 13% 30%,#2b87d1 31% 38%,#95c3e8 39% 60%,#e9f3fb 61%)}
+h1{position:absolute;top:60px;width:100%;text-align:center;font-size:52px}p{position:absolute;top:400px;width:100%;text-align:center;font-size:21px}#n{position:absolute;top:14px;width:100%;text-align:center;font-size:22px}</style>
+<div id=page><div id=hero><h1>Aim test</h1><p>Hit 30 targets as quickly as you can.<br>Click the target above to begin.</p><div id=n></div><div id=t style="left:750px;top:215px"></div></div></div>
+<script>let left=31,begin=0,shown=0,log=[];const t=document.getElementById('t');window.R={hits:0,miss:0,log};
+hero.onmousedown=e=>{const now=performance.now();if(e.target!==t){if(begin)R.miss++;return}
+ if(!begin){begin=now;document.querySelector('h1').remove();document.querySelector('p').remove()}else{R.hits++;log.push(now-shown)}
+ left--;n.textContent='Remaining '+left;if(!left){t.remove();R.total=now-begin;R.done=1;hero.insertAdjacentHTML('beforeend','<h1>'+Math.round(R.total/30)+' ms</h1><p>Average time per target</p>');return}
+ t.style.left=40+Math.random()*1420+'px';t.style.top=50+Math.random()*360+'px';shown=now}</script>

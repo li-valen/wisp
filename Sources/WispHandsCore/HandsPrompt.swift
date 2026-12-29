@@ -23,7 +23,7 @@ public enum HandsPrompt {
     public static func message(for turn: HandsTurn) -> String {
         let look = turn.look
         let (opening, controls) = (opening(of: turn), look.written.map(\.text) ?? controls(look.list, on: look.screens))
-        let parts = turn.number <= 1 ? [controls, opening] : [opening, whereabouts(look), controls]
+        let parts = turn.number <= 1 ? [controls, moments(of: turn), opening] : [opening, moments(of: turn), whereabouts(look), controls]
         return parts.compactMap { $0 }.joined(separator: "\n\n")
     }
 
@@ -88,7 +88,7 @@ public enum HandsPrompt {
     private static func opening(of turn: HandsTurn) -> String {
         guard turn.number > 1 else { return turn.request }
         let done = turn.results.filter { !$0.isReading }
-        return ((turn.hasOnlyRead ? [] : [steps(done) + (turn.isAgain ? " " + again : "")]) + turn.results.compactMap(\.page)).joined(separator: "\n\n")
+        return ((turn.hasOnlyRead ? [] : [steps(done) + (turn.isAgain ? " " + again : "")]) + [turn.reflex?.note].compactMap { $0 } + turn.results.compactMap(\.page)).joined(separator: "\n\n")
     }
 
     private static let again = "They were the same as before, and again nothing has changed. Try another way, or say what is in the way."

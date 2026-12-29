@@ -65,6 +65,8 @@ extension AppState {
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Copy that board", "copy the reply". LaTeX comes first, because it has more words.
             KnownSentences(answer: boardCopyAnswer) { [self] in mayCopyBoard && CopyWords.mayBecomeWish($0) },
+            // "Next", "one step back", while a guide goes on. Hints and a guide are never there together, but "I'm stuck" is known to both.
+            KnownSentences(answer: guideAnswer) { [guide] in guide.mayMean($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
@@ -167,6 +169,7 @@ extension AppState {
             page,  // the whole web page, if it is about that
             hands.log.note,  // what became of the last task, if it did not end by itself
             memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front
+            guideNote(for: question),  // how to guide them, or where the guide is
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),

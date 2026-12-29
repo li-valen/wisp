@@ -19,6 +19,8 @@ final class StepRunner {
     var view: FrontApp?
     /// Whether something was opened that is not there yet, or something has come up that Claude has not seen.
     var needsLook = false
+    /// How many programs of Claude's this task has had, and how long they went on.
+    var reflexes = (count: 0, seconds: 0.0)
     private(set) var isActing = false
     let parts: HandsParts
     let now: @Sendable () -> ContinuousClock.Instant
@@ -98,6 +100,9 @@ final class StepRunner {
         clipboardBefore = canAct ? parts.person.clipboard() : 0
         theirs = TheirDoing(at: now(), clipboard: clipboardBefore)
     }
+
+    /// Much may have changed: nothing is as Claude has seen it.
+    func didReflex() { (hasActed, needsLook, mayHaveChangedTab, isOftenDisturbed) = (true, true, true, false) }
 
     func checkGate() throws {
         try stop.gate.check()

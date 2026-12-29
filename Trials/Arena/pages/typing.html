@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Type along</title>
+<link rel="stylesheet" href="arena.css"><script src="arena.js"></script>
+<style>
+  #field { background: var(--card); }
+  #sheet { position: absolute; left: 50%; top: 50%; width: 1180px; transform: translate(-50%, -54%); }
+  #text { font: 500 45px/1.6 var(--serif); color: var(--plum); }
+  #text i { font-style: normal; border-radius: 4px; } #text i.ok { color: #B79FAF; } #text i.off { background: #FFC9BC; color: var(--coral-ink); }
+  #text i.here { box-shadow: -2px 0 0 var(--coral); }
+  #sheet p { color: var(--soft); font-size: 19px; margin-bottom: 26px; }
+</style>
+<main id="field"><div id="sheet"><p>Type this text. The clock starts with your first letter.</p><div id="text"></div></div></main>
+<script>
+const TEXTS = [
+  'The ferry leaves the old harbour at six, when the lamps are still lit and the bread is still warm. Nobody talks much. A dog sleeps under the bench, and the river carries last night’s rain out to the sea.',
+  'My grandmother kept a tin of buttons by the window. On wet afternoons we sorted them by colour, then by size, and in the end by who had lost them. She remembered every coat they came from.',
+  'In late winter the bees fly for only an hour a day. They come back slow and heavy, dusted yellow from the first hazel, and the whole hive hums a little lower until the sun has gone behind the barn.',
+].map(t => t.replaceAll('’', "'"));
+const text = TEXTS[query.has('text') ? +query.get('text') : pick(TEXTS.length)], box = $('#text'); let at = 0, begun = 0; R.wrong = 0; R.text = text;
+box.append(...[...text].map(c => { const i = document.createElement('i'); i.textContent = c; return i; }));
+const letters = [...box.children]; letters[0].className = 'here';
+addEventListener('keydown', event => {
+  if (R.done || event.metaKey || event.ctrlKey) return;
+  const now = performance.now();
+  if (event.key === 'Backspace') { event.preventDefault(); if (at) { letters[at].className = ''; letters[--at].className = 'here'; } return; }
+  if (event.key.length !== 1) return;
+  event.preventDefault(); if (!begun) { begun = now; note('begin'); }
+  const isRight = event.key === text[at]; if (!isRight) { R.wrong++; note('wrong', { at, got: event.key, wanted: text[at] }); }
+  letters[at].className = isRight ? 'ok' : 'off'; at++; if (letters[at]) letters[at].className = 'here';
+  readout({ Letters: `${at} of ${text.length}`, Wrong: R.wrong });
+  if (at < text.length) return;
+  R.total = now - begun; const speed = text.length / 5 / (R.total / 60000);
+  finish(speed, `<h1 class="huge">${Math.round(speed)}</h1><p style="margin:8px 0 34px">words a minute, ${R.wrong ? `${R.wrong} letters wrong` : 'not a letter wrong'}</p>${again}`);
+});
+addEventListener('DOMContentLoaded', () => readout({ Letters: `0 of ${text.length}` }));
+</script></html>

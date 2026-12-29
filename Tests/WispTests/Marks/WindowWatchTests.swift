@@ -66,6 +66,13 @@ final class WindowWatchTests: XCTestCase {
         watch.set(isOn: false)
     }
 
+    func testNothingWatchesTheWindowsUntilSomebodyWantsIt() {
+        XCTAssertFalse(DrawingWindows.watches([], kept: [], isAhead: false, watchers: []))
+        XCTAssertTrue(DrawingWindows.watches([], kept: [], isAhead: false, watchers: [.guide]))
+        XCTAssertTrue(DrawingWindows.watches([], kept: [], isAhead: true, watchers: []))
+        XCTAssertEqual(Drawings().watchers, [])
+    }
+
     /// Of the 96 windows that were not on the screen of the owner's Mac once, the usual way to ask found 4.
     func testAWindowThatIsNotOnTheScreenIsStillFound() throws {
         let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []

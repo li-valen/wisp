@@ -41,7 +41,7 @@ public struct PageQuestion: Equatable, Sendable {
     private static func number(_ value: Double) -> String { value.isFinite ? String(format: "%.6f", min(max(value, 0), 1)) : "0" }
 
     /// Everything but plain letters and digits becomes \uXXXX, so nothing in the text can end the string that it is in.
-    private static func quoted(_ text: String) -> String {
+    static func quoted(_ text: String) -> String {
         "\"" + text.utf16.map { unit in
             let isPlain = (48...57).contains(unit) || (65...90).contains(unit) || (97...122).contains(unit) || unit == 32
             return isPlain ? String(UnicodeScalar(UInt8(unit))) : String(format: "\\u%04x", unit)

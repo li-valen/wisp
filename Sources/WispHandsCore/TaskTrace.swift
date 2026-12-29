@@ -18,7 +18,7 @@ public struct TaskTrace: Equatable, Sendable {
     private enum State { case underWay, done, failed, refused }
 
     private struct Step: Equatable {
-        let words: String
+        var words: String
         var state: State
         /// What it sets off, if nobody was asked about that.
         var risk: Risk?
@@ -59,6 +59,19 @@ public struct TaskTrace: Equatable, Sendable {
             if hasWorked, let risk = $0.allowed ?? $0.steps.last?.risk { $0.doneRisk = risk }
             $0.allowed = nil
         }
+    }
+
+    /// - Parameter words: Claude's own, which the person reads as well.
+    public func beginningReflex(_ words: String) -> TaskTrace {
+        changed { $0.steps = ($0.steps + [Step(words: "go on by itself, \(Self.quoted(words))", state: .underWay)]).suffix(Self.mostSteps) }
+    }
+
+    public func endingReflex(_ report: ReflexReport) -> TaskTrace {
+        guard steps.last?.state == .underWay else { return self }
+        let hasPressed = report.clicks + report.keys > 0
+        var next = ending(hasWorked: hasPressed)
+        if end == nil, hasPressed { next.steps[next.steps.count - 1].words += ", \(report.clicks) clicks and \(report.keys) keys" }
+        return next
     }
 
     /// Nothing of the step that has begun arrived anywhere, so it counts as neither done nor failed. It may be tried again.
