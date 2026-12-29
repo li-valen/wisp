@@ -58,6 +58,8 @@ assemble() {
   rm -rf "$APP"
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp "$bin_dir/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+  # What a debugger wants to know names every folder of this Mac that the program was built from.
+  if $IS_SHARED; then strip -S "$APP/Contents/MacOS/$APP_NAME"; fi
   cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
   cp "$BUILD_DIR/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   cp "$ROOT"/Resources/Sounds/*.wav "$APP/Contents/Resources/"
