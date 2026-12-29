@@ -36,12 +36,6 @@ public struct TokenCount: Codable, Equatable, Sendable {
 public struct GuessRecord: Codable, Equatable, Sendable {
     public static let defaultsKey = "headStartRecord"
 
-    /// So many of the latest holds with a guess count, and with fewer than `fewest` nothing is decided.
-    private static let window = 8
-    private static let fewest = 6
-    private static let shortestRest = 10
-    private static let longestRest = 40
-
     public private(set) var right = 0
     public private(set) var wordsChanged = 0
     public private(set) var screenChanged = 0
@@ -55,12 +49,16 @@ public struct GuessRecord: Codable, Equatable, Sendable {
     /// How the latest holds with a guess went, oldest first.
     private var recent: [Bool] = []
     /// The next rest. More than the shortest one means that the last one has not paid off yet.
-    private var nextRest = Self.shortestRest
+    private var nextRest = Caution.shortestRest
+    /// Guesses that went out once the keys were up are counted for themselves: a pause in mid-sentence says nothing about them. Nil before the first.
+    private var onceReleased: Caution?
 
     public init() {}
 
     public var sent: Int { right + wordsChanged + screenChanged + abandoned + failed }
     public var mayGuess: Bool { rest == 0 }
+    public var mayGuessOnceReleased: Bool { (onceReleased ?? Caution()).rest == 0 }
+    public var mayGuessAtAll: Bool { mayGuess || mayGuessOnceReleased }
     /// Nil before the first guess that got an answer.
     public var shareRight: Double? {
         let decided = sent - failed
@@ -79,38 +77,32 @@ public struct GuessRecord: Codable, Equatable, Sendable {
         case .turnedAway:
             next.failed += 1
             // The questions themselves need what little the API still takes.
-            next.rest = max(rest, Self.shortestRest)
+            next.rest = max(rest, Caution.shortestRest)
+            next.onceReleased = (onceReleased ?? Caution()).resting()
         }
         if outcome != .right { next.wasted = wasted + spent }
         return next
     }
 
-    /// Call it once when a hold is over, with how its guesses went. Two in one hold count as one try, which was right if the
-    /// last of them was: otherwise a pause in mid-sentence would count twice.
-    public func judging(_ outcomes: [GuessOutcome]) -> GuessRecord {
+    /// Call it once when a hold is over, with how its guesses went, and once more for those that went out after the release. Two in one hold count as one
+    /// try, which was right if the last of them was: otherwise a pause in mid-sentence would count twice.
+    public func judging(_ outcomes: [GuessOutcome], onceReleased isLate: Bool = false) -> GuessRecord {
         guard outcomes.contains(where: { !$0.isFailure }) else { return self }
-        return judging(isRight: outcomes.contains(.right))
+        return with(caution(isLate).judging(isRight: outcomes.contains(.right)), onceReleased: isLate)
     }
 
     /// Call it after each question that was asked without a guess because of a rest.
-    public func afterQuestionWithoutGuess() -> GuessRecord {
-        var next = self
-        next.rest = max(rest - 1, 0)
-        return next
+    public func afterQuestionWithoutGuess(onceReleased isLate: Bool = false) -> GuessRecord {
+        with(caution(isLate).afterQuestionWithoutGuess(), onceReleased: isLate)
     }
 
-    /// After a rest one hold is enough to tell: a right one ends the caution, a wrong one starts a rest twice as long.
-    private func judging(isRight: Bool) -> GuessRecord {
+    private func caution(_ isLate: Bool) -> Caution {
+        isLate ? onceReleased ?? Caution() : Caution(rest: rest, recent: recent, nextRest: nextRest)
+    }
+
+    private func with(_ caution: Caution, onceReleased isLate: Bool) -> GuessRecord {
         var next = self
-        let isTrial = nextRest > Self.shortestRest
-        next.recent = Array((isTrial && isRight ? [] : recent + [isRight]).suffix(Self.window))
-        if isTrial && isRight { (next.rest, next.nextRest) = (0, Self.shortestRest) }
-        let misses = next.recent.filter { !$0 }.count
-        let isMostlyWrong = next.recent.count >= Self.fewest && misses * 2 > next.recent.count
-        guard !isRight, isTrial || isMostlyWrong else { return next }
-        next.recent = []
-        next.rest = nextRest
-        next.nextRest = min(nextRest * 2, Self.longestRest)
+        if isLate { next.onceReleased = caution } else { (next.rest, next.recent, next.nextRest) = (caution.rest, caution.recent, caution.nextRest) }
         return next
     }
 

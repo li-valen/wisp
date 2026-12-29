@@ -29,7 +29,7 @@ extension AppState {
 
     /// Call it when an answer is over. An early question uses up the process that was standing by, and the next one shall not wait for a new one.
     func warmNextHeadStart() {
-        if isHeadStartOn, headStart.record.mayGuess { connector.renewEarly(model: model, system: system) }
+        if isHeadStartOn, headStart.record.mayGuessAtAll { connector.renewEarly(model: model, system: system) }
     }
 
     /// The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is stopped for good, Claude Code takes no

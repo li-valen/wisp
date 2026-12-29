@@ -52,14 +52,14 @@ public final class HeadStart<Work: HeadStartWork> {
         asked?.stopOpening()
         guard isOn else { return }
         hold = HoldRun(
-            work: work, clock: clock, settings: settings, mayGuess: record.mayGuess, reports: HoldRun<Work>.Reports(
+            work: work, clock: clock, settings: settings, record: record, reports: HoldRun<Work>.Reports(
                 count: { [weak self] in self?.count($0) }, trouble: { [weak self] in self?.onTrouble?($0) }
             )
         )
     }
 
     /// Whether something may go out early in the hold that is going on.
-    public var mayGuess: Bool { hold != nil && work.canGuess && record.mayGuess }
+    public var mayGuess: Bool { hold != nil && work.canGuess && record.mayGuessAtAll }
 
     /// The live transcript changed. Hand in all of it, not only what is new. Go on after the release until the final one is
     /// there, and say so: the last words often come then, and Claude can be asked as soon as they have rested.

@@ -44,8 +44,81 @@ final class AfterReleaseTests: HeadStartTestCase {
         headStart.heard(question, afterRelease: true)
         await run(last + 1000)
         XCTAssertEqual(work.asked, [question])
-        XCTAssertEqual(asked(question), .milliseconds(last + 550))
+        XCTAssertEqual(asked(question), .milliseconds(last + 380))
         assertEarly(try await settle(on: question), words: question)
+    }
+
+    /// Nobody goes on after the release, and the voice had ended before the last text came. So the question waits for the picture and for nothing else.
+    func testAQuestionThatWasHeardToItsEndGoesOutWithThePicture() async throws {
+        start()
+        headStart.pressed()
+        headStart.voice(quietFor: nil)
+        let last = await say(question, from: 300)
+        headStart.voice(quietFor: .milliseconds(150))
+        let settled = try await finish(at: last + 90, with: "What is the capital of France?")
+        assertEarly(settled, words: question)
+        XCTAssertLessThanOrEqual(asked(question) ?? .seconds(9), .milliseconds(last + 90) + work.lookTime)
+    }
+
+    /// The text may still lag behind the voice, but not for as long as while they talk.
+    func testTextThatLagsBehindTheVoiceIsWaitedForAShortWhile() async throws {
+        start()
+        headStart.pressed()
+        headStart.voice(quietFor: nil)
+        let last = await say(question, from: 300)
+        await run(last + 50)
+        headStart.voice(quietFor: .zero)
+        await run(last + 100)
+        headStart.released()
+        await run(last + 340)
+        XCTAssertTrue(work.asked.isEmpty)
+        await run(last + 360)
+        XCTAssertEqual(work.asked, [question])
+    }
+
+    /// The first one was wrong. With the plan, another one would start a new process while the question's own stands ready.
+    func testASecondOneIsInNoHurry() async throws {
+        start()
+        headStart.pressed()
+        headStart.voice(quietFor: nil)
+        let last = await say("what is the capital of", from: 300)
+        headStart.voice(quietFor: .zero)
+        await run(last + 1000)
+        XCTAssertEqual(work.asked.count, 1)
+        headStart.released()
+        headStart.heard(question, afterRelease: true)
+        await run(last + 1240)
+        XCTAssertEqual(work.asked.count, 1)
+        assertFresh(try await settle(on: question + " and of Spain"))
+    }
+
+    /// Wrong ones from pauses in mid-sentence do not keep Wisp from asking right after the release, nor the other way round.
+    func testAQuestionAfterTheReleaseIsCountedForItself() async throws {
+        let pauses = (1...6).reduce(GuessRecord()) { record, _ in record.judging([.wordsChanged]) }
+        XCTAssertFalse(pauses.mayGuess)
+        start(record: pauses)
+        headStart.pressed()
+        headStart.voice(quietFor: nil)
+        let last = await say(question, from: 300)
+        headStart.voice(quietFor: .milliseconds(150))
+        await run(last + 900)
+        XCTAssertTrue(work.asked.isEmpty)
+        assertEarly(try await finish(at: last + 1000, with: question), words: question)
+        XCTAssertEqual(headStart.record.rest, 9)
+
+        let releases = (1...6).reduce(GuessRecord()) { record, _ in record.judging([.wordsChanged], onceReleased: true) }
+        XCTAssertTrue(releases.mayGuess)
+        XCTAssertFalse(releases.mayGuessOnceReleased)
+        XCTAssertTrue(releases.mayGuessAtAll)
+        let rested = (1...10).reduce(releases) { record, _ in record.afterQuestionWithoutGuess(onceReleased: true) }
+        XCTAssertTrue(rested.mayGuessOnceReleased)
+    }
+
+    /// The counters of an earlier version have no such count.
+    func testCountersFromBeforeAreKept() throws {
+        let saved = try JSONEncoder().encode(GuessRecord().adding(.right, spent: .none).judging([.right]))
+        XCTAssertFalse(String(decoding: saved, as: UTF8.self).contains("onceReleased"))
+        XCTAssertTrue(try JSONDecoder().decode(GuessRecord.self, from: saved).mayGuessOnceReleased)
     }
 
     func testAWrongOneCostsNoTime() async throws {

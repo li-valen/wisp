@@ -404,12 +404,12 @@ simulated ones. Neither goes into the app. The rules, in `HeadStartMachine`, `Ho
   hold, and always one at the release, which is the app's own (`released(lookingWith:)`).
 - **Ask early** when the live words are four or more, have rested for 250 ms, the voice is quiet, and `EarlyLeave.mayAsk`. Without text after the last
   sound it waits 600 ms, and at most 900 ms if something can still be heard. Also after the release, until the transcript is final: people mostly let go
-  right after the last word. Not while the pointer moves, not once something is or is being circled (`ScreenMark.isCircled`), and not once another key is down.
+  right after the last word. From then on nobody says anything more, so 80 ms are enough behind a text that came after the last sound, and 300 ms behind the last sound without one, unless a question went out early already: with the plan the next one would need a new process. Not while the pointer moves, not once something is or is being circled (`ScreenMark.isCircled`), and not once another key is down.
 - **Use it** if the final words are the same but for case, punctuation and filler, the front window, displays, clicks, scrolling and pointer (10 points
   of slack) were the same at the release, the pictures look the same (`ScreenSketch`), and `request(for:with:asOf:)` gives the very same question
   now. Anything older than 8 s is not used. Otherwise `takeBack(_:)`, and nobody ever sees it.
 - **At most two** in a hold, one at a time, and none after a failed one. More than half of the last 8 holds wrong (at least 6): none for 10 questions, then one
-  try, and then 20 and 40. Also 10 without after the API turned one away. The counters are in UserDefaults under `headStartRecord`, numbers only.
+  try, and then 20 and 40. Questions that only went out after the release are counted for themselves (`Caution`), because a pause in mid-sentence says nothing about them. Also 10 without after the API turned one away. The counters are in UserDefaults under `headStartRecord`, numbers only.
 - **Open early** one app, if the request begins with opening it and `EarlyLeave.mayOpen`: "open Notes and". A name at the end waits like a question. One that
   runs comes forward while the person talks, one that does not is started when the keys are up, because some start differently while Option is
   down. A page comes up in the same way (`AppName.address`), but only once the word after the "and" is there and is no search: "open Overleaf and compile". Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.

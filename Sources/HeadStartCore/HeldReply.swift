@@ -66,6 +66,7 @@ package final class HeldReply<Request> {
 /// An early request that is under way.
 @MainActor
 package struct RunningGuess<Work: HeadStartWork> {
+    let number: Int
     /// The words as they were sent. The final ones may have other punctuation.
     package let words: String
     package let look: Work.Look
