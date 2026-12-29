@@ -50,6 +50,8 @@ struct ToldAnswer {
     private var marks: [(kind: Kind, mark: Mark)] = []
     /// Whether they are those of a check of a proof, which stay while the person thinks.
     var marksStay = false
+    /// It is a step that a guide has told by itself, so no answer in the conversation has these words.
+    var isStep = false
 
     var words: String { pieces.reduce(into: "") { if case let .words(words) = $1 { $0 += words } } }
     /// Those that were seen, in their order.

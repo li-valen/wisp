@@ -9,7 +9,7 @@ extension AppState {
     func guideAnswer(to sentence: Sentence) -> OwnAnswer? {
         let isForGuide = door.guest == nil && !isBesideTask && !sentence.isAboutScreen && !sentence.isBoardCircled
         guide.isHandedOver = isForGuide && guide.isOn && wantsThisStep(sentence.text)
-        guard isForGuide, let wish = GuideWords.wish(in: sentence.text, isBrowserInFront: instant.isBrowser(sentence.askedIn?.app)), guide.takes(wish) else { return nil }
+        guard isForGuide, let wish = guideWish(in: sentence), guide.takes(wish) else { return nil }
         switch wish {
         // It is about the answer that they have just cut off, or about a page that they have just scrolled.
         case .stop where sentence.hasStoppedAnswer && !drawings.answer.isStep: return nil
@@ -22,18 +22,28 @@ extension AppState {
         }
     }
 
+    /// "Say that again" is about the step if that was told last, and otherwise about the answer in between. So is "show me again", if that has shown something.
+    private func guideWish(in sentence: Sentence) -> GuideWish? {
+        guard PaceWords.wish(in: sentence.text) == .again else { return GuideWords.wish(in: sentence.text, isBrowserInFront: instant.isBrowser(sentence.askedIn?.app)) }
+        let isAboutStep = drawings.answer.isStep || PaceWords.isVague(sentence.text) && shownAgain(with: lastReply) == nil
+        return isAboutStep ? .again : nil
+    }
+
     /// How to write a guide, for a question that can be one, or which one goes on. Changes nothing, or the early question is never the same.
     func guideNote(for question: String) -> String? {
         guard door.guest == nil, isDrawing else { return nil }
         guard let course = guide.current else {
             // With hints on they want a nudge and not the way. The two are never on together.
-            return !isTutoring && GuideWords.mayBeGuide(question) ? GuideNote.rules : nil
+            return !isTutoring && mayBeGuide(question) ? GuideNote.rules : nil
         }
-        let mayBeAnother = GuideWords.mayBeGuide(question)
+        let mayBeAnother = mayBeGuide(question)
         // Whatever lies down is not what somebody asks about who wants to know how something else is done.
         if mayBeAnother, !guide.isOn { return isTutoring ? nil : GuideNote.rules }
         return [GuideNote.underway(course), noteForHandingOver(question) ?? (mayBeAnother ? Self.noteForAnother : nil)].compactMap { $0 }.joined(separator: "\n")
     }
+
+    /// Several things at once are told one after the other in one answer, and that has a note of its own.
+    private func mayBeGuide(_ question: String) -> Bool { GuideWords.mayBeGuide(question) && ManyThings.note(for: question) == nil }
 
     private func noteForHandingOver(_ words: String) -> String? {
         if wantsThisStep(words) { return Self.noteForThisStep }
@@ -144,7 +154,7 @@ extension AppState {
         speaker.expectAnswer(to: guide.course?.goal ?? "")
         aimDrawings(at: screens)
         _ = drawings.begin(question: "", on: screens, isDrawing: true)
-        drawings.answer.isStep = true
+        (drawings.answer.isStep, drawings.told.isStep) = (true, true)
         instant.forget()  // "again" is about the step now
     }
 

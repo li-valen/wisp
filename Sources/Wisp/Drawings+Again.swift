@@ -83,7 +83,7 @@ extension Drawings {
         removeMarks()
         screens = Self.screens(for: pictures)
         var next = answer.stopped
-        (next.isDrawing, next.isAgain, next.isSearching, next.isRunning) = (isDrawing, true, true, true)
+        (next.isDrawing, next.isStep, next.isAgain, next.isSearching, next.isRunning) = (isDrawing, false, true, true, true)
         (next.pictures, next.pointer, next.before, next.marksStay) = (pictures, pointer(), boards, told.marksStay)
         if told.marksStay { next.app = frontApp() }
         answer = next

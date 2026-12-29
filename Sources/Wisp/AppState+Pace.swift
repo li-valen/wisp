@@ -57,7 +57,7 @@ extension AppState {
     /// The same words once more, with everything that was shown with them. Beside a task it is only what was said of that. Nil if nothing was said, or for "show me again"
     /// if nothing was shown.
     private func saysAgain(isVague: Bool) -> OwnAnswer? {
-        let words = isBesideTask ? draft?.interrupted?.assistant ?? lastReply : lastReply
+        let words = isBesideTask ? draft?.interrupted?.assistant ?? lastReply : drawings.told.isStep ? drawings.told.words : lastReply
         guard !words.isEmpty else { return nil }
         guard !isBesideTask else { return isVague ? nil : .says(words) }
         let told = shownAgain(with: words)
