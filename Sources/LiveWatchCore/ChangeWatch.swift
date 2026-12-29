@@ -87,6 +87,20 @@ public actor ChangeWatch: ChangeWatching {
         try await appearance(in: Place(display: display, area: area), since: moment, until: end)
     }
 
+    public func arrival(
+        since step: ContinuousClock.Instant, newerThan seen: ContinuousClock.Instant, until end: ContinuousClock.Instant
+    ) async throws -> Bool {
+        while true {
+            try Task.checkCancellation()
+            catchUp()
+            let (now, last) = (clock.now, self.seen.values.compactMap { $0.log.lastMotion(after: step) }.max())
+            let restsAt = last.map { $0 + WatchTiming.rest }
+            if let last, let restsAt, last > seen, now >= restsAt, hasArrived(since: step, newerThan: seen) { return true }
+            guard !self.seen.isEmpty, now < end else { return false }
+            try await waitForNews(until: restsAt.map { $0 > now ? min($0, end) : end } ?? end)
+        }
+    }
+
     public func lastChange(since moment: ContinuousClock.Instant) async -> ContinuousClock.Instant? {
         catchUp()
         return logs(of: .anywhere).compactMap { $0.log.last(after: moment) }.max()
@@ -133,6 +147,13 @@ public actor ChangeWatch: ChangeWatching {
             guard !logs.isEmpty, clock.now < end else { return nil }
             try await waitForNews(until: end)
         }
+    }
+
+    /// Whether more than a few controls that light up is newer than `moment`, and each display with that on it shows more than blank paper wherever the step has
+    /// changed something.
+    private func hasArrived(since step: ContinuousClock.Instant, newerThan moment: ContinuousClock.Instant) -> Bool {
+        let news = seen.values.filter { $0.log.areas(after: moment).isReaction }
+        return !news.isEmpty && news.allSatisfy { !PageFill.isBlank($0.gray, in: $0.log.areas(after: step)) }
     }
 
     private func logs(of place: Place) -> [(id: CGDirectDisplayID, log: ChangeLog)] {

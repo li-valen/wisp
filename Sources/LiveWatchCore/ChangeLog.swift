@@ -55,8 +55,22 @@ struct ChangeLog: Equatable, Sendable {
         }
         let new = Array(changes(after: moment))
         guard let first = new.first, let last = new.last else { return nil }
-        let areas = new.reduce([]) { ChangeAreas.joined($0 + $1.areas) }
-        return ScreenChange(display: display, areas: areas, firstAt: first.at, lastAt: last.at)
+        return ScreenChange(display: display, areas: Self.joined(new), firstAt: first.at, lastAt: last.at)
+    }
+
+    /// Where something changed after `moment`, as far as it is remembered.
+    func areas(after moment: ContinuousClock.Instant) -> [PixelRect] { Self.joined(Array(changes(after: moment))) }
+
+    private static func joined(_ entries: [Entry]) -> [PixelRect] { entries.reduce([]) { ChangeAreas.joined($0 + $1.areas) } }
+
+    /// The same as `last`, but a cursor that blinks where it has blinked before is no change. The end of a bar that grows is always a little further on.
+    func lastMotion(after moment: ContinuousClock.Instant) -> ContinuousClock.Instant? {
+        let new = changes(after: moment)
+        return new.last { entry in
+            entry.areas.contains { area in
+                !RestlessPlaces.isThin(area) || !new.contains { $0.at < entry.at && $0.areas.contains { RestlessPlaces.isThin($0) && $0.contains(area) } }
+            }
+        }?.at
     }
 
     /// The first change after `moment` and no later than `end`, of all areas or of those that touch `place`.

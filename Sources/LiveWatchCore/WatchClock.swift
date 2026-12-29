@@ -32,6 +32,9 @@ public enum WatchTiming {
     public static let firstSign: Duration = .milliseconds(150)
     /// How long pictures alone may hold up the next step of a reply once the events are quiet.
     public static let longestMotion: Duration = .milliseconds(600)
+    /// Something new has come, and nothing has moved for this long since: then a wait for it is over, whatever the app reports. Long enough for a page
+    /// that comes in pieces.
+    public static let rest: Duration = .seconds(1)
     /// An area that changed in each of the last `restlessStretches` stretches of this length moves by itself.
     public static let restlessStretch: Duration = .seconds(1)
     public static let restlessStretches = 3
