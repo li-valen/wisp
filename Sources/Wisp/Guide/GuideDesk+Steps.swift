@@ -6,6 +6,10 @@ extension GuideDesk {
     enum Pace {
         /// How long the next control is waited for once the step before it is done, and between two looks for it.
         static let patience: Duration = .milliseconds(900), pause: Duration = .milliseconds(120)
+        /// How long a window or a sheet may take to come up after a step that asks for more in one.
+        static let window: Duration = .milliseconds(1500)
+        /// Between two times that somebody asks whether one has come up while Claude answers.
+        static let glance: Duration = .milliseconds(250)
     }
 
     // MARK: - What the watch has noticed
@@ -65,10 +69,11 @@ extension GuideDesk {
     /// The next one that is known already, if its control is there by now. Otherwise Claude has to look.
     private func goOn(isAsked: Bool) async {
         guard let state, var course, let watch else { return }
-        let start = now()
         var pressed: (course: GuideCourse, element: ScreenElement, list: ElementList)?
         do {
             try await watch.settle()
+            try await waitsForWindow(after: course.step, watch)
+            let start = now()
             while !course.ahead.isEmpty, start.duration(to: now()) < Pace.patience {
                 let list = try await state.hands.controlsInFront(), before = before ?? list
                 try Task.checkCancellation()
@@ -92,6 +97,16 @@ extension GuideDesk {
         }
         guard !Task.isCancelled else { return }
         does(.look(.onward, isAsked: isAsked))
+    }
+
+    /// "Export as PDF…" opens a sheet, and until that is there everything looks as if nothing had been clicked.
+    private func waitsForWindow(after step: GuideStep?, _ watch: GuideWatch) async throws {
+        guard let state, let before, let step, NamedControl(nil, step.name).asksForMore else { return }
+        let start = now()
+        while start.duration(to: now()) < Pace.window {
+            if try await state.hands.controlsInFront().hasComeUp(since: before) { return try await watch.settle() }
+            try await Task.sleep(for: Pace.pause)
+        }
     }
 
     /// Its ring and its sentence, without Claude.

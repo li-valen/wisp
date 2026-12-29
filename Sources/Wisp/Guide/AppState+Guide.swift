@@ -150,6 +150,7 @@ extension AppState {
         }
         for try await piece in pieces {
             try await waitWhilePaused()
+            if written.isEmpty { await guide.checksPicture() }
             try Task.checkCancellation()
             written += piece
             take(drawings.words(in: guide.words(in: piece)))

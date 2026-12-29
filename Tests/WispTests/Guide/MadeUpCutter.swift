@@ -15,6 +15,8 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
 
     struct Scene {
         var place = Place.editing, length = 1.0, name = "", isInName = false, isMessagesInFront = false, isButtonDown = false
+        /// Its sheet takes a while, see `sheetComes`. And whether the menu says that there will be one.
+        var isSlow = false, hasDots = false
         /// How far the window was moved, and how far the page in it was scrolled.
         var moved = CGVector.zero, scrolled: CGFloat = 0
         var changedAt: ContinuousClock.Instant?, touchedAt: ContinuousClock.Instant?
@@ -92,7 +94,7 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
         next.isInName = place == Layout.name
         switch (scene.place, place) {
         case (.fileMenu, Layout.export): next.place = .exportMenu
-        case (.exportMenu, Layout.gif): next.place = .exporting
+        case (.exportMenu, Layout.gif): next.place = scene.isSlow ? .editing : .exporting
         case (.exportMenu, Layout.movie): next.place = .preview
         case (.exporting, Layout.preview): next.place = .preview
         case (.exporting, Layout.next): next.place = .saved
@@ -115,6 +117,8 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
     }
 
     func types(_ text: String) { change { $0.name += text } }
+    /// By itself, long after the click.
+    func sheetComes() { scene.withLock { ($0.place, $0.changedAt) = (.exporting, .now) } }
     func goesToMessages(_ isThere: Bool = true) { change { $0.isMessagesInFront = isThere } }
     func movesWindow(by way: CGVector) { change { $0.moved = way } }
 
@@ -166,7 +170,7 @@ final class MadeUpCutter: NotedHands, @unchecked Sendable {
         switch scene.place {
         case .editing: return tools
         case .fileMenu: return file + tools
-        case .exportMenu: return file + menu(["Movie", "GIF", "Sound"], beside: Layout.gif, at: 1) + tools
+        case .exportMenu: return file + menu(["Movie", scene.hasDots ? "GIF…" : "GIF", "Sound"], beside: Layout.gif, at: 1) + tools
         case .exporting:
             return [
                 Item(kind: .field, name: "Name", place: Layout.name, value: scene.name.isEmpty ? nil : scene.name, states: scene.isInName ? [.focused] : [], isOnTop: true),

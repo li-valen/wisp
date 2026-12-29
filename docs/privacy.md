@@ -84,8 +84,9 @@ of your screen goes along with your words. Otherwise Claude only sees the window
 After you have done a step, and only if the next one is not known, or when you ask for it, one
 picture of the display that the guide is on goes to Anthropic. With it go the names of what is in the
 front window, as with any question (so also the first 40 characters in a field, and never a
-password), the steps so far, and what you have clicked by its name. Never while you rest. It ends
-with the guide.
+password), the steps so far, and what you have clicked by its name. If a window or a dialog comes up
+before the answer is there, a new picture goes, twice at most. Never while you rest. It ends with the
+guide.
 
 Turn off "Look along during a guide" under More, and that only happens when you say "next" or ask.
 

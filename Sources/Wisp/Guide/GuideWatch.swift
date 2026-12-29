@@ -240,6 +240,8 @@ final class GuideWatch {
         }
     }
 
+    func lastChange() async -> GuideSenses.Instant? { await senses.lastChange() }
+
     /// Until the screen has come to rest after something that was done.
     func settle() async throws {
         let start = senses.now()
