@@ -85,8 +85,16 @@ public enum PageAddress {
     static func mark(of address: String) -> String {
         guard let url = URL(string: address) else { return "" }
         let host = (url.host() ?? "") + (url.port.map { ":\($0)" } ?? "")
+        return plain(host + url.path())
+    }
+
+    /// All of it, also what stands behind "?" and "#", where many sites say which message or product it is. For whoever is about to do something there.
+    /// `PageMoves` does the same.
+    public static func wholeMark(of address: String) -> String { plain(address) }
+
+    private static func plain(_ text: String) -> String {
         var (out, skipped) = ("", 0)
-        for unit in (host + url.path()).utf8 {
+        for unit in text.utf8 {
             if skipped > 0 { skipped -= 1; continue }
             if unit == UInt8(ascii: "%") { skipped = 2; continue }
             let isPlain = (48...57).contains(unit) || (65...90).contains(unit) || (97...122).contains(unit) || "/.-_:".utf8.contains(unit)
