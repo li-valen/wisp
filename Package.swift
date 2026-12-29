@@ -11,6 +11,8 @@ let package = Package(
         .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.1")],
     targets: [
         .target(name: "WispCore"),
+        // Turns recorded speech into text on this Mac. For Wisp, and for the bench that measures it.
+        .target(name: "WispEars", dependencies: [.product(name: "FluidAudio", package: "FluidAudio"), "WispCore"]),
         .target(name: "WispMath", dependencies: [.product(name: "SwiftMath", package: "SwiftMath")]),
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
         // Boards with numbers on them, which can move: what they are, who draws them, who plays them, and films of them.
@@ -35,7 +37,7 @@ let package = Package(
         // A made-up feed and a clock for the tests, not in the app.
         .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore", "WispHandsFakes"], path: "Tests/LiveWatchFakes"),
         .executableTarget(name: "Wisp", dependencies: [
-            .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
+            .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispEars", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
             "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch", "WispDoor", "WispVisuals", "WispPlots", "WispLinear", "WispSketch",
             "WispPlayer", "WispVideo",
         ]),
@@ -43,6 +45,7 @@ let package = Package(
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
         .executableTarget(name: "HeadStartSimulation", dependencies: ["HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
+        .testTarget(name: "WispEarsTests", dependencies: ["WispEars", "WispCore"]),
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
