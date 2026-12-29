@@ -283,7 +283,7 @@ final class HandsQuestionTests: HandsTestCase {
         XCTAssertEqual(app.system, VoicePrompt.system(isDrawing: true) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: true))
         XCTAssertFalse(app.system.contains("can't click"))
         let words = app.system.split(whereSeparator: \.isWhitespace).count
-        XCTAssertLessThan(words, 2560, "Short, because every question brings it")
+        XCTAssertLessThan(words, 2550, "Short, because every question brings it")
         let hands = HandsPrompt.instructions(asksBeforeRisky: true).split(whereSeparator: \.isWhitespace).count
         print("The instructions have \(words) words, \(hands) of them about acting")
         await app.shutdown()

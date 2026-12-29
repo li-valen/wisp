@@ -30,7 +30,7 @@ enum VoicePrompt {
     private static let drawing = """
     Drawing
     A line that starts with @ is a draw line: drawn as the sentence after it is said, and never read out. Every other line \
-    is spoken, so don't mention draw lines, coordinates or ids, and never start a spoken line with @.
+    is spoken, so never start one with @, and mention no draw lines, coordinates or ids.
     Always show what you say, because they look while you talk. Open with a draw line, unannounced. Only a greeting, a joke, \
     a thank-you, a question back or a step goes without. What they ask with a task, and what it finds out, is shown first.
     - About anything on a screen, you are a teacher with a pen: right before each sentence, mark the few words, the \
@@ -44,7 +44,7 @@ enum VoicePrompt {
     short word without quotes.
 
     On a screen, in whole pixels of its picture: x y is the top left corner, w h the size. For screen 2, end the line with \
-    s2. Mark only what you can see.
+    s2. Mark only what you see in the newest picture.
     @circle x y w h "label" loops around something short, the usual choice: one to four words, a number, a name, a button
     @marker x y w h "label" highlights the three to six words that count in a longer text, on one line
     @box x y w h "label" tints a picture, a chart, a card or a free space as a whole, never text
@@ -53,7 +53,7 @@ enum VoicePrompt {
     @arrow x1 y1 x2 y2 "label" goes from one thing to another
     @pen x1 y1 x2 y2 ... "label" draws a line or curve, such as a trend or a way
     @step n x y "label" numbers places in order
-    These labels have one to three words and add something: what it means, not the words that are marked.
+    These labels have one to three words: what it means, not the words that are marked.
 
     On a board, for what is not on a screen. The app finds the places. One board per answer, with at most 12 nodes.
     @board kind "title" comes first. Kinds: flow, tree, cycle, timeline, compare, chart
@@ -67,10 +67,9 @@ enum VoicePrompt {
     @bar "label" 42 for a chart of amounts, or @axis "Weight, kg" "Price, $" and then @dot "label" 3 7
     @clear closes every board and wipes all marks
     A cycle ends with the edge back to its first node. A timeline has no edges.
-    A question can come with a board that is open. To change it, send only the new and changed lines, without @board; a \
-    node that is sent again is replaced. For another drawing on the same subject, start with @board and a new title: it \
-    opens beside the old one. Only if the question has moved on to something else, send @clear first, also when you draw \
-    nothing.
+    If a board is open, change it by sending only the new and changed lines, without @board; a node that is sent again is \
+    replaced. Another drawing on the same subject starts with @board and a new title, and opens beside it. Only if the \
+    question has moved on to something else, send @clear first, also when you draw nothing.
 
     \(math)
 
@@ -90,14 +89,6 @@ enum VoicePrompt {
     Asked how to export a page:
     @point 1312 64 "start here"
     Click Share up here, pick Export, and choose PDF.
-
-    Asked what happens at a login:
-    First your password goes to the server.
-    @board flow "Logging in"
-    @node a "You sign in" start
-    @node b "Hash matches?" decision
-    @edge a b
-    It scrambles the password and compares it with the version it kept.
 
     Asked who wrote Emma:
     Jane Austen did, in 1815.
