@@ -9,7 +9,7 @@ final class HandsTask {
     private let limits: HandsLimits
     private let mark: StepMark
     private let canAct: Bool
-    private let looksAhead: Bool, mayReflex: Bool
+    private let looksAhead: Bool, mayReflex: Bool, catchesExcuses: Bool
     /// The pages that Claude reads for this answer.
     private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
@@ -23,7 +23,8 @@ final class HandsTask {
         parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool, reading: TaskReading,
         openConnection: @escaping @MainActor () -> Void = {}
     ) {
-        (looksAhead, mayReflex, self.openConnection) = (settings.looksAhead, settings.mayReflex && canAct, openConnection)
+        (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
+        (mayReflex, catchesExcuses) = (canAct && settings.mayReflex, canAct && settings.catchesExcuses)
         self.parts = parts
         self.reading = reading
         self.limits = limits
@@ -98,15 +99,16 @@ final class HandsTask {
         var earlier: [TurnRecord] = []
         var reflex: ReflexReport?
         var (failedInARow, disturbedInARow, again) = (0, 0, SameAgain())
+        var hasTriedAgain = false, isSecondTry = false
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
-            var turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
+            var turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0, isSecondTry: isSecondTry)
             (turn.mayReflex, turn.reflex) = (mayReflex, reflex)
             let ending = ReplyEnding(), overlap = overlap(on: look.screens, after: ending)
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                reading: reading, overlap: overlap, ending: ending
+                reading: reading, overlap: overlap, ending: ending, net: catchesExcuses && !hasTriedAgain ? AnswerNet(for: reading.words) : nil
             )
             runner.begin(on: look)
             reading.saw(look)
@@ -120,6 +122,11 @@ final class HandsTask {
             if number >= limits.turns { break }
             (results, reflex) = (player.results, player.reflex)
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
+            isSecondTry = player.isExcuse
+            if isSecondTry {
+                hasTriedAgain = true
+                continue
+            }
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
             if !player.hasOnlyRead {
                 look = try await overlap.nextLook()

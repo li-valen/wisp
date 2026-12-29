@@ -179,10 +179,10 @@ final class Hands {
     ///   - page: What the question has to do with web pages.
     func run(
         _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false,
-        remembersTurns: Bool = false, page: PageStart = PageStart()
+        remembersTurns: Bool = false, isTeaching: Bool = false, page: PageStart = PageStart()
     ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
-        loop.settings.looksAhead = looksAhead
+        (loop.settings.looksAhead, loop.settings.catchesExcuses) = (looksAhead, !isTeaching)
         // The words of a guest are not the person's: whatever changes the Mac itself is asked about, also if that is all they are about.
         if let state = link.state, state.door.guest == nil {
             let last = state.conversation.exchanges.last

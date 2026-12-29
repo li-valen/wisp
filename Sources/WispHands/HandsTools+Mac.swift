@@ -16,11 +16,13 @@ extension HandsTools {
         // One reader for both: it knows which number belongs to which element.
         let reader = ElementReader(desktop: desktop, waking: waking)
         let hands = MacHands(reader: reader, desktop: desktop, person: watch, waking: waking)
-        return HandsTools(
+        var tools = HandsTools(
             listing: reader, hands: hands,
             settling: ScreenSettler(events: FrontAppEvents(desktop: desktop, person: person)), watcher: StopWatcher(isAllowed: isAllowed, person: watch),
             poster: try EventPoster(layout: KeyboardLayout(), person: watch), person: person, didForThem: { watch.didForThem($0) },
             clickedWisp: { watch.clickWasForWisp() }, letsStay: { hands.mayStay() }, dropsStarting: { hands.dropStarting() }, opensEarly: { try await hands.open(early: $0) }, prepare: { MacDesktop.prepare() }
         )
+        tools.opensAhead = { address, mayBeSeen in Task { await hands.openAhead(address, mayBeSeen: mayBeSeen) } }
+        return tools
     }
 }

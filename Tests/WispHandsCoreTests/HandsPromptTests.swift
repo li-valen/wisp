@@ -56,6 +56,7 @@ final class HandsPromptTests: XCTestCase {
         let example = try XCTUnwrap(instructions.components(separatedBy: "Asked how far the harbor is:\n").last?.components(separatedBy: "\n\n").first)
         let lines = example.split(separator: "\n").map(String.init)
         XCTAssertEqual(lines.count, 2, "One sentence at once, and then the step")
+        XCTAssertEqual(lines[0], "From where you are now, let me see.", "The guess in passing")
         let address = try XCTUnwrap(HandLine.step(in: lines[1])?.command.address.flatMap(URL.init))
         XCTAssertEqual(address.query(), "api=1&destination=harbor", "Without a start it is where they are")
     }
@@ -103,15 +104,6 @@ final class HandsPromptTests: XCTestCase {
             }
         }
         XCTAssertEqual(LineLimits.waitSeconds.upperBound, 10)
-    }
-
-    /// "Put milk on my list" got a question back about which list that is, and "how far is Bergen from here" one about where they are.
-    func testClaudeLooksUpWhatItCanAndAsksForTheRest() {
-        for asks in [true, false] {
-            let instructions = HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain)
-            XCTAssertTrue(instructions.contains("If more than one fits, take the likeliest."))
-            XCTAssertTrue(instructions.contains("Ask only what nobody but them can know, and without a step."))
-        }
     }
 
     /// One line for each paragraph sent each of them by itself.

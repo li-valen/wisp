@@ -47,16 +47,22 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
 
     @MainActor
     var tools: HandsTools {
-        HandsTools(
+        var tools = HandsTools(
             listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person, didForThem: { [self] in didForThem($0) },
             opensEarly: { [self] page in lock.withLock { early += [page.absoluteString] } }
         )
+        tools.opensAhead = { [self] address, mayBeSeen in lock.withLock { ahead += [(mayBeSeen ? "seen " : "") + address] } }
+        return tools
     }
 
     private var person: Person {
         let since: @Sendable () -> Duration = { [self] in isBusy ? .zero : lock.withLock { touched }.map { $0.duration(to: .now) } ?? .seconds(1_000_000) }
         return Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000_000) }, sinceSwitch: since, clipboard: { 0 })
     }
+
+    private var ahead: [String] = []
+    /// The pages that were opened before Claude asked for them.
+    var openedAhead: [String] { lock.withLock { ahead } }
 
     /// What was done for the person beside a task, and when that was last.
     private var deeds: [Person.Deed] = [], touched: ContinuousClock.Instant?

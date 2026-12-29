@@ -47,7 +47,8 @@ struct StepRule {
     /// And an address that comes neither from them nor from a link can carry away what Claude has seen, so they are asked about each.
     /// - Parameter asks: Whether they can be asked at all. Without that an address with something behind its "?" stays closed.
     func leave(for command: HandCommand, asks: Bool = true) -> StepLeave {
-        guard !pages.isEmpty else { return .free }
+        // A picture alone can fool Claude, too, and it looks into mails and chats by itself.
+        guard !pages.isEmpty else { return isOnlyAsked && carriesAway(command) ? .refused : .free }
         if purpose == .answer { return looking.mayBeOne(command) ? .looking : .refused }
         let address = command.address, isKnown = address.map { address in hasSaid(address) || pages.contains { $0.hasLink(to: address) } } ?? true
         guard asks else { return isKnown || address.map(Self.carriesWords) != true ? .free : .strange }
@@ -55,12 +56,45 @@ struct StepRule {
         return isKnown ? .free : .doubted
     }
 
-    /// Whether it tells something to a site that nobody knows. A search on one that people call by its name is fine, but anybody can make a form on
-    /// docs.google.com and read what it gets.
-    private static func carriesWords(_ address: String) -> Bool {
-        guard let url = URL(string: address), let host = url.host()?.lowercased(), url.query()?.isEmpty == false else { return false }
-        return !PageSites.isKnown(host)
+    /// Before anything was read: an address that takes something along to a site that nobody knows, or a number of Claude's own that could be a code.
+    private func carriesAway(_ command: HandCommand) -> Bool {
+        if let address = command.address {
+            guard !hasSaid(address) else { return false }
+            // Another map of their own choice, with the place that they have named.
+            return Self.carriesWords(address) && !looking.isTheirs(Self.behind(address), isAddress: true) || !Self.isKnown(address) && hasNumber(address)
+        }
+        if case let .type(text, _) = command { return hasNumber(text) }
+        return false
     }
+
+    /// Whether it tells something to a site that nobody knows. A search on one that people call by its name is fine, but anybody can make a form on
+    /// docs.google.com and read what it gets. And Google leads on to any other site.
+    private static func carriesWords(_ address: String) -> Bool {
+        let behind = behind(address)
+        return !behind.isEmpty && (!isKnown(address) || behind.contains("://"))
+    }
+
+    /// What it takes along, with a name in front of the host.
+    private static func behind(_ address: String) -> String {
+        guard let url = URL(string: address) else { return "" }
+        return [url.user, url.password, url.query(percentEncoded: false), url.fragment(percentEncoded: false)].compactMap { $0 }.joined(separator: " ").replacingOccurrences(of: "+", with: " ")
+    }
+
+    private static func isKnown(_ address: String) -> Bool { URL(string: address)?.host().map { PageSites.isKnown($0.lowercased()) } ?? false }
+
+    /// Four digits or more that are neither theirs nor a year, also with something between them: "48-15-16".
+    private func hasNumber(_ text: String) -> Bool {
+        let theirs = Self.digits(in: words)
+        return Self.digits(in: text).contains { number in number.count >= 4 && !Self.year.matches(number) && !theirs.contains(number) }
+    }
+
+    private static func digits(in text: String) -> [String] {
+        numbers.replacing(in: text, with: "$1").split { !$0.isNumber }.map(String.init)
+    }
+
+    /// Before the next digit.
+    private static let numbers = WordPattern("(\\d)[ .-](?=\\d)")
+    private static let year = WordPattern("^(?:19|20)\\d\\d$")
 
     private func hasSaid(_ address: String) -> Bool { URL(string: address)?.host().map { PageSites.isNamed($0.lowercased(), in: words) } ?? false }
 }

@@ -27,7 +27,7 @@ extension AppState {
         try await waitWhilePaused()
         if !isFirst {
             hands.log.looksAgain()
-            lookAgain(at: turn.look, isNew: !turn.hasOnlyRead)
+            lookAgain(at: turn.look, isNew: !turn.hasSameLook)
         }
         let question = screenQuestion(for: turn, answering)
         record.asked(question)
@@ -47,7 +47,7 @@ extension AppState {
         let message = withMemory(HandsPrompt.message(for: turn), for: turn)
         return ScreenQuestion(
             prompt: isBehind && drawings.answer.isDrawing && door.guest == nil ? message + "\n\n" + Self.noteForBehind : message,
-            images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasOnlyRead ? answering.closeUps : []),
+            images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasSameLook ? answering.closeUps : []),
             history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
             model: answering.model, isFollowUp: !isFirst, system: answering.system
         )

@@ -34,11 +34,16 @@ final class ReplyPlayer {
     /// How its reflex went, if there was one.
     private(set) var reflex: ReflexReport?
 
+    /// Keeps an excuse from being heard. Nil if none may be held back.
+    private var net: AnswerNet?
+    /// Whether the reply was one, and nobody has heard it.
+    private(set) var isExcuse = false
+
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
-        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil, ending: ReplyEnding
+        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil, ending: ReplyEnding, net: AnswerNet? = nil
     ) {
-        self.ending = ending
+        (self.ending, self.net) = (ending, net)
         self.reading = reading
         self.overlap = overlap
         self.brain = brain
@@ -89,10 +94,18 @@ final class ReplyPlayer {
             }
             // A cancelled stream ends quietly, so without this a cut-off line would count as complete.
             try Task.checkCancellation()
-            if take(splitter.finish(), into: queue) { close() }
+            if take(splitter.finish(), into: queue) {
+                hearTheRest()
+                close()
+            }
         } catch is ReplyCutOff {
-            if take(splitter.cut(), into: queue) { close() }
+            if take(splitter.cut(), into: queue) {
+                release()
+                close()
+            }
         } catch {
+            // After a stop the words of the next answer may be on their way already.
+            if !Task.isCancelled { release() }
             isBroken = true
             throw error
         }
@@ -108,9 +121,10 @@ final class ReplyPlayer {
                 return false
             }
             if case let .text(words) = piece {
-                stage.hear(words)
+                hear(words)
                 continue
             }
+            release()
             hasAskedToRead = piece.isReading
             guard canAct || hasAskedToRead else { continue }
             stepsRead += 1
@@ -125,6 +139,23 @@ final class ReplyPlayer {
             }
         }
         return true
+    }
+
+    private func hear(_ words: String) {
+        let words = net == nil ? words : net?.take(words) ?? ""
+        if !words.isEmpty { stage.hear(words) }
+    }
+
+    /// What was held back counts after all.
+    private func release() {
+        if let words = net?.release(), !words.isEmpty { stage.hear(words) }
+    }
+
+    /// All of the reply is here.
+    private func hearTheRest() {
+        guard net != nil else { return }
+        guard let words = net?.end() else { return isExcuse = true }
+        if !words.isEmpty { stage.hear(words) }
     }
 
     private func close() {
@@ -191,7 +222,7 @@ final class ReplyPlayer {
             stepsDone += 1
             overlap?.stepLanded(isLast: true)
         }
-        return stepsRead == 0 ? .answered : nil
+        return stepsRead == 0 && !isExcuse ? .answered : nil
     }
 
     /// Nil if the reply goes on, or Claude has to look, and then the reply is closed.

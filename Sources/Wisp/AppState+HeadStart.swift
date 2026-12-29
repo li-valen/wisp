@@ -157,6 +157,7 @@ extension AppState {
     func respond(to opening: Opening) async throws {
         defer { opening.early?.leave() }  // does nothing once it was read
         let look = opening.look
+        openReady(for: opening.question, marked: look.marked)
         try await respond(
             to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, covered: look.covered, early: opening.early,
             page: look.page

@@ -71,6 +71,8 @@ extension RiskJudge {
 
     static func isBrowser(_ context: ActionContext) -> Bool { isApp(context, RiskWords.browsers, orID: "com.apple.Safari") }
 
+    static func isWebEditor(_ context: ActionContext) -> Bool { service(of: context) == .editor }
+
     private enum Service { case chat, mail, editor }
 
     /// By the title of the window, because a page has no app of its own. The page chooses its title, so this is a guess like every name on

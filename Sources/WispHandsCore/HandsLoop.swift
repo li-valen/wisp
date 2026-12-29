@@ -161,6 +161,9 @@ public struct HandsTools {
     public let prepare: @Sendable () -> Void
     /// What carries out a program of Claude's by itself.
     public private(set) var reflexes: any ReflexRunning = NoReflexes()
+    /// Opens a web page behind their window, before Claude asks for it. The step that does finds it there. Returns at once. The second value says whether it may
+    /// go into the window that they are looking at, if that is one of the browser.
+    public var opensAhead: @Sendable (String, Bool) -> Void = { _, _ in }
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
@@ -190,7 +193,7 @@ public struct HandsTools {
             person: person, rest: rest ?? self.rest, didForThem: didForThem, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, opensEarly: opensEarly,
             prepare: prepare
         )
-        next.reflexes = reflexes ?? self.reflexes
+        (next.reflexes, next.opensAhead) = (reflexes ?? self.reflexes, opensAhead)
         return next
     }
 }

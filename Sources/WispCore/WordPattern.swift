@@ -19,5 +19,12 @@ public struct WordPattern: @unchecked Sendable {  // NSRegularExpression never c
         expression.stringByReplacingMatches(in: text, range: Self.whole(text), withTemplate: replacement)
     }
 
+    /// What its groups have found, "" for one that is not there. Nil without a match.
+    func parts(of text: String) -> [String]? {
+        expression.firstMatch(in: text, range: Self.whole(text)).map { match in
+            (1..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
+        }
+    }
+
     private static func whole(_ text: String) -> NSRange { NSRange(location: 0, length: text.utf16.count) }
 }

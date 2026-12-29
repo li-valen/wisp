@@ -242,6 +242,7 @@ final class HoldRun<Work: HeadStartWork> {
             return follow(.guessFailed(number, isTurnedAway: false))
         }
         if machine.isReleased { lateGuesses.insert(number) }
+        work.willAsk(words)
         let reply = HeldReply<Work.Request>()
         let task = Task { [work] in
             do {

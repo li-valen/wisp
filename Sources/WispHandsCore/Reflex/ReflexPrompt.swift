@@ -5,12 +5,6 @@ public enum ReflexPrompt {
         words.replacingOccurrences(of: StepMark.start + " ", with: mark.text + " ")
     }
 
-    /// From Anthropic's page about prompting Claude Sonnet 5.6, "Reduce thinking".
-    static let minimalThinking = """
-    Use absolutely minimal thinking, however long or hard the request is. Go on instinct and reply immediately. Even one line of thinking is a noticeable delay. \
-    The one exception is arithmetic that takes several steps: always work that out in your thinking, using only numbers. Your reply should still be complete.
-    """
-
     // The tests carry out the lines below and win with them.
     private static let words = """
     You can't look each time here, it goes too fast. So write one line of JavaScript, and Wisp runs it on live pictures of the window, without asking you again. It is a step:

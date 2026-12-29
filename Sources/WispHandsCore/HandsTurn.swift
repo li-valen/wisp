@@ -11,6 +11,8 @@ public struct HandsTurn: Sendable {
     public let earlier: [TurnRecord]
     /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
     public let isAgain: Bool
+    /// Whether the reply before was an excuse that nobody has heard, see `AnswerNet`.
+    public let isSecondTry: Bool
     /// What the person has said since the turn before, while the task goes on, in their order. Nobody fills this in yet.
     public let said: [String]
     /// Whether the person's own words ask for something that may be too fast to look each time. Only then a reflex may run.
@@ -19,7 +21,8 @@ public struct HandsTurn: Sendable {
     public var reflex: ReflexReport?
 
     public init(
-        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, said: [String] = []
+        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false,
+        isSecondTry: Bool = false, said: [String] = []
     ) {
         self.number = number
         self.request = request
@@ -27,12 +30,13 @@ public struct HandsTurn: Sendable {
         self.results = results
         self.earlier = earlier
         self.isAgain = isAgain
+        self.isSecondTry = isSecondTry
         self.said = said
     }
 
     /// The same turn with another look, as when a picture is left out. Everything else goes along.
     public func with(_ look: ScreenLook) -> HandsTurn {
-        var next = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, said: said)
+        var next = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, isSecondTry: isSecondTry, said: said)
         (next.mayReflex, next.reflex) = (mayReflex, reflex)
         return next
     }

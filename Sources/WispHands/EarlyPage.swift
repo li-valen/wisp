@@ -69,6 +69,7 @@ final class EarlyPage: AppOpening, Sendable {
     }
 
     func isInFront(_ request: OpenRequest) async -> Bool { await apps.isInFront(request) }
+    func openAhead(_ address: String, mayBeSeen: Bool) async { await apps.openAhead(address, mayBeSeen: mayBeSeen) }
 
     /// Not once they have done something themselves: they may be in another tab by now.
     private func taken(for request: OpenRequest) throws -> Page? {

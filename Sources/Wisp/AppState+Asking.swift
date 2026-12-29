@@ -30,7 +30,9 @@ extension AppState {
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
         run { [self, page = hands.pageAhead(seenIn: hands.lookAhead())] in
-            try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt, page: page)
+            let screens = try await captureScreens()
+            openReady(for: question, marked: .nothing)
+            try await respond(to: question, on: screens, pointingAt: pointedAt, page: page)
         }
     }
 

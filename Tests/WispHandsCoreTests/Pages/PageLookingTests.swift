@@ -27,7 +27,7 @@ final class PageLookingTests: XCTestCase {
         let listing = FakeListing(
             log: kit.log, list: ElementList(app: app, elements: [element]), context: ActionContext(app: app, kind: kind, name: name, hasPersonalDetails: hasDetails)
         )
-        let brain = ScriptedBrain(["@do read page\n", "Moment.\n@do \(step)\n@do done \"There.\"\n", "I can't tell."]), loop = kit.loop(brain, listing: listing)
+        let brain = ScriptedBrain(["@do read page\n", "Moment.\n@do \(step)\n@do done \"There.\"\n", "That is all."]), loop = kit.loop(brain, listing: listing)
         loop.pages = pages
         _ = try await loop.run(words ?? question, pictures: LoopKit.onePicture, page: PageStart(words ?? question))
         XCTAssertEqual(kit.stage.questions, [], "Whoever only asks is asked nothing: \(step)")

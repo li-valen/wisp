@@ -104,6 +104,7 @@ final class HandsTestPoster: EventPosting, @unchecked Sendable {
 
 extension AppOpening {
     func isInFront(_ request: OpenRequest) async -> Bool { false }
+    func openAhead(_ address: String, mayBeSeen: Bool) async {}
 }
 
 final class HandsTestApps: AppOpening, @unchecked Sendable {

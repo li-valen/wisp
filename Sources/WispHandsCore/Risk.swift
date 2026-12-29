@@ -27,6 +27,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var mayLose = true
     /// Whether their own words ask for something that a reflex may be needed for: `ReflexWords`. Never for somebody else.
     public var mayReflex = false
+    /// Whether an answer that is only an excuse is asked for once more. Not while hints are given: "where would you look?" is one.
+    public var catchesExcuses = true
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky

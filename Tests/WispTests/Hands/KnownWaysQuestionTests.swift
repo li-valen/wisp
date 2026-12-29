@@ -36,11 +36,11 @@ final class KnownWaysQuestionTests: HandsTestCase {
     }
 
     func testAPlainWishIsAskedToBeginAtOnce() async throws {
-        let app = try app(NotedHands()), questions = ["Put milk on my list", "Find the word climate on this page", "What is this?"]
+        let app = try app(NotedHands()), questions = ["Put milk on my list", "Is it going to rain tonight?", "Explain this proof"]
         answer("Sure.", "Sure.", "Sure.")
         for question in questions { try await ask(app, question) }
         let prompts = try prompts()
-        XCTAssertEqual(prompts.map { $0.contains(Self.haste) }, [true, false, false])
+        XCTAssertEqual(prompts.map { $0.contains(Self.haste) }, [true, true, false])
         for (prompt, question) in zip(prompts, questions) { XCTAssertTrue(prompt.hasSuffix("\n\n\(question)"), "their own words come last") }
         await app.shutdown()
     }

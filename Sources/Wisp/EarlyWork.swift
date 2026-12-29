@@ -119,6 +119,8 @@ final class EarlyWork: HeadStartWork {
         return try await state.wouldAsk(words, on: look.screens, page: look.page, asOf: now)
     }
 
+    func willAsk(_ words: String) { state?.openReady(for: words) }
+
     func ask(_ request: ScreenQuestion, hear: @escaping @MainActor (ReplyNews) -> Void) async throws {
         for try await piece in try await connector.askEarly(request) { hear(.text(piece)) }
         // A cancelled stream ends quietly, so a cut-off reply would look complete without this check.

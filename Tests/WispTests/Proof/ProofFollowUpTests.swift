@@ -94,7 +94,7 @@ final class ProofFollowUpTests: ProofTestCase {
         for question in ["What should I do here?", "What do I do now?"] {
             try await ask(app, "Check my proof")
             try await ask(app, question)
-            XCTAssertEqual(try sent().prompt, question)
+            XCTAssertEqual(try sent().prompt, question.asSent)
         }
         await app.shutdown()
     }

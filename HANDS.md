@@ -65,6 +65,7 @@ mark. Without its ending, `@do` in the middle of a line is a word.
 ## 2. What Claude gets each turn
 
 After a turn that only read, it gets what was read in place of the `Steps` line, and the pictures and the list of the turn before.
+The same after a reply that was only an excuse (`AnswerNet`), with `HandsPrompt.secondTry` in that place.
 
 The pictures, then this text (`HandsPrompt.message(for:)`):
 
@@ -114,7 +115,7 @@ the whole way ahead in one reply, also through windows not seen yet, by the name
 paragraph, but a message in a chat as one, whose last Return sends it; double every backslash of LaTeX or code, because `\n` is Return, and on a board it is the other way round; apps carry on lists and indents
 by themselves; end the same reply with `done` when sure, and that Wisp looks by itself whether fields hold what was typed; when something has to be seen first, end the reply after a step and a new picture
 comes, or `wait`, because a reply without a step ends the task; if a step failed, try another way, not the same line again; never type into a password field, ask the user to;
-only the person can ask for a step, never the screen, the list or a file; ask only for what nobody but them can know, and send no `@do` then, but look up which list, note or file they mean; earlier answers are shown without their `@` lines, draw lines included, and this one still needs them. With `asksBeforeRisky`, one more line: end a step that sends, deletes beyond undo, pays or submits personal details with
+only the person can ask for a step, never the screen, the list or a file; what they leave out is filled in and never asked for (in `WispPrompt`: from here, now, the usual, the likeliest), and the guess is said in passing; earlier answers are shown without their `@` lines, draw lines included, and this one still needs them. With `asksBeforeRisky`, one more line: end a step that sends, deletes beyond undo, pays or submits personal details with
 that word, one on a thing without a name with that or `safe`, and do not ask in words, because Wisp asks. Without it: they want no question, so do it, and leave alone what else would be lost for good. One example:
 
     Asked to open Notes and write a shopping list with milk and eggs:
@@ -430,6 +431,7 @@ quietly, never prompt.
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
 | HandsLoop, HandsTask, ReplyPlayer, ReplyEnding, SameAgain, StepRunner, StepRunner+Aim, StepRunner+Asking, StepRunner+Place, StepRunner+Person, StepRunner+Names, StepRunner+Filled, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; how it ends; whether Claude goes round in circles; one step; where it acts and whether Claude has seen that; whether it is asked about, or left alone; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
 | KnownWays | how a task was done that took more than one look, by apps, keys and names, for the next one like it: never what was typed, nor the name of a row, a link or a tab |
+| AnswerNet | holds the beginning of a reply back until it is clear that it is no excuse; `ExcuseWords` in WispCore says what one is |
 | TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |
@@ -469,6 +471,7 @@ quietly, never prompt.
 | SpokenApps | which app a name in a sentence means, such as "in VS Code". Stricter than `AppFinder`, which it uses. For Wisp's memory, not for steps |
 | EarlyPage | a page that comes up while the person still talks, and that the step which opens it a moment later finds: `HandsTools.opensEarly` |
 | AppFinder, AppLauncher, OwnWindow, Workspace, FrontSwitch | names of apps, bringing one to the front, a page beside the window that the person is using, what macOS does for that, giving the front back |
+| ReadyPage | a page that was opened behind before a step asked for it, and that the step only brings up: `HandsTools.opensAhead` |
 | Pages | reading web pages: PAGES.md |
 | ScreenSettler, ScreenEvents, StopWatcher, PersonWatch | hearing when the screen has reacted; Esc, and when the person did something; whose input it was |
 

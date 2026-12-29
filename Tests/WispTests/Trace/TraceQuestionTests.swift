@@ -17,7 +17,7 @@ final class TraceQuestionTests: TraceTestCase {
         ).capture()
         return try XCTUnwrap(ClaudeRequestBuilder.urlRequest(
             apiKey: "sk-ant-test", model: .standard, system: app.system, history: history,
-            images: screens.map(\.image), prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n")
+            images: screens.map(\.image), prompt: [board, question.asSent].compactMap { $0 }.joined(separator: "\n\n")
         ).httpBody)
     }
 
@@ -295,7 +295,8 @@ final class TraceQuestionTests: TraceTestCase {
         let pointer = ScriptedPointer([.around(CGRect(x: 600, y: 400, width: 90, height: 80))])
         let app = try app(pointer)
         // Many pieces, because a URLSession holds back the first few hundred bytes.
-        StubAPI.answer = ["@point 10 10 \"Here\"\n"] + Array(repeating: "and ", count: 60) + ["so on."]
+        // The mark waits for the first word, in case that begins an excuse. "Look" does not.
+        StubAPI.answer = ["@point 10 10 \"Here\"\n"] + Array(repeating: "look ", count: 60) + ["here."]
         StubAPI.pace = 0.02
         var seen: Set<Int> = []
         pointer.start()
