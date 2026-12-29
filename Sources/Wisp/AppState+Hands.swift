@@ -32,7 +32,7 @@ extension AppState {
         let question = screenQuestion(for: turn, answering)
         record.asked(question)
         question.meter.whenAskedAgain { [weak self] in Task { @MainActor in self?.longWait.goesOn(with: .askingAgain) } }
-        if turn.hasOnlyRead { longWait.goesOn(with: .readingPage) }
+        if turn.isSecondTry { longWait.goesOn(with: .askingAgain) } else if turn.hasOnlyRead { longWait.goesOn(with: .readingPage) }
         let reply = try await arrivingReply(to: question, early: isFirst ? answering.early : nil)
         reply.question = question
         try await waitWhilePaused()  // or this would count for what is said meanwhile

@@ -325,6 +325,7 @@ final class HandsLink: HandsBrain, HandsStage {
         guard let state, !state.drawings.handover.isOnlyClaim else { return }
         state.play(text)
     }
+    func holdsBack(_ text: String?) { state?.drawings.holdsBack(text) }
     func replyEnded() {
         state?.replyEnded()
         state?.drawings.handover.replyEnded()

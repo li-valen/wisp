@@ -25,6 +25,9 @@ struct AnswerNet {
         return ""
     }
 
+    /// What nobody has heard yet, as long as it can still be an answer. Something may be got ready for it that nobody hears or reads.
+    var heldBack: String { state == .waiting ? held : "" }
+
     /// Claude does something about it, or the reply broke off.
     mutating func release() -> String {
         defer { (state, held) = (.open, "") }

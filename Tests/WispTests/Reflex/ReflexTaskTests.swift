@@ -71,7 +71,8 @@ final class ReflexTaskTests: TogetherTestCase {
         let sent = try sent(1).prompt
         XCTAssertTrue(sent.contains("They have just said: \"only the red ones\""))
         XCTAssertTrue(sent.contains("It ended because they said something."))
-        XCTAssertNotEqual(app.drawings.workSlips[.task]?.words, "Playing the number game")
+        // A line stands there for half a second at least.
+        try await eventually("the slip says something else") { app.drawings.workSlips[.task]?.words != "Playing the number game" }
         try await finish(app)
         XCTAssertEqual(hands.performed.count, 1)
         XCTAssertNil(app.stoppedLog)

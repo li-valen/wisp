@@ -152,4 +152,42 @@ final class AheadTests: XCTestCase {
         pass(0.04)
         XCTAssertEqual(ahead.count, 1)
     }
+
+    /// An excuse is never heard, and as long as an answer can be one, nothing of it is drawn.
+    func testItSetsOutForWhatIsHeldBack() {
+        begin()
+        drawings.holdsBack("@marker 200 322 2")
+        XCTAssertEqual(ahead.count, 0, "The line goes on")
+        drawings.holdsBack(Self.mark)
+        drawings.comesBack()  // something else has gone from the screen
+        drawings.holdsBack(Self.mark + "The tardigrade")
+        XCTAssertEqual([ahead.count, home], [1, 0])
+        XCTAssertFalse(hasInk)
+        XCTAssertFalse(drawings.screens.hasMarks, "and nobody takes it for a mark")
+        hear(Self.mark + "The tardigrade dries out and curls into a small ball.\n")
+        pass(0.04)
+        XCTAssertEqual([ahead.count, drawn.count, home], [1, 1, 0])
+        XCTAssertTrue(hasInk)
+    }
+
+    /// The page was scrolled meanwhile, so nothing is marked.
+    func testItComesBackIfTheMarkIsNoneInTheEnd() {
+        begin()
+        drawings.holdsBack(Self.mark)
+        drawings.answer.isBlind = true
+        hear(Self.mark + "The tardigrade dries out.\n")
+        XCTAssertEqual([ahead.count, drawn.count, home], [1, 0, 1])
+    }
+
+    func testItComesBackFromAnExcuse() {
+        for line in [Self.mark, Self.point] {
+            begin()
+            home = 0
+            drawings.holdsBack(line + "I can't tell")
+            drawings.holdsBack(nil)
+            XCTAssertEqual([home, drawn.count, pointed.count], [1, 0, 0])
+            XCTAssertNil(drawings.answer.ahead)
+        }
+        XCTAssertEqual(ahead.count, 2)
+    }
 }

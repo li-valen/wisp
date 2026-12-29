@@ -88,7 +88,7 @@ extension Drawings {
         motion.hold()
         guard isTold else { return }
         isPaused = true
-        answer.ahead = nil  // it flies home for that, and sets out again after it
+        (answer.ahead, answer.isAheadHeld) = (nil, false)  // it flies home for that, and sets out again after it
         following?.cancel()
         following = nil
         let now = now()
@@ -127,7 +127,7 @@ extension Drawings {
         following?.cancel()
         following = nil
         answer.queue.clears()
-        comesBack()
+        forgetsHeld()
         let now = now(), left = screens.map { $0.stopped(at: now, within: PenQueue.Pace.stopping, keepsLabels: marksStayTogether) }
         guard left != screens else { return }
         screens = left

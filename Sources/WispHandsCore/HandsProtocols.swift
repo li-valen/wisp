@@ -185,6 +185,8 @@ public enum HandsWait: Equatable, Sendable {
 public protocol HandsStage: AnyObject {
     /// The next piece of the reply without its "@do" lines, for the canvas splitter and then the voice.
     func hear(_ text: String)
+    /// All of a reply so far that may still be an excuse, so that nobody hears it yet. Nil once it was one, and then nobody ever does.
+    func holdsBack(_ text: String?)
     /// Whether nothing more of this answer is for now, although steps were in it: the rest waits until the user asks for it. The task then
     /// ends with this reply.
     var isHoldingBack: Bool { get }
@@ -219,6 +221,7 @@ public protocol HandsStage: AnyObject {
 }
 
 extension HandsStage {
+    public func holdsBack(_ text: String?) {}
     public func willAct() async {}
     public func stepFailed(_ failure: HandsFailure) {}
     public var isHoldingBack: Bool { false }

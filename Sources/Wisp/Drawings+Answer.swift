@@ -108,6 +108,8 @@ extension Drawings {
         var isAgain = false, isSearching = false
         /// What the companion has set out for before that was certain, see Drawings+Ahead.swift.
         var ahead: PenQueue.Job.Kind?
+        /// That is in no queue yet, because what Claude has written so far may be an excuse.
+        var isAheadHeld = false
         /// How many boards it started, and how many lines of math the last one lost.
         var newBoards = 0, lostLines = 0
 

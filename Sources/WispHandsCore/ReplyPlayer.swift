@@ -157,7 +157,7 @@ final class ReplyPlayer {
 
     private func hear(_ words: String) {
         let words = net == nil ? words : net?.take(words) ?? ""
-        if !words.isEmpty { stage.hear(words) }
+        if !words.isEmpty { stage.hear(words) } else if let held = net?.heldBack, !held.isEmpty { stage.holdsBack(held) }
     }
 
     /// What was held back counts after all.
@@ -168,7 +168,10 @@ final class ReplyPlayer {
     /// All of the reply is here.
     private func hearTheRest() {
         guard net != nil else { return }
-        guard let words = net?.end() else { return isExcuse = true }
+        guard let words = net?.end() else {
+            stage.holdsBack(nil)
+            return isExcuse = true
+        }
         if !words.isEmpty { stage.hear(words) }
     }
 

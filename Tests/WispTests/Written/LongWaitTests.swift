@@ -115,3 +115,40 @@ final class LongWaitQuestionTests: CostTestCase {
         await app.shutdown()
     }
 }
+
+/// Nobody has heard the excuse, so the wait is as long as two answers.
+@MainActor
+final class LongWaitExcuseTests: TogetherTestCase {
+    func testAnExcuseThatIsAskedAboutOnceMoreSaysSo() async throws {
+        answer("I can't tell from here when it closes.", "It closes at nine.")
+        let app = try await wisp(), clock = ManualClock()
+        app.longWait.clock = clock
+        StubAPI.pace = 0.05
+        var slips: [String] = []
+        let watching = app.speaker.paper.$slip.compactMap { $0?.text.words }.sink { slips += [$0] }
+        app.ask("When does the library close?")
+        try await eventually("it waits") { clock.sleeping == 1 }
+        clock.advance(by: .seconds(3))
+        try await eventually("Claude is asked once more") { StubAPI.questions.count == 2 }
+        try await finish(app)
+        XCTAssertEqual(slips.filter { $0 == "Asking again" }.count, 1, "\(slips)")
+        XCTAssertEqual(heard.all, ["It closes at nine."])
+        watching.cancel()
+        await app.shutdown()
+    }
+
+    /// "The ..." can be both for a whole sentence, and the ember is not to wait for that.
+    func testTheEmberSetsOutWhileItCanStillBeAnExcuse() async throws {
+        answer("@circle 100 100 80 40 \"Share\"\nThe button for that is up here in the corner.\n")
+        let app = try await wisp()
+        StubAPI.pace = 0.08
+        app.ask("Where is the share button?")
+        try await eventually("it is on its way") { self.companion.calls.contains("set out") }
+        XCTAssertEqual(heard.all, [])
+        XCTAssertEqual(companion.drawn, 0)
+        try await finish(app)
+        XCTAssertEqual(companion.calls.filter { $0 == "set out" }.count, 1)
+        XCTAssertEqual(companion.drawn, 1)
+        await app.shutdown()
+    }
+}
