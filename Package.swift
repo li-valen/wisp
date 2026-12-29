@@ -41,7 +41,7 @@ let package = Package(
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
             "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch", "WispDoor", "WispVisuals", "WispPlots", "WispLinear", "WispSketch",
-            "WispPlayer", "WispVideo",
+            "WispPlayer", "WispVideo", "ReflexCore", "ReflexMac",
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),

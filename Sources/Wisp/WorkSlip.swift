@@ -196,7 +196,7 @@ final class WorkSlipWindow {
     }
 
     /// While a step may use the real mouse, it gets no click. Pass what is about to be stored.
-    private func letThrough(isLending: Bool? = nil) { panel?.ignoresMouseEvents = !isCalm || isLending ?? drawings.isLending }
+    private func letThrough(isLending: Bool? = nil) { panel?.ignoresMouseEvents = !isCalm || (isLending ?? drawings.isLending) && !drawings.isReflexing }
 
     /// Its display may be gone, or have another size.
     private func hangAnew() {

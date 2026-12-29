@@ -75,6 +75,8 @@ final class Drawings: ObservableObject {
     var isStoppedByEscape = false
     /// Whether a step may be using the real mouse and keyboard right now. Then everything of Wisp's lets clicks through.
     @Published var isLending = false
+    /// Whether a program of Claude's has the mouse. Its slip can be clicked all the same: it never clicks there itself.
+    var isReflexing = false
     /// Where the other windows of Wisp's are, see Drawings+Windows.swift.
     @Published var ownWindows: [OwnWindow: CGRect] = [:]
     /// Whether Wisp talks, or writes because nobody can hear it, or thinks about what it will say or do for the person. Escape is for it then.

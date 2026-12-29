@@ -152,8 +152,8 @@ final class Hands {
     func answerWasHeard() { pages.answerWasHeard() }
 
     /// What `run` would ask first, if it were called now.
-    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?) -> HandsTurn {
-        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list)
+    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?, mayReflex: Bool = false) -> HandsTurn {
+        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list, mayReflex: mayReflex)
     }
 
     static func frames(of screens: [CapturedScreen]) -> [ScreenFrame] {
@@ -190,6 +190,7 @@ final class Hands {
             loop.settings.showing = SeeingWords.asksToSee(page.words, after: last) ? .atOnce : .atTheEnd
             loop.settings.mayCopy = CopyingWords.askForIt(page.words, after: last)
             loop.settings.mayLose = LosingWords.askForIt(page.words, after: last)
+            loop.settings.mayReflex = ReflexWords.mayNeed(page.words)
         } else {
             loop.settings.showing = .never
             (loop.settings.mayCopy, loop.settings.mayLose) = (CopyingWords.askForIt(page.words), LosingWords.askForIt(page.words))
@@ -314,4 +315,13 @@ final class HandsLink: HandsBrain, HandsStage {
     func isOutOfSight(_ app: String, _ sight: Sight) { state?.isOutOfSight(app, sight) }
     func wentBack(_ app: Int32) { state?.wentBack(app) }
     func hasReplacedClipboard() { state?.hasReplacedClipboard() }
+    func reflexBegins(_ words: String, at window: CGRect?) {
+        log.reflexBegan(words)
+        state?.reflexBegins(words, at: window)
+    }
+    func reflexEnded(_ report: ReflexReport) {
+        log.reflexEnded(report)
+        state?.drawings.handover.tried(hasWorked: report.clicks + report.keys > 0)
+        state?.reflexEnded()
+    }
 }

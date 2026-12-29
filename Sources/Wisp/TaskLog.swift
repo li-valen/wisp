@@ -36,6 +36,10 @@ final class TaskLog {
         }
     }
 
+    /// A program goes on by itself, with any number of clicks. For the log it is one step.
+    func reflexBegan(_ words: String) { trace = trace.beginningReflex(words) }
+    func reflexEnded(_ report: ReflexReport) { trace = trace.endingReflex(report) }
+
     func answered(_ question: RiskQuestion, isYes: Bool) { (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil) }
     func asked(_ question: RiskQuestion) { (lastQuestion, openQuestion) = (question, question) }
     func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
