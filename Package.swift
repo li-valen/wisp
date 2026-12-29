@@ -31,6 +31,8 @@ let package = Package(
         .target(name: "LiveWatchCore", dependencies: ["WispHandsCore"]),
         // What Claude writes for things that go too fast to look each time, carried out against live pictures. Knows no Mac.
         .target(name: "ReflexCore", dependencies: ["LiveWatchCore", "WispHandsCore"]),
+        // The live pictures, Apple's recognizer and the page itself for it.
+        .target(name: "ReflexMac", dependencies: ["ReflexCore", "LiveWatchCore", "WispHands", "WispHandsCore"]),
         // How other programs of this user reach a running Wisp: no app code, because `Wisp --mcp` is only this.
         .target(name: "WispDoor"),
         .target(name: "LiveWatch", dependencies: ["LiveWatchCore"]),
@@ -61,6 +63,7 @@ let package = Package(
         .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore", "WispHandsFakes"]),
         .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes", "WispHands", "WispHandsFakes"]),
         .testTarget(name: "ReflexCoreTests", dependencies: ["ReflexCore", "LiveWatchCore", "WispHandsCore"]),
+        .testTarget(name: "ReflexMacTests", dependencies: ["ReflexMac", "ReflexCore", "LiveWatchCore", "WispHands", "WispHandsCore"], resources: [.copy("Pages")]),
         .testTarget(name: "WispDoorTests", dependencies: ["WispDoor"]),
         .testTarget(name: "WispTests", dependencies: [
             "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes", "WispHandsFakes",

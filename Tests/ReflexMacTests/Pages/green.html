@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf8><title>Reaction</title><link rel=stylesheet href=base.css><div id=bar><i></i><i></i><i></i><b>quickhands.example/reaction</b></div>
+<style>#page{background:#2b87d1;color:#fff;text-align:center;padding-top:200px}h1{font-size:64px;margin-bottom:24px}p{font-size:24px}</style><div id=page><h1>Reaction time test</h1><p>When the red box turns green, click as quickly as you can.<br>Click anywhere to start. There are five tries.</p></div>
+<script>window.R={ms:[],early:0};let st=0,t0=0,h;const P=page,say=(c,a,b)=>{P.style.background=c;P.innerHTML='<h1>'+a+'</h1><p>'+b+'</p>'};
+P.onmousedown=()=>{if(st===0){st=1;say('#ce2636','Wait for green','');h=setTimeout(()=>{st=2;say('#4bdb6a','Click!','');t0=performance.now()},900+Math.random()*1800)}
+else if(st===1){clearTimeout(h);R.early++;st=0;say('#2b87d1','Too soon!','Click to try again.')}else{R.ms.push(Math.round(performance.now()-t0));st=0;if(R.ms.length===5){R.done=1;st=9;return say('#2b87d1',Math.round(R.ms.reduce((a,b)=>a+b)/5)+' ms','That was the last try.')}say('#2b87d1',R.ms.at(-1)+' ms','Click to keep going')}}</script>
