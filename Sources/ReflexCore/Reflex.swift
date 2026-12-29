@@ -34,6 +34,8 @@ final class Reflex {
     var actions = 0
     /// The longest time that anybody had to wait for something.
     var longest = 0.0
+    /// How long it took until what the last click has done could be seen. Endless if it was nothing.
+    private(set) var lastAnswer = 0.0
     /// How often in a row a click has changed nothing.
     private var idleActions = 0
     /// How many single clicks went out since anybody has looked.
@@ -119,12 +121,12 @@ final class Reflex {
             try hadNoEffect()
             return newest
         }
-        idleActions = 0
+        (idleActions, lastAnswer) = (0, now - lastAct)
         return picture
     }
 
     private func hadNoEffect() throws {
-        idleActions += 1
+        (idleActions, lastAnswer) = (idleActions + 1, .infinity)
         words.hadNoEffect()
         if idleActions >= 3, actions > 3 { throw Over(end: .quiet) }
     }

@@ -76,7 +76,7 @@ extension Reflex {
 
     /// As many as in the round before means that this one went wrong.
     func counted(_ all: [SeenWords]) -> [SeenWords] {
-        pace.board(of: all.count)
+        pace.board(of: all.count, answer: lastAnswer)
         return all
     }
 

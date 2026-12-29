@@ -76,14 +76,27 @@ final class ClickMemory: @unchecked Sendable {  // everything mutable is guarded
 /// How close the clicks of a burst come. The page says by itself when that was too close: the same board comes again.
 struct ReflexPace: Equatable {
     private static let close = 0.003
+    /// A page that answers later than this was busy with something else.
+    private static let slow = 0.1
+    /// So many boards have to go well one click at a time before the quick way is tried again.
+    private static let enough = 3
 
     /// Nil waits after each click until it can be seen. A page may take only one click with each picture that it draws, and that is never too soon for it.
     private(set) var seconds: Double? = Self.close
-    private var lastCount = 0
+    private var lastCount = 0, good = 0
+    /// Whether it was only slow for a while, as one that was hidden or is still being loaded. The second time it is just like that.
+    private var mayReturn = true
 
-    mutating func board(of count: Int) {
-        if count > 1, count == lastCount { seconds = nil }
-        lastCount = count
+    /// - Parameter answer: How long after its last click the board before could be seen to change.
+    mutating func board(of count: Int, answer: Double) {
+        defer { lastCount = count }
+        if count > 1, count == lastCount {
+            (mayReturn, good) = (mayReturn && seconds != nil && answer > Self.slow, 0)
+            seconds = nil
+        } else if seconds == nil, mayReturn {
+            good += 1
+            if good >= Self.enough { (seconds, mayReturn) = (Self.close, false) }
+        }
     }
 }
 

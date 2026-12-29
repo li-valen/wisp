@@ -23,6 +23,8 @@ struct OrderGame: MadeUpGame {
     var page = Page.start, count: Int, next = 1, strikes = 0, dice = Dice(3), cells: [Int] = [], rounds = 0, startedAt = 0.0, isPainted = false, hasButtons = true
     /// The level and the strikes stand beside the board, in small.
     var hasCounters = false
+    /// So long the first board takes no clicks, as on a page that is still being loaded.
+    var deafFor = 0.0
     let last: Int
     init(from first: Int, to last: Int) { (count, self.last) = (first, last) }
 
@@ -60,6 +62,7 @@ struct OrderGame: MadeUpGame {
         case .start, .between: if Self.button("").box.contains(x: x, y: y) || !hasButtons { begin(at: now) }
         case .over: break
         case .board:
+            if rounds == 0, now < startedAt + deafFor { return }
             guard let hit = (next...count).first(where: { box($0 - 1).contains(x: x, y: y) }) else { return }
             guard hit == next else {
                 strikes += 1

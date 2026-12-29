@@ -759,7 +759,7 @@ carry it out**: say it like that wherever it is told.
 **What it can say.** Six whole moves (`each`, `order`, `repeat`, `signal`, `recall`, `tap`), of which all but the last play every round by themselves, and functions for everything else (`see`, `all`, `text`, `texts`, `read`, `numbers`, `lights`, `change`, `go`, `click`, `key`, `type`, `pause`). `ReflexPrompt` explains them, `ReflexScript` has them, and `Reflex` does the work. Each of them looks after itself:
 - Whoever looks after a click waits for the picture that shows what it has done, 0.3 s at most (`fresh`).
 - What was clicked is left out until its place has looked different (`ClickMemory`), or a target would be hit twice.
-- A burst is planned once and goes out at 3 ms from click to click, press and release together. If the same board comes again, the page has lost one, and from then on each click waits until it can be seen (`ReflexPace`).
+- A burst is planned once and goes out at 3 ms from click to click, press and release together. If the same board comes again, the page has lost one, and from then on each click waits until it can be seen (`ReflexPace`). If the page had been slow just then, as one that was hidden, the quick way is tried again after three good boards, once.
 - Not every number belongs to the board: a level or a score stands in another size (`NumberBoard`). If one number is missing and one box could not be read, that is it.
 - When a round of lights is over a page takes a moment until it takes clicks. The first click goes out again until something answers it, and the moment is learned round by round (`ReadyTime`).
 - A button that leads on (Start, Next, Continue) is pressed as it comes. One that would begin anew ("Try again") never is: it means that the game is over.
