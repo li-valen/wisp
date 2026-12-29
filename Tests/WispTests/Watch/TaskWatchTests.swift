@@ -131,7 +131,7 @@ final class TaskWatchTests: WatchTestCase {
 
     func testItEndsWithTheTaskHoweverThatEnds() async throws {
         let ends: [(String, @MainActor (AppState, NotedHands) -> Void)] = [
-            ("Stop in the panel", { app, _ in app.cancel() }), ("a new question", { app, _ in app.ask("What color is it?") }),
+            ("Stop in the panel", { app, _ in app.cancel() }), ("another question", { app, _ in app.ask("Stop, what color is it?") }),
             ("the word", { app, _ in app.ask("Stop") }),
             ("Escape", { _, hands in hands.watcher.onStop?(.escape) }), ("a locked screen", { app, _ in app.gate.onLock?() }),
             ("Forget conversation", { app, _ in app.clearHistory() }), ("another connection", { app, _ in app.use(.plan) }),

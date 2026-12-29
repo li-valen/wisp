@@ -127,6 +127,7 @@ extension AppState {
         }
 
         warmNextHeadStart()
+        let question = draft?.question ?? question  // with what they have said meanwhile
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
         door.answered(answer)

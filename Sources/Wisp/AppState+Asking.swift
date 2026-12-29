@@ -14,7 +14,8 @@ extension AppState {
         let (askedIn, hadTask, hadAnswer, hadCommand, opening) = (frontPlace, isActing, isAnswering, instant.isAtWork, instant.opening)
         // The pointer is where the list was, and not on what lay under it. A guest has none.
         let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
-        if doBesideAnswer(typed: Sentence(text: question, board: hadTask ? pointedAt : nil, askedAt: askedAt, askedIn: askedIn)) { return }
+        let beside = Sentence(text: question, board: hadTask ? pointedAt : nil, askedAt: askedAt, askedIn: askedIn)
+        if doBesideAnswer(typed: beside) || tellsTask(typed: beside) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
         let sentence = Sentence(
@@ -112,7 +113,10 @@ extension AppState {
             )
             if question.isEmpty, hasTaskWaiting { return leaveTaskAlone(saying: press.nothingHeard(keys: shortcutName)) }
             if paused != nil, try await doBesideAnswer(sentence) { return }
-            if hasTaskWaiting { sentence.hasStoppedTask = true }
+            if hasTaskWaiting {
+                if try await tellTask(sentence, marked: traced, seen: look) { return }
+                sentence.hasStoppedTask = true
+            }
             dropPaused()
             if isWaiting { hands.use(list) }
             guard !question.isEmpty else {

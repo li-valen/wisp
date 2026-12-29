@@ -22,6 +22,7 @@ final class TaskEndTests: HandsTestCase {
         let app = try app(hands)
         app.ask("Open Notes and write a list with milk and eggs")
         try await eventually("it types") { hands.performed.count == 2 }
+        app.cancel()
         try await ask(app, "Also add bread")
         let prompt = try sent(1).prompt
         XCTAssertTrue(prompt.contains("It was not finished: they stopped it."), prompt)
@@ -146,8 +147,8 @@ final class TaskEndTests: HandsTestCase {
         app.abandonListening()
         XCTAssertTrue(app.isActing)
         XCTAssertNil(app.notice, "the task goes on")
-        try await ask(app, "Is it there?")
-        XCTAssertEqual(app.notice, "I stopped what I was doing.", "The question has ended it")
+        try await ask(app, "Stop, is it there?")
+        XCTAssertEqual(app.notice, "I stopped what I was doing.")
         app.notice = nil
         app.beginListening()
         app.abandonListening()

@@ -151,7 +151,7 @@ final class TaskInBetweenTests: HandsTestCase {
 /// With a head start.
 @MainActor
 final class EarlyTaskTests: EarlyTestCase {
-    /// Whether the words end the task is only known once all of them are there. An app that they name comes forward as ever.
+    /// What becomes of the words is only known once all of them are there. An app that they name comes forward as ever.
     func testNothingGoesToClaudeEarlyWhileATaskGoesOn() async throws {
         for (words, isQuestion) in [("where do I find the chart button", true), ("open Notes", false)] {
             hands = NotedHands()
@@ -169,7 +169,7 @@ final class EarlyTaskTests: EarlyTestCase {
             app.finishListening()
             if isQuestion {
                 try await finish(app)
-                XCTAssertEqual(app.lastReply, "Up here.")
+                XCTAssertEqual(app.lastReply, "Sure. Up here.", "It is one answer with the task")
             } else {
                 try await eventually("that was opened") { hands.performed.count == 2 }
                 XCTAssertTrue(app.isActing)

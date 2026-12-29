@@ -44,6 +44,11 @@ struct TraceNote {
             + BoardText.lines(of: board).joined(separator: "\n")
     }
 
+    /// A board that they mean by something they say to a task.
+    static func meaning(_ board: LiveVisual) -> String {
+        "They mean this board of yours. Its draw lines are only for reading:\n" + BoardText.lines(of: board).joined(separator: "\n")
+    }
+
     private static func words(for place: Place) -> String {
         switch place {
         case let .screen(screen, x, y, width, height, isLine):

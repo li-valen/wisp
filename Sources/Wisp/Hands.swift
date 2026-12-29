@@ -102,6 +102,26 @@ final class Hands {
         if hasBesideTools { besideTools.dropsStarting() }
     }
 
+    /// Whether the person had something else in front at the last look of the task.
+    var isBehind: Bool { link.isBehind }
+
+    /// They say something to the task that goes on. What they want done counts from now on as well.
+    /// - Returns: False if there is no task any more. Then it is a question of its own.
+    func hear(_ words: TheirWords) -> Bool {
+        guard let state = link.state else { return false }
+        return loop.hear(words, settings(for: words.text, after: state.draft?.interrupted ?? state.conversation.exchanges.last))
+    }
+
+    /// What the person's own words ask for, of all that Wisp would otherwise ask about or leave alone.
+    private func settings(for words: String, after last: Exchange?, asksBeforeRisky: Bool = true) -> HandsSettings {
+        var settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
+        settings.asked = AskedChanges(in: words, after: last, onBoards: link.state?.drawings.commands ?? [])
+        settings.showing = SeeingWords.asksToSee(words, after: last) ? .atOnce : .atTheEnd
+        settings.mayCopy = CopyingWords.askForIt(words, after: last)
+        settings.mayLose = LosingWords.askForIt(words, after: last)
+        return settings
+    }
+
     /// Returns once no step of a task is under way that something else could come between.
     func isAtRest() async {
         do { try await rest.isAtRest() } catch { return }  // whoever waits was stopped
@@ -181,19 +201,15 @@ final class Hands {
         _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false,
         remembersTurns: Bool = false, page: PageStart = PageStart()
     ) async throws -> HandsOutcome {
-        loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
-        loop.settings.looksAhead = looksAhead
         // The words of a guest are not the person's: whatever changes the Mac itself is asked about, also if that is all they are about.
         if let state = link.state, state.door.guest == nil {
-            let last = state.conversation.exchanges.last
-            loop.settings.asked = AskedChanges(in: page.words, after: last, onBoards: state.drawings.commands)
-            loop.settings.showing = SeeingWords.asksToSee(page.words, after: last) ? .atOnce : .atTheEnd
-            loop.settings.mayCopy = CopyingWords.askForIt(page.words, after: last)
-            loop.settings.mayLose = LosingWords.askForIt(page.words, after: last)
+            loop.settings = settings(for: page.words, after: state.conversation.exchanges.last, asksBeforeRisky: asksBeforeRisky)
         } else {
+            loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
             loop.settings.showing = .never
             (loop.settings.mayCopy, loop.settings.mayLose) = (CopyingWords.askForIt(page.words), LosingWords.askForIt(page.words))
         }
+        loop.settings.looksAhead = looksAhead
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         await link.state?.door.hands.isOver()  // both use the same watcher, and borrow the same front
         let answer = watch?.begin(remembersTurns: remembersTurns)
@@ -257,6 +273,8 @@ final class HandsLink: HandsBrain, HandsStage {
     /// Those that do not scroll, and the window they are in.
     private(set) var fixed: [CGRect] = []
     private(set) var window: CGRect?
+    /// Whether the window of the task was not in front at the newest look.
+    private(set) var isBehind = false
     /// The app and window that were in front at the last look, and whether it was the same page as at the one before.
     private var page: WispHandsCore.FrontApp?
     private(set) var isOnSamePage = false
@@ -269,6 +287,7 @@ final class HandsLink: HandsBrain, HandsStage {
         guard let state else { throw CancellationError() }
         let list = turn.look.list
         (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
+        isBehind = (list.app?.sight ?? .inFront) != .inFront
         notePage(list.app)
         return try await state.reply(to: turn)
     }
