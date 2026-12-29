@@ -29,10 +29,18 @@ public struct PictureReader: PictureReading {
         let boxes = WordBoxes.find(in: picture, area).filter { $0.height >= 12 && $0.width <= $0.height * 4 }
         guard let sheet = NumberSheet(boxes), let image = sheet.image(of: picture) else { return [] }
         let read = sheet.sorting(recognizer.texts(in: image, isFast: true))
-        return zip(boxes, read).compactMap { box, text in
-            if let text, case let seen = SeenWords(text, box), seen.number != nil { return seen }
-            return alone(picture, box, in: area)
-        }
+        let words = zip(boxes, read).map { box, text in SeenWords(text ?? "", box) }, seen = words.filter { $0.number != nil }
+        let board = NumberBoard.find(in: seen)
+        if board.isRow { return seen }
+        // Words beside the board are none of its numbers, and trying each of them takes longer than all the rest.
+        let open = words.filter { word in word.number == nil && word.text.filter(\.isLetter).count < 2 && board.numbers.contains { NumberBoard.isLike($0, word) } }
+        if let last = NumberBoard.missing(in: seen, open.map(\.box)) { return seen + [last] }
+        // More than a few that were missed are no numbers, and each takes longer than all the others together.
+        guard open.count <= max(2, board.numbers.count / 3) else { return seen }
+        let late = open.compactMap { alone(picture, $0.box, in: area) }, all = seen + late
+        if NumberBoard.find(in: all).isRow { return all }
+        let left = open.map(\.box).filter { box in !late.contains { $0.box == box } }
+        return all + (NumberBoard.missing(in: all, left).map { [$0] } ?? [])
     }
 
     /// What the sheet did not give is looked at once more by itself.
@@ -54,12 +62,16 @@ struct NumberSheet {
 
     /// Nil if there is nothing to read, or more than any board has.
     init?(_ boxes: [PixelRect]) {
-        guard let width = boxes.map(\.width).max(), let height = boxes.map(\.height).max(), boxes.count <= Self.most else { return nil }
+        guard let width = boxes.map({ Self.isSingle($0) ? $0.width * 2 + Self.between : $0.width }).max(), let height = boxes.map(\.height).max(), boxes.count <= Self.most else { return nil }
         self.boxes = boxes
         cell = (width + 44, height + 36)
         across = max(1, min(Self.columns, Self.widest / cell.width))
         down = (boxes.count + across - 1) / across
     }
+
+    /// The recognizer often misses a digit that stands alone, and hardly ever the same one twice in a row: 7 is drawn as 77.
+    private static func isSingle(_ box: PixelRect) -> Bool { box.width * 10 < box.height * 9 }
+    private static let between = 4
 
     private func place(_ index: Int) -> CGRect {
         CGRect(x: index % across * cell.width, y: index / across * cell.height, width: cell.width, height: cell.height)
@@ -74,10 +86,11 @@ struct NumberSheet {
         for (index, box) in boxes.enumerated() {
             guard let part = box.padded(by: 3).intersection(picture.frame), let image = picture.image(of: part) else { continue }
             let place = place(index)
-            // Core Graphics counts from the bottom.
-            context.draw(image, in: CGRect(
-                x: Int(place.midX) - part.width / 2, y: height - Int(place.midY) - part.height / 2, width: part.width, height: part.height
-            ))
+            let isSingle = Self.isSingle(boxes[index]), step = boxes[index].width + Self.between, left = Int(place.midX) - part.width / 2 - (isSingle ? step / 2 : 0)
+            for turn in isSingle ? [0, 1] : [0] {
+                // Core Graphics counts from the bottom.
+                context.draw(image, in: CGRect(x: left + turn * step, y: height - Int(place.midY) - part.height / 2, width: part.width, height: part.height))
+            }
         }
         return context.makeImage()
     }
@@ -86,7 +99,9 @@ struct NumberSheet {
     func sorting(_ texts: [(text: String, box: CGRect)]) -> [String?] {
         boxes.indices.map { index in
             let here = texts.filter { place(index).contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
-            return here.count == 1 ? here[0].text : nil
+            guard Self.isSingle(boxes[index]) else { return here.count == 1 ? here[0].text : nil }
+            let both = here.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined()
+            return both.count == 2 && both.first == both.last ? String(both.prefix(1)) : nil
         }
     }
 }

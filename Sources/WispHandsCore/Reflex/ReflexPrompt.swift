@@ -21,6 +21,7 @@ public enum ReflexPrompt {
     order()  clicks numbers in order, all of them at once, round after round
     repeat()  clicks what lights up, in the same order, round after round
     signal("green")  clicks the moment that color comes, again and again. signal() for whatever change comes
+    recall()  keeps the number or word that is shown for a moment, types it with Return once it has gone, round after round
     tap("Skip")  waits for a button and clicks it, once. for(;;)tap("Yes") does that each time it comes
     For anything else there are these. Each waits until there is something, and for what the last click or key has changed, so no loop needs a pause:
     a button that will come: click(text("Skip"));return "Skipped."

@@ -133,7 +133,7 @@ final class WholeMoveTests: XCTestCase {
     /// Whoever changes the words for Claude has to look here.
     func testTheLinesThatClaudeIsToldAreTheseOnes() {
         let words = ReflexPrompt.text(mark: .plain)
-        for line in ["each(640,312)", "each(\"red\")", "order()", "repeat()", "signal(\"green\")", "signal()", "tap(\"Skip\")", "click(text(\"Skip\"));return \"Skipped.\"", "click(change([200,240,900,500]))"] {
+        for line in ["each(640,312)", "each(\"red\")", "order()", "repeat()", "signal(\"green\")", "signal()", "recall()", "tap(\"Skip\")", "click(text(\"Skip\"));return \"Skipped.\"", "click(change([200,240,900,500]))"] {
             XCTAssertTrue(words.contains(line), line)
         }
         let example = words.split(separator: "\n").first { $0.hasPrefix("@do reflex") }.map(String.init) ?? ""

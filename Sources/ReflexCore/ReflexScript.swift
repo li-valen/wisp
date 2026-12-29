@@ -73,6 +73,7 @@ final class ReflexScript {
             let look = try all.first.flatMap { $0.isUndefined || $0.isArray ? nil : try look($0) }
             return try move { try reflex.signal(look, in: area(all, look == nil ? 0 : 1)) }
         }
+        set("recall") { [unowned self] all in try move { try reflex.recall(in: area(all, 0)) } }
         set("tap") { [unowned self] all in
             let words = try found(all)
             try reflex.click([words.box], called: words.text)

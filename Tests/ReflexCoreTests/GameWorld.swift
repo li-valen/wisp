@@ -17,6 +17,7 @@ extension PixelColor {
     static let white = PixelColor(red: 255, green: 255, blue: 255), black = PixelColor(red: 0, green: 0, blue: 0)
     static let ground = PixelColor(red: 43, green: 135, blue: 209), tile = PixelColor(red: 37, green: 109, blue: 168)
     static let scarlet = PixelColor(red: 206, green: 38, blue: 54), leaf = PixelColor(red: 75, green: 219, blue: 106)
+    static let sky = PixelColor(red: 120, green: 150, blue: 190)
     static let yellow = PixelColor(red: 255, green: 209, blue: 84)
 }
 

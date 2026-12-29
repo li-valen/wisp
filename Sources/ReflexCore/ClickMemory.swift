@@ -92,6 +92,11 @@ struct ReadyTime: Equatable {
 
     /// The latest click that was dropped, and the earliest one that was not, both since the last light went out.
     private var dropped = 0.0, worked: Double?
+    /// The longest time that a click has needed until it could be seen.
+    private var slowest: Double?
+
+    /// How long to wait for the answer to a click before it goes out again. Another one where the first has worked is a mistake, so a busy Mac gets more time.
+    var answer: Double { slowest.map { min(max(0.1, $0 * 3), 0.4) } ?? 0.25 }
 
     var next: Double {
         guard let worked else { return dropped }
@@ -103,5 +108,6 @@ struct ReadyTime: Equatable {
         if let worked, worked <= dropped { self.worked = nil }
     }
 
-    mutating func hasWorked(at time: Double) { worked = min(worked ?? time, time) }
+    /// - Parameter answer: How long it took until it could be seen.
+    mutating func hasWorked(at time: Double, after answer: Double) { (worked, slowest) = (min(worked ?? time, time), max(slowest ?? 0, answer)) }
 }

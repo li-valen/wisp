@@ -69,7 +69,8 @@ extension Reflex {
     func numbers(in area: PixelRect) throws -> [SeenWords] {
         try wait { picture in
             let all = words.numbers(try settled(picture), in: area, isLate: isPageAhead)
-            return all.isEmpty ? nil : counted(all)
+            let board = NumberBoard.find(in: all)
+            return all.isEmpty ? nil : counted(board.isRow ? board.numbers : all)
         }
     }
 
@@ -90,6 +91,11 @@ extension Reflex {
     ]
     /// These would begin all of it anew.
     private static let restarts: Set<String> = ["again", "retry", "restart", "new", "over", "erneut", "nochmal", "neu", "recommencer", "encore", "nuevo", "vez"]
+
+    static func beginsAnew(_ text: String) -> Bool {
+        let words = text.lowercased().split { !$0.isLetter }.map(String.init)
+        return words.count <= 3 && (words.contains(where: restarts.contains) || words == ["once", "more"]) && words != ["new"]
+    }
 
     static func leadsOn(_ text: String) -> Bool {
         let words = text.lowercased().split { !$0.isLetter }.map(String.init)
@@ -126,11 +132,14 @@ extension Reflex {
     func readOnward(in picture: ColorPicture, _ place: PixelRect? = nil) throws -> Onward {
         let area = place ?? self.area, most = 6
         if !isPageAhead, let nothingThere, !LookFinder.changes(nothingThere, picture, in: area).contains(where: { $0.count >= 12 }) { return .none }
-        let there = words.lines(picture, in: area, isLate: isPageAhead).filter { Self.leadsOn($0.text) }, all = there.filter { !isStale($0.box, in: picture) }
+        let lines = words.lines(picture, in: area, isLate: isPageAhead)
+        offersRestart = actions > 1 && lines.contains { Self.beginsAnew($0.text) }
+        let there = lines.filter { Self.leadsOn($0.text) }, all = there.filter { !isStale($0.box, in: picture) }
         guard let found = all.first(where: \.isButton) ?? all.last else {
             if there.isEmpty, !isPageAhead { nothingThere = picture }
             return there.isEmpty ? .none : .waits
         }
+        offersRestart = false
         if !isPageAhead { onward = onward.suffix(most - 1) + [picture.patch(found.box)] }
         try click([found.box], called: found.text)
         return .pressed

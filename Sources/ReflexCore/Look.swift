@@ -132,6 +132,14 @@ enum LookFinder {
         changes(one, other, in: area).contains { $0.count >= 3 }
     }
 
+    /// In a list the whole row changes when something gets free, and its middle is no button. A part of it that is filled with a color of its own is one.
+    static func button(_ one: ColorPicture, _ other: ColorPicture, in change: PixelRect) -> PixelRect? {
+        let (strong, smallest) = (150, 300)
+        return changes(one, other, in: change, by: strong).filter { part in
+            part.box.area > smallest && part.box.area * 3 < change.area && part.count * cell * cell * 10 > part.box.area * 7
+        }.max { $0.count < $1.count }?.box
+    }
+
     /// The largest place that looks different, with all that lies close around it. Nil if it is only a speck.
     static func largestChange(_ one: ColorPicture, _ other: ColorPicture, in area: PixelRect) -> PixelRect? {
         let (gap, smallest) = (8, 300)

@@ -50,6 +50,8 @@ final class Reflex {
     var nothingThere: ColorPicture?
     var hasRead = false
     var lights = LightWatch.Known(), calm: ColorPicture?, lightsOut = 0.0, ready = ReadyTime(), isRepeating = false
+    /// "Once more" stands there and nothing to go on with, so the game is over unless something comes soon.
+    var offersRestart = false
 
     init?(_ parts: ReflexParts, area: PixelRect, given: ColorPicture?, seconds: Double) {
         guard let first = given ?? parts.eyes.newest else { return nil }
@@ -138,10 +140,10 @@ final class Reflex {
             if goesOnByItself, try goesOn(in: picture) == .pressed { picture = try fresh() }
             if let found = try look(picture) {
                 if !isPageAhead { seen = picture }
-                longest = max(longest, now - start)
+                (longest, offersRestart) = (max(longest, now - start), false)
                 return found
             }
-            let idle = actions > 1 && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
+            let idle = offersRestart ? max(0.5, longest * 1.5) : actions > 1 && longest < 10 ? min(max(patience.least, longest * patience.times), 30) : .infinity
             if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {
                 (picture, isPageAhead) = (next, false)
             } else if now >= start + idle {

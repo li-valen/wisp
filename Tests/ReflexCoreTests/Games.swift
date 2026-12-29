@@ -21,6 +21,8 @@ struct AimGame: MadeUpGame {
 struct OrderGame: MadeUpGame {
     enum Page { case start, board, between, over }
     var page = Page.start, count: Int, next = 1, strikes = 0, dice = Dice(3), cells: [Int] = [], rounds = 0, startedAt = 0.0, isPainted = false, hasButtons = true
+    /// The level and the strikes stand beside the board, in small.
+    var hasCounters = false
     let last: Int
     init(from first: Int, to last: Int) { (count, self.last) = (first, last) }
 
@@ -37,8 +39,12 @@ struct OrderGame: MadeUpGame {
         case .board:
             return (next...count).map { number in
                 Shape(box: box(number - 1), color: next == 1 ? .tile : .white, text: next == 1 ? "\(number)" : "", isButton: true, isPainted: isPainted)
-            }
+            } + (hasCounters ? counters : [])
         }
+    }
+
+    private var counters: [Shape] {
+        [(700, "\(count)"), (740, "\(strikes)"), (770, "3")].map { Shape(box: PixelRect(x: $0.0, y: 42, width: 12, height: 8), color: .ground, text: $0.1, isPainted: isPainted) }
     }
 
     private mutating func begin(at now: Double) {
@@ -77,6 +83,8 @@ struct LightsGame: MadeUpGame {
     var lit = 0.3, dark = 0.2
     /// From the end of the last one until it takes clicks.
     var opensAfter = 0.2
+    /// The same square again and again.
+    var isAlwaysTheSame = false
     private(set) var now = 0.0
     init(_ most: Int) { self.most = most }
 
@@ -96,7 +104,7 @@ struct LightsGame: MadeUpGame {
 
     private mutating func nextRound(at now: Double) {
         guard row.count < most else { isOpen = false; showsFrom = .infinity; return }
-        row.append(dice.roll(9))
+        row.append(isAlwaysTheSame ? 4 : dice.roll(9))
         (showsFrom, isOpen, at) = (now + 0.5, false, 0)
     }
 
@@ -146,10 +154,55 @@ struct LaterGame: MadeUpGame {
     var always: [Shape] = []
     private(set) var isThere = false, pressedAt: Double?
     var others = 0
+    /// What gets another color at the same moment.
+    var paler: PixelRect?
     init(_ later: Shape, at: Double, always: [Shape] = []) { (self.later, self.at, self.always) = (later, at, always) }
-    var shapes: [Shape] { always + (isThere && pressedAt == nil ? [later] : []) }
+    var shapes: [Shape] {
+        let around = always.map { shape in isThere && shape.box == paler ? Shape(box: shape.box, color: .sky, text: shape.text) : shape }
+        return around + (isThere && pressedAt == nil ? [later] : [])
+    }
     mutating func tick(at now: Double) { if now >= at { isThere = true } }
     mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
         if isThere, pressedAt == nil, later.box.contains(x: x, y: y) { pressedAt = now } else { others += 1 }
+    }
+}
+
+/// A number that is shown for a moment, and then a field for it. One digit more each round.
+struct RecallGame: MadeUpGame {
+    enum Page { case start, shown, asked, right, over }
+    var page = Page.start, number = "", since = 0.0, field = "", rounds = 0, dice = Dice(9), rests: [Double] = []
+    let most: Int
+    init(_ most: Int) { self.most = most }
+
+    private static func line(_ text: String, _ y: Int, height: Int = 60) -> Shape { Shape(box: PixelRect(x: 250, y: y, width: 300, height: height), color: .ground, text: text) }
+
+    var shapes: [Shape] {
+        switch page {
+        case .start: return [Self.button("Start")]
+        case .shown: return [Self.line(number, 180), Self.line("Level \(rounds + 1)", 60, height: 20)]
+        case .asked: return [Self.line("What was the number?", 80, height: 30), Shape(box: PixelRect(x: 250, y: 180, width: 300, height: 60), color: field.isEmpty ? .tile : .black, text: field)]
+        case .right: return [Self.line("Right", 180), Self.button("Next")]
+        case .over: return [Self.line("Level \(rounds)", 180), Self.button("Try again")]
+        }
+    }
+
+    private mutating func show(at now: Double) {
+        number = (0...rounds).map { _ in String(1 + dice.roll(9)) }.joined()
+        (page, since, field) = (.shown, now, "")
+    }
+
+    mutating func tick(at now: Double) { if page == .shown, now > since + 1 { (page, since) = (.asked, now) } }
+
+    mutating func typed(_ text: String, at now: Double) {
+        guard page == .asked else { return }
+        if field.isEmpty { rests.append(now - since) }
+        guard text == "\n" else { return field += text }
+        guard field == number else { return page = .over }
+        rounds += 1
+        page = rounds == most ? .over : .right
+    }
+
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+        if page == .start || page == .right, Self.button("").box.contains(x: x, y: y) { show(at: now) }
     }
 }

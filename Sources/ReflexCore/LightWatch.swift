@@ -35,6 +35,7 @@ struct LightWatch {
     private var clicked: [PixelRect]
     private var lit: [PixelRect] = []
     private var lastLit = 0.0
+    private var looked: (serial: Int, parts: (bright: [PixelRect], dim: [PixelRect]))?
 
     /// Whether what was clicked last may still be lit because of that, so that somebody has to look again also if nothing changes.
     var hasEcho: Bool { !clicked.isEmpty }
@@ -46,8 +47,7 @@ struct LightWatch {
 
     /// Call it with each new picture, and again and again while none comes. True once the round is over.
     mutating func isOver(_ picture: ColorPicture, at now: Double) -> Bool {
-        let bright = LookFinder.changes(picture, calm, in: area, by: Self.bright.by).filter { $0.count >= Self.bright.cells && $0.box.area < area.area / 4 }.map(\.box)
-        let dim = LookFinder.changes(picture, calm, in: area, by: Self.dim.by).filter { $0.count >= Self.dim.cells }.map(\.box)
+        let (bright, dim) = parts(of: picture)
         if now - lastClick > Self.echo { clicked.removeAll { place in !dim.contains { $0.containsMiddle(of: place) } } }
         for box in bright where !lit.contains(where: { $0.containsMiddle(of: box) }) && !clicked.contains(where: { $0.containsMiddle(of: box) }) {
             goesOn(box, at: picture.at)
@@ -56,6 +56,15 @@ struct LightWatch {
         if still.count < lit.count { lastOut = picture.at }
         lit = still
         return isOver(at: now)
+    }
+
+    /// What is lit, and what is not quite out. Once for each picture: it is asked again while none comes.
+    private mutating func parts(of picture: ColorPicture) -> (bright: [PixelRect], dim: [PixelRect]) {
+        if let looked, looked.serial == picture.serial { return looked.parts }
+        let bright = LookFinder.changes(picture, calm, in: area, by: Self.bright.by).filter { $0.count >= Self.bright.cells && $0.box.area < area.area / 4 }.map(\.box)
+        let dim = LookFinder.changes(picture, calm, in: area, by: Self.dim.by).filter { $0.count >= Self.dim.cells }.map(\.box)
+        looked = (picture.serial, (bright, dim))
+        return (bright, dim)
     }
 
     private mutating func goesOn(_ box: PixelRect, at moment: Double) {

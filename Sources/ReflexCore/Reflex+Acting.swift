@@ -45,7 +45,7 @@ extension Reflex {
     /// After a round of lights a page takes a moment until it takes clicks, and drops those that come before. Then nothing changes at all, so the first one goes
     /// out again.
     private func clickWhenReady(_ box: PixelRect) throws {
-        let (tries, answer) = (12, 0.1)
+        let (tries, answer) = (12, ready.answer)
         parts.clock.sleep(until: lightsOut + ready.next)
         for _ in 0..<tries {
             let old = newest
@@ -56,7 +56,7 @@ extension Reflex {
             while let next = try next(after: picture, until: sent + answer) {
                 picture = next
                 guard next.at > sent - Self.play, let calm, LookFinder.changes(next, calm, in: area).contains(where: { $0.count >= 12 }) else { continue }
-                return ready.hasWorked(at: sent - lightsOut)
+                return ready.hasWorked(at: sent - lightsOut, after: now - sent)
             }
             ready.wasDropped(at: sent - lightsOut)
         }
@@ -91,26 +91,33 @@ extension Reflex {
         while true { try click([try see(look, in: area)]) }
     }
 
+    private static let settles = 0.12
+
     /// Clicks numbers in order, all of them at once, round after round.
     func order(in area: PixelRect) throws {
         (goesOnByItself, readsOn) = (true, true)
         while true {
+            var doubted: [String] = []
             let board: [SeenWords] = try wait { picture in
                 let picture = try settled(picture)
                 let known = try goesOn(in: picture)
                 if known != .none { return known == .pressed ? [] : nil }
-                let all = words.numbers(picture, in: area, isLate: isPageAhead)
+                let isEarly = now - lastAct < Self.settles, board = NumberBoard.find(in: words.numbers(picture, in: area, isLate: isPageAhead))
                 // "NUMBERS 5, STRIKES 0 of 3" is no board, and there is something to press below it.
-                if Self.isRow(all.compactMap(\.number)) { return counted(all) }
+                if board.isRow { return counted(board.numbers) }
+                // Half of the clicks may show by now, and reading that picture takes longer than the rest needs to come. The button is known from the last round.
+                if isEarly, !onward.isEmpty, !isPageAhead { return nil }
                 let found = try readOnward(in: picture, area)
-                return found == .pressed ? [] : found == .waits || all.count < 2 ? nil : counted(all)
+                // The score of a game that is over is no board.
+                if found != .none || offersRestart { return found == .pressed ? [] : nil }
+                // Something else is counted here, or one was misread. That shows when it reads the same once more.
+                let texts = board.numbers.map(\.text)
+                guard texts.count > 2, texts == doubted else { doubted = texts; return nil }
+                return counted(board.numbers)
             }
             if !board.isEmpty { try click(board.map(\.box)) }
         }
     }
-
-    /// 1 to however many, each of them once.
-    private static func isRow(_ numbers: [Int]) -> Bool { numbers.count > 1 && numbers == Array(1...numbers.count) }
 
     /// Clicks what lights up, in the same order, round after round.
     func repeatLights(in area: PixelRect) throws {
@@ -122,7 +129,8 @@ extension Reflex {
     func signal(_ look: Look?, in area: PixelRect) throws {
         let middle = PixelRect.around(area.midX, area.midY)
         // Claude may have written the first click before this. Another one would be too early.
-        let hasBegun = actions > 0, hasButton = try !hasBegun && go(in: area)
+        let hasBegun = actions > 0
+        var hasButton = try !hasBegun && go(in: area)
         if !hasBegun, !hasButton { try click([middle]) }
         readsOn = false
         var waiting: ColorPicture?
@@ -133,10 +141,13 @@ extension Reflex {
             // Some go on by themselves, and there a click now would be too early.
             let next = try still(try fresh(), 0.1)
             guard let waiting, !next.shows(waiting, in: area, step: 4) else { continue }
-            if hasButton { try go(in: area) } else { try click([middle]) }
+            // "Once more" would begin all of it anew.
+            if hasButton { try go(in: area) } else if try readOnward(in: next) == .pressed { hasButton = true } else { try beginsAgain(at: middle) }
             readsOn = false
         }
     }
+
+    private func beginsAgain(at middle: PixelRect) throws { if offersRestart { throw Over(end: .quiet) } else { try click([middle]) } }
 
     /// What was there before, as a green sign beside it, is no signal.
     private func signal(_ look: Look?, after old: ColorPicture, in area: PixelRect) throws -> PixelRect {
