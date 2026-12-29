@@ -98,10 +98,14 @@ extension Reflex {
     }
 
     private static let settles = 0.12
+    /// So long a page may take to draw all of what a burst has done. What is left after that was not clicked.
+    private static let draws = 0.25
 
     /// Clicks numbers in order, all of them at once, round after round.
     func order(in area: PixelRect) throws {
-        (goesOnByItself, readsOn) = (true, true)
+        // A board that was misread stands still, so no new picture would come to read it again.
+        (goesOnByItself, readsOn, looksOn) = (true, true, true)
+        defer { looksOn = false }
         var done: [SeenWords] = []
         while true {
             var doubted: [String] = []
@@ -110,9 +114,14 @@ extension Reflex {
                 let known = try goesOn(in: picture)
                 if known != .none { return known == .pressed ? [] : nil }
                 let isEarly = now - lastAct < Self.settles, board = NumberBoard.find(in: words.numbers(picture, in: area, isLate: isPageAhead))
+                // What was just clicked is no board, in a picture from before the page has drawn all that came of it.
+                let left = NumberBoard.left(of: done, in: board.numbers)
+                if !left.isEmpty {
+                    guard now - lastAct >= Self.draws else { return nil }
+                    if left.count < done.count { return left }
+                }
                 // "NUMBERS 5, STRIKES 0 of 3" is no board, and there is something to press below it.
-                // Nor is the one that was just clicked, in a picture from before the page has drawn what came of it.
-                if board.isRow { return isEarly && NumberBoard.isSame(board.numbers, done) ? nil : counted(board.numbers) }
+                if board.isRow { return counted(board.numbers) }
                 // Half of the clicks may show by now, and reading that picture takes longer than the rest needs to come. The button is known from the last round.
                 if isEarly, !onward.isEmpty, !isPageAhead { return nil }
                 let found = try readOnward(in: picture, area)
@@ -120,7 +129,12 @@ extension Reflex {
                 if found != .none || offersRestart { return found == .pressed ? [] : nil }
                 // Something else is counted here, or one was misread. That shows when it reads the same once more.
                 let texts = board.numbers.map(\.text)
-                guard texts.count > 2, texts == doubted else { doubted = texts; return nil }
+                guard texts.count > 2, texts == doubted else {
+                    doubted = texts
+                    // The page can still say what stood there a moment ago. Both have to say the same.
+                    words.doubts(.numbers)
+                    return nil
+                }
                 return counted(board.numbers)
             }
             if !board.isEmpty { (done, _) = (board, try click(board.map(\.box))) }

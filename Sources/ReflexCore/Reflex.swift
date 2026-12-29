@@ -50,6 +50,8 @@ final class Reflex {
     var onward: [ColorPicture.Patch] = [], goesOnByItself = false
     /// Whether whoever waits also reads what is there, to find a button of that kind that it has not seen yet. That takes a moment in which nothing is seen.
     var readsOn = false
+    /// Whether it looks again and again at a picture that stands still.
+    var looksOn = false
     /// The last picture that had nothing to go on with.
     var nothingThere: ColorPicture?
     var hasRead = false
@@ -163,7 +165,7 @@ final class Reflex {
     /// What was clicked counts again after a moment, also in the very same picture.
     private func looksAgain(at now: Double, since start: Double) -> Double {
         if now < lastAct + ClickMemory.echo { return lastAct + ClickMemory.echo + 0.001 }
-        return now < lastAct + Self.unanswered + 0.1 || readsOn && now < start + 0.3 ? now + 0.1 : .infinity
+        return now < lastAct + Self.unanswered + 0.1 || looksOn || readsOn && now < start + 0.3 ? now + 0.1 : .infinity
     }
 
     // MARK: - Acting

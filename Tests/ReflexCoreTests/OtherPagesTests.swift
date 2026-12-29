@@ -51,6 +51,37 @@ final class OtherPagesTests: XCTestCase {
         XCTAssertLessThan(world.time, 6, "it goes on as quickly as it began")
     }
 
+    /// The numbers stay on the tiles in the first round, so what is left of it looks like a board without its 1.
+    func testWhatIsLeftOfABoardIsNoNewBoard() {
+        let done = words([("1", 30), ("2", 30), ("3", 30), ("4", 30)]), wrong = SeenWords("1", PixelRect(x: 700, y: 400, width: 9, height: 24))
+        XCTAssertEqual(NumberBoard.left(of: done, in: Array(done.dropFirst()) + [wrong]).map(\.text), ["2", "3", "4"])
+        XCTAssertEqual(NumberBoard.left(of: done, in: done).count, 4)
+        XCTAssertEqual(NumberBoard.left(of: done, in: words([("3", 30), ("1", 30), ("2", 30), ("5", 30), ("4", 30)])).count, 0, "another board")
+        XCTAssertEqual(NumberBoard.left(of: [], in: done).count, 0)
+    }
+
+    func testAPageThatDrawsInPartsIsPlayedWithoutAMistake() {
+        let world = GameWorld(DrawsInParts(OrderGame(from: 4, to: 20)))
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.game.rounds, 17)
+        XCTAssertEqual(world.game.game.strikes, 0)
+        XCTAssertEqual(world.clicks.count, (4...20).reduce(0, +) + 17)
+    }
+
+    /// The page says what stood there before, and then the picture stands still.
+    func testABoardIsReadAgainIfThePageSaidWhatStoodThereBefore() {
+        let world = GameWorld(OrderGame(from: 4, to: 14))
+        world.trip = 0.004
+        var before: [SeenWords] = [], isOld = true
+        world.lie = { words in
+            defer { (before, isOld) = (words, !isOld) }
+            return isOld && !before.isEmpty ? before : words
+        }
+        XCTAssertEqual(world.run("order()"), .quiet)
+        XCTAssertEqual(world.game.rounds, 11)
+        XCTAssertEqual(world.game.strikes, 0)
+    }
+
     /// Pictures go on coming then, although nothing of the game does.
     func testAGameIsOverAlsoWhileAnAdMovesBesideIt() {
         let world = GameWorld(BesideAnAd(OrderGame(from: 4, to: 12)))

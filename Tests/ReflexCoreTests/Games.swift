@@ -250,3 +250,20 @@ struct SlowToDraw<Game: MadeUpGame>: MadeUpGame {
         (waiting, ring) = ([], nil)
     }
 }
+
+/// A page that draws the first of several clicks at once and the others only a moment later.
+struct DrawsInParts<Game: MadeUpGame>: MadeUpGame {
+    private static var lag: Double { 0.05 }
+    var game: Game, waiting: [(x: Int, y: Int, at: Double)] = [], first = -1.0
+    init(_ game: Game) { self.game = game }
+    var ground: PixelColor { game.ground }
+    var shapes: [Shape] { game.shapes }
+    mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
+        if waiting.isEmpty, now - first > Self.lag { (first, _) = (now, game.pressed(x, y, at: now)) } else { waiting.append((x, y, now)) }
+    }
+    mutating func tick(at now: Double) {
+        guard !waiting.isEmpty, now - first >= Self.lag else { return }
+        for one in waiting { game.pressed(one.x, one.y, at: now) }
+        waiting = []
+    }
+}
