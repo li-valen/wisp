@@ -180,6 +180,7 @@ extension ElementReader {
         try checkIsInWindow(spot.point, of: context.app, command)
         context.isUnnamed = spot.isUnnamed
         if context.kind == .item, let node = spot.node { context.letter = try letter(of: node) }
+        if context.kind == .link, let node = spot.node { context.address = try address(of: node) }
         if isFocus { (context.focus, context.draft) = (spot.node.map { FocusMark($0) }, spot.facts?.value) }
         return Aim(point: spot.point, label: Self.label(spot.name), context: try hosted(context, command, by: spot.node, looks))
     }
@@ -194,6 +195,10 @@ extension ElementReader {
     /// Of a menu item's shortcut. Some apps do not say.
     func letter(of item: Node) throws -> String? {
         do { return try item.shortcutLetter() } catch let error as AccessError where ![.busy, .notAllowed].contains(error) { return nil }
+    }
+
+    private func address(of link: Node) throws -> String? {
+        do { return try link.linkAddress() } catch let error as AccessError where ![.busy, .notAllowed].contains(error) { return nil }
     }
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {

@@ -150,6 +150,7 @@ final class ReplyPlayer {
             let leave = reading?.leave(for: step.command, asks: runner.settings.askBeforeRisky) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
             guard leave != .strange else { return fail(.strangeAddress) }
+            var hasAsked = false
             do {
                 // The person has done something in the window of the task.
                 if !step.command.standsAlone, try await mustLook() {
@@ -157,7 +158,7 @@ final class ReplyPlayer {
                     return nil
                 }
                 overlap?.stepBegins()
-                try await runner.run(step, isDoubted: leave == .doubted, isOnlyAsked: reading?.isOnlyAsked ?? false)
+                hasAsked = try await runner.run(step, after: leave, isOnlyAsked: reading?.isOnlyAsked ?? false) { [reading] in reading?.onlyLooks($0, in: $1) ?? false }
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
             } catch let look as StepRunner.HasToLook {
@@ -169,7 +170,7 @@ final class ReplyPlayer {
                 return fail(failure)
             }
             stepsDone += 1
-            if leave == .doubted { reading?.wasAllowed() }
+            if hasAsked { reading?.wasAllowed() }
             try await runner.settle(.after(step.command))
             overlap?.stepLanded(isLast: stepsDone == stepsRead)
         }

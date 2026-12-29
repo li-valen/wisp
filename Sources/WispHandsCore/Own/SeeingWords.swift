@@ -11,6 +11,21 @@ public enum SeeingWords {
         return [last.user, AskedWords.lastQuestion(in: last.assistant)].contains { anywhere.matches(AskedWords.plain($0)) }
     }
 
+    /// Whether all they want is to know something: "how long does it take to get there", "any good Thai places near me". A task beside it makes an app a tool again.
+    public static func asksToKnow(_ words: String) -> Bool {
+        let parts = AskedWords(words).parts
+        return QuestionPurpose(of: words) == .answer || !parts.isEmpty && parts.allSatisfy { $0.isQuestion || knowing.matches($0.core) }
+    }
+
+    public static func showing(for words: String, after last: Exchange? = nil) -> Showing {
+        asksToSee(words, after: last) ? .atOnce : asksToKnow(words) ? .ifTheyRest : .atTheEnd
+    }
+
+    private static let knowing = WordPattern("""
+    ^(?:any|anyone|anybody|anything|am i|hows|wheres|whens|whos|theres|check|look (?:it |that |this )?up|look for|find|google|search|tell me|let me know|i wonder|\
+    wann|welche\\w*|wer|sag mir|quand|quel\\w*|combien|dime|cuando|cuanto|quien)\\b
+    """)
+
     /// "Show me where the share button is, and put milk on my list." The first half is about what they look at already, and only the other one needs an app. It
     /// counts all the same if one of the two speaks of the other: "show me which one is the cheapest, and book it", "... and show me how it looks".
     private static func isAnswered(at index: Int, of parts: [AskedWords.Part]) -> Bool {

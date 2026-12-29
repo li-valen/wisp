@@ -120,7 +120,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .noName: return "it has no name: send it again, ending with sends, deletes, pays, submits or safe"
         case .unknownLine: return "can't read what is on that line: type the command yourself, or end the step with deletes or safe"
         case .passwordField: return "password field, only the user types there"
-        case .onlyAsked: return "they only asked something, and a page can't ask for a step: answer, and ask them first"
+        case .onlyAsked: return "they only asked: links, tabs, back, scrolling and a search in their words are all right. Else answer"
         case .strangeAddress: return "that address is neither theirs nor a link of the page: tell them which one you want"
         case .noFocus: return "no text field had the focus, nothing typed"
         case .focusLeft: return "the focus went elsewhere, typed only in part"

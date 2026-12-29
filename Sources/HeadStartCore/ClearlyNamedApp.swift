@@ -64,14 +64,14 @@ public enum ClearlyNamedApp {
     static func find(in spoken: SpokenWords, among apps: [AppName]) -> Match? {
         guard !apps.isEmpty, let request = afterVerb(spoken.words[...]), !spoken.words.contains(where: isRefusal) else { return nil }
         let rest = request.first.map(articles.contains) ?? false ? request.dropFirst() : request
-        let pages = apps.filter { $0.address != nil }, apps = apps.filter { $0.address == nil }
-        return match(rest, among: apps, by: \.words) ?? match(rest, among: apps) { withoutMaker($0.words) } ?? page(rest, among: pages)
+        return match(rest, among: apps) { $0.address == nil ? $0.words : [] } ?? match(rest, among: apps) { $0.address == nil ? withoutMaker($0.words) : [] }
+            ?? page(rest, among: apps)
     }
 
     /// "Open Overleaf and compile my thesis". A page alone is opened without any help, and what is searched for or played there has an address of its own, which Claude
     /// knows and which would be a second tab. So the word after the "and" has to be there, too.
-    private static func page(_ words: ArraySlice<String>, among pages: [AppName]) -> Match? {
-        guard let match = match(words, among: pages, by: \.words), match.isFollowed else { return nil }
+    private static func page(_ words: ArraySlice<String>, among apps: [AppName]) -> Match? {
+        guard let match = match(words, among: apps, by: { $0.address == nil ? [] : $0.words }), match.isFollowed else { return nil }
         guard let next = words.dropFirst(match.app.words.count).first(where: { !connectors.contains($0) }), !searches.contains(next) else { return nil }
         return match
     }

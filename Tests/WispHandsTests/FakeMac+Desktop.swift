@@ -328,6 +328,7 @@ struct MacNode: AccessNode {
         mac.closeMenu()
     }
     func shortcutLetter() throws -> String? { try item().letter }
+    func linkAddress() throws -> String? { try item().address }
     func isEditable() throws -> Bool { try item().isEditable }
 }
 

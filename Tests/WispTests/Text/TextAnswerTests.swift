@@ -72,7 +72,7 @@ final class TextAnswerTests: XCTestCase {
         let taught = count(rule) + count(prompt[example...].components(separatedBy: "\n\n")[0])
         XCTAssertLessThanOrEqual(taught, 45)
         let whole = count(prompt) + count(HandsPrompt.instructions(asksBeforeRisky: true))
-        XCTAssertLessThanOrEqual(whole - StagePrompt.mostWords, 2_300, "2,187 without boards of text, some forty for a single fact, seventy for tasks, and stages have a share of their own")
+        XCTAssertLessThanOrEqual(whole - StagePrompt.mostWords, 2_330, "2,187 without boards of text, some forty for a single fact, a hundred for tasks, and stages have a share of their own")
         print("Text boards take \(taught) words, all of the instructions \(whole)")
     }
 

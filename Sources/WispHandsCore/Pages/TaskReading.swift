@@ -24,6 +24,7 @@ final class TaskReading {
 
     var isOnlyAsked: Bool { rule.isOnlyAsked }
     func leave(for command: HandCommand, asks: Bool) -> StepLeave { rule.leave(for: command, asks: asks) }
+    func onlyLooks(_ command: HandCommand, in context: ActionContext) -> Bool { rule.looking.isOne(command, in: context) }
     /// The person has said yes to a step that was in doubt.
     func wasAllowed() { rule.isAllowed = true }
 
