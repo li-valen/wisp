@@ -623,6 +623,16 @@ real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a 
 4,000 at most, one picture. In the whole app, `scripts/bench.sh` has a list of 80 controls that takes 60 ms to read: a question without
 steps goes out as soon after its words as it did before there were hands.
 
+**What a task takes.** Real answers of Claude, over the plan, were played with their own times through the whole loop on the made-up Mac, in a debug build on a busy Mac, on 28 December. From the question on, before and after a task could go on by names, a form checked itself, and nothing waited for the ember:
+
+| | before | after |
+| --- | --- | --- |
+| a form with 15 fields | 6.3 s and one more look of about 1.3 s | 3.3 to 5.9 s and no other look (3 answers): what comes on top of Claude's writing went from 2.3 s to less than 0.1 |
+| dark mode in System Settings | 6.9 s, 4 looks | 2.6 to 2.7 s, 1 look (2 answers of 3; the third left out `done` and took 2) |
+| a message to somebody in the list | 3.7 s, 2 looks | 2.1 to 2.3 s, 1 look (3 answers) |
+
+Of 31 requests 15 were done in one reply, and 7 before. The note that asks for less thought brought the first whole step 0.56 s sooner in the middle of 29 pairs, in 24 of them at all. None of it was measured in a real app.
+
 ## 10. Known limits
 
 Nobody has used this with their own apps and a real permission yet; section 8 lists what to try first. The real Claude has only answered requests about pictures (28 December), and none of its steps was carried out. `KeyHold` held and handed on made-up keys in a process of its own, also with that process's main thread stuck, and never one of a person's. Keys that only macOS gets, such as cmd+tab,

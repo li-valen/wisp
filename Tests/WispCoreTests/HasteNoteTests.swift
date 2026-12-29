@@ -16,7 +16,7 @@ final class HasteNoteTests: XCTestCase {
         for question in [
             "Find the word climate on this page", "Look up when the library closes and tell me", "Sort these by price and tell me the cheapest one", "Fix the total for me",
             "Where do I click to answer?", "How do I open the sound settings?", "What does True Tone do? And turn it on", "Write a letter to my landlord about the heating",
-            "Open the page and show me the prices", "Tell me what's on my calendar", "Can you tell me about this?", "Let me know if she wrote", "Order status?", "What's on this page?", "Solve this", "Who painted the Mona Lisa?", "",
+            "Open the page and show me the prices", "Tell me what's on my calendar", "Can you tell me about this?", "Let me know if she wrote", "Order status?", "Do it for me", "Please do the next step", "What's on this page?", "Solve this", "Who painted the Mona Lisa?", "",
         ] { XCTAssertNil(HasteNote.text(for: question, model: .sonnet), question) }
         XCTAssertNil(HasteNote.text(for: "Fill in this form: " + String(repeating: "a word ", count: 100), model: .sonnet))
     }

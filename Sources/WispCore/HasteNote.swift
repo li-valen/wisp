@@ -28,8 +28,9 @@ public enum HasteNote {
     /// Enough for a form with all of its details. Whoever says more than that has thought about it, too.
     private static let longest = 600
 
+    /// "Do it for me" as well: Claude has to work out what that is.
     private static let needsThought = WordPattern("""
-    \\b(?:(?:tell|let) (?:me|us)|show|explain|whats?|which|where|wheres|why|how|when|who|look|find|check|see|search|google|compare|translate|summari[sz]e|summary|read|\
+    \\b(?:do (?:it|this|that|them|so|the|all|both|step)|(?:tell|let) (?:me|us)|show|explain|whats?|which|where|wheres|why|how|when|who|look|find|check|see|search|google|compare|translate|summari[sz]e|summary|read|\
     fix|solve|prove|proof|sort|plan|calculate|compute|work out|figure out|total|essay|letter|poem|code|function|script|formula|equation|latex)\\b
     """)
 }
