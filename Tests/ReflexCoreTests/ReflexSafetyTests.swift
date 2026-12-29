@@ -65,6 +65,17 @@ final class ReflexSafetyTests: XCTestCase {
         for text in ["Try again", "Play again", "New game", "Start over", "Startup costs", "Continue with your Google account", "Order", "Save score"] { XCTAssertFalse(Reflex.leadsOn(text), text) }
     }
 
+    /// It presses those by itself, whatever Claude has written, and most pages of games have one of the others beside the board.
+    func testPressesNothingByItselfThatOnlyBeginsLikeStart() {
+        for text in ["Start free trial", "Start trial", "Go premium", "Go pro", "Go to checkout", "Continue to checkout", "Continue to PayPal", "Continue as Maria", "Continue with Google", "Next: Payment", "Start download", "OK, delete"] {
+            XCTAssertFalse(Reflex.leadsOn(text), text)
+        }
+        for text in ["Start game", "Start the quiz", "Next question", "Next round", "Go to level 3", "Los geht's", "Play now", "Ready"] { XCTAssertTrue(Reflex.leadsOn(text), text) }
+        let world = GameWorld(LaterGame(AimGame.button("Continue as Maria"), at: 0.5))
+        _ = run("order()", on: world, seconds: 5)
+        XCTAssertEqual(poster.events, [])
+    }
+
     func testKeysAreRefusedWhereAChatOrAPasswordHasTheFocus() {
         for script in ["key(\"return\")", "type(\"a\\n\")", "key(\"space\")"] {
             setUp()

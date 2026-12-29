@@ -89,6 +89,12 @@ extension Reflex {
         "start", "begin", "next", "continue", "play", "go", "ok", "okay", "ready", "weiter", "los", "starten", "beginnen", "spielen", "suivant", "continuer", "commencer", "jouer",
         "siguiente", "continuar", "empezar", "comenzar", "jugar", "avanti", "inizia", "开始", "继续", "下一步", "スタート", "次へ", "시작", "계속",
     ]
+    /// What may stand behind one of them. Wisp presses these by itself, without Claude, so anything else is not for it: "Start free trial", "Go premium",
+    /// "Continue to checkout", "Continue as Maria".
+    private static let inGames: Set<String> = [
+        "game", "level", "round", "quiz", "test", "question", "challenge", "training", "practice", "puzzle", "turn", "stage", "now", "here", "the", "to", "playing", "typing",
+        "spiel", "runde", "frage", "jetzt", "geht", "s", "jeu", "partie", "niveau", "le", "la", "el", "juego", "nivel", "ronda", "pregunta",
+    ]
     /// These would begin all of it anew.
     private static let restarts: Set<String> = ["again", "retry", "restart", "new", "over", "erneut", "nochmal", "neu", "recommencer", "encore", "nuevo", "vez"]
 
@@ -99,7 +105,8 @@ extension Reflex {
 
     static func leadsOn(_ text: String) -> Bool {
         let words = text.lowercased().split { !$0.isLetter }.map(String.init)
-        return words.count <= 3 && words.first.map(leads.contains) ?? false && !words.contains(where: restarts.contains)
+        guard words.count <= 3, let first = words.first, leads.contains(first) else { return false }
+        return words.dropFirst().allSatisfy { leads.contains($0) || inGames.contains($0) }
     }
 
     /// What came of looking for a button that leads on.
