@@ -47,6 +47,11 @@ final class PageWindow: NSObject, WKNavigationDelegate, WKURLSchemeHandler {
         return text
     }
 
+    func run(_ script: String, isApart: Bool) async throws -> String {
+        guard let text = try await view.evaluateJavaScript(script, in: nil, contentWorld: isApart ? .defaultClient : .page) as? String else { throw NoText() }
+        return text
+    }
+
     func value(of code: String) async throws -> Any? { try await view.evaluateJavaScript(code, in: nil, contentWorld: .page) }
 
     // MARK: - Loading

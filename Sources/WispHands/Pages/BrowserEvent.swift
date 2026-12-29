@@ -1,7 +1,7 @@
 import Foundation
 import WispHandsCore
 
-/// The one thing that Wisp ever asks of a browser: to run its own script, which only reads, in the page in front. The codes are those of the
+/// The one thing that Wisp ever asks of a browser: to run a script of its own, `PageScript` or `PageEyes`, which only reads, in the page in front. The codes are those of the
 /// browsers' scripting dictionaries (Safari 26.6, Chrome 159).
 enum BrowserEvent {
     /// Safari: "do JavaScript ... in document 1". Chrome and its like: "execute active tab of window 1 javascript ...".
