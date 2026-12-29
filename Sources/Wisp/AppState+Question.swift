@@ -162,7 +162,7 @@ extension AppState {
     func prompt(
         for question: String, board: String?, marked: Traced = .nothing, check: String? = nil, page: String? = nil, on screens: [CapturedScreen] = []
     ) -> String {
-        let latex = LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty)
+        let latex = LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty), isHinting = wantsHints(for: question, check: check, marked: marked)
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
@@ -171,10 +171,10 @@ extension AppState {
             hands.log.note,  // what became of the last task, if it did not end by itself
             memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front
             check == nil && latex == nil && marked.boards.isEmpty ? guideNote(for: question) : nil,  // how to guide them, or where the guide is
-            tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
+            tutor.note(isOn: isHinting, for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             latex,
-            isDrawing && check == nil && LaTeXWords.wish(in: question) == nil ? ManyThings.note(for: question) : nil,  // one after the other, and many on a board
+            isDrawing && check == nil && !isHinting && LaTeXWords.wish(in: question) == nil ? ManyThings.note(for: question) : nil,  // one after the other, and many on a board
             isDrawing ? StagePrompt.hint(for: question) : nil,  // how groups and space are drawn, for a question about them
             door.note,  // whether another program asks and reads the answer, or what was done for one since the last question
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"

@@ -130,8 +130,8 @@ final class GuideDesk: ObservableObject {
         switch piece {
         case let .text(words): return words
         case let .line(line):
-            // Whoever is at the door gets an answer, and no guide.
-            if let state, state.door.guest == nil { take(line, state) }
+            // Whoever is at the door gets an answer, and no guide. And while Wisp works nobody is led: a question in between has a short answer.
+            if let state, state.door.guest == nil, !state.isActing { take(line, state) }
             return ""
         }
     }

@@ -78,7 +78,8 @@ final class TaskSlip {
     func ends(_ trace: TaskTrace) {
         guard isOn else { return }
         isOn = false
-        guard isUp, let end = news.end(of: trace, by: outcome) else { return takeDown() }
+        // A guide goes on, whose Next is what they need now. Its next ring says what came of it.
+        guard isUp, slips[.guide] == nil, let end = news.end(of: trace, by: outcome) else { return takeDown() }
         slips.show(WorkSlip(end.words, isDone: end.isDone, steps: news.steps, onClick: { [weak self] in self?.takeDown() }), for: .task)
         after(timing.ending) { $0.goesOnceRead() }
     }

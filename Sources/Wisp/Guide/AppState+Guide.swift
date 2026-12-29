@@ -5,9 +5,10 @@ import WispHandsCore
 
 /// Where a guide meets the questions: its own sentences, and what Claude has to know.
 extension AppState {
-    /// "Next", "one step back", "I'm stuck", while a guide goes on. Beside a task there is none.
+    /// "Next", "one step back", "I'm stuck", while a guide goes on. Beside a task there is none, but for a step that Wisp does for them.
     func guideAnswer(to sentence: Sentence) -> OwnAnswer? {
-        let isForGuide = door.guest == nil && !isBesideTask && !sentence.isAboutScreen && !sentence.isBoardCircled
+        guard !isBesideTask else { return guideAnswerBesideTask(sentence) }
+        let isForGuide = door.guest == nil && !sentence.isAboutScreen && !sentence.isBoardCircled
         guide.isHandedOver = isForGuide && guide.isOn && wantsThisStep(sentence.text)
         guard isForGuide, let wish = guideWish(in: sentence), guide.takes(wish) else { return nil }
         switch wish {
@@ -20,6 +21,12 @@ extension AppState {
             let words = guide.hear(wish)
             return words.isEmpty ? .done : .says(words)
         }
+    }
+
+    /// What needs neither the ring nor the hands. Everything else that they say then is for the task.
+    private func guideAnswerBesideTask(_ sentence: Sentence) -> OwnAnswer? {
+        guard door.guest == nil, guide.isOn, GuideWords.wish(in: sentence.text) == .howMany else { return nil }
+        return .says(guide.hear(.howMany))
     }
 
     /// "Say that again" is about the step if that was told last, and otherwise about the answer in between. So is "show me again", if that has shown something.
