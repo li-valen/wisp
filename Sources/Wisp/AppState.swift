@@ -66,6 +66,8 @@ final class AppState: ObservableObject {
     let drawings: Drawings
     /// The person's own. An answer goes by `proofs`, `tutor` and `record`, which are somebody else's while a guest is answered: DoorVisitor.swift.
     let ownProofs: ProofDesk, ownTutor: Tutor
+    /// Shows them one step after the other.
+    let guide = GuideDesk()
     let shelf: BoardShelf
     let diary: Diary
     let memory: Memory

@@ -416,6 +416,7 @@ quietly, never prompt.
 | HandsPrompt, HandsPrompt+Moments, ElementListText | the instructions, the text of a turn, what only some turns are told, the list |
 | HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim`. `ScreenElement.isFixed`: no scroll area or page around it, so a mark on it stays when something is scrolled |
 | NamedControl, ControlName | a control that is found again by its kind and name; which names count as the same |
+| Guide/StepProof | whether the person has done a step of a guide. Only its names, nothing uses it yet |
 | FrontApp, Person, TheirDoing, UnusedYes | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |

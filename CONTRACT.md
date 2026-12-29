@@ -126,6 +126,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   person's own words did not ask for it (`AskedChanges`), and once in a task. What macOS asks is refused (`PermissionQuestion`). A new word for any of these comes with its harmless twin, and into `OrdinarySteps`, none of which may ask.
   A new way to order something (`AskedWords`) comes with the ban, the complaint and the report that have the same words in them: "don't restart", "my Mac won't restart", "it says I have to restart".
 - Wisp sends one Apple event, to run `PageScript` in the page in front, and only `BrowserLine` does. The script is a constant. Nothing that comes from Claude, a page or a setting may become a part of it, only `PageQuestion` as data.
+- **Lines that only Wisp reads**, such as those of a guide, are taken out of a reply in one place, `AppState.forNow` (AppState+Hands.swift), before anything of it is drawn, spoken or carried out. `GuideDesk` stands there before the hints.
 - **A line about acting that only some turns need** goes into `HandsPrompt.moments` (HandsPrompt+Moments.swift), because the instructions for every question are full. What the person says while a task goes on belongs into `HandsTurn.said`.
 - **Finding something again.** By its kind and name, never by its old place: `NamedControl.find(in:)`, where two that fit are as good as none. For a mark, `AppState.markFinder` looks for the control and then for the words, on one picture that never leaves this Mac.
 - **What goes on for a while** says so on the slip under the menu bar: `drawings.workSlips.show(_:for:)`. There is one at a time, and whoever it belongs to stands in `WorkSlips.Owner`, the most important first. It is always of one size.
@@ -374,6 +375,8 @@ Remember/ (the sentences) RememberWords, RememberedClause, RememberedClause+Chec
   // 12 facts and 5 notes for each of 10 apps, 200 characters each. Too long is refused and never cut. What is said again moves to the end, because the later one counts, and a new name takes the place of the old one.
   // "On Friday" and "this semester" get the day on which they were said behind them, and then each question says what day it is. One word in common takes nothing off: the list opens.
   enum RememberReply { kept(_:in:), list(_:), refused(_:), forgotten(_:), again(_:) }  // what was understood or taken off is said back from Wisp's side ("Okay, you use Arc."), or plainly when that could go wrong
+Guide/GuideLine.swift, Guide/GuideCourse.swift
+  enum GuideLine { goal(String), until([GuideEnd]), next(ForeseenStep); init?(_ line:) }; enum GuideEnd { click, double, right, type, see(String), gone(String), hand, said }; struct GuideSplitter { appending(_:), finish() }; struct GuideCourse { goal, steps, ahead, step; taking(_:), saying(_:), goingOn(), goingBack() }  // names only: nothing reads or writes a guide yet
 HoldSplitter.swift, HintLadder.swift, TutorWords.swift
   struct HoldSplitter { func appending(_: String) -> (HoldSplitter, [HoldPiece]); func finish() -> [HoldPiece] }  // takes lines with only @hold out of the stream, wherever it was cut
   struct HintLadder: Equatable { left, heard, isArriving, isCut, hasUnheard; adding(_:), endingRung(), arrived(), cut(), next() }  // the rungs that wait. Its description never names one
