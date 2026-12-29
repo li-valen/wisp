@@ -38,7 +38,7 @@ public enum GuideLine: Equatable, Sendable {
         // Claude leaves out the quotes around a whole sentence now and then.
         let words = fields.text() ?? fields.words().joined(separator: " ")
         guard !words.isEmpty else { return nil }
-        return .next(ForeseenStep(ends: ends ?? [typed.contains(kind) ? .type : .click], kind: kind, name: name, words: words))
+        return .next(ForeseenStep(ends: ends ?? [usual(for: kind)], kind: kind, name: name, words: words))
     }
 
     /// "menu item", "menuitem" and "pop-up" as the list has them. "" without a word, nil for something else than a word, such as a place.
@@ -48,8 +48,14 @@ public enum GuideLine: Equatable, Sendable {
         return ["menuitem": "item", "textfield": "field", "popupbutton": "popup", "textarea": "area"][last] ?? last
     }
 
-    /// What is typed into. Everything else is clicked, if nothing is said.
-    private static let typed: Set<String> = ["field", "area", "search", "combo", "password"]
+    /// How such a control is used, if nothing is said. Whether a slider stands right only a picture tells.
+    private static func usual(for kind: String) -> GuideEnd {
+        switch kind {
+        case "field", "area", "search", "combo", "password": .type
+        case "slider": .hand
+        default: .click
+        }
+    }
 }
 
 /// How a step is known to be done.
