@@ -89,4 +89,13 @@ final class SpokenProofTests: XCTestCase {
         XCTAssertEqual(SpokenProof(voice: voice, certainty: 0.987).numbers(for: "Call Sam at noon"), "4 words, 1.80 s of voice, swing 1.5 dB, certainty 0.99")
         XCTAssertEqual(SpokenProof(voice: .none, certainty: nil).numbers(for: ""), "0 words, 0.00 s of voice, swing 0.0 dB, certainty unknown")
     }
+
+    /// Measured in a real room, whose echo fills the gaps between the syllables. What hums is never that sure.
+    func testWhoeverIsHeardForSureNeedNotGoUpAndDownThatMuch() {
+        let evenly = RoomLevel.Voice(length: .milliseconds(1100), swing: 0.95)
+        XCTAssertTrue(SpokenProof(voice: evenly, certainty: 0.99).isEnough(for: "Who painted the Mona Lisa?"))
+        XCTAssertFalse(SpokenProof(voice: evenly, certainty: 0.82).isEnough(for: "Who painted the Mona Lisa?"), "a hum of the mains")
+        XCTAssertFalse(SpokenProof(voice: RoomLevel.Voice(length: .seconds(3), swing: 0.95), certainty: 0.99).isEnough(for: "Quien ha pintado el cuadro", isKnownLanguage: false))
+        XCTAssertFalse(SpokenProof(voice: evenly, certainty: nil).isEnough(for: "Who painted it?"))
+    }
 }

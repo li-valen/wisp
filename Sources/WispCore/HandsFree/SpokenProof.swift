@@ -17,6 +17,8 @@ public struct SpokenProof: Equatable, Sendable {
     /// Real sentences have 0.82 and more, also softly spoken ones, and nine of ten that were read out of noise less than 0.5 (`EarsBench room`). Only a soft
     /// "Pause." had less, and that was read as another word.
     public static let certain = 0.7
+    /// From here on half of that will do, because the echo of a room fills the gaps between the syllables: real sentences had 0.9 there, and a hum has 0.2.
+    static let sure = 0.9, swingOnceSure = 0.5
     /// In a language that nobody has used here, both have to be well above that. And where the recognizer does not say how sure it is, the voice has to do.
     static let certainAbroad = 0.9, longer = 1.5
 
@@ -29,7 +31,8 @@ public struct SpokenProof: Equatable, Sendable {
     /// - Parameter isKnownLanguage: They use that language, as far as anybody knows.
     public func isEnough(for text: String, isKnownLanguage: Bool = true) -> Bool {
         let least = max(Self.least, Self.perWord * HandsFreeWords.count(in: text)) * (isKnownLanguage && certainty != nil ? 1 : Self.longer)
-        guard voice.length >= least, voice.length < Self.swingShows || voice.swing >= Self.swing else { return false }
+        let swing = isKnownLanguage && (certainty ?? 0) >= Self.sure ? Self.swingOnceSure : Self.swing
+        guard voice.length >= least, voice.length < Self.swingShows || voice.swing >= swing else { return false }
         return certainty.map { $0 >= (isKnownLanguage ? Self.certain : Self.certainAbroad) } ?? true
     }
 }
