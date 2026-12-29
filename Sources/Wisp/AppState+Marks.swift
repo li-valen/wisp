@@ -6,6 +6,7 @@ extension AppState {
     func connectMarks() {
         (drawings.voice, drawings.given) = ({ [speaker] in speaker.place }, { [speaker] in speaker.given })
         connectPen { [weak self] in self?.overlay }
+        connectPartClicks()
     }
 
     /// - Parameter companion: Who draws, or nil while it is hidden. Without these two it draws on while its line is hurried or covered.
