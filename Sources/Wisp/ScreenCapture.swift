@@ -90,7 +90,7 @@ struct Camera {
     var leftOut: (@Sendable () -> Set<Int32>)?
 
     static let screens = Camera(
-        find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) }, leftOut: LeftOutWindows.processes
+        find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) }, leftOut: { LeftOutWindows.processes() }
     )
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
@@ -152,7 +152,7 @@ enum ScreenCapture {
     /// The longest side of a picture for reading a proof. Claude looks at up to 2576 pixels. Claude Code (2.1.296) shrinks what is over
     /// 2000 on its way and leaves the label as it was, so marks could land on another line. Up to 2000, the picture stays as it is.
     nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .plan ? 2000 : 2576 }
-    private static let rehearsalEdge = 16
+    nonisolated private static let rehearsalEdge = 16
     /// Under a picture that leaves something out. It names no app.
     nonisolated static let leftOutNote = "a password manager is open there and left out"
     /// From here on it is the menu bar, where such an app may have an icon.
@@ -162,7 +162,7 @@ enum ScreenCapture {
 
     /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
     static func rehearse() async throws {
-        try await readingErrors {
+        try await readingErrors(hasLimit: false) {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first else { throw ScreenCaptureError.noDisplay }
             let configuration = SCStreamConfiguration()
@@ -173,22 +173,25 @@ enum ScreenCapture {
         }
     }
 
-    private nonisolated static func readingErrors<Result>(_ capture: () async throws -> Result) async throws -> Result {
+    /// - Parameter hasLimit: Not where macOS asks the person something first. Being cancelled always ends it.
+    private nonisolated static func readingErrors<Result>(hasLimit: Bool = true, _ capture: @escaping @Sendable () async throws -> Result) async throws -> Result {
         // Asking ScreenCaptureKit without permission would put up a system prompt in the middle of a question.
         guard CGPreflightScreenCaptureAccess() else { throw ScreenCaptureError.permissionNeeded }
 
         do {
-            return try await capture()
+            return try await ScreenCall.answer(within: hasLimit ? ScreenCall.patience : .seconds(3600), capture)
         } catch let error as SCStreamError where error.code == .userDeclined {
             throw ScreenCaptureError.permissionNeeded
         } catch let error as SCStreamError {
+            throw ScreenCaptureError.captureFailed(error.localizedDescription)
+        } catch let error as ScreenCall.Unanswered {
             throw ScreenCaptureError.captureFailed(error.localizedDescription)
         }
     }
 
     /// Displays without an NSScreen, such as the copies in a mirrored set, are left out: nothing could be drawn on them.
     static func shots() async throws -> [Shot] {
-        try await readingErrors(findShots)
+        try await readingErrors { try await findShots() }
     }
 
     private static func findShots() async throws -> [Shot] {

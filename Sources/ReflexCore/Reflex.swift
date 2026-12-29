@@ -19,6 +19,8 @@ final class Reflex {
     private static let lastGame = 1.5
     /// How far the time of a picture may be off: one frame.
     static let play = 0.02
+    /// Asking whether it may go on takes less than this, unless it has waited.
+    private static let shortest = 0.05
 
     let parts: ReflexParts
     /// Where it looks and clicks, in pixels of Claude's picture.
@@ -29,7 +31,10 @@ final class Reflex {
     /// What was written in the picture that Claude had.
     let givenWords: [SeenWords]
     let clicked = ClickMemory()
-    let begin: Double, end: Double
+    let begin: Double, seconds: Double
+    /// How long it has waited while the person talked to Wisp. That costs a program nothing.
+    private(set) var rested = 0.0
+    var end: Double { begin + seconds + rested }
 
     // What it remembers from one call to the next.
     var pace = ReflexPace()
@@ -86,8 +91,7 @@ final class Reflex {
         guard let first = given ?? parts.eyes.newest else { return nil }
         (self.parts, self.area, self.given, self.givenWords) = (parts, area, first, givenWords)
         words = WordEyes(parts.reader, parts.others, parts.clock)
-        begin = parts.clock.now()
-        end = begin + seconds
+        (begin, self.seconds) = (parts.clock.now(), seconds)
         parts.eyes.onPicture { [clicked] in clicked.saw($0) }
         seen = given
     }
@@ -99,7 +103,9 @@ final class Reflex {
 
     /// Throws once it must not go on, and waits while the person talks to Wisp.
     func check() throws {
+        let asked = now
         try parts.isAllowed()
+        if now - asked > Self.shortest { rested += now - asked }
         guard now < end else { throw Over(end: .timeIsUp) }
     }
 
@@ -205,9 +211,12 @@ final class Reflex {
     /// Looks at one picture after the other until there is something. It is over when nothing comes any more: after some clicks and four times the longest wait
     /// so far. Something rare may take as long as it takes.
     func wait<Found>(patience: (least: Double, times: Double) = (2, 4), _ look: (ColorPicture) throws -> Found?) throws -> Found {
-        let start = now
+        let asked = now, before = rested
+        /// Moves on with every moment in which the person has talked.
+        var begun: Double { asked + rested - before }
         var picture = try fresh()
         while true {
+            let start = begun
             if goesOnByItself, try goesOn(in: picture) == .pressed { picture = try fresh() }
             if let found = try look(picture) {
                 if !isPageAhead { seen = picture }
@@ -219,7 +228,7 @@ final class Reflex {
             if offersRestart || isLastGameOver, now >= start + idle { throw Over(end: .quiet) }
             if let next = try next(after: picture, until: min(start + idle, looksAgain(at: now, since: start))) {
                 (picture, isPageAhead) = (next, false)
-            } else if now >= start + idle {
+            } else if now >= begun + idle {
                 throw Over(end: .quiet)
             } else if readsOn, now - start > 0.25, try readOnward(in: picture) == .pressed {
                 picture = try fresh()
