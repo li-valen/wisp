@@ -39,8 +39,12 @@ extension Reflex {
     func lights(in area: PixelRect) throws -> [PixelRect] {
         let start = now, settling = 0.04
         var picture = try shown()
-        let hold = now + settling
-        while now < hold, let next = try next(after: picture, until: hold) { picture = next }
+        if self.calm == nil {
+            picture = try standingStill(picture)
+        } else {
+            let hold = now + settling
+            while now < hold, let next = try next(after: picture, until: hold) { picture = next }
+        }
         // Places that were ever lit may be so again by now.
         let calm = self.calm.map { picture.showing($0, at: lights.places) } ?? picture
         var watch = LightWatch(lights, calm: calm, area: area, clicked: clicked.boxes(since: now - 1), lastClick: lastAct)
@@ -50,8 +54,7 @@ extension Reflex {
                 if now >= last { throw Over(end: .quiet) }
                 if goesOnByItself, try goesOn(in: picture) == .pressed { return [] }
                 // The board has made way for something else: "Once more" ends it, "Next level" goes on.
-                let isGone = !lights.places.isEmpty && lights.places.allSatisfy { !picture.shows(calm, in: $0) }
-                if isGone, watch.hasMoved, now - start > 0.4 {
+                if watch.hasMoved, now - start > 0.4, isBoardGone(in: picture) {
                     if try readOnward(in: picture) == .pressed { return [] } else if offersRestart { throw Over(end: .quiet) }
                 }
             }
@@ -61,5 +64,33 @@ extension Reflex {
         (lights, self.calm, lightsOut, isRepeating) = (watch.learned, picture, watch.lastOut, true)
         seen = picture
         return watch.found
+    }
+
+    /// Before the first round nobody knows how the board looks when nothing is lit, and it may come in turning or fading. Not for long: an ad may never stand still.
+    private func standingStill(_ first: ColorPicture) throws -> ColorPicture {
+        let moment = 0.06, longest = 0.6
+        var old = first
+        let limit = now + longest
+        while now < limit {
+            var picture = old
+            let until = now + moment
+            while now < until, let next = try next(after: picture, until: until) { picture = next }
+            guard LookFinder.hasChanged(picture, old, in: area) else { return picture }
+            old = picture
+        }
+        return old
+    }
+
+    /// Whether there is another page by now. A board that lights up, turns its squares or hops is still there: most of its places have an edge around them. After the
+    /// end of a game they have none, and that lasts.
+    func isBoardGone(in picture: ColorPicture) -> Bool {
+        guard let calm, !lights.places.isEmpty else { return false }
+        let squares = lights.places.filter { LookFinder.hasEdge(calm, $0) }
+        // What lights up on the bare ground has no edge when it is out. There the places have to look different, but for those that were just clicked.
+        guard !squares.isEmpty else {
+            let fresh = clicked.boxes(since: now - 0.5), others = lights.places.filter { place in !fresh.contains { place.containsMiddle(of: $0) } }
+            return !others.isEmpty && others.allSatisfy { !picture.shows(calm, in: $0) }
+        }
+        return squares.filter { LookFinder.hasEdge(picture, $0) }.count * 2 < squares.count
     }
 }

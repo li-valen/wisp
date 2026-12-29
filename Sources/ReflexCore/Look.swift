@@ -128,12 +128,26 @@ enum LookFinder {
         return part.map { Look(color: picture.color(x, y), size: size(of: $0)) } ?? look
     }
 
-    /// Whether what is at that pixel has others beside it that look just like it, as the squares of a board. What has no edge is ground.
+    /// Whether what is at that pixel has others beside it that look just like it, as the squares of a board. What has no edge is ground, and
+    /// the letters of a text are not solid.
     static func isOneOfMany(_ picture: ColorPicture, _ box: PixelRect, in area: PixelRect) -> Bool {
         guard picture.frame.contains(x: box.midX, y: box.midY) else { return false }
         let look = Look(color: picture.color(box.midX, box.midY), near: 24), parts = parts(picture, look, in: area)
-        guard let own = parts.filter({ $0.box.containsMiddle(of: box) }).min(by: { $0.box.area < $1.box.area }), own.box.area <= box.area * 3, own.box.area * 2 >= box.area else { return false }
+        guard let own = parts.filter({ $0.box.containsMiddle(of: box) }).min(by: { $0.box.area < $1.box.area }), own.box.area <= box.area * 3, own.box.area * 2 >= box.area,
+              fill(of: own) >= solid, min(own.box.width, own.box.height) >= smallestSolid else { return false }
         return things(picture, Look(color: picture.color(box.midX, box.midY), size: size(of: own), near: 24), in: area).count > 1
+    }
+
+    /// Whether something ends on at least two sides of that place, as a square on its ground does, whatever color it has just then.
+    /// - Parameter place: A little larger than the square.
+    static func hasEdge(_ picture: ColorPicture, _ place: PixelRect) -> Bool {
+        let (step, depth) = (24, min(place.width, place.height) / 4), (x, y) = (place.midX, place.midY)
+        let sides = [(0..<depth).map { (place.x + $0, y) }, (0..<depth).map { (place.maxX - 1 - $0, y) }, (0..<depth).map { (x, place.y + $0) }, (0..<depth).map { (x, place.maxY - 1 - $0) }]
+        return sides.filter { side in
+            let colors = side.filter { picture.frame.contains(x: $0.0, y: $0.1) }.map { picture.color($0.0, $0.1) }
+            guard let inner = colors.last else { return false }
+            return colors.contains { $0.distance(to: inner) > step }
+        }.count >= 2
     }
 
     /// What fills most of its box is a thing of one color. A line, a ring or a bit of a pattern is only a part of one.

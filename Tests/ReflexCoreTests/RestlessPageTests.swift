@@ -62,6 +62,31 @@ final class RestlessPageTests: XCTestCase {
         XCTAssertEqual(world.game.wrong, 0)
     }
 
+    /// The board comes with its first tiles turning already, each click lights up all of the board for a moment, and from level to level the tiles get smaller.
+    func testABoardThatOnlyChangesHasNotGone() {
+        for (turns, flashes) in [(true, false), (false, true), (true, true)] {
+            var game = TilesGame(rounds: 7)
+            (game.turns, game.flashes, game.getsFiner) = (turns, flashes, true)
+            let world = GameWorld(game)
+            world.run("repeat()")
+            XCTAssertEqual(world.game.round, 7, "turns \(turns), flashes \(flashes)")
+            XCTAssertEqual(world.game.wrong, 0, "turns \(turns), flashes \(flashes)")
+            XCTAssertEqual(world.game.early, 0, "turns \(turns), flashes \(flashes)")
+        }
+    }
+
+    /// The board comes with its first square lit already, and that goes out in the same picture in which the text below moves down.
+    func testASquareThatGoesOutWithAChangeOfThePageCounts() {
+        for after in [0.19, 0.205, 0.22, 0.235, 0.25] {  // the large part of it comes 0.08 s later
+            var game = LightsGame(5)
+            game.begins = 0
+            let world = GameWorld(Restless(game, startsAfter: 0.8, adAfter: after))
+            world.run("repeat()")
+            XCTAssertEqual(world.game.game.level, 5, "\(after)")
+            XCTAssertFalse(world.game.game.isLost, "\(after)")
+        }
+    }
+
     /// Not every click arrives on a busy page. It shows which did.
     func testWhatThePageHasNotTakenIsClickedOnceMore() {
         let world = GameWorld(TilesGame(rounds: 5))
@@ -143,29 +168,56 @@ struct Restless<Game: MadeUpGame>: MadeUpGame {
 /// Some tiles turn white together, and turn back. Then each of them has to be clicked once.
 struct TilesGame: MadeUpGame {
     let rounds: Int
-    private(set) var round = 0, wrong = 0
-    private var chosen: Set<Int> = [], left: Set<Int> = [], showsFrom = Double.infinity, now = 0.0, hasBegun = false, dice = Dice(5)
+    /// They turn around like cards, the first ones as soon as the board is there.
+    var turns = false
+    /// All of the board lights up a little with each click.
+    var flashes = false
+    /// More and smaller ones every other round.
+    var getsFiner = false
+    private(set) var round = 0, wrong = 0, early = 0
+    private static let turning = 0.28, shown = 1.0
+    private var chosen: Set<Int> = [], left: Set<Int> = [], showsFrom = Double.infinity, now = 0.0, hasBegun = false, dice = Dice(5), clicks: [Int: Double] = [:], clickedAt = -1.0
     init(rounds: Int) { self.rounds = rounds }
-    private func box(_ index: Int) -> PixelRect { PixelRect(x: 200 + index % 4 * 95, y: 60 + index / 4 * 95, width: 86, height: 86) }
-    private var isShown: Bool { now >= showsFrom && now < showsFrom + 0.9 }
+
+    private var columns: Int { getsFiner ? 3 + round / 2 : 4 }
+    private func box(_ index: Int) -> PixelRect {
+        let step = 380 / columns
+        return PixelRect(x: 200 + index % columns * step, y: 60 + index / columns * step, width: step - 9, height: step - 9)
+    }
+
+    /// How white a tile is by now, and how much of it can be seen while it turns.
+    private func look(_ index: Int) -> (isWhite: Bool, part: Double) {
+        guard chosen.contains(index) else { return (false, 1) }
+        let turning = turns ? Self.turning : 0.001
+        let since = { (moment: Double, isWhite: Bool) -> (Bool, Double)? in
+            let age = (now - moment) / turning
+            return age < 0 ? nil : age >= 1 ? (isWhite, 1) : age < 0.5 ? (!isWhite, 1 - age * 2) : (isWhite, age * 2 - 1)
+        }
+        return clicks[index].flatMap { since($0, true) } ?? since(showsFrom + Self.shown, false) ?? since(showsFrom, true) ?? (false, 1)
+    }
 
     var shapes: [Shape] {
         guard hasBegun else { return [Self.button("Start")] }
         guard round < rounds else { return [Self.button("Play again")] }
-        return (0..<16).map { Shape(box: box($0), color: isShown && chosen.contains($0) || !isShown && chosen.contains($0) && !left.contains($0) ? .white : .tile) }
+        return (0..<columns * columns).map { index in
+            let (isWhite, part) = look(index), box = box(index), height = max(1, Int(Double(box.height) * part))
+            return Shape(box: PixelRect(x: box.x, y: box.midY - height / 2, width: box.width, height: height), color: isWhite ? .white : flashes && now < clickedAt + 0.1 ? PixelColor(red: 70, green: 140, blue: 200) : .tile)
+        }
     }
 
     private mutating func begin(at now: Double) {
-        chosen = []
-        while chosen.count < round + 3 { chosen.insert(dice.roll(16)) }
-        (left, showsFrom) = (chosen, now + 0.8)
+        (chosen, clicks) = ([], [:])
+        while chosen.count < min(round + 3, columns * columns - 2) { chosen.insert(dice.roll(columns * columns)) }
+        (left, showsFrom) = (chosen, now + (turns && round == 0 ? 0 : 0.8))
     }
 
     mutating func tick(at now: Double) { self.now = now }
     mutating func pressed(_ x: Int, _ y: Int, at now: Double) {
         guard hasBegun else { hasBegun = true; return begin(at: now) }
-        guard now > showsFrom + 0.9, let hit = (0..<16).first(where: { box($0).contains(x: x, y: y) }) else { return }
-        if left.remove(hit) == nil { wrong += 1 }
+        guard let hit = (0..<columns * columns).first(where: { box($0).contains(x: x, y: y) }) else { return }
+        guard now > showsFrom + Self.shown else { early += 1; return }
+        clickedAt = now
+        if left.remove(hit) == nil { wrong += 1 } else { clicks[hit] = now }
         if left.isEmpty { round += 1; begin(at: now + 0.3) }
     }
 }

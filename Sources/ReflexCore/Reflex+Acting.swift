@@ -24,7 +24,7 @@ extension Reflex {
         let picture = newest, start = now, gap = pace.seconds
         for (index, box) in rest.enumerated() {
             if index > 0 { if let gap { parts.clock.sleep(until: start + Double(index) * gap) } else { try waitsForPage() } }
-            if isRound, isBoardGone { return }
+            if isRound, try hasBoardGone() { return }
             if !areNumbers, text == nil || newest.serial != readIn { try readsWhatIsThere(box) }
             try press(box, in: picture, called: text)
         }
@@ -42,7 +42,7 @@ extension Reflex {
                 let now = Set(round.filter { !picture.shows(calm, in: $0) })
                 marksWhatItTakes = marked.isSubset(of: now)
                 marked.formUnion(now)
-                guard marksWhatItTakes, marked.count < Set(round).count, !isBoardGone else { return }
+                guard marksWhatItTakes, marked.count < Set(round).count, try !hasBoardGone() else { return }
                 guard let next = try next(after: picture, until: lastAct + answer) else { break }
                 picture = next
             }
@@ -73,11 +73,15 @@ extension Reflex {
         clicked.clicked(box, in: picture, at: lastAct)
     }
 
-    /// None of the places that ever lit up looks as it did, leaving out what was just clicked: one click was wrong, and there is another page by now.
-    private var isBoardGone: Bool {
-        guard let calm else { return false }
-        let picture = newest, fresh = clicked.boxes(since: now - 0.5), others = lights.places.filter { place in !fresh.contains { place.containsMiddle(of: $0) } }
-        return !others.isEmpty && others.allSatisfy { !picture.shows(calm, in: $0) }
+    /// The same for a while: between two pictures of an animation there may be none of its squares.
+    private func hasBoardGone() throws -> Bool {
+        let limit = now + 0.1
+        var picture = newest
+        while isBoardGone(in: picture) {
+            guard now < limit else { return true }
+            if let next = try next(after: picture, until: limit) { picture = next }
+        }
+        return false
     }
 
     /// After a round of lights a page takes a moment until it takes clicks, and drops those that come before. Then nothing changes at all, so the first one goes
