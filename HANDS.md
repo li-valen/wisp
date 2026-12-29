@@ -467,7 +467,8 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 
 | File in Sources/Wisp | Holds |
 | --- | --- |
-| Hands.swift | `Hands`, which every question goes through, `HandsLink`, `TaskCamera` |
+| Hands.swift | `Hands`, which every question goes through, `HandsLink` |
+| TaskCamera.swift | the pictures between two turns |
 | TaskWatch.swift | the live view while a task is carried out: WATCH.md |
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
