@@ -50,6 +50,7 @@ extension Drawings {
         hiding?.cancel()
         tellTheRest()
         motion.voiceEnded()
+        keepGuideMark()
         offerToDoIt()
         guard screens.hasMarks || keeper.pointed != nil else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
@@ -102,6 +103,7 @@ extension Drawings {
     /// Claude has measured it in the picture. A button in a toolbar has not moved. In a check of a proof everything on that screen goes.
     func scrolled(at place: CGPoint) {
         keeper.scrolled(at: place)
+        defer { onScroll() }
         guard !answer.marksStay else { return changesMarks { $0.cleared(at: place) } }
         changesMarks { screens in
             screens.map { screen in

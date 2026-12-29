@@ -35,6 +35,20 @@ final class TaskWatchTests: WatchTestCase {
         await app.shutdown()
     }
 
+    /// Each step of a guide is a single picture, and only after they have done something.
+    func testAGuideNeverStartsIt() async throws {
+        let app = try app(NotedHands())
+        answer("@guide \"Send it\"\n@circle 60 40 40 20 \"Send\"\nClick Send.\n@until click", "@circle 60 80 40 20 \"Yes\"\nAnd now yes.\n@until said")
+        app.ask("How do I send this?")
+        try await finish(app)
+        XCTAssertNotNil(app.guide.course)
+        app.guide.pressed(.next)
+        try await eventually("the next step is there") { app.guide.course?.step?.number == 2 && app.phase == .idle }
+        XCTAssertEqual(feed.timesWanted, 0)
+        XCTAssertEqual(picturesTaken, 2)
+        await app.shutdown()
+    }
+
     /// With and without a head start, which looks while the keys are down.
     func testHoldingTheKeysAndLettingGoNeverStartsIt() async throws {
         for hasHeadStart in [true, false] {

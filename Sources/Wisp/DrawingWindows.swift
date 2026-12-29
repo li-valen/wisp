@@ -14,7 +14,7 @@ final class DrawingWindows {
     private var esc = SilencingEsc()
     private let scrolling = ScrollWatch()
     private let watch = WindowWatch()
-    private let slip: SlipWindow, workSlip: WorkSlipWindow
+    private let slip: SlipWindow, workSlip: WorkSlipWindow, tick: GuideTickWindow
     private let marks = MarkWindows(), outline = MarkWindows()
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
@@ -25,6 +25,7 @@ final class DrawingWindows {
         self.drawings = drawings
         slip = SlipWindow(drawings.handover)
         workSlip = WorkSlipWindow(drawings)
+        tick = GuideTickWindow(drawings)
         escape.onPress = { [weak self] in self.map { $0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc) } }
         scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
         watch.numbers = { [drawings] in drawings.keeper.windows }
@@ -129,7 +130,7 @@ final class DrawingWindows {
     ) {
         let screens = screens ?? drawings.screens.filter(drawings.keeper.canSee)
         let isForMarks = drawings.isDark(on: screens) || (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens)
-            || (kept ?? drawings.keeper.kept).contains(where: \.isInSight)
+            || (kept ?? drawings.keeper.kept).contains { $0.isInSight && !$0.isGuides }  // whoever is guided needs the key for menus
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
             isPanelTyping: isPanelTyping ?? drawings.isPanelTyping, isActing: isActing ?? drawings.isActing,

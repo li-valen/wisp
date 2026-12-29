@@ -40,7 +40,7 @@ struct MoreButton: View {
 
 /// Between the lines under More, its groups, and its rows that unfold. All of it has to be in sight at once on a 14 inch display.
 enum MoreSpace {
-    static let line: CGFloat = 7, group: CGFloat = 12, fold: CGFloat = 8
+    static let line: CGFloat = 6, group: CGFloat = 10, fold: CGFloat = 8
 }
 
 /// What is rarely changed, by subject. A setting that takes more than a switch belongs in here.

@@ -9,7 +9,7 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, pace, captions, memory, marks, plane, motion, presence, instant, handover }
+    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, pace, captions, memory, marks, plane, motion, presence, instant, handover, guide }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
@@ -45,7 +45,10 @@ final class OneOwnerTests: TogetherTestCase {
             "Type remember the milk", "Type stop it",
         ]),
         (.handover, ["Do it for me", "Do step two", "Go ahead"]),
+        (.guide, ["Next step", "I'm done", "One step back", "Which one was it?", "Do this one for me", "How many more?", "Continue", "Stop the guide", "I can't find it"]),
     ]
+
+    private static let whileGuided: Set = ["Stop", "Stop that", "Never mind", "Go back", "Keep going"]
 
     private static let names = OpenNames(apps: { [AppName(name: "Notes", isRunning: true)] }, folders: { [] })
 
@@ -58,18 +61,20 @@ final class OneOwnerTests: TogetherTestCase {
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
             (.plane, PlayAgain.isAsked(in: sentence)), (.motion, MotionRequest(sentence) != nil), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
             (.instant, InstantWords.wish(in: sentence, isSpoken: true, among: Self.names) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
+            (.guide, GuideWords.wish(in: sentence) != nil),
         ]
         return Set(isTaken.filter(\.1).map(\.0))
     }
 
     func testNoTwoFeaturesKnowTheSameSentence() {
         for (owner, sentences) in Self.sentences {
-            for sentence in sentences { XCTAssertEqual(owners(of: sentence), [owner], sentence) }
+            // While a guide goes on, "stop" and "go back" are about that.
+            for sentence in sentences { XCTAssertEqual(owners(of: sentence).subtracting(Self.whileGuided.contains(sentence) ? [.guide] : []), [owner], sentence) }
         }
         // Some sentences that two know. A board comes first, as long as it was shown last or has just moved, and so do the switch for the voice and a text
         // on a board.
-        XCTAssertEqual(owners(of: "Again"), [.plane, .instant])
-        for sentence in ["Stop it", "Freeze"] { XCTAssertEqual(owners(of: sentence), [.motion, .instant], sentence) }
+        XCTAssertEqual(owners(of: "Again"), [.plane, .instant, .guide])
+        for sentence in ["Stop it", "Freeze"] { XCTAssertEqual(owners(of: sentence).subtracting([.guide]), [.motion, .instant], sentence) }
         for sentence in ["Slower", "A bit slower", "Faster"] { XCTAssertEqual(owners(of: sentence), [.motion, .pace], sentence) }
         XCTAssertEqual(owners(of: "Stop speaking your answers"), [.voice, .memory])
         XCTAssertEqual(owners(of: "Copy your answer"), [.copy, .instant])

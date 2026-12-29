@@ -206,6 +206,7 @@ final class Handover: ObservableObject {
 extension Drawings {
     /// The voice is done, so the slip may come.
     func offerToDoIt() {
+        guard !answer.isStep else { return handover.takeAway() }  // a guide is for whoever wants to do it, and the words still hand it over
         let others = boards.map(\.frame) + windowFrames
         handover.voiceEnded(on: displays(), with: allMarked, clearOf: others, pointer: pointer(), hasBoard: answer.drawnID != nil, companion: answer.rest)
     }

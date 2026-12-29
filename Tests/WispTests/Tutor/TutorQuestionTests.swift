@@ -199,7 +199,7 @@ final class TutorQuestionTests: TutorTestCase {
             XCTAssertEqual(Array(heard.all.dropFirst(before)), Self.words.flatMap { $0 })
             XCTAssertEqual(app.drawings.boards.first?.board.math.lines.count, 4)
             XCTAssertNil(app.tutor.ladder)
-            XCTAssertEqual(try request().texts.last, "How do I do exercise 7?", "No note")
+            XCTAssertEqual(try request().texts.last, GuideNote.rules + "\n\nHow do I do exercise 7?", "No note about hints")
             await app.shutdown()
         }
     }

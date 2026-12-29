@@ -46,6 +46,8 @@ final class Drawings: ObservableObject {
     var onHurry: ((TimeInterval) -> Void)?
     /// What the companion stands beside cannot be seen any more, because another window covers it or it has moved.
     var onCovered: (() -> Void)?
+    /// For a guide: where all windows are, and that something was scrolled. Both are called once the marks know.
+    var onLook: ([DeskWindow]) -> Void = { _ in }, onScroll: () -> Void = {}
     /// How far the voice is, see `PenQueue`. Without one, nothing waits.
     var voice: (() -> Int)?
     /// All that it was given so far, in the same letters. Something may be left to say from before an answer.
@@ -117,6 +119,8 @@ final class Drawings: ObservableObject {
     let ownHandover = Handover()
     /// What hangs under the menu bar while something goes on.
     let workSlips = WorkSlips()
+    /// Where a step of a guide was just done.
+    @Published var tick: GuideTick?
     /// Marks that stay, and what becomes of all others.
     let keeper = MarkKeeper()
     /// While a guest is answered, see Drawings+Guest.swift.
@@ -254,6 +258,7 @@ final class Drawings: ObservableObject {
         boardsAreTold()
         noteEnd(isWhole: false)
         answer.isRunning = false
+        keepGuideMark()
         let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) || aside != nil && hasLastingMarks ? answer : nil
         if staying == nil { removeMarks() } else { handover.takeAway() }
         letGoOfPictures()

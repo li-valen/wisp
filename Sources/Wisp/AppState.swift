@@ -191,6 +191,7 @@ final class AppState: ObservableObject {
         connectMotion()
         connectVoice(senses.hearing)
         connectMarks()
+        guide.connect(to: self, hearing: senses.clicks)
         // They have asked for it, so a task that goes on does not paste it for something of its own.
         clipboard.noting { [weak self] in if self?.isActing == true { self?.hands.didForThem(.copy) } }
     }
@@ -227,6 +228,7 @@ final class AppState: ObservableObject {
         door.close()
         cancel()
         tutor.close()
+        guide.end()
         speaker.shutdown()
         ears.model?.turnOff()
         await shelf.settle()

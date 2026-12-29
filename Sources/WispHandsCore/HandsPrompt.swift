@@ -66,7 +66,7 @@ public enum HandsPrompt {
     public static let onlyWindow = "only the window you work in, the rest is left out"
 
     /// The list of controls, marked as material. Nil when nothing is known about the screen.
-    static func controls(_ list: ElementList, on screens: [ScreenFrame]) -> String? {
+    public static func controls(_ list: ElementList, on screens: [ScreenFrame]) -> String? {
         let text = ElementListText.text(of: list, on: screens)
         guard !text.isEmpty else { return nil }
         let isInFront = (list.app?.sight ?? .inFront) == .inFront

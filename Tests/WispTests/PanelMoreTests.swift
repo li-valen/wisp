@@ -69,7 +69,7 @@ final class PanelMoreTests: ShortcutAppCase {
         for sentence in SayingsSection.asked {
             let isKnown = ProofWords.request(in: sentence, isOpen: false) != nil || LaTeXWords.wish(in: sentence) != nil
                 || PlayAgain.isAsked(in: sentence) || ShelfPhrase(sentence) != nil || PageWords.wantsPage(sentence)
-                || PresenceWords.wish(in: sentence) != nil || CaptionWords.wish(in: sentence) != nil || MotionRequest(sentence) != nil
+                || PresenceWords.wish(in: sentence) != nil || CaptionWords.wish(in: sentence) != nil || MotionRequest(sentence) != nil || GuideWords.mayBeGuide(sentence)
             XCTAssertTrue(isKnown, sentence)
         }
         XCTAssertTrue(SayingsSection.asked.contains { CaptionWords.wish(in: $0) == false }, "Whoever finds them in the way looks there")

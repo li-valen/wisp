@@ -76,7 +76,7 @@ extension Drawings {
     private typealias NamedMark = (screen: DrawnScreen, place: Int, name: MarkName)
     /// Every mark that can be seen, the newest first.
     private var named: [NamedMark] {
-        let seen = screens.filter(keeper.canSee) + keeper.kept.filter(\.isInSight).map(\.screen).reversed()
+        let seen = screens.filter(keeper.canSee) + keeper.kept.filter { $0.isInSight && !$0.isGuides }.map(\.screen).reversed()
         return seen.flatMap { screen in
             screen.seen.sorted(by: >).compactMap { place in screen.marks[place].name.map { (screen, place, $0) } }
         }
@@ -112,7 +112,10 @@ extension Drawings {
     func looked(at windows: [DeskWindow]) {
         let wereSeen = hasNewMarks
         let next = keeper.look(at: windows, under: screens)
-        defer { if wereSeen, !hasNewMarks { onCovered?() } }
+        defer {
+            if wereSeen, !hasNewMarks { onCovered?() }
+            onLook(windows)
+        }
         guard next != screens else { return }
         screens = next
         keeper.changed(to: next)

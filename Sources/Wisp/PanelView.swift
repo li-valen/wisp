@@ -36,7 +36,7 @@ struct PanelView: View {
             scrolling
             VStack(alignment: .leading, spacing: Self.spacing) {
                 PanelDivider(seed: "ask")
-                PanelFooter(door: state.door)
+                PanelFooter(door: state.door, guide: state.guide)
             }
             .padding(.horizontal, Self.margin)
         }
@@ -101,11 +101,11 @@ struct PanelView: View {
 }
 
 private struct PanelFooter: View {
-    let door: Door
+    let door: Door, guide: GuideDesk
 
     var body: some View {
         HStack {
-            LookPromise(door: door)
+            LookPromise(door: door, guide: guide)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }

@@ -11,12 +11,15 @@ struct KeptMarks: Equatable {
     var titles: [UInt32: String] = [:]
     /// Since when their window is covered, minimized, on another desktop or shows another page. They are shown again when it is back.
     var hiddenSince: ContinuousClock.Instant?
+    /// It belongs to a guide that shows a step. Nobody has kept it, so neither Escape nor "clear that" is about it, and Claude hears of the step and not of
+    /// the mark. See Drawings+Guide.swift.
+    var isGuides = false
     var isInSight: Bool { hiddenSince == nil }
 
     /// Nil when nothing is left.
     func erasing(_ places: Set<Int>) -> KeptMarks? {
         let screen = screen.erasing(places)
-        return screen.hasMarks ? KeptMarks(screen: screen, batch: batch, titles: titles, hiddenSince: hiddenSince) : nil
+        return screen.hasMarks ? KeptMarks(screen: screen, batch: batch, titles: titles, hiddenSince: hiddenSince, isGuides: isGuides) : nil
     }
 }
 
@@ -62,12 +65,16 @@ final class MarkKeeper: ObservableObject {
     private var reading: Task<Void, Never>?
     /// The windows in which a step has pressed a button, with what each was called right before that. Called something else, it shows another page.
     var followed: [UInt32: String] = [:]
+    /// Where the ring of a guide is, or was until it was scrolled away. It is asked for as long as the step lasts.
+    var guidesWindow: UInt32?
 
+    /// Those that the person wanted to keep.
+    private var own: [KeptMarks] { kept.filter { !$0.isGuides } }
     /// Whether Escape and "clear that" have something to take away here.
-    var isShowing: Bool { kept.contains(where: \.isInSight) }
+    var isShowing: Bool { own.contains(where: \.isInSight) }
     var hasJustKept: Bool { isShowing && keptAt.map { $0.duration(to: now()) < Self.echo } ?? false }
     /// What was kept last.
-    var newest: [KeptMarks] { kept.filter { $0.batch == kept.last?.batch } }
+    var newest: [KeptMarks] { own.filter { $0.batch == own.last?.batch } }
     /// Whether scrolling takes none of that away.
     var staysWhenScrolled: Bool { newest.allSatisfy(\.screen.isFixed) }
 
@@ -155,12 +162,12 @@ final class MarkKeeper: ObservableObject {
     /// - Parameter isWithLast: Whether those of the last answer were still up, or are among the kept ones.
     func wipe(isWithLast: Bool) {
         if isWithLast || last?.screens.contains(where: isKept) == true { wiped() }
-        if !kept.isEmpty { kept = [] }
+        if !own.isEmpty { kept = kept.filter(\.isGuides) }
     }
 
     /// Takes away what was kept last of all that can be seen.
     func wipeNewest() {
-        guard let batch = kept.last(where: \.isInSight)?.batch else { return }
+        guard let batch = own.last(where: \.isInSight)?.batch else { return }
         let going = kept.filter { $0.batch == batch && $0.isInSight }
         if last?.screens.contains(where: { screen in going.contains { $0.screen.layer == screen.layer } }) == true { wiped() }
         kept = kept.filter { !going.contains($0) }
@@ -198,7 +205,7 @@ final class MarkKeeper: ObservableObject {
     /// What Claude has to know about its marks, with their places in these pictures. Changes nothing, and is the same before and after the
     /// marks went for this question.
     func note(on pictures: [CapturedScreen]) -> String? {
-        let staying = kept.filter(\.isInSight).map(\.screen)
+        let staying = own.filter(\.isInSight).map(\.screen)
         var notes = [MarkNote.kept(MarkRecord.lines(of: staying, on: pictures))]
         if let last, last.goneAt.map({ $0.duration(to: now()) < Self.memory }) ?? true {
             let others = last.screens.filter { !isKept($0) } + last.points

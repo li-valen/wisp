@@ -418,7 +418,8 @@ quietly, never prompt.
 | HandsPrompt, HandsPrompt+Moments, ElementListText | the instructions, the text of a turn, what only some turns are told, the list |
 | HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim`. `ScreenElement.isFixed`: no scroll area or page around it, so a mark on it stays when something is scrolled |
 | NamedControl, ControlName | a control that is found again by its kind and name; which names count as the same |
-| Guide/StepProof | whether the person has done a step of a guide. Only its names, nothing uses it yet |
+| Guide/StepProof | whether the person has done a step of a guide: from what was heard (`Sign`, never what is typed), the list from when the step was shown and the one after it. A click in the control is enough without a new list. What was there before proves nothing, a list that is cut or empty says nothing about what is missing, a pop-up button is also known by what is chosen in it, and after a doubtful sign it is `unknown`. `needsPicture` for what is done by hand |
+| Guide/ForeseenStep+Find | the control of a step that Claude has foreseen, to go on without asking. Nil with any doubt: two, dimmed, a cut list, behind an open menu or dialog, another app, or a name that sends, pays, deletes or signs. `GuideCourse.nextThere` says how many steps to go on by |
 | FrontApp, Person, TheirDoing, UnusedYes | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
@@ -589,6 +590,21 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 61. "Open Word" with Word quit, and "volume 40" right after it: Word comes forward once it is there.
 62. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 63. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
+
+**Guides.** In this order: if the first two do not work, nothing after them does.
+
+64. "How do I export this as a PDF?" in Pages. A ring around File, one sentence, and a slip under the menu bar. Click on File: does the ring go at once, with a small green tick, and is the next one in the open menu within a second? **If nothing happens until the menu has closed**, macOS does not
+    hand on clicks while a menu of another app is open: `OutsideClicks.follow`. **If the ring in the menu comes only after two seconds and more**, its items cannot be read while it is open, and Claude has to look: `Hands.controlsInFront`.
+65. The same, and only point at "Export To" without a click: the next ring comes in the menu that opens. Then click through the menus faster than the rings come: none may hold you up, and none may stay behind. Then close the menu instead of going on. After two seconds the ring is around File again, and nobody says a word.
+66. Somewhere in the middle go to another app for a minute, and come back. No word, no ring over the other app, and then the ring is there again.
+67. Scroll the marked thing away and back, and drag its window. The ring goes at once and is drawn anew where the thing is, once all of it rests. It must never lie on something else.
+68. "Walk me through cutting a clip" in DaVinci Resolve or a crop in Preview: something that is dragged. After letting go Wisp takes one picture. Does it say what is missing in one short sentence, or go on? How long does that take?
+69. Do nothing for five minutes in the middle of it. Nothing may be said, and the line about the last answer under Claude in the panel may not grow.
+70. Click the wrong thing, and wait. One sentence that leads back, or on from there. Do it again and again: after two such looks Wisp has to wait for a word.
+71. In the middle: "what does that mean?", then "next", "one step back", "where?", "I'm stuck", "how many more?", "do this one for me", "stop the guide".
+72. A step where you type a name. Is it done when you press Return, and not while you think of a name? And one with a password: it is only done once you leave the field.
+73. The same with "Look along during a guide" off: only "next" and the button on the slip go on, and no picture is taken by itself.
+74. In System Settings, on a page in Chrome, and in Terminal, which names nothing. Write down for each step whether the ring was right, whether it was noticed without a word, and whether it was "done" too early, which must never happen.
 
 ## 9. Speed
 

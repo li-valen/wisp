@@ -25,7 +25,7 @@ final class InstantHands {
     static let answerTime: Duration = .seconds(180)
 
     private(set) weak var state: AppState?
-    private let isBrowser: (pid_t?) -> Bool
+    let isBrowser: (pid_t?) -> Bool
     /// How many commands are being carried out, or asked about.
     private var atWork = 0
     var isAtWork: Bool { atWork > 0 }
@@ -74,6 +74,8 @@ final class InstantHands {
     /// What "again" would not repeat is not kept, such as a text.
     func remember(_ command: Command) { last = command.again.repeated(.same) == nil ? nil : (command.again, now()) }
     func forget() { last = nil }
+    /// Whether "again" means a command that was done.
+    var canRepeat: Bool { last.map { $0.at.duration(to: now()) <= Self.repeatTime } ?? false }
 
     // MARK: - Doing it
 
