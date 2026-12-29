@@ -22,6 +22,8 @@ final class TaskReading {
         seen = [owner] + seen.filter { !$0.isSameApp(as: owner) }
     }
 
+    /// The person's own.
+    var words: String { start.words }
     var isOnlyAsked: Bool { rule.isOnlyAsked }
     func leave(for command: HandCommand, asks: Bool) -> StepLeave { rule.leave(for: command, asks: asks) }
     func onlyLooks(_ command: HandCommand, in context: ActionContext) -> Bool { rule.looking.isOne(command, in: context) }
@@ -74,8 +76,10 @@ final class TaskReading {
 }
 
 extension HandsTurn {
-    /// Whether nothing has happened on the Mac since the turn before: Claude has only read. The pictures are the same ones then.
-    public var hasOnlyRead: Bool { !results.isEmpty && results.allSatisfy(\.isReading) }
+    /// Claude has only read.
+    var hasOnlyRead: Bool { !results.isEmpty && results.allSatisfy(\.isReading) }
+    /// Whether nothing has happened on the Mac since the turn before. The pictures are the same ones then.
+    public var hasSameLook: Bool { hasOnlyRead || isSecondTry }
 }
 
 extension StepResult {

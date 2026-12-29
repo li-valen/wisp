@@ -87,9 +87,17 @@ public enum HandsPrompt {
 
     private static func opening(of turn: HandsTurn) -> String {
         guard turn.number > 1 else { return turn.request }
+        if turn.isSecondTry { return secondTry }
         let done = turn.results.filter { !$0.isReading }
         return ((turn.hasOnlyRead ? [] : [steps(done) + (turn.isAgain ? " " + again : "")]) + turn.results.compactMap(\.page)).joined(separator: "\n\n")
     }
+
+    /// With the words of 0.8.0, Claude gave an excuse for 83 of 194 questions. With this one after it, it then looked 82 of them up and answered one from the screen.
+    static let secondTry = """
+    They have not heard that reply, because you can do better: send a step that opens their app or a web address with the question in it, or answer from the screen if it is there. \
+    Guess what is missing, such as from here, now, tonight, for two, the nearest, the likeliest, or whoever is in the news, and say the guess in passing: they put it right if it is wrong. \
+    Reply the same again only if a wrong guess would do harm, or nobody but them can know it.
+    """
 
     private static let again = "They were the same as before, and again nothing has changed. Try another way, or say what is in the way."
 

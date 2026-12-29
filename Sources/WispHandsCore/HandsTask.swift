@@ -9,7 +9,7 @@ final class HandsTask {
     private let limits: HandsLimits
     private let mark: StepMark
     private let canAct: Bool
-    private let looksAhead: Bool
+    private let looksAhead: Bool, catchesExcuses: Bool
     /// The pages that Claude reads for this answer.
     private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
@@ -24,6 +24,7 @@ final class HandsTask {
         openConnection: @escaping @MainActor () -> Void = {}
     ) {
         (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
+        catchesExcuses = canAct && settings.catchesExcuses
         self.parts = parts
         self.reading = reading
         self.limits = limits
@@ -97,14 +98,15 @@ final class HandsTask {
         var results: [StepResult] = []
         var earlier: [TurnRecord] = []
         var (failedInARow, disturbedInARow, again) = (0, 0, SameAgain())
+        var hasTriedAgain = false, isSecondTry = false
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
-            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0)
+            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: again.count > 0, isSecondTry: isSecondTry)
             let overlap = overlap(on: look.screens)
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                reading: reading, overlap: overlap
+                reading: reading, overlap: overlap, net: catchesExcuses && !hasTriedAgain ? AnswerNet(for: reading.words) : nil
             )
             runner.begin(on: look)
             reading.saw(look)
@@ -118,6 +120,11 @@ final class HandsTask {
             if number >= limits.turns { break }
             results = player.results
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
+            isSecondTry = player.isExcuse
+            if isSecondTry {
+                hasTriedAgain = true
+                continue
+            }
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
             if !player.hasOnlyRead {
                 look = try await overlap.nextLook()

@@ -158,7 +158,7 @@ final class TaskEndTests: HandsTestCase {
     /// The panel has to go at the first step, and the sound may be off.
     func testHowATaskWentIsShownAsWell() async throws {
         let app = try app(NotedHands())
-        answer("Sure.\n@do key cmd+n\n@do done \"It is in your calendar.\"", "Which one is new?", "@do key a\n", "Which calendar? The red one?", "The blue one.")
+        answer("Sure.\n@do key cmd+n\n@do done \"It is in your calendar.\"", "A list of days.", "@do key a\n", "Which calendar? The red one?", "The blue one.")
         try await ask(app, "Put this into my calendar")
         XCTAssertEqual(app.notice, "It is in your calendar.")
         try await ask(app, "What is that?")

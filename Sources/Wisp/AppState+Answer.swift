@@ -62,7 +62,7 @@ extension AppState {
             try await tellingFirst {
                 try await hands.run(
                     request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
-                    remembersTurns: connection.kind == .plan, page: PageStart(question, given: pageNote, behind: covered?.page, inFront: page)
+                    remembersTurns: connection.kind == .plan, isTeaching: isHinting, page: PageStart(question, given: pageNote, behind: covered?.page, inFront: page)
                 )
             }
         }

@@ -59,6 +59,7 @@ mark. Without its ending, `@do` in the middle of a line is a word.
 ## 2. What Claude gets each turn
 
 After a turn that only read, it gets what was read in place of the `Steps` line, and the pictures and the list of the turn before.
+The same after a reply that was only an excuse (`AnswerNet`), with `HandsPrompt.secondTry` in that place.
 
 The pictures, then this text (`HandsPrompt.message(for:)`):
 
@@ -421,6 +422,7 @@ quietly, never prompt.
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
 | HandsLoop, HandsTask, ReplyPlayer, SameAgain, StepRunner, StepRunner+Aim, StepRunner+Asking, StepRunner+Place, StepRunner+Person, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; whether Claude goes round in circles; one step; where it acts and whether Claude has seen that; whether it is asked about, or left alone; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
+| AnswerNet | holds the beginning of a reply back until it is clear that it is no excuse; `ExcuseWords` in WispCore says what one is |
 | TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |

@@ -11,14 +11,19 @@ public struct HandsTurn: Sendable {
     public let earlier: [TurnRecord]
     /// Whether those steps were the same as in the turn before that, and nothing has changed either time.
     public let isAgain: Bool
+    /// Whether the reply before was an excuse that nobody has heard, see `AnswerNet`.
+    public let isSecondTry: Bool
 
-    public init(number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false) {
+    public init(
+        number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = [], isAgain: Bool = false, isSecondTry: Bool = false
+    ) {
         self.number = number
         self.request = request
         self.look = look
         self.results = results
         self.earlier = earlier
         self.isAgain = isAgain
+        self.isSecondTry = isSecondTry
     }
 }
 

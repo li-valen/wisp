@@ -25,6 +25,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var mayCopy = true
     /// Whether something may go for good without a question, once that is turned off: their words ask for it, or the steps are their own.
     public var mayLose = true
+    /// Whether an answer that is only an excuse is asked for once more. Not while hints are given: "where would you look?" is one.
+    public var catchesExcuses = true
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky
