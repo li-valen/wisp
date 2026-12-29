@@ -88,15 +88,15 @@ struct ReflexPace: Equatable {
 /// How long after a round of lights a page takes clicks. It drops those that come before, and says nothing about it, so this closes in on the moment round by
 /// round.
 struct ReadyTime: Equatable {
-    private static let enough = 0.035, frame = 0.017, quick = 0.045
+    private static let enough = 0.035, frame = 0.017, quick = 0.045, few = 3
 
     /// The latest click that was dropped, and the earliest one that was not, both since the last light went out.
     private var dropped = 0.0, worked: Double?
-    /// The longest time that a click has needed until it could be seen.
-    private var slowest: Double?
+    /// The longest time that a click has needed until it could be seen, and how many there were.
+    private var slowest = 0.0, answers = 0
 
     /// How long to wait for the answer to a click before it goes out again. Another one where the first has worked ends the game, so a busy Mac gets much more time.
-    var answer: Double { slowest.map { $0 < Self.quick ? 0.1 : min($0 * 5, 0.6) } ?? 0.3 }
+    var answer: Double { answers < Self.few ? 0.3 : slowest < Self.quick ? 0.1 : min(slowest * 5, 0.6) }
 
     var next: Double {
         guard let worked else { return dropped }
@@ -110,5 +110,5 @@ struct ReadyTime: Equatable {
     }
 
     /// - Parameter answer: How long it took until it could be seen.
-    mutating func hasWorked(at time: Double, after answer: Double) { (worked, slowest) = (min(worked ?? time, time), max(slowest ?? 0, answer)) }
+    mutating func hasWorked(at time: Double, after answer: Double) { (worked, slowest, answers) = (min(worked ?? time, time), max(slowest, answer), answers + 1) }
 }

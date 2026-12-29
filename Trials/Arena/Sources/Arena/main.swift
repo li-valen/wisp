@@ -3,6 +3,7 @@ import Foundation
 // Arena <folder of the pages> <page?query> <log.json>. Then on standard input: "look <picture> <list>" for a new picture and the list of controls, "do <a line
 // as Claude writes it>", "steps", and "end". It says "ready", "looked", what came of the last step and, after "end", "over".
 setvbuf(stdout, nil, _IOLBF, 0)
+URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
 
 struct Report: Encodable {
     let page: String, steps: [Play.Step], presses: [ChromeInput.Press], pictures: Int, lateMedian: Double, lateWorst: Double, result: String
