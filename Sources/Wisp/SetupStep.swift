@@ -27,11 +27,8 @@ extension AppState {
     /// Whether something is missing or broken that only the person can mend. The panel then shows the setup first.
     var needsSetup: Bool {
         if nextStep != nil || permissions.isMissingForSteps { return true }
-        switch connection.kind {
-        case .apiKey: if case .unreadable = connection.key { return true }
-        case .plan: if case .unknown? = connection.plan { return true }
-        }
-        return false
+        if connection.kind == .plan, case .unknown? = connection.plan { return true }
+        return connection.isKeyUnreadable
     }
 }
 
@@ -42,7 +39,7 @@ enum IdleMessage {
         permissions: Permissions, shortcut: HotkeyGate.Status, connection: ConnectionState, shortcutName: String = TalkShortcut.standard.name, isRoomy: Bool = false
     ) -> String {
         guard connection.missing == nil, permissions.screen else { return "Finish the setup below to start." }
-        if connection.kind == .apiKey, case .unreadable = connection.key {
+        if connection.isKeyUnreadable {
             return "Wisp could not read your API key. It tries again when you ask something."
         }
         if SetupStep.next(permissions: permissions, isShortcutBroken: shortcut == .notAllowed, connection: connection) == .firstPicture {
@@ -74,7 +71,7 @@ enum StatusMark: Equatable {
         case .failed: self = .failed
         case .idle where state.isHandsFree: self = .active
         case .idle:
-            if state.connection.kind == .apiKey, case .unreadable = state.connection.key {
+            if state.connection.isKeyUnreadable {
                 self = .failed
             } else {
                 self = Self.isReady(state) ? .ready : .needsYou

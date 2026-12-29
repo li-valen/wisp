@@ -29,6 +29,7 @@ extension AppState {
         case nil: tutor.cut()
         }
         refreshSetup()
+        beginsAnewWithAnother()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
         run { [self, page = hands.pageAhead(seenIn: hands.lookAhead())] in
@@ -59,6 +60,7 @@ extension AppState {
         let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
+        beginsAnewWithAnother()
         let problem = way == .handsFree ? nil : setupProblem(for: .speaking) ?? openMicrophone()  // that one is open
         let takeover = problem == nil ? Task {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted

@@ -172,6 +172,9 @@ final class Diary: ObservableObject {
         change { $0.forgettingTalk(at: .now) }
     }
 
+    /// Another company answers from now on, and hears nothing of what was asked before. The questions stay in the list.
+    func startAnew() { change { $0.startingAnew(at: .now) } }
+
     /// Puts them back into the list, where they belong to no conversation any more.
     func undoForgetting() {
         let entries = forgotten

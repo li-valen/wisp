@@ -2,10 +2,10 @@ import Combine
 import Foundation
 import WispCore
 
-/// Holds both ways to reach Claude and uses the one that is on.
+/// Holds both ways to reach Claude, and the one to other models, and uses the one that is on.
 ///
-/// It never moves from the plan to the key by itself, whatever goes wrong with the plan: that would send the bill to
-/// another account.
+/// It never moves from one to another by itself, whatever goes wrong: that would send the bill to another account, and the screen
+/// to another company.
 @MainActor
 final class Connector: ObservableObject {
     @Published private(set) var state: ConnectionState
@@ -20,6 +20,7 @@ final class Connector: ObservableObject {
     private let savedKey: SavedKey
     private var plan: PlanClient
     private let key: KeyConnection
+    let others: OtherDesk
     /// The process for an early question with the plan, see below.
     private var scout: PlanClient?
     private var isScoutAsked = false
@@ -29,7 +30,7 @@ final class Connector: ObservableObject {
     var guests: [Guest] = [], waitingGuests: [WaitingGuest] = []
     /// Processes that nobody needs any more, while they quit. No question waits for them.
     private var leaving: Task<Void, Never>?
-    private var keyChanges: AnyCancellable?
+    private var keyChanges: AnyCancellable?, otherChanges: AnyCancellable?
     private var planCheck: Task<Void, Never>?
     /// Warming, forgetting and stopping, one after the other. A question waits for them, so that forgetting can never hit
     /// a question that was asked after it.
@@ -40,7 +41,8 @@ final class Connector: ObservableObject {
         keyStore: KeyStore = .keychain,
         client: ClaudeClient = ClaudeClient(),
         defaults: UserDefaults = .standard,
-        offersPlan: Bool = true
+        offersPlan: Bool = true,
+        others: OtherDesk? = nil
     ) {
         let savedKey = SavedKey(store: keyStore)
         self.setup = setup
@@ -48,15 +50,18 @@ final class Connector: ObservableObject {
         self.savedKey = savedKey
         plan = PlanClient(setup: setup)
         key = KeyConnection(savedKey: savedKey, client: client)
+        self.others = others ?? OtherDesk(defaults: defaults)
         let choice = defaults.string(forKey: Self.choiceKey).flatMap(ConnectionKind.init(rawValue:))
         state = ConnectionState(offersPlan: offersPlan, choice: choice)
         keyChanges = savedKey.$status.sink { [weak self] in self?.state.key = $0 }
+        otherChanges = self.others.$state.sink { [weak self] in self?.state.other = $0 }
     }
 
     var current: any Connection {
         switch state.kind {
         case .plan: return plan
         case .apiKey: return key
+        case .other: return others.connection
         }
     }
 
@@ -139,6 +144,7 @@ final class Connector: ObservableObject {
         switch state.choice {
         case .apiKey: state.key == .saved
         case .plan: state.plan == .ready
+        case .other: state.isReady
         case nil: false
         }
     }
@@ -161,7 +167,11 @@ final class Connector: ObservableObject {
 
     /// Asks a question that may turn out to be none. Follow it with `keepEarly` or `dropEarly`.
     func askEarly(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
-        guard state.kind == .plan else { return try await key.ask(question, retries: false) }
+        switch state.kind {
+        case .plan: break
+        case .apiKey: return try await key.ask(question, retries: false)
+        case .other: return try await others.connection.ask(question, retries: false)
+        }
         if isScoutAsked { retireScout() }
         let scout = scout ?? PlanClient(setup: setup)
         (self.scout, isScoutAsked, needsScout) = (scout, true, true)
@@ -206,6 +216,7 @@ final class Connector: ObservableObject {
         let (old, isChange) = (current, state.kind != kind)
         settle(on: kind)
         guard isChange else { return }
+        if kind == .other { others.open() } else { others.close() }
         addErrand { await old.shutdown() }
         retireScout()
         endGuests()
@@ -239,7 +250,7 @@ final class Connector: ObservableObject {
     }
 
     private func noting(_ status: PlanStatus?) -> ConnectionState {
-        ConnectionState(offersPlan: state.offersPlan, choice: state.choice, plan: status, isCheckingPlan: false, key: state.key)
+        ConnectionState(offersPlan: state.offersPlan, choice: state.choice, plan: status, isCheckingPlan: false, key: state.key, other: state.other)
     }
 
     func finishPlanCheck() async {
@@ -250,6 +261,7 @@ final class Connector: ObservableObject {
 
     /// Finds out whether a key is saved, without keeping it.
     func loadKey() throws {
+        if state.kind == .other { others.loadKey() }
         do { _ = try savedKey.read() } catch ClaudeError.missingKey { return }
     }
 

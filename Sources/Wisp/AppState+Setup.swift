@@ -47,7 +47,7 @@ extension AppState {
     /// Opens the connection again in the middle of a task, when Claude was not needed for a while. Sends neither the key nor any content. The
     /// plan has a process and no connection: that one stays as it is until the task is over, or it would lose the pictures.
     func openConnection() {
-        if connection.kind == .apiKey { connector.warm(model: model, system: system) }
+        if connection.kind != .plan { connector.warm(model: model, system: system) }
     }
 
     /// Forgets every question and answer. An answer that is still coming was built on them, so it is stopped too.
@@ -69,13 +69,15 @@ extension AppState {
         connector.resetConversation()
     }
 
-    /// Switches between the Claude plan and the API key. A click on the one that is on settles it, and stops nothing.
+    /// Switches between the Claude plan, the API key and other models. A click on the one that is on settles it, and stops nothing.
     func use(_ kind: ConnectionKind) {
+        let recipient = connection.recipient
         if kind != connection.kind {
             cancel()
             tutor.cut()  // nothing more comes over a connection that is off
         }
         connector.choose(kind)
+        if connection.recipient != recipient { guide.end() }  // it has a talk of its own with whoever it was
     }
 
     /// With the plan on, a key that cannot be read is only mentioned next to the key itself.

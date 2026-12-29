@@ -136,11 +136,11 @@ final class EarlyWork: HeadStartWork {
     }
 
     func meaning(of error: any Error) -> AskFailure {
-        switch connector.failure(from: error) as? ClaudeError {
+        switch (connector.failure(from: error) as? ClaudeError)?.alike {
         // As much as one answer may have is an answer, too.
         case .refused, .cutOff: .answer
         case .rateLimited, .overloaded, .lowCredit, .badKey, .plan(.usageLimit), .plan(.signedOut), .plan(.billsAPIKey), .plan(.missingCLI): .turnedAway
-        case .missingKey, .emptyReply, .http, .stream, .plan, nil: .connection
+        case .missingKey, .emptyReply, .http, .stream, .plan, .other, nil: .connection
         }
     }
 

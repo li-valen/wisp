@@ -77,11 +77,14 @@ struct KeyConnection: Connection {
 enum ConnectionKind: String, CaseIterable, Sendable {
     case plan
     case apiKey
+    /// A model that is not Claude, see Others/.
+    case other
 
     var title: String {
         switch self {
         case .plan: return "Claude plan"
         case .apiKey: return "API key"
+        case .other: return "Other models"
         }
     }
 }
@@ -97,16 +100,21 @@ struct ConnectionState: Equatable {
     var plan: PlanStatus?
     var isCheckingPlan = false
     var key: KeyStatus = .missing
+    var other = OtherState()
 
-    /// Without a choice it is the key once one is saved, and the plan until then.
+    /// What the panel lets the user choose from.
+    var kinds: [ConnectionKind] { offersPlan ? ConnectionKind.allCases : [.apiKey, .other] }
+
+    /// Without a choice it is the key once one is saved, and the plan until then. Never another model: that one has to be chosen.
     var kind: ConnectionKind {
-        guard offersPlan else { return .apiKey }
+        guard offersPlan else { return choice == .other ? .other : .apiKey }
         return choice ?? (key == .missing ? .plan : .apiKey)
     }
 
     /// What has to be set up before a question can be asked. It never looks at the connection that is off.
     var missing: ClaudeError? {
         switch (kind, plan) {
+        case (.other, _): return other.missing.map(ClaudeError.other)
         case (.apiKey, _): return key == .missing ? .missingKey : nil
         case (.plan, .signedOut?): return .plan(.signedOut)
         case (.plan, .missingCLI?): return .plan(.missingCLI)
@@ -120,6 +128,22 @@ struct ConnectionState: Equatable {
         switch kind {
         case .plan: return plan == .ready
         case .apiKey: return key == .saved
+        case .other: return other.missing == nil && !isKeyUnreadable
         }
     }
+
+    /// Whether the key of the connection that is on is there, and the Keychain does not hand it over.
+    var isKeyUnreadable: Bool {
+        let key: KeyStatus = switch kind {
+        case .plan: .missing
+        case .apiKey: key
+        case .other: other.provider.keyUse == .none ? .missing : other.key
+        }
+        if case .unreadable = key { return true }
+        return false
+    }
+
+    /// Who gets the pictures.
+    var recipient: String { kind == .other ? other.address?.place ?? "" : Self.anthropic }
+    static let anthropic = "Anthropic"
 }

@@ -34,6 +34,11 @@
 	<string>14.2</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Wisp asks your browser for the code of the page in front, only when your question is about it. It reads and changes nothing.</string>
 	<key>NSHighResolutionCapable</key>
@@ -43,7 +48,7 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>Wisp takes a picture of your screens when you ask a question, so Claude can see what you mean.</string>
+	<string>Wisp takes a picture of your screens when you ask a question, so Claude, or the model you chose, can see what you mean.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Wisp turns your spoken question into text. If this Mac cannot do that on its own, Apple's servers do it.</string>
 </dict>

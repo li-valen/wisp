@@ -23,16 +23,30 @@ struct KeyStore: Sendable {
     )
 }
 
+extension KeyStore {
+    /// The key for one server. The scheme, the host and the port are its name, so it can never be found for another one.
+    static func keychain(for place: String) -> KeyStore {
+        let account = "key for \(place)"
+        return KeyStore(
+            read: { try KeychainStore.readKey(of: account) },
+            save: { try KeychainStore.saveKey($0, of: account, label: "Wisp: key for \(place)") },
+            delete: { try KeychainStore.deleteKey(of: account) }
+        )
+    }
+}
+
 /// The user's API key and whether it can be used. The key itself is never kept in memory here.
 @MainActor
 final class SavedKey: ObservableObject {
     @Published private(set) var status: KeyStatus = .missing
 
-    private static let prefix = "sk-ant-"
+    private nonisolated static let prefix = "sk-ant-"
     private let store: KeyStore
+    private let check: (String) throws -> String
 
-    init(store: KeyStore) {
-        self.store = store
+    /// - Parameter check: Trims a key that is to be saved, and throws if it is something else.
+    init(store: KeyStore, check: @escaping (String) throws -> String = SavedKey.trimmed) {
+        (self.store, self.check) = (store, check)
     }
 
     /// Goes to the Keychain every time, so a Keychain that was locked or refused once is simply asked again. That can show
@@ -50,14 +64,22 @@ final class SavedKey: ObservableObject {
     }
 
     func save(_ key: String) throws {
-        try store.save(try Self.trimmed(key))
+        try store.save(try check(key))
         update(to: .saved)
     }
 
     /// Catches a mistaken paste before some other secret is stored and sent to Anthropic.
-    static func trimmed(_ key: String) throws -> String {
+    nonisolated static func trimmed(_ key: String) throws -> String {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix(prefix) else { throw KeychainError.otherSecret(expectedPrefix: prefix) }
+        return trimmed
+    }
+
+    /// For a key of somebody else. Anthropic's own must not go there by mistake.
+    nonisolated static func trimmedForOthers(_ key: String) throws -> String {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.hasPrefix(prefix) else { throw KeychainError.anthropicKey }
+        guard !trimmed.isEmpty else { throw KeychainError.malformedKey }
         return trimmed
     }
 

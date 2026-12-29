@@ -44,8 +44,19 @@ extension AppState {
         }
         return [
             ("Connection", connection.kind.title + (connection.choice == nil ? ", not settled yet" : "")), ("Claude plan", plan), ("API key", key),
-            ("Model", model.rawValue),
+            ("Model", connection.kind == .other ? otherModelLine : model.rawValue),
         ]
+    }
+
+    /// Without its name, which can be one that the person gave to a model of their own.
+    private var otherModelLine: String {
+        let other = connection.other
+        let sight = switch other.model?.seesPictures {
+        case true?: ", sees pictures"
+        case false?: ", sees no pictures"
+        case nil: other.model == nil ? ", none chosen" : ""
+        }
+        return "another one, through " + other.provider.name + sight
     }
 
     private var switchLines: [(name: String, value: String)] {

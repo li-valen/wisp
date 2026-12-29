@@ -270,7 +270,7 @@ final class AppState: ObservableObject {
     }
 
     private func report(_ error: Error) {
-        if error as? ClaudeError == .refused {  // what was said and drawn until then is withdrawn
+        if (error as? ClaudeError)?.alike == .refused {  // what was said and drawn until then is withdrawn
             draft = nil
             drawings.withdraw()
             tutor.withdraw()

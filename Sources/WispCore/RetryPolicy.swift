@@ -27,6 +27,7 @@ public enum RetryPolicy {
         switch error {
         case .rateLimited, .overloaded: true
         case .http(let status, _): (500...599).contains(status)
+        case let .other(error): error.isPassing
         case .missingKey, .badKey, .lowCredit, .refused, .emptyReply, .cutOff, .stream, .plan: false
         }
     }

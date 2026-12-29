@@ -70,7 +70,7 @@ extension AppState {
     /// What was held back did not arrive whole. The ladder then ends with the last whole rung, and Claude is asked again when the
     /// person wants more. An answer that was refused must not be sent again with the next question.
     private func heldBackFailed(_ error: Error) {
-        guard connector.failure(from: error) as? ClaudeError == .refused else { return }
+        guard (connector.failure(from: error) as? ClaudeError)?.alike == .refused else { return }
         // Somebody else may be answered by now, and nothing was held back for them.
         ownConversation = ownConversation.withdrawing(ownTutor.question)
         diary.withdraw(ownTutor.question)

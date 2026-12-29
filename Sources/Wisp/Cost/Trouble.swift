@@ -37,6 +37,15 @@ extension Trouble {
         case let .http(status, _): "error \(status) from Anthropic"
         case let .stream(message): lostAnswer(message)
         case let .plan(error): name(of: error)
+        case let .other(error): name(of: error)
+        }
+    }
+
+    private static func name(of error: OtherError) -> String {
+        switch error.reason {
+        case let .http(status, _): "error \(status) from \(error.provider.name)"
+        case let .lost(message): "\(error.provider.name): \(lostAnswer(message))"
+        default: "\(error.provider.name): \(caseName(of: error.reason) ?? "")"
         }
     }
 
@@ -59,11 +68,11 @@ extension Trouble {
     /// What Wisp itself says about a connection.
     private static let ownMessages: Set<String> = [
         "This Mac is offline.", "The connection was lost.", "The connection closed.", "Claude took too long to answer.",
-        "Part of the reply could not be read.", "It was too long.", "The server sent something that is not a web response.",
+        "Part of the reply could not be read.", "It was too long.", "The model took too long to answer.", "The model stopped with an error.", "The server sent something that is not a web response.",
     ]
 
     private static func lostAnswer(_ message: String) -> String {
-        let isOwn = ownMessages.contains(message) || message.wholeMatch(of: #/Claude could not be reached \(network error -?\d+\)\./#) != nil
+        let isOwn = ownMessages.contains(message) || message.wholeMatch(of: #/(Claude|The server) could not be reached \(network error -?\d+\)\./#) != nil
         return "the answer did not come through" + (isOwn ? ": \(message.dropLast())" : "")
     }
 

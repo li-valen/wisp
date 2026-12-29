@@ -6,6 +6,8 @@ enum KeychainError: LocalizedError, Equatable {
     case emptyKey
     case malformedKey
     case otherSecret(expectedPrefix: String)
+    /// It was typed for somebody else.
+    case anthropicKey
     case unreadable
     case status(OSStatus)
 
@@ -17,6 +19,8 @@ enum KeychainError: LocalizedError, Equatable {
             return "That does not look like an API key. Copy the whole key again, with no spaces inside it."
         case .otherSecret(let prefix):
             return "That is not an Anthropic API key. Those start with \(prefix)"
+        case .anthropicKey:
+            return "That is an Anthropic key. It belongs under \u{201C}API key\u{201D}."
         case .unreadable:
             return "The saved API key is damaged. Paste it again to replace it."
         case .status(let code):
@@ -26,15 +30,17 @@ enum KeychainError: LocalizedError, Equatable {
     }
 }
 
-/// Keeps the Anthropic API key in the user's login Keychain, encrypted and never synced to iCloud. The login Keychain is
+/// Keeps the Anthropic API key, and one key for each other server, in the user's login Keychain, encrypted and never synced to iCloud. The login Keychain is
 /// part of the home folder, so a backup or a move to a new Mac takes the key along.
 enum KeychainStore {
     private static let service = "com.valen.wisp"
     private static let account = "anthropic-api-key"
 
     /// The saved key, or nil when none has been saved.
-    static func readKey() throws -> String? {
-        let query = itemQuery.merging([
+    static func readKey() throws -> String? { try readKey(of: account) }
+
+    static func readKey(of account: String) throws -> String? {
+        let query = itemQuery(account).merging([
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne,
         ]) { _, new in new }
@@ -51,22 +57,26 @@ enum KeychainStore {
     }
 
     /// Saves the key, replacing any earlier one.
-    static func saveKey(_ key: String) throws {
+    static func saveKey(_ key: String) throws { try saveKey(key, of: account, label: "Wisp: Anthropic API key") }
+
+    static func saveKey(_ key: String, of account: String, label: String) throws {
         let values: [CFString: Any] = [kSecValueData: Data(try cleaned(key).utf8)]
 
         // Updating first means a failed save never loses the key that was already there.
-        let updateStatus = SecItemUpdate(itemQuery as CFDictionary, values as CFDictionary)
+        let updateStatus = SecItemUpdate(itemQuery(account) as CFDictionary, values as CFDictionary)
         guard updateStatus == errSecItemNotFound else { return try check(updateStatus) }
 
-        let newItem = itemQuery
+        let newItem = itemQuery(account)
             .merging(values) { _, new in new }
-            .merging([kSecAttrLabel: "Wisp: Anthropic API key"]) { _, new in new }
+            .merging([kSecAttrLabel: label]) { _, new in new }
         try check(SecItemAdd(newItem as CFDictionary, nil))
     }
 
     /// Removes the key. Removing a key that is not there is not an error.
-    static func deleteKey() throws {
-        let status = SecItemDelete(itemQuery as CFDictionary)
+    static func deleteKey() throws { try deleteKey(of: account) }
+
+    static func deleteKey(of account: String) throws {
+        let status = SecItemDelete(itemQuery(account) as CFDictionary)
         if status == errSecItemNotFound { return }
         try check(status)
     }
@@ -80,7 +90,7 @@ enum KeychainStore {
         return trimmed
     }
 
-    private static var itemQuery: [CFString: Any] {
+    private static func itemQuery(_ account: String) -> [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,

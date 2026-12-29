@@ -9,19 +9,22 @@ public struct TokenCount: Equatable, Sendable {
     public let written: Int
     /// Claude says only at the very end how much it wrote. Until then `written` is a part of it.
     public let isWhole: Bool
+    /// What the provider says that it cost, in its own credits. Nil for Claude, and for all that do not say it.
+    public let credits: Double?
 
     public var read: Int { fresh + stored + kept }
     public var total: Int { read + written }
 
-    public init(fresh: Int = 0, stored: Int = 0, kept: Int = 0, written: Int = 0, isWhole: Bool = false) {
-        (self.fresh, self.stored, self.kept, self.written, self.isWhole) = (fresh, stored, kept, written, isWhole)
+    public init(fresh: Int = 0, stored: Int = 0, kept: Int = 0, written: Int = 0, isWhole: Bool = false, credits: Double? = nil) {
+        (self.fresh, self.stored, self.kept, self.written, self.isWhole, self.credits) = (fresh, stored, kept, written, isWhole, credits)
     }
 
     /// Complete only if both are.
     public static func + (one: TokenCount, other: TokenCount) -> TokenCount {
         TokenCount(
             fresh: one.fresh + other.fresh, stored: one.stored + other.stored, kept: one.kept + other.kept,
-            written: one.written + other.written, isWhole: one.isWhole && other.isWhole
+            written: one.written + other.written, isWhole: one.isWhole && other.isWhole,
+            credits: one.credits.map { $0 + (other.credits ?? 0) } ?? other.credits
         )
     }
 }
@@ -34,6 +37,7 @@ public struct TokenNews: Equatable, Sendable {
     private static let possible = 0...1_000_000_000
     private let moment: Moment
     private let fresh, stored, kept, written: Int?
+    private let credits: Double?
 
     /// - Parameter event: A `message_start` or a `message_delta`. Nil for any other, and for one without counts.
     init?(_ event: [String: Any]) {
@@ -47,6 +51,18 @@ public struct TokenNews: Equatable, Sendable {
         func count(_ name: String) -> Int? { (usage[name] as? Int).flatMap { Self.possible.contains($0) ? $0 : nil } }
         (fresh, stored) = (count("input_tokens"), count("cache_creation_input_tokens"))
         (kept, written) = (count("cache_read_input_tokens"), count("output_tokens"))
+        credits = nil
+    }
+
+    /// - Parameter usage: What a chat completion says at its end. There, the tokens that were read have those from the cache in them.
+    init?(chatUsage usage: [String: Any]) {
+        func count(_ name: String, in fields: [String: Any]?) -> Int? { (fields?[name] as? Int).flatMap { Self.possible.contains($0) ? $0 : nil } }
+        guard let read = count("prompt_tokens", in: usage) else { return nil }
+        let details = usage["prompt_tokens_details"] as? [String: Any]
+        let kept = min(count("cached_tokens", in: details) ?? 0, read), stored = min(count("cache_write_tokens", in: details) ?? 0, read - kept)
+        (moment, fresh, self.stored, self.kept) = (.end, read - kept - stored, stored, kept)
+        written = count("completion_tokens", in: usage) ?? 0
+        credits = (usage["cost"] as? Double).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
     }
 
     var startsOver: Bool { moment == .start }
@@ -54,7 +70,7 @@ public struct TokenNews: Equatable, Sendable {
     func updating(_ count: TokenCount) -> TokenCount {
         TokenCount(
             fresh: fresh ?? count.fresh, stored: stored ?? count.stored, kept: kept ?? count.kept, written: written ?? count.written,
-            isWhole: moment == .end && written != nil
+            isWhole: moment == .end && written != nil, credits: credits ?? count.credits
         )
     }
 }
@@ -76,7 +92,7 @@ public struct TokenTally: Equatable, Sendable {
         // What the attempt before was still going to say about itself never comes.
         let before = earlier + current
         return TokenTally(
-            earlier: TokenCount(fresh: before.fresh, stored: before.stored, kept: before.kept, written: before.written, isWhole: true),
+            earlier: TokenCount(fresh: before.fresh, stored: before.stored, kept: before.kept, written: before.written, isWhole: true, credits: before.credits),
             current: news.updating(TokenCount())
         )
     }

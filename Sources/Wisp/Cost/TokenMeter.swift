@@ -9,6 +9,7 @@ final class TokenMeter: Equatable, Sendable {
     private struct State {
         var tally = TokenTally()
         var early: TokenMeter?
+        var provider: String?
         var onEnd: (@Sendable () -> Void)?
         var onRetry: (@Sendable () -> Void)?
     }
@@ -20,6 +21,14 @@ final class TokenMeter: Equatable, Sendable {
         guard let early else { return own }
         return own.total > 0 ? early.count + own : early.count
     }
+
+    /// Who answers instead of Claude. Nil for Claude.
+    var provider: String? {
+        let (own, early) = state.withLock { ($0.provider, $0.early) }
+        return own ?? early?.provider
+    }
+
+    func goes(to provider: String) { state.withLock { $0.provider = provider } }
 
     /// Whether the answer was begun before the keys went up.
     var isEarly: Bool { state.withLock { $0.early != nil } }
