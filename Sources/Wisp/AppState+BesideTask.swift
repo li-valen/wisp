@@ -47,10 +47,12 @@ extension AppState {
 
     /// "Stop" ends it as soon as the recognizer has stayed with the word for a moment, and not once the keys are up: "stock" begins with it as well. Whatever
     /// they say after that is heard all the same.
-    func heardInTask(_ soFar: String) {
+    /// - Parameter isSettled: The recognizer itself says that nothing came after it, so most of the wait is over.
+    func heardInTask(_ soFar: String, isSettled: Bool = false) {
         stopping?.cancel()
-        guard let press, instant.command(in: soFar)?.wish == .stop else { return }
-        let rest = drawings.motion.mayFreeze || drawings.isFilming ? Self.longWordRest : Self.wordRest
+        guard let press, instant.command(in: soFar)?.wish == .stop, isSettled || !dictation.tellsSettled else { return }
+        let isLong = drawings.motion.mayFreeze || drawings.isFilming
+        let rest = isSettled ? (isLong ? Self.longWordRest - Self.settledRest : .zero) : isLong ? Self.longWordRest : Self.wordRest
         stopping = Task {
             do { try await pause(for: rest) } catch { return }  // there are more words, or other ones
             guard isActing, self.press?.startedAt == press.startedAt else { return }
@@ -63,6 +65,8 @@ extension AppState {
 
     /// The long one is for "stop the animation" and "stop the video".
     private static let wordRest: Duration = .milliseconds(200), longWordRest: Duration = .milliseconds(500)
+    /// How long words have stayed the same at least once they are said to have settled: see `LiveText`.
+    private static let settledRest: Duration = .milliseconds(350)
 
     /// Nil for a sentence that ends the task: "stop", and what is for Claude.
     func besideTask(_ sentence: Sentence) -> Beside? {

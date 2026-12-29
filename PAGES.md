@@ -73,13 +73,24 @@ A page has more room for them than a picture, and holds text that nobody sees. W
 nothing are taken out (`PageSigns.visible`); no name or text can end a sign of Wisp's and go on with an address of its own (`PageSigns.inside`, `outside`); the mark of a step, which no page can know; `StepRule`, see below; the question before a
 risky step.
 
-**`StepRule`:** once a page was read, `QuestionPurpose` of the person's own words decides. Plainly a question: every step fails as `.onlyAsked`. Plainly a wish: steps are free. Everything else, so every other language: the person is asked before the first
-step, once, in the window for risky steps (`RiskQuestion` with `risk` nil). `wait` and `scroll` do not count. An address, opened or typed, is asked about each time unless the person named the site or it is a link of a page that was read. With "Ask before
+**`StepRule`:** once a page was read, `QuestionPurpose` of the person's own words decides. Plainly a question: Claude may go on looking (`LookingStep`), and every other step fails as `.onlyAsked`. Plainly a wish: steps are free. Everything else, so every other language: the person is asked before the first
+step that does more than look, once, in the window for risky steps (`RiskQuestion` with `risk` nil). `wait`, `scroll` and whatever else only looks do not count. An address, opened or typed, is asked about each time unless the person named the site or it is a link of a page that was read. With "Ask before
 risky steps" off nobody is asked, and then an address that carries something behind its "?" to a site that nobody knows stays closed (`.strangeAddress`).
 Whoever plainly only asks gets nothing risky done in any case, read or not: such a step fails as `.onlyAsked` before anybody is asked, because a picture alone can fool Claude, too.
 So `.answer` has to be certain. Whoever hands something over ("do the next step", "can you do that for me?"), takes an offer ("please do", "would you?") or adds a wish to a question ("read this and answer it") counts as `.unclear`, and the step is asked about as ever. "Do these work?" is a question.
 
-**What is left:** if the person asked for something to be done, a click or a text that is not risky rests on Claude alone. An address that is typed in pieces is not noticed. And a page from an earlier answer is still in Claude's memory with the
+**What only looks** (`LookingStep`), and what a page that has fooled Claude gains by it. `PageLookingTests` has the tricks for each kind.
+
+| Step | Goes on | Does not |
+| --- | --- | --- |
+| scroll, wait, page up and down, and cmd+[ in a browser | always | any other key or menu item |
+| click | a link, a tab, a radio button that names a way to travel | buttons, boxes, choices, other radio buttons; a name that says that it does something ("Accept", "Click here to unsubscribe"), or a link whose address does ("/cart/checkout", "/logout?next=...", a program, a call, a script), also if only the link itself has the address (`linkAddress`) |
+| open an address | a link of a page that was read, by the same rule; or one on a site that they named or everybody knows, if each word of it is theirs or one that any search has ("near", "hours") | everything else: another word, number, port or sign-in in it, a redirect, a mail, an app, a file |
+| type, Return | into a search or filter, with the same words, and one Return at the end | everything else. The page reads its own fields, also without Return |
+
+So neither an address nor a text holds anything that Claude has read. Risky steps fail before any of this, as ever.
+
+**What is left:** for a question, which of its links Claude opens and which of their words it searches for, in what order and in which letters, is up to Claude, and that can tell a page a little. A link that does something, and neither its name nor its address says so, is followed. And if the person asked for something to be done, a click or a text that is not risky rests on Claude alone. An address that is typed in pieces is not noticed. And a page from an earlier answer is still in Claude's memory with the
 plan, and no longer counts as read.
 
 ## Files
@@ -87,7 +98,7 @@ plan, and no longer counts as read.
 | WispHandsCore/Pages | Holds |
 | --- | --- |
 | PageWish, TaskReading | what Claude can ask for, `PageOwner`, `PageReading`; the reading of one answer |
-| PageStart | what a question has to do with pages when it goes out; `StepRule` |
+| PageStart, LookingStep | what a question has to do with pages when it goes out; `StepRule`; which steps only look, `PageSites` |
 | PageReader, PageReader+Code, PageBrowser, PageNote, PageAdvice | from a wish to what Claude gets; the way to a page, `PageTrouble`; the words around it; what the person has to turn on |
 | PageNode, PageWalk, PageLines, PageWriter | the tree as data, reading it, its lines and `PageSigns`, writing them |
 | PageText, PageSearch | what of it goes along, finding words in it |

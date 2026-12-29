@@ -27,6 +27,8 @@ struct SpokenScript {
     var finalText: String?
     var error: DictationError?
     var isOnDevice = true
+    /// The recognizer says by itself when words have settled. A test says it for it.
+    var tellsSettled = false
     /// Words with pauses between them. Without this, the words above fill the time until `voiceEnds`.
     var timedWords: [Word]?
     /// Average loudness in decibels below full scale.

@@ -89,6 +89,33 @@ final class WholeTaskShowingTests: XCTestCase {
         XCTAssertEqual(kit.model.messages.count, 1)
     }
 
+    // MARK: - They want to know something
+
+    /// "What is on my list?" Their hands rest, so they look on, and it is marked where it stands.
+    func testWhatAnswersAQuestionComesToSomebodyWhoLooksOn() async throws {
+        let mac = mac, front = CallNotes()
+        let kit = kit(.ifTheyRest) { turn, _, write in
+            if turn == 2 { front.all.append(mac.frontName ?? "") }
+            write(turn == 1 ? "Moment.\n@do open \"Notes\"\n" : "Milk and eggs.")
+        }
+        _ = try await kit.run("What is on my list?")
+        XCTAssertEqual(front.all, ["Notes"])
+    }
+
+    /// Whoever has gone on gets a board, and the app stays behind to the end without a word about it.
+    func testItStaysBehindForSomebodyWhoHasGoneOn() async throws {
+        let mac = mac
+        for goesOn in [{ mac.personTypes("One ") }, { mac.personScrolls() }] as [@Sendable () -> Void] {
+            let kit = kit(.ifTheyRest) { turn, _, write in
+                if turn == 1 { goesOn(); mac.personRests() }
+                write(turn == 1 ? "Moment.\n@do open \"Notes\"\n" : "Milk and eggs.")
+            }
+            _ = try await kit.run("What is on my list?")
+            XCTAssertEqual(mac.frontName, "Pages")
+            XCTAssertEqual(kit.stage.behind, [])
+        }
+    }
+
     // MARK: - They have asked to see it
 
     func testWhatTheyAskToSeeComesAtOnce() async throws {

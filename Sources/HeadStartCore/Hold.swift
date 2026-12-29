@@ -58,6 +58,8 @@ struct Hold: Equatable, Sendable {
     var text = ""
     var words: SpokenWords
     var changedAt: Moment
+    /// Since when these words are known to have settled.
+    var settledAt: Moment?
     /// What the words so far allow.
     var leave = EarlyLeave.all
     var voice = Voice.unknown
@@ -90,7 +92,9 @@ struct Hold: Equatable, Sendable {
     }
 
     /// When the words will have rested.
-    var guessIsDue: Moment { complete(max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)) }
+    var guessIsDue: Moment {
+        sooner(complete(max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)))
+    }
 
     /// When to look for that guess, so that the picture is there when it goes out. A quick tap or another app's shortcut never takes one.
     var lookIsDue: Moment { max(guessIsDue - HeadStartSettings.lookAhead, startedAt + HeadStartSettings.shortestHold) }
@@ -100,7 +104,13 @@ struct Hold: Equatable, Sendable {
     var openingIsDue: Moment? {
         guard opening == .notYet, leave.mayOpen, let named else { return nil }
         let rested = max(named.since + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
-        return named.isFollowed ? rested : complete(rested)
+        return named.isFollowed ? rested : sooner(complete(rested))
+    }
+
+    /// Words that have settled go out at once, which is with the next look at the screen.
+    private func sooner(_ rested: Moment) -> Moment {
+        guard let settledAt else { return rested }
+        return min(rested, max(settledAt + .milliseconds(1), startedAt + HeadStartSettings.shortestHold))
     }
 
     /// When nothing more is on its way, for a text that has rested by then. A transcript also rests between two words, and it
@@ -136,7 +146,7 @@ struct Hold: Equatable, Sendable {
         let words = SpokenWords(text, language: language)
         var next = self
         (next.text, next.leave) = (text, leave)
-        if words != self.words { (next.words, next.changedAt) = (words, now) }
+        if words != self.words { (next.words, next.changedAt, next.settledAt) = (words, now, nil) }
         next.named = ClearlyNamedApp.find(in: words, among: apps).map { match in
             let since = named?.app == match.app ? named?.since : nil
             return NamedApp(app: match.app, since: since ?? now, isFollowed: match.isFollowed)

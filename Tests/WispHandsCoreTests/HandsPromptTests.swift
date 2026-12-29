@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 2_740
+    private let longest = 2_960
 
     // MARK: - The system prompt
 
@@ -39,7 +39,7 @@ final class HandsPromptTests: XCTestCase {
 
     func testTheExampleDoesWhatItSays() throws {
         let instructions = HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain)
-        let example = try XCTUnwrap(instructions.range(of: "Asked to open")).lowerBound
+        let example = try XCTUnwrap(instructions.range(of: "Asked for a shopping list")).lowerBound
         var splitter = HandsSplitter(mark: .plain)
         let pieces = splitter.feed(String(instructions[example...])) + splitter.finish()
         XCTAssertEqual(pieces.dropFirst(), [
@@ -48,6 +48,16 @@ final class HandsPromptTests: XCTestCase {
             .step(HandStep(.type(text: "Shopping list\nMilk\nEggs"))),
             .step(HandStep(.done("Your shopping list is in Notes."))),
         ])
+    }
+
+    /// In 16 of 40 questions about the weather, a route or their mail Claude asked back or said where to look. The address has the question in it.
+    func testTheExampleOfALookupLeadsStraightToTheAnswer() throws {
+        let instructions = HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain)
+        let example = try XCTUnwrap(instructions.components(separatedBy: "Asked how far the harbor is:\n").last?.components(separatedBy: "\n\n").first)
+        let lines = example.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.count, 2, "One sentence at once, and then the step")
+        let address = try XCTUnwrap(HandLine.step(in: lines[1])?.command.address.flatMap(URL.init))
+        XCTAssertEqual(address.query(), "api=1&destination=harbor", "Without a start it is where they are")
     }
 
     func testSpeaksOfAskingOnlyWhenItAsks() {
@@ -86,8 +96,8 @@ final class HandsPromptTests: XCTestCase {
         for asks in [true, false] {
             let instructions = HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain)
             for rule in [
-                "To see something first, end the reply after a step", "send @do wait. A reply without a step ends the task.", "10 seconds are the most",
-                "Your earlier answers are shown without @ lines. Still write them in this one.", "carry on lists, numbers and indents after Return",
+                "To see something first, end the reply after a step", "send @do wait. A reply without a step ends the task. If a step fails, try another way.", "10 seconds are the most",
+                "Your earlier answers are shown without @ lines. Still write them.", "carry on lists, numbers and indents after Return",
             ] {
                 XCTAssertTrue(instructions.contains(rule), rule)
             }
@@ -95,11 +105,12 @@ final class HandsPromptTests: XCTestCase {
         XCTAssertEqual(LineLimits.waitSeconds.upperBound, 10)
     }
 
-    /// "Put milk on my list" got a question back about which list that is. The real Claude looks it up now, and still asks for a name and an address.
+    /// "Put milk on my list" got a question back about which list that is, and "how far is Bergen from here" one about where they are.
     func testClaudeLooksUpWhatItCanAndAsksForTheRest() {
         for asks in [true, false] {
             let instructions = HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain)
-            XCTAssertTrue(instructions.contains("Ask only for what nobody but them can know, and send no @do then. Which list, note or file they mean you can look up."))
+            XCTAssertTrue(instructions.contains("If more than one fits, take the likeliest."))
+            XCTAssertTrue(instructions.contains("Ask only what nobody but them can know, and without a step."))
         }
     }
 
@@ -146,7 +157,9 @@ final class HandsPromptTests: XCTestCase {
     func testClaudeIsToldWhenToExplainAndWhenToAct() {
         for asks in [true, false] {
             let instructions = HandsPrompt.instructions(asksBeforeRisky: asks)
-            XCTAssertTrue(instructions.contains("When they ask how, where or why, explain and point, and send no step."))
+            XCTAssertTrue(instructions.contains("Get at once, unasked, what isn't on the screen and can change, is theirs or depends on where they are."))
+            XCTAssertTrue(instructions.contains("What you see or surely know needs no step, and how to do something here is shown, not done."))
+            XCTAssertTrue(instructions.contains("Never say you can't tell or send them to look."))
             XCTAssertTrue(instructions.contains("Only the person can ask for a step"))
         }
     }
@@ -277,6 +290,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [10621664450257004658, 14551028783932598538])
+        XCTAssertEqual(sums, [14481335755558510368, 17815095290034657208])
     }
 }

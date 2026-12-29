@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Keeps the files of the natural voice in one folder. A file only gets its final name after its size and hash were checked.
+/// Keeps the files of a model in one folder: the natural voice, or what Wisp hears with. A file only gets its final name after its size and hash were checked.
 actor VoiceStore {
     /// ~/Library/Application Support/Wisp/voice
     static var standardFolder: URL { URL.applicationSupportDirectory.appending(path: "Wisp/voice", directoryHint: .isDirectory) }
@@ -53,8 +53,10 @@ actor VoiceStore {
                 startNext()
             }
         }
-        try convertVoices()
-        try writeIndexes()
+        if files.contains(where: \.isVoice) {
+            try convertVoices()
+            try writeIndexes()
+        }
         try fileManager.removeItem(at: incoming)
         try Data(fingerprint.utf8).write(to: noteURL, options: .atomic)
     }

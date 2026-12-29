@@ -20,7 +20,7 @@ final class HandsAnswerTests: XCTestCase {
         XCTAssertEqual(turns.count, 1)
     }
 
-    /// README says when Wisp looks at the clipboard's counter: with a question that may lead to something to do.
+    /// docs/privacy.md says when Wisp looks at the clipboard's counter: with a question that may lead to something to do.
     func testAnAnswerThatMustNotActAsksNothingAboutThePerson() async throws {
         for canAct in [true, false] {
             let log = CallLog(), clipboard: @Sendable () -> Int = {

@@ -15,11 +15,11 @@ final class BesideTaskTests: DiaryTestCase {
     /// - Parameters:
     ///   - words: What is heard when the keys are held.
     ///   - lines: What the answer before has drawn, and whether they have kept that.
-    private func working(hearing words: String = "", isHeardLate: Bool = false, after lines: String = "", isKept: Bool = false) async throws -> AppState {
+    private func working(hearing words: String = "", isHeardLate: Bool = false, tellsSettled: Bool = false, after lines: String = "", isKept: Bool = false) async throws -> AppState {
         StubAPI.reset()
         hands = NotedHands()
         var heard = EarlyTestCase.script(isHeardLate ? "" : words)
-        heard.finalText = words
+        (heard.finalText, heard.tellsSettled) = (words, tellsSettled)
         let app = try await app(hands, keeps: true, hearing: heard)
         app.defaults.set(true, forKey: AppState.stopHintKey)
         app.defaults.set(true, forKey: Switch.speakAnswers.rawValue)
@@ -268,6 +268,21 @@ final class BesideTaskTests: DiaryTestCase {
         XCTAssertTrue(app.isActing)
         app.finishListening()
         try await goesOnToItsEnd(app)
+    }
+
+    /// A recognizer that reads everything anew tells "stop showing the labels" two readings later, and "stop" stands there meanwhile.
+    func testStopWaitsForARecognizerThatSaysWhenItIsAll() async throws {
+        let app = try await working(tellsSettled: true)
+        app.beginListening()
+        try await eventually("it listens") { app.phase == .listening }
+        app.hear("Stop", isReleased: false)
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertTrue(app.isActing, "more may be on its way")
+        app.settled(on: "Stop")
+        try await eventually("it is over") { !app.isActing }
+        app.abandonListening()
+        XCTAssertEqual(app.notice, "Stopped. Part of it is done.")
+        await app.shutdown()
     }
 
     /// The word is there before the hold is long enough for a question.

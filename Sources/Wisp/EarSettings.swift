@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import WispCore
+import WispEars
 
 /// Which microphone Wisp listens with and for which language, and what there is to choose from.
 @MainActor
@@ -26,7 +27,7 @@ final class EarSettings: ObservableObject {
     private var looking: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
     private var arrivals: AnyCancellable?
-    private var closing: AnyCancellable?
+    private var closing: AnyCancellable?, readiness: AnyCancellable?
 
     private static let settingsPoll: Duration = .seconds(1)
     private static let mostPolls = 120
@@ -43,11 +44,35 @@ final class EarSettings: ObservableObject {
     func listen(with id: String?) {
         let found = id.flatMap { id in microphones.first { $0.id == id } }.map { EarChoice.Microphone(id: $0.id, name: $0.name) }
         guard id == nil || found != nil else { return }  // it was unplugged with the menu open
-        take(EarChoice(microphone: found, language: choice.language))
+        take(EarChoice(microphone: found, language: choice.language, hearsWithMac: choice.hearsWithMac))
     }
 
     /// Nil goes by the languages of the Mac.
-    func listen(for language: String?) { take(EarChoice(microphone: choice.microphone, language: language)) }
+    func listen(for language: String?) {
+        take(EarChoice(microphone: choice.microphone, language: language, hearsWithMac: choice.hearsWithMac))
+    }
+
+    /// With macOS, or with Wisp's own model.
+    func hear(withMac isMac: Bool) {
+        take(EarChoice(microphone: choice.microphone, language: choice.language, hearsWithMac: isMac))
+        model?.getReady()
+    }
+
+    /// What Wisp hears with by itself. Nil if only macOS hears, as in tests.
+    var model: EarModel? { dictation.model }
+
+    /// Whether that language would be heard on this Mac alone, by whoever listens now.
+    func staysHere(_ language: OfferedLanguage) -> Bool {
+        language.isOnThisMac || !choice.hearsWithMac && model?.canHear == true && Parakeet.languages.contains(language.id)
+    }
+
+    /// The language that counts now, or nil if nobody has looked or macOS knows none of them.
+    var listensFor: Locale? {
+        switch way {
+        case .onThisMac(let language), .throughApple(let language): return language
+        case .notAtAll, nil: return nil
+        }
+    }
 
     private func take(_ next: EarChoice) {
         guard next != choice else { return }
@@ -116,7 +141,12 @@ final class EarSettings: ObservableObject {
     }
 
     /// Does at launch what would hold up the first question.
-    func getReady() { lookAtWay() }
+    func getReady() {
+        lookAtWay()
+        model?.getReady()
+        // Once it can hear, a language that went to Apple stays here.
+        readiness = model?.$status.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lookAtWay() }
+    }
 
     // MARK: - System Settings
 

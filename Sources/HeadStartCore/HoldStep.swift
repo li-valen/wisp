@@ -20,6 +20,7 @@ struct HoldStep {
         case .pressed, .dropped: return self  // these begin and end a hold, which is up to the machine
         case .found(let apps): return changing { $0.apps = apps }
         case let .heard(text, leave): return changing { $0 = $0.hearing(text, leave, at: now) }.opening()
+        case .settled: return changing { $0.settledAt = now }.opening()
         case .voice(let quietSince):
             return changing { $0.voice = quietSince.map { .quiet(since: $0) } ?? .talking }.opening()
         case .woke(let mark): return waking(mark)

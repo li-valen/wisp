@@ -142,26 +142,36 @@ final class StepRunner {
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
     /// - Parameters:
-    ///   - isDoubted: Whether it may come from a page that Claude has read, so that the person has to say yes to it.
+    ///   - leave: Whether it may come from a page that Claude has read, so that it can only look, or the person has to say yes to it.
     ///   - isOnlyAsked: Whether they plainly only wanted to know something, so that nothing risky is meant.
-    func run(_ step: HandStep, isDoubted: Bool = false, isOnlyAsked: Bool = false) async throws {
+    ///   - onlyLooks: Whether all that a part of it does is to look.
+    /// - Returns: Whether they were asked because it may come from a page.
+    @discardableResult
+    func run(
+        _ step: HandStep, after leave: StepLeave = .free, isOnlyAsked: Bool = false, onlyLooks: OnlyLooks = { _, _ in false }
+    ) async throws -> Bool {
         try checkGate()
-        do { try await carryOut(step, isDoubted: isDoubted, isOnlyAsked: isOnlyAsked) } catch HandsFailure.gone {
+        do { return try await carryOut(step, after: leave, isOnlyAsked: isOnlyAsked, onlyLooks) } catch HandsFailure.gone {
             throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
         }
     }
 
-    private func carryOut(_ step: HandStep, isDoubted: Bool, isOnlyAsked: Bool) async throws {
+    typealias OnlyLooks = (HandCommand, ActionContext) -> Bool
+
+    private func carryOut(_ step: HandStep, after leave: StepLeave, isOnlyAsked: Bool, _ onlyLooks: OnlyLooks) async throws -> Bool {
         (lastPlace, typedInto) = (nil, nil)
         memory.stepBegins()
         try await rests()
         try await begins(with: step.command)
-        if case let .wait(seconds) = step.command { return try await wait(seconds) }
+        if case let .wait(seconds) = step.command {
+            try await wait(seconds)
+            return false
+        }
 
         var cutter = StepParts()
         var left: HandStep? = step
         let asks = settings.askBeforeRisky
-        var isAllowed = false, isDoubted = isDoubted && asks
+        var isAllowed = false, hasAsked = false, isDoubted = leave == .doubted && asks
         while let all = left {
             let first = try await aim(all, isFirst: all == step), whole = all.holdingLines(in: first.context)
             if all == step, mayBeAnotherChat(for: step.command, in: first.context) { throw HasToLook(isTheirDoing: false) }
@@ -170,6 +180,8 @@ final class StepRunner {
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let found = isAllowed ? nil : concern(of: part, in: first.context)
             if isOnlyAsked, found != nil { throw HandsFailure.onlyAsked }
+            let isLook = onlyLooks(part.command, first.context)
+            if leave == .looking, !isLook { throw HandsFailure.onlyAsked }
             if !asks { try checkIsWanted(found) }
             // With the question turned off nobody is asked, but Wisp knows what it has done.
             let concern = asks ? found : nil
@@ -178,19 +190,20 @@ final class StepRunner {
             isAllowed = isAllowed || concern != nil
             let asked = concern == nil ? step.command : part.command
             let hasSaidYes = concern.map { unusedYes?.holds(for: part.command, $0, in: first.context) ?? false } ?? false
-            let isAsked = concern != nil && !hasSaidYes || isDoubted
+            let isInDoubt = isDoubted && !isLook, isAsked = concern != nil && !hasSaidYes || isInDoubt
             let question = isAsked ? RiskQuestion(concern, command: asked, aim: first, typed: memory.typed(before: first.context)) : nil
-            isDoubted = false
+            (isDoubted, hasAsked) = (isDoubted && isLook, hasAsked || isInDoubt)
             let last = try await ready(part, first, question, concern, isFirst: all == step)
             unusedYes = concern.map { UnusedYes(command: part.command, concern: $0, context: last.context) } ?? unusedYes
             let done = try await act(part, last, concern: concern, isFirst: all == step)
             if let found { memory.allowed(found, in: done.context) }
             left = rest
-            guard rest != nil else { return }
+            guard rest != nil else { return hasAsked }
             if case let .type(_, target?) = part.command { typedInto = target }
             // An app reacts to Return as to a key, and to letters more quickly.
             try await settle(.after(part.command.pressesReturn ? .key(KeyChord(.named(.enter))) : part.command))
         }
+        return hasAsked
     }
 
     /// It can take a while until the first step may be done: an app has to show its page, or they have begun to talk to Wisp. Whoever has asked for the step a

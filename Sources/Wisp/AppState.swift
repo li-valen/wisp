@@ -178,6 +178,7 @@ final class AppState: ObservableObject {
         shortcuts.gate.$status.assign(to: &$shortcut)
         shortcuts.$shortcut.map(\.name).assign(to: &$shortcutName)
         dictation.onText = { [weak self] in self?.hear($0, isReleased: $1) }
+        dictation.onSettled = { [weak self] in self?.settled(on: $0) }
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
         hands.connect(to: self)
         instant.connect(to: self)
@@ -227,6 +228,7 @@ final class AppState: ObservableObject {
         cancel()
         tutor.close()
         speaker.shutdown()
+        ears.model?.turnOff()
         await shelf.settle()
         await diary.settle()
         await connector.shutdown()

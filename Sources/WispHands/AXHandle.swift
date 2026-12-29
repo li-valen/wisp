@@ -108,6 +108,8 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
         AXValues.text(try value(of: kAXMenuItemCmdCharAttribute))
     }
 
+    public func linkAddress() throws -> String? { AXValues.text(try value(of: kAXURLAttribute)) }
+
     // MARK: - Single attributes
 
     /// The value of one attribute, or nil when the element has none.

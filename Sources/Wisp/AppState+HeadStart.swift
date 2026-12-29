@@ -40,6 +40,12 @@ extension AppState {
         headStart.heard(soFar, afterRelease: isReleased)
     }
 
+    /// The words have stayed the same for a while, by a recognizer that says so.
+    func settled(on words: String) {
+        if isActing { heardInTask(words, isSettled: true) }
+        headStart.settled()
+    }
+
     /// The hold was no question.
     func dropHeadStart() {
         headStart.drop()

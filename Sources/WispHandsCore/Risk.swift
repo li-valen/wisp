@@ -35,6 +35,9 @@ public struct HandsSettings: Equatable, Sendable {
 public enum Showing: Equatable, Sendable {
     /// Their words ask to see it: `SeeingWords`.
     case atOnce
+    /// They want to know something: `SeeingWords.asksToKnow`. It comes for somebody who looks on, and is marked there. Whoever has gone on with something else
+    /// gets a board, and it stays behind.
+    case ifTheyRest
     /// It is only a tool for what they want, so it is used behind. If opening it turns out to be all, it comes forward at the end.
     case atTheEnd
     /// Nobody at the Mac has asked for it.
@@ -62,6 +65,8 @@ public struct ActionContext: Equatable, Sendable {
     var isUnnamed = false
     /// Of the shortcut of a menu item, such as "V".
     var letter: String?
+    /// Where a link leads. A page that was not read says it nowhere else.
+    var address: String?
     /// Whether what has the focus is in another window of the app than the one of the task, so that nothing is known about it.
     var isFocusElsewhere = false
     /// Whether this task has typed a text in the same app since it last sent something there.

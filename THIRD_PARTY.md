@@ -1,7 +1,9 @@
 # Third-party software
 
-Math uses SwiftMath, the natural voice FluidAudio, and the hands are adapted from Freefall. Each has its part below. This file goes into
+Math uses SwiftMath, the natural voice and the hearing FluidAudio, and the hands are adapted from Freefall. Each has its part below. This file goes into
 the app.
+
+`Sources/WispCanvas` and `Sources/WispMath` were made for Wisp in projects of their own, by the same author. What they hold of others is listed here.
 
 `Sources/WispMath` uses one package. Its version is pinned in `Package.swift` and `Package.resolved`.
 
@@ -74,6 +76,16 @@ FluidAudio links NemoTextProcessing 0.3.4 (Apache 2.0), a finished library that 
 checks. The model, Kokoro-82M (Apache 2.0), is not in the app: Wisp fetches it. `Resources/VOICE-LICENSES.txt` has all their
 notices and goes into the app. FluidAudio also builds `FluidAudio_LuxTtsG2pResources.bundle`, whose data is partly under the
 GPL. Wisp does not use it, so it must never be copied into the app.
+
+## The model for hearing
+
+Wisp turns speech into text with **Parakeet Ultra** by moondream (https://huggingface.co/moondream/parakeet-ultra), which was trained further from
+**Parakeet TDT 0.6B v3** by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3). Both are under the Creative Commons Attribution 4.0
+International license, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). FluidInference turned it into Core ML and made its numbers smaller
+(https://huggingface.co/FluidInference/parakeet-ultra-coreml, commit 95eaa59a39d4394f047a4dc5cce480388a60d1b6, CC BY 4.0). Wisp fetches those files once and does not
+change them. The license comes without any warranty, and neither moondream, NVIDIA nor FluidInference endorses Wisp.
+
+The model is not in the app. FluidAudio, which runs it, is the package above.
 
 ## Freefall
 

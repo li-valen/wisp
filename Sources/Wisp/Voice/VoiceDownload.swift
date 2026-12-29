@@ -30,9 +30,16 @@ struct HuggingFace: VoiceDownloading {
     }
 
     func download(_ file: VoiceFile, to target: URL, onBytes: @escaping @Sendable (Int) -> Void) async throws {
+        try await download(file, bytes: nil, to: target, onBytes: onBytes)
+    }
+
+    /// - Parameter bytes: Only this part of the file. A server that knows no parts sends all of it.
+    func download(_ file: VoiceFile, bytes: Range<Int>?, to target: URL, onBytes: @escaping @Sendable (Int) -> Void) async throws {
+        var request = URLRequest(url: try file.address)
+        if let bytes { request.setValue("bytes=\(bytes.lowerBound)-\(bytes.upperBound - 1)", forHTTPHeaderField: "Range") }
         for attempt in 1... {
             do {
-                return try await downloadOnce(file, to: target, onBytes: onBytes)
+                return try await downloadOnce(request, to: target, onBytes: onBytes)
             } catch {
                 guard attempt < Self.attempts, Self.mayPass(error) else { throw error }
                 onBytes(0)
@@ -49,12 +56,13 @@ struct HuggingFace: VoiceDownloading {
         }
     }
 
-    private func downloadOnce(_ file: VoiceFile, to target: URL, onBytes: @escaping @Sendable (Int) -> Void) async throws {
+    private func downloadOnce(_ request: URLRequest, to target: URL, onBytes: @escaping @Sendable (Int) -> Void) async throws {
         let watcher = DownloadWatcher(onBytes: onBytes)
-        let (temporary, response) = try await session.download(from: try file.address, delegate: watcher)
+        let (temporary, response) = try await session.download(for: request, delegate: watcher)
         defer { try? FileManager.default.removeItem(at: temporary) }  // only there if it was not moved
         guard !watcher.wasSentAway else { throw VoiceFileError.unknownHost }
-        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
+        let isPart = request.value(forHTTPHeaderField: "Range") != nil
+        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 || isPart && status == 206 else {
             throw VoiceFileError.badReply((response as? HTTPURLResponse)?.statusCode ?? 0)
         }
         if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }

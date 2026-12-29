@@ -21,6 +21,8 @@ final class FakeMac: @unchecked Sendable {
         var isEditable = false
         /// Of the shortcut of a menu item.
         var letter: String?
+        /// Of a link.
+        var address: String?
         /// The text next to it that says what it is for.
         var label: Int?
         /// Whether it says yes to everything, and letters that are sent to its app vanish.

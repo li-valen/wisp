@@ -62,6 +62,8 @@ final class HoldRun<Work: HeadStartWork> {
         note(.heard(transcript, work.leave(for: transcript)))
     }
 
+    func settled() { note(.settled) }
+
     /// Which apps there are takes a moment to find out, and hardly any question needs it.
     private func findApps(for words: String) {
         guard !hasApps, machine.isHolding, ClearlyNamedApp.isAsked(in: SpokenWords(words, language: machine.settings.language)) else { return }
