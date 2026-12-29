@@ -38,13 +38,19 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
         (self.commandTime, self.readTime, self.controls, self.onPerform) = (commandTime, readTime, controls, onPerform)
     }
 
+    /// The pages that came up while they were still talking.
+    private var early: [String] = []
+    var openedEarly: [String] { lock.withLock { early } }
     var performed: [String] { lock.withLock { notes } }
     /// How often the front window was read.
     var reads: Int { lock.withLock { looks } }
 
     @MainActor
     var tools: HandsTools {
-        HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person, didForThem: { [self] in didForThem($0) })
+        HandsTools(
+            listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person, didForThem: { [self] in didForThem($0) },
+            opensEarly: { [self] page in lock.withLock { early += [page.absoluteString] } }
+        )
     }
 
     private var person: Person {

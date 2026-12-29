@@ -96,7 +96,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   question, and it only counts if it is the same as the real one to the last word. If it is left out there, nothing goes wrong, but no early
   answer is ever used. `EarlySameQuestionTests` gets a case for it: the same, and thrown away when it changes.
 - Nothing may act on, show, say, count or remember an answer before `EarlyReply.take(for:)` has handed it out. Until then it is
-  text that nobody has read. The one thing done early on the Mac is `EarlyMac.bringForward`, for an app that the person named.
+  text that nobody has read. The one thing done early on the Mac is `EarlyWork.bringForward`, for an app or a page that the person named. The page is opened by the hands (`HandsTools.opensEarly`), so that a step of Claude's that opens it again finds it.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
 - What somebody wants to read or copy goes on a board of text (`@board text`), and Wisp says one sentence about it. No other place shows long text.
   A text can be on several boards. Whoever does something with one asks `ContinuedText.sheets(of:among:)` for all of it, and never goes by the title.
@@ -409,7 +409,7 @@ simulated ones. Neither goes into the app. The rules, in `HeadStartMachine`, `Ho
   try, and then 20 and 40. Also 10 without after the API turned one away. The counters are in UserDefaults under `headStartRecord`, numbers only.
 - **Open early** one app, if the request begins with opening it and `EarlyLeave.mayOpen`: "open Notes and". A name at the end waits like a question. One that
   runs comes forward while the person talks, one that does not is started when the keys are up, because some start differently while Option is
-  down. Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.
+  down. A page comes up in the same way (`AppName.address`), but only once the word after the "and" is there and is no search: "open Overleaf and compile". Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.
 - **Between two turns** of a task `TurnOverlap` looks while the screen settles, once the reply has ended and its last step has landed. It counts if the app in
   front reports what changes and has reported nothing since. An app that reports nothing costs one picture more, unless the live view is on and says it.
 Not noticed: a change on the screen that is smaller than about a word and in no control, title or value of the list.

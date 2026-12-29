@@ -2,6 +2,7 @@ import Foundation
 import HeadStartCore
 import os
 import WispCore
+import WispHandsCore
 
 /// What Wisp does for `HeadStart` while the person is still talking. What a look is stands in EarlyLook.swift, and how a question is put
 /// together without asking it in AppState+HeadStart.swift.
@@ -73,8 +74,12 @@ final class EarlyWork: HeadStartWork {
     var apps: [AppName] {
         guard let mac, state?.permissions.accessibility == true else { return [] }
         Task { await mac.findApps() }
-        return mac.apps()
+        return mac.apps() + Self.pages
     }
+
+    /// Those of `KnownSites` that people go to for what is there. A search or a way on a map has an address of its own, and Claude opens that.
+    private static let pages = KnownSites.all.filter { !forSearching.contains($0.name) }.map { AppName(name: $0.name, address: $0.address) }
+    private static let forSearching: Set = ["Google", "Google Maps", "Google Translate", "Google Scholar", "Wikipedia", "Wolfram Alpha"]
 
     var keyPresses: UInt32 { isByClick ? 0 : state.flatMap { state in mac?.keyPresses(state.shortcuts.shortcut) } ?? 0 }
 
@@ -93,14 +98,15 @@ final class EarlyWork: HeadStartWork {
     func bringForward(_ app: AppName) async throws {
         guard let mac else { return }
         let front = mac.mark().front
+        let address = app.address.flatMap(URL.init(string:))
         async let page = isOpen ? state?.hands.pageInFront() : nil
         // Without a picture the app still comes. What went wrong comes up again with the pictures of the question, which reports it.
         let before = isOpen ? try? await camera.capture(found: displays, isPointing: state?.drawings.isPointerOnPanel == false) : nil
         let covers = await page
         try Task.checkCancellation()
         state?.hands.letsStay()  // a task may have opened it behind a moment ago
-        try await mac.bringForward(app)
-        guard isOpen, mac.mark().front != front, let screen = before?.first else { return }
+        if let address { try await state?.hands.open(early: address) } else { try await mac.bringForward(app) }
+        guard isOpen, address != nil || mac.mark().front != front, let screen = before?.first else { return }
         covered = CoveredScreen(screen, with: covers, behind: app.name)
     }
 
@@ -140,6 +146,11 @@ final class EarlyWork: HeadStartWork {
         let texts = [request.system, request.prompt] + request.history.flatMap { [$0.user, $0.assistant] }
         return (pictures + texts.map(TokenEstimate.text)).reduce(0, +)
     }
+}
+
+extension Hands {
+    /// A page that the person has just named comes up while they go on talking.
+    func open(early page: URL) async throws { try await plainTools.opensEarly(page) }
 }
 
 extension HeadStart where Work == EarlyWork {

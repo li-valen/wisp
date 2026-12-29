@@ -81,7 +81,8 @@ public struct HeadStartMachine: Equatable, Sendable {
         let right = hold.guess.flatMap { $0.words == words ? $0.number : nil }
         let wrong = right == nil ? hold.guess.map { [Effect.settle($0.number, .wordsChanged)] } ?? [] : []
         // Only the final words tell whether a name at the end was all of it.
-        let app = hold.opening == .notYet && leave.mayOpen ? ClearlyNamedApp.find(in: words, among: hold.apps)?.app : nil
+        // A page comes too late then: Claude is asked about the screen without it, and opens it by itself.
+        let app = hold.opening == .notYet && leave.mayOpen ? ClearlyNamedApp.find(in: words, among: hold.apps.filter { $0.address == nil })?.app : nil
         return (over, Decision(guess: right, look: look.number, app: app), wrong)
     }
 
