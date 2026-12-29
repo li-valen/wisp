@@ -55,6 +55,28 @@ final class LinkTests: XCTestCase {
         }
     }
 
+    /// The diagonals of a cube turn with its corners: a line between two things goes where they go, all the way.
+    func testALineGoesAlongWithTheThingsItJoins() throws {
+        let scene = try scene(board("""
+        @put h 90
+        @put A 5+2cos(h*pi/180),3+2sin(h*pi/180)
+        @put B 5-2cos(h*pi/180),3-2sin(h*pi/180)
+        @put l line A B
+        @put a arrow A B
+        @move run h 0
+        """))
+        for time in stride(from: 0, through: scene.length, by: scene.length / 8) {
+            let frame = scene.reel.frame(at: time), ends = try ["A", "B"].map { scene.room.point(try XCTUnwrap(frame.figure($0)?.form.place)) }
+            for id in ["l", "a"] {
+                let course = scene.inked(try XCTUnwrap(frame.figure(id)))[0].course
+                for (tip, end) in zip([course.first, course.last], ends) {
+                    let tip = try XCTUnwrap(tip)
+                    XCTAssertLessThan(hypot(tip.x - end.x, tip.y - end.y), 16, "\(id) at \(time)")
+                }
+            }
+        }
+    }
+
     /// A vector ends exactly where it ends, and so does an arrow to a place that is written out.
     func testLeavesVectorsAlone() throws {
         let vectors = try reel(board("@put p 3,2\n@put u arrow p", "grid"))

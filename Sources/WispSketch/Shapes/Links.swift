@@ -68,7 +68,15 @@ struct Links: Sendable {
     }
 
     private func ends(_ from: CGPoint, _ to: CGPoint, _ link: Link, _ room: StageRoom) -> (CGPoint, CGPoint) {
-        (link.from.flatMap { Body.middle(of: $0, room, plan) } ?? from, link.to.flatMap { Body.middle(of: $0, room, plan) } ?? to)
+        (middle(of: link.from, now: from, room), middle(of: link.to, now: to, room))
+    }
+
+    /// The middle of a thing on its way: where it is in the finished picture, moved by as much as its place has moved. So a line between two
+    /// things goes along with them.
+    private func middle(of figure: Figure?, now: CGPoint, _ room: StageRoom) -> CGPoint {
+        guard let figure, let middle = Body.middle(of: figure, room, plan) else { return now }
+        guard let place = figure.form.place.map(room.point) else { return middle }
+        return CGPoint(x: middle.x + now.x - place.x, y: middle.y + now.y - place.y)
     }
 
     /// The part of a way that is clear of the things at both ends, or a short one beside them when they are too close to each other.
