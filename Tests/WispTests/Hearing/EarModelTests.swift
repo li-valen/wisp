@@ -6,17 +6,25 @@ import XCTest
 /// Reads the same words from everything, or fails.
 final class FakeReader: SpeechReading {
     struct Broken: Error {}
-    private let state = OSAllocatedUnfairLock(initialState: (text: "Open the settings.", isBroken: false, lengths: [Int]()))
+    private struct State {
+        var text = "Open the settings.", isBroken = false, lengths: [Int] = [], time = Duration.zero, forgotten = 0
+    }
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     func say(_ text: String) { state.withLock { $0.text = text } }
     func breakDown() { state.withLock { $0.isBroken = true } }
+    /// How long each reading takes from now on.
+    func take(_ time: Duration) { state.withLock { $0.time = time } }
     var lengths: [Int] { state.withLock { $0.lengths } }
+    var forgotten: Int { state.withLock { $0.forgotten } }
+    func forget() async { state.withLock { $0.forgotten += 1 } }
 
     func read(_ sound: [Float], in language: String?, expecting words: [String]) async throws -> ReadSpeech {
-        let (text, isBroken) = state.withLock { state in
+        let (text, isBroken, time) = state.withLock { state in
             state.lengths += [sound.count]
-            return (state.text, state.isBroken)
+            return (state.text, state.isBroken, state.time)
         }
+        try await Task.sleep(for: time)
         if isBroken { throw Broken() }
         return ReadSpeech(text: text, pieces: [])
     }
@@ -140,6 +148,20 @@ final class EarModelTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(rig.model.status, .off)
         XCTAssertEqual(rig.loadCount, 0)
+    }
+
+    /// It was looking at its files at that moment.
+    func testTurningItOffAtOnceLeavesNothingHalfDone() async throws {
+        let rig = EarRig(delay: .seconds(5))
+        defer { rig.remove() }
+        for _ in 1...5 {
+            rig.model.want(true)
+            rig.model.getReady()
+            await Task.yield()
+            rig.model.want(false)
+            try await Task.sleep(for: .milliseconds(20))
+            XCTAssertEqual(rig.model.status, .off)
+        }
     }
 
     func testItLetsGoAfterAWhileAndIsBackForTheNextHold() async throws {

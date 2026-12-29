@@ -11,6 +11,7 @@ final class ScriptedEars: Ears {
 
     init(_ script: SpokenScript = SpokenScript()) { self.script = script }
 
+    var tellsSettled: Bool { script.tellsSettled }
     func check() throws {}
 
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition {

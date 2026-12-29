@@ -26,8 +26,9 @@ protocol Ears {
     func expect(_ words: [String])
     /// What Wisp hears with by itself, once it is there. Nil if only macOS hears.
     var model: EarModel? { get }
-    /// How much longer than macOS's a text can stand although more was said. Whoever waits whether a word is the last one waits so much longer.
-    var textStep: Duration { get }
+    /// Whether it says by itself when the words have settled. Its text can stand for a while although more was said, so whoever has to know whether a word
+    /// is the last one waits for that, and not for a time.
+    var tellsSettled: Bool { get }
 }
 
 /// News from the recognizer.
@@ -101,7 +102,7 @@ final class SystemEars: Ears {
 
     var language: Locale? { recognizer?.locale }
 
-    var textStep: Duration { ownLanguage == nil ? .zero : OwnRecognition.step }
+    var tellsSettled: Bool { ownLanguage != nil }
 
     func way() -> SpeechWay? {
         recognizer = recognizer ?? Self.makeRecognizer(for: choice.language)

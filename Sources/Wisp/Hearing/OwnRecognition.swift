@@ -3,9 +3,6 @@ import WispEars
 
 /// One hold, heard with Wisp's own model. The sound stays in memory, and is gone as soon as the final text is there.
 final class OwnRecognition: Recognition, @unchecked Sendable {
-    /// The next text comes after 0.2 seconds and a reading. macOS tells every word as it comes, and who listens for a last word gives it 0.2.
-    static let step: Duration = .milliseconds(100)
-
     let format: AVAudioFormat
     var isOnDevice: Bool { true }
     var isQuickInTheEnd: Bool { true }
@@ -27,6 +24,7 @@ final class OwnRecognition: Recognition, @unchecked Sendable {
             case .success(let news): onHeard(Heard(text: news.text, isFinal: news.isFinal, isAll: true, isSettled: news.isSettled))
             case .failure(let error):
                 model?.gaveUp()
+                onHeard(Heard(text: "", isAll: true))  // or macOS's words would be put behind the ones from before
                 do { try rescue.begin(with: makeMac) } catch let other { onHeard(Heard(error: other is DictationError ? other : error)) }
             }
         })

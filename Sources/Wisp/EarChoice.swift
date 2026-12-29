@@ -49,5 +49,5 @@ extension Ears {
     func lookAgain() {}
     func expect(_ words: [String]) {}
     var model: EarModel? { nil }
-    var textStep: Duration { .zero }
+    var tellsSettled: Bool { false }
 }

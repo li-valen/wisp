@@ -38,12 +38,14 @@ enum DictationError: LocalizedError, Equatable {
 private final class DictationSession {
     private static let shortestHold: Duration = .milliseconds(250)
     private static let deadline: Duration = .milliseconds(2200)  // leaves room below the promised 2.5 s
+    /// On top of that for a recognizer that is only slow when something is wrong, such as a model that macOS has to stand in for.
+    private static let extraTime: Duration = .seconds(4)
     private static let maximumTasks = 30
 
     private let ears: any Ears
     private let onLevel: @MainActor (Double) -> Void
     private let onText: @MainActor (String, Bool) -> Void
-    private let onSettled: @MainActor () -> Void
+    private let onSettled: @MainActor (String) -> Void
     private let onSpeech: @MainActor (SpeechEnd) -> Void
     private let onLive: MicrophoneFeed.LiveHandler
     private let startedAt = ContinuousClock.now
@@ -69,7 +71,7 @@ private final class DictationSession {
 
     init(
         ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onText: @escaping @MainActor (String, Bool) -> Void,
-        onSettled: @escaping @MainActor () -> Void, onSpeech: @escaping @MainActor (SpeechEnd) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSettled: @escaping @MainActor (String) -> Void, onSpeech: @escaping @MainActor (SpeechEnd) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         self.onSpeech = onSpeech
         self.ears = ears
@@ -147,7 +149,7 @@ private final class DictationSession {
                 speechEnd = speechEnd.reading(at: .now)
                 onText(transcript.text, isFinishing)
             }
-            if news.isSettled, !isFinishing { onSettled() }
+            if news.isSettled, !isFinishing { onSettled(transcript.text) }
         }
         guard news.isFinal || news.error != nil else { return isFinishing ? endOnceSettled() : () }
         hasTaskEnded = true
@@ -168,12 +170,16 @@ private final class DictationSession {
         guard startedAt.duration(to: .now) >= Self.shortestHold else { return end(.success("")) }
         closeMicrophoneOnceHeard()
         after(SpeechEnd.longestWait) { $0.closeMicrophone() }
-        after(Self.deadline) { session in
-            let heard = session.transcript.text
-            // No report yet means that the microphone is still starting.
-            let reason: DictationError = session.microphoneReport == nil ? .microphoneStarting : .timedOut
-            session.end(heard.isEmpty ? .failure(reason) : .success(heard))
-        }
+        after(Self.deadline) { $0.runOutOfTime() }
+    }
+
+    private func runOutOfTime() {
+        let heard = transcript.text
+        // What was told while they talked lacks the last words then, and half a question can be another one. So it gets more time, and then nothing.
+        if isQuickInTheEnd, microphoneReport != nil || !heard.isEmpty { return after(Self.extraTime) { $0.end(.failure(DictationError.timedOut)) } }
+        // No report yet means that the microphone is still starting.
+        let reason: DictationError = microphoneReport == nil ? .microphoneStarting : .timedOut
+        end(heard.isEmpty ? .failure(reason) : .success(heard))
     }
 
     private func closeMicrophoneOnceHeard() {
@@ -242,7 +248,7 @@ final class Dictation: ObservableObject {
     /// which is the second value: they belong to that question then, while the next one may be listened to already.
     var onText: ((String, _ isReleased: Bool) -> Void)?
     /// Called right after `onText`, or later, while the person still holds the keys but may well have said all that they want to say.
-    var onSettled: (() -> Void)?
+    var onSettled: ((String) -> Void)?
     /// Called with each piece of sound while the person talks: how long only the room was heard, or nil while it may be the voice.
     var onVoice: ((Duration?) -> Void)?
 
@@ -263,8 +269,8 @@ final class Dictation: ObservableObject {
     /// What Wisp hears with by itself.
     var model: EarModel? { ears.model }
 
-    /// How much longer than macOS's a text can stand although more was said.
-    var textStep: Duration { ears.textStep }
+    /// Whether `onSettled` will be called when a text has settled.
+    var tellsSettled: Bool { ears.tellsSettled }
 
     /// The language that is listened for, or nil if nobody knows.
     var language: Locale? { ears.language }
@@ -287,7 +293,7 @@ final class Dictation: ObservableObject {
                 // Rises at once and falls gently, but a microphone that is muted reads as silence.
                 self.level = loudness > 0 ? max(loudness, self.level * Self.decay) : 0
             },
-            onText: { [weak self] in self?.onText?($0, $1) }, onSettled: { [weak self] in self?.onSettled?() },
+            onText: { [weak self] in self?.onText?($0, $1) }, onSettled: { [weak self] in self?.onSettled?($0) },
             onSpeech: { [weak self] in self?.onVoice?($0.quiet(at: .now)) },
             onLive: { [weak self] isLive in
                 self?.isReady = isLive

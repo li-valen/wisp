@@ -95,6 +95,7 @@ final class EarModel: ObservableObject {
 
     private func install(isUserWaiting: Bool) async throws {
         guard await !parts.store.isComplete else { return }
+        try Task.checkCancellation()  // whoever turned it off meanwhile has set the status
         status = .downloading(0)
         try await parts.store.complete(from: parts.makeSource(isUserWaiting)) { [weak self] share in
             Task { @MainActor in self?.show(progress: share) }

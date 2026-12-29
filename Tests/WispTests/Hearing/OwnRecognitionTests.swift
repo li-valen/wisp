@@ -122,6 +122,48 @@ final class OwnRecognitionTests: XCTestCase {
         XCTAssertFalse(rig.model.canHear)
     }
 
+    /// It had told some words before it failed, and macOS begins with a short text.
+    func testMacOSWordsAreNotPutBehindTheOnesFromBefore() async throws {
+        let rig = try await makeRig()
+        rig.reader.say("Where do I find the chart")
+        let ears = OwnEars(rig.model, SpokenScript(voiceEnds: .milliseconds(400), wordLag: .zero, finalLag: .milliseconds(20)))
+        let dictation = Dictation(ears: ears)
+        var told: [String] = []
+        dictation.onText = { text, _ in told += [text] }
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertEqual(told, ["Where do I find the chart"])
+        rig.reader.breakDown()
+        let text = try await dictation.finish()
+        XCTAssertEqual(text, SpokenScript.words.joined(separator: " ") + "?")
+    }
+
+    /// "Delete the drafts except the last one" must not go out as "Delete the drafts".
+    func testHalfAQuestionIsNoQuestion() async throws {
+        let rig = try await makeRig()
+        rig.reader.say("Delete the drafts")
+        let dictation = Dictation(ears: OwnEars(rig.model, SpokenScript(voiceEnds: .milliseconds(400))))
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(700))
+        rig.reader.take(.seconds(30))
+        do {
+            let text = try await dictation.finish()
+            XCTFail("It went out as \(text)")
+        } catch {
+            XCTAssertEqual(error as? DictationError, .timedOut)
+        }
+    }
+
+    func testNothingOfTheSoundIsLeftInTheModel() async throws {
+        let rig = try await makeRig()
+        _ = try await listen(OwnEars(rig.model, SpokenScript(voiceEnds: .milliseconds(300))), hold: .milliseconds(500))
+        try await until("it forgot") { rig.reader.forgotten == 1 }
+        let dictation = Dictation(ears: OwnEars(rig.model, SpokenScript(voiceEnds: .milliseconds(300))))
+        try dictation.start()
+        dictation.cancel()
+        try await until("it forgot again") { rig.reader.forgotten == 2 }
+    }
+
     func testWithoutMacOSTheTroubleIsSaid() async throws {
         let rig = try await makeRig()
         rig.reader.breakDown()
