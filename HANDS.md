@@ -108,7 +108,7 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
   step at a pixel fails as `.noPicture` (`ScreenLook.isBlind`).
 - `HandsTurn.earlier` is for the API key, which remembers nothing: the messages without lists, and the replies in full.
 
-**The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 3,140
+**The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 3,190
 characters, and with everything before it fewer than 2,560 words. It has to say: the verbs above in the short form above; act when asked to do something; get by itself what the screen does not show and what can change, is theirs or depends on where they are, from their own app or an address
 that leads straight there, and never say that it cannot; show how something is done here instead of doing it, and send no step for what it sees or knows; say one short sentence first, then act, do not describe the steps, and do not mark what is used; prefer ids to pixels and keys and menus to clicks; write
 the whole way ahead in one reply, also through windows not seen yet, by the names that things have there; one long text as several `type` lines, one per

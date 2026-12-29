@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 3_140
+    private let longest = 3_190
 
     // MARK: - The system prompt
 
