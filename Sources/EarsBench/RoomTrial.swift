@@ -10,7 +10,9 @@ struct RoomTrial {
     let folder: URL
 
     func run() async throws {
-        let samples = try RoomSample.noises + RoomSample.voices(in: folder), readings = try await read(samples)
+        // `WISP_EARS_EVERY=4` takes every fourth sound, for a first look.
+        let every = ProcessInfo.processInfo.environment["WISP_EARS_EVERY"].flatMap(Int.init) ?? 1
+        let samples = try (RoomSample.noises + RoomSample.voices(in: folder)).enumerated().filter { $0.offset % every == 0 }.map(\.element), readings = try await read(samples)
         let results = samples.compactMap { sample in readings[sample.key].map { (sample, RoomHearing(sample, $0)) } }
         for (kind, all) in Dictionary(grouping: results, by: \.0.kind).sorted(by: { $0.key < $1.key }) {
             let ends = all.map { (sample: $0.0, hearing: $0.1, before: $0.1.end(needsProof: false), after: $0.1.end(needsProof: true)) }
@@ -37,7 +39,7 @@ struct RoomTrial {
         if !FileManager.default.fileExists(atPath: file.path) { FileManager.default.createFile(atPath: file.path, contents: nil) }
         let out = try FileHandle(forWritingTo: file)
         try out.seekToEnd()
-        let parakeet = try await Parakeet(folder: Places.parakeet).rehearsed()
+        let parakeet = try await Places.reader()
         var all = known
         for sample in missing {
             let reading = try await sample.read(by: parakeet)

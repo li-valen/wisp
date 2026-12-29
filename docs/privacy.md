@@ -341,15 +341,16 @@ sign-in itself.
   `FluidInference/kokoro-82m-coreml` on huggingface.co, at fixed versions. Wisp checks the size and
   SHA-256 of every file. Hugging Face sees your IP address during that one download, and nothing you
   say or hear. Speech is made on this Mac.
-- **The model for hearing** comes from `FluidInference/parakeet-ultra-coreml` on huggingface.co, at a
-  fixed version, and is checked in the same way. Hugging Face sees your IP address during that one
-  download, and nothing you say.
+- **The models for hearing** come from `FluidInference/parakeet-ultra-coreml` and, if you speak
+  English to Wisp, `FluidInference/parakeet-tdt-0.6b-v2-coreml` on huggingface.co, at fixed versions,
+  and are checked in the same way. Hugging Face sees your IP address during those downloads, and
+  nothing you say.
 - **Nothing else.** Wisp has no analytics, no auto-updater, and no login item unless you turn on
   "Open at login". macOS keeps that setting, and you can also change it in System Settings.
 
 ## With the Claude plan
 
-With the Claude plan, Wisp itself connects to nothing but the place of those two models. It hands
+With the Claude plan, Wisp itself connects to nothing but the place of those models. It hands
 each question to Claude Code, which picks the Anthropic servers it talks to. Wisp starts it without
 tools, without your Claude Code settings and memory files, without saved sessions, and with
 telemetry, error reports and self-updates turned off.

@@ -45,24 +45,40 @@ extension SpeechReading {
 
 public enum ParakeetError: Error { case notHere(String) }
 
-/// Parakeet Ultra on the Neural Engine, run by FluidAudio from files that are here already. It never uses the network.
+/// Which Parakeet it is. Both run just as fast.
+public enum ParakeetKind: String, Sendable, CaseIterable {
+    /// Version 2 of NVIDIA's own, which has only ever learned English.
+    case english
+    /// Ultra, for 25 languages. A hint of the language only keeps other alphabets out: English that is spoken quickly comes out as German or Portuguese now and then.
+    case european
+
+    /// What it was trained for, from its model card. FluidAudio's own list has a few more, which it was not.
+    public var languages: Set<String> {
+        switch self {
+        case .english: ["en"]
+        case .european: ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"]
+        }
+    }
+
+    fileprivate var version: AsrModelVersion { self == .english ? .v2 : .ultra }
+}
+
+/// Parakeet on the Neural Engine, run by FluidAudio from files that are here already. It never uses the network.
 public final class Parakeet: SpeechReading {
     public static let sampleRate = Double(ASRConstants.sampleRate)
-    /// What it was trained for, from its model card. FluidAudio's own list has a few more, which it was not.
-    public static let languages: Set<String> = [
-        "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
-    ]
+    /// What any of them knows.
+    public static let languages = ParakeetKind.european.languages
     /// The model refuses anything shorter.
     static let shortest = ASRConstants.minimumRequiredSamples(forSampleRate: ASRConstants.sampleRate)
 
     private let manager: AsrManager
 
     /// Takes seconds the first time on a Mac, because Core ML gets the model ready for its chip then, and much less after that.
-    public init(folder: URL, units: MLComputeUnits = .cpuAndNeuralEngine) async throws {
+    public init(folder: URL, kind: ParakeetKind = .european, units: MLComputeUnits = .cpuAndNeuralEngine) async throws {
         Self.keepQuiet()
         guard FileManager.default.fileExists(atPath: folder.path) else { throw ParakeetError.notHere(folder.lastPathComponent) }
         let models = try await Task.detached(priority: .userInitiated) {
-            try AsrModels.loadLocal(from: folder, version: .ultra, encoderComputeUnits: units)
+            try AsrModels.loadLocal(from: folder, version: kind.version, encoderComputeUnits: units)
         }.value
         manager = AsrManager(models: models)
     }

@@ -53,8 +53,8 @@ struct RoomSample {
         }
     }
 
-    func read(by reader: Parakeet) async throws -> RoomReading {
-        let expected = RareWords.expected(with: []), step = Int((sentence == nil ? 0.2 : 0.4) * Recording.sampleRate)  // in a room as often as the app
+    func read(by reader: any SpeechReading) async throws -> RoomReading {
+        let expected = reader is SecondReader ? [] : RareWords.expected(with: []), step = Int((sentence == nil ? 0.2 : 0.4) * Recording.sampleRate)  // in a room as often as the app
         var live = LiveText(), reads: [RoomReading.Read] = [], hasHeard = false
         for end in stride(from: step, through: sound.count, by: step) {
             let speech = try await reader.speech(of: Array(sound[..<end]), in: "en", expecting: expected, hasHeard: hasHeard), at = Double(end) / Recording.sampleRate

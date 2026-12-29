@@ -63,7 +63,7 @@ struct Senses {
     private static var liveWithoutEarParts: Senses {
         let drawings = Drawings(reader: { ScreenReader.words(on: $0) })  // only here the words on the pictures are read
         return Senses(
-            loginItem: LoginItem(.mac), dictation: Dictation(ears: SystemEars(model: EarModel())),
+            loginItem: LoginItem(.mac), dictation: Dictation(ears: SystemEars(model: .standard())),
             speaker: Speaker(natural: NaturalVoice()), drawings: drawings, proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             diary: Diary(folder: Diary.standardFolder), memory: .live, door: Door(at: .standard),
             hearing: Hearing { SoundOutput.isSilent() },

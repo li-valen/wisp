@@ -156,8 +156,13 @@ Wisp fetches the model once, 632 MB, the first time it opens, and shows how far 
 If that is cut off, it goes on where it was. Until the model is here, macOS listens. It needs Apple
 silicon.
 
-Under Hearing in More you can choose macOS instead. Then the model is not fetched, and if it is here
-already, it is not used.
+If you speak English to Wisp, it fetches a second model after that, 464 MB, which has only ever
+learned English. Both read what you say, and Wisp believes the one that is surer of it. That keeps
+other languages out of your sentences and gets more names right. In tests with computer voices they
+got 1.8 % of the words wrong in a quiet room, and one model alone 2.3 %.
+
+Under Hearing in More you can choose macOS instead. Then neither model is fetched, and if they are here
+already, they are not used.
 
 ## Microphone and language
 

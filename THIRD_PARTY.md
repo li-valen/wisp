@@ -85,7 +85,11 @@ International license, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 (https://huggingface.co/FluidInference/parakeet-ultra-coreml, commit 95eaa59a39d4394f047a4dc5cce480388a60d1b6, CC BY 4.0). Wisp fetches those files once and does not
 change them. The license comes without any warranty, and neither moondream, NVIDIA nor FluidInference endorses Wisp.
 
-The model is not in the app. FluidAudio, which runs it, is the package above.
+For English, **Parakeet TDT 0.6B v2** by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2, CC BY 4.0) reads the same sound as well. It comes in the Core ML
+form by FluidInference, too (https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v2-coreml, commit ee09c569f73759e6d44c9bd16766f477b2b36d39, CC BY 4.0), and what is
+said above holds for it.
+
+The models are not in the app. FluidAudio, which runs them, is the package above.
 
 ## Freefall
 

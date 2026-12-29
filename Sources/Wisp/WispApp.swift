@@ -1,6 +1,7 @@
 import AppKit
 import WispCanvas
 import WispCore
+import WispEars
 import WispDoor
 import WispHandsCore
 import WispMath
@@ -108,7 +109,7 @@ enum SelfTest {
     /// The lists of files to fetch are written by scripts, so they are read here before anybody needs them.
     private static func voiceProblems() -> [String] {
         do {
-            let isEmpty = try VoiceFileList.parse(VoiceFileList.text).isEmpty || EarFileList.parse().isEmpty
+            let isEmpty = try VoiceFileList.parse(VoiceFileList.text).isEmpty || ParakeetKind.allCases.contains { try EarFileList.of($0).parse().isEmpty }
             return isEmpty ? ["a list of files to fetch is empty"] : []
         } catch {
             return [error.localizedDescription]

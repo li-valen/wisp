@@ -49,9 +49,18 @@ struct ErrorTrial {
 
     static func hearings() async throws -> [any Hearing] {
         let parakeet = try await Parakeet(folder: Places.parakeet)
-        let own: [any Hearing] = [
+        var own: [any Hearing] = [
             ParakeetHearing(name: "Parakeet", parakeet: parakeet, usesWords: false), ParakeetHearing(name: "Parakeet+words", parakeet: parakeet),
         ]
+        if let folder = Places.english {
+            let english = try await Parakeet(folder: folder, kind: .english)
+            own = [ParakeetHearing(name: "Parakeet+words", parakeet: parakeet), ParakeetHearing(name: "English", parakeet: english, usesWords: false)]
+            for sure in [0.9, 0.97, 1.1] {
+                own.append(ParakeetHearing(name: "Both \(sure)", parakeet: SecondReader(parakeet, and: english, sure: sure), usesWords: false))
+                own.append(ParakeetHearing(name: "Both+words \(sure)", parakeet: SecondReader(parakeet, and: english, sure: sure)))
+            }
+            if ProcessInfo.processInfo.environment["WISP_EARS_OWN"] != nil { return own }
+        }
         var apple: [any Hearing] = AppleHearing.isAllowed ? [AppleHearing()] : []
         if #available(macOS 26, *) {
             if await AnalyzerHearing.isInstalled(.dictation) { apple.append(AnalyzerHearing(model: .dictation, name: "Apple dictation")) }

@@ -92,6 +92,13 @@ final class SystemEars: Ears {
         if choice.language != self.choice.language { recognizer = nil }
         self.choice = choice
         model?.want(!choice.hearsWithMac)
+        model?.listens(forEnglish: Self.isEnglish(choice.language))
+    }
+
+    /// Without a choice the first of the user's languages counts.
+    nonisolated static func isEnglish(_ chosen: String?, preferred: [String] = Locale.preferredLanguages) -> Bool {
+        guard let language = chosen ?? preferred.first else { return false }
+        return Locale(identifier: language).language.languageCode == .english
     }
 
     /// The language to read with Wisp's own model, if it is ready and knows the one that is listened for.
@@ -133,7 +140,7 @@ final class SystemEars: Ears {
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition {
         guard let recognizer else { throw DictationError.recognizerUnavailable }
         if let ownLanguage, let model {
-            return OwnRecognition(model: model, language: ownLanguage, expecting: Self.english(expected, in: recognizer.locale), onHeard: onHeard) { [weak self] in
+            return OwnRecognition(model: model, language: ownLanguage, expecting: model.hasSecond ? [] : Self.english(expected, in: recognizer.locale), onHeard: onHeard) { [weak self] in
                 // The panel has promised that this hold stays here.
                 guard recognizer.supportsOnDeviceRecognition else { throw DictationError.recognizerUnavailable }
                 return try self?.recognizeWithMac(recognizer, onHeard)

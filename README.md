@@ -153,8 +153,9 @@ Code](docs/claude-code.md) · [Cost](docs/cost.md) · [Privacy](docs/privacy.md)
   Their notices are in [Resources/VOICE-LICENSES.txt](Resources/VOICE-LICENSES.txt) and inside the
   app, too.
 - Wisp hears with [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by moondream, made
-  from NVIDIA's Parakeet TDT 0.6B v3, in the Core ML form by FluidInference, all under [CC BY
-  4.0](https://creativecommons.org/licenses/by/4.0/). The notice is in
+  from NVIDIA's Parakeet TDT 0.6B v3, and for English with NVIDIA's [Parakeet TDT 0.6B
+  v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) as well, both in the Core ML form by
+  FluidInference, all under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The notice is in
   [THIRD_PARTY.md](THIRD_PARTY.md) and inside the app.
 - Formulas are set by [SwiftMath](https://github.com/mgriebling/SwiftMath), under the MIT license,
   in the font KpMath Light, under the SIL Open Font License. Both are in

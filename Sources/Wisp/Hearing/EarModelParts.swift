@@ -14,13 +14,13 @@ struct EarModelParts {
     /// Has read something once when it is done.
     let load: @Sendable (URL) async throws -> any SpeechReading
 
-    static func standard(folder: URL = EarFileList.standardFolder) -> EarModelParts {
-        let store = VoiceStore(folder: folder, files: EarFileList.files)
+    static func standard(_ kind: ParakeetKind = .european) -> EarModelParts {
+        let list = EarFileList.of(kind), folder = EarFileList.standardFolder(for: kind), store = VoiceStore(folder: folder, files: list.files)
         return EarModelParts(
-            store: store, loadGuard: LoadGuard(folder: folder), modelFolder: folder.appending(path: EarFileList.modelFolder, directoryHint: .isDirectory),
+            store: store, loadGuard: LoadGuard(folder: folder), modelFolder: folder.appending(path: list.modelFolder, directoryHint: .isDirectory),
             problem: { VoiceSupport.isAppleSilicon ? nil : "Hearing with Parakeet needs a Mac with Apple silicon." },
             makeSource: { PieceDownload(source: HuggingFace(isUserWaiting: $0)) },
-            load: { try await Parakeet(folder: $0).rehearsed() }
+            load: { try await Parakeet(folder: $0, kind: kind).rehearsed() }
         )
     }
 }

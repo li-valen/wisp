@@ -29,15 +29,21 @@ final class EarModel: ObservableObject {
 
     private let parts: EarModelParts
     private let idle: Duration
+    /// One that only knows English, and reads along once it is here: see `SecondReader`. Nobody waits for it, and if it fails, this one goes on alone.
+    let second: EarModel?
+    private var hearsEnglish = false
     private var setup: Task<Void, Never>?
     /// The last setup, which may still be coming to its end after it was cancelled.
     private var lastSetup: Task<Void, Never>?
     private var reader: Task<any SpeechReading, Error>?
     private var leaving: Task<Void, Error>?
 
-    init(parts: EarModelParts? = nil, idle: Duration? = nil) {
-        (self.parts, self.idle) = (parts ?? .standard(), idle ?? Limit.idle)
+    init(parts: EarModelParts? = nil, second: EarModel? = nil, idle: Duration? = nil) {
+        (self.parts, self.second, self.idle) = (parts ?? .standard(), second, idle ?? Limit.idle)
     }
+
+    /// The two of them, as Wisp has them.
+    static func standard() -> EarModel { EarModel(second: EarModel(parts: .standard(.english))) }
 
     // MARK: - Getting ready
 
@@ -45,8 +51,19 @@ final class EarModel: ObservableObject {
     func want(_ isWanted: Bool) {
         guard isWanted != self.isWanted else { return }
         self.isWanted = isWanted
+        second?.want(isWanted && hearsEnglish)
         if !isWanted { turnOff() }
     }
+
+    /// Whether they speak English to Wisp. In any other language the second one is not even fetched.
+    func listens(forEnglish isEnglish: Bool) {
+        hearsEnglish = isEnglish
+        second?.want(isWanted && isEnglish)
+        if status == .ready { second?.getReady() }
+    }
+
+    /// Whether the second one reads along by now.
+    var hasSecond: Bool { hearsEnglish && second?.canHear == true }
 
     /// Fetches and loads it if that is wanted, possible and not done yet. Everything goes on in the background.
     func getReady() {
@@ -63,6 +80,7 @@ final class EarModel: ObservableObject {
 
     /// Stops a download or a load. Also for quitting, so that a load that is cut off then does not count as a crash.
     func turnOff() {
+        second?.turnOff()
         setup?.cancel()
         leaving?.cancel()
         (setup, reader, leaving, status) = (nil, nil, nil, .off)
@@ -83,6 +101,7 @@ final class EarModel: ObservableObject {
                 try Task.checkCancellation()
                 (self.reader, status) = (Task { reader }, .ready)
                 leaveLater()
+                second?.getReady()
             } catch {
                 // Whoever cancelled this has set the status already.
                 guard !Task.isCancelled else { return }
@@ -129,6 +148,15 @@ final class EarModel: ObservableObject {
 
     /// What reads, for one hold. If it was let go of, it is loaded again meanwhile, which takes less time than a question.
     func borrow() -> Task<any SpeechReading, Error> {
+        let first = own()
+        guard hasSecond, let second = second?.own() else { return first }
+        return Task {
+            let first = try await first.value
+            do { return SecondReader(first, and: try await second.value) } catch { return first }
+        }
+    }
+
+    private func own() -> Task<any SpeechReading, Error> {
         leaveLater()
         if let reader { return reader }
         let reader = Task { [parts] in try await parts.load(parts.modelFolder) }

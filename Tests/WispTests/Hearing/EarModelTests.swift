@@ -7,11 +7,11 @@ import XCTest
 final class FakeReader: SpeechReading {
     struct Broken: Error {}
     private struct State {
-        var text = "Open the settings.", isBroken = false, lengths: [Int] = [], time = Duration.zero, forgotten = 0
+        var text = "Open the settings.", certainty: Double?, isBroken = false, lengths: [Int] = [], time = Duration.zero, forgotten = 0
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    func say(_ text: String) { state.withLock { $0.text = text } }
+    func say(_ text: String, certainty: Double? = nil) { state.withLock { ($0.text, $0.certainty) = (text, certainty) } }
     func breakDown() { state.withLock { $0.isBroken = true } }
     /// How long each reading takes from now on.
     func take(_ time: Duration) { state.withLock { $0.time = time } }
@@ -20,13 +20,13 @@ final class FakeReader: SpeechReading {
     func forget() async { state.withLock { $0.forgotten += 1 } }
 
     func read(_ sound: [Float], in language: String?, expecting words: [String]) async throws -> ReadSpeech {
-        let (text, isBroken, time) = state.withLock { state in
+        let (text, certainty, isBroken, time) = state.withLock { state in
             state.lengths += [sound.count]
-            return (state.text, state.isBroken, state.time)
+            return (state.text, state.certainty, state.isBroken, state.time)
         }
         try await Task.sleep(for: time)
         if isBroken { throw Broken() }
-        return ReadSpeech(text: text, pieces: [])
+        return ReadSpeech(text: text, pieces: certainty.map { [.init(text: text, start: 0, end: 1, confidence: $0)] } ?? [])
     }
 }
 
@@ -41,10 +41,10 @@ final class EarRig {
     let model: EarModel
     let loads = OSAllocatedUnfairLock(initialState: 0)
 
-    init(problem: String? = nil, idle: Duration? = nil, isBroken: Bool = false, content: String = "weights", delay: Duration = .zero) {
+    init(problem: String? = nil, idle: Duration? = nil, isBroken: Bool = false, content: String = "weights", delay: Duration = .zero, second: EarModel? = nil) {
         let file = { () -> VoiceFile in
             var file = VoiceFile.sample(Self.path, Data("weights".utf8))
-            file.repository = EarFileList.repository
+            file.repository = EarFileList.european.repository
             return file
         }()
         let source = FakeSource([Self.path: Data(content.utf8)], delay: delay)
@@ -57,7 +57,7 @@ final class EarRig {
                 if isBroken { throw FakeReader.Broken() }
                 return reader
             }
-        ), idle: idle)
+        ), second: second, idle: idle)
     }
 
     static func ready(idle: Duration? = nil) async throws -> EarRig {
@@ -192,5 +192,61 @@ final class EarModelTests: XCTestCase {
         XCTAssertFalse(rig.model.canHear)
         rig.model.tryAgain()
         try await until("the model is ready") { rig.model.canHear }
+    }
+
+    // MARK: - The second one
+
+    func testTheSecondOneComesAfterTheFirstAndOnlyForEnglish() async throws {
+        let second = EarRig(), first = EarRig(second: second.model)
+        defer { [first, second].forEach { $0.remove() } }
+        first.model.want(true)
+        first.model.getReady()
+        try await until("the first one is ready") { first.model.canHear }
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(second.source.fetched, [], "nobody has said that they speak English")
+        first.model.listens(forEnglish: true)
+        try await until("the second one is ready") { first.model.hasSecond }
+        XCTAssertEqual(first.loadCount, 1)
+        first.model.listens(forEnglish: false)
+        XCTAssertFalse(first.model.hasSecond)
+        XCTAssertEqual(second.model.status, .off)
+        XCTAssertTrue(first.model.canHear)
+    }
+
+    func testBothReadAndTheFirstGoesOnAloneIfTheSecondFails() async throws {
+        let second = EarRig(), first = EarRig(second: second.model)
+        defer { [first, second].forEach { $0.remove() } }
+        first.model.listens(forEnglish: true)
+        first.model.want(true)
+        first.model.getReady()
+        try await until("both are ready") { first.model.hasSecond }
+        first.reader.say("Ja, eu beat is", certainty: 0.6)
+        second.reader.say("Yeah, you beat it", certainty: 0.9)
+        let both = try await first.model.borrow().value
+        let heard = try await both.read([0], in: "en", expecting: []).text
+        XCTAssertEqual(heard, "Yeah, you beat it")
+        second.reader.breakDown()
+        let alone = try await both.read([0], in: "en", expecting: []).text
+        XCTAssertEqual(alone, "Ja, eu beat is")
+        XCTAssertTrue(first.model.canHear)
+    }
+
+    func testTurningHearingOffTurnsBothOff() async throws {
+        let second = EarRig(), first = EarRig(second: second.model)
+        defer { [first, second].forEach { $0.remove() } }
+        first.model.listens(forEnglish: true)
+        first.model.want(true)
+        first.model.getReady()
+        try await until("both are ready") { first.model.hasSecond }
+        first.model.want(false)
+        XCTAssertEqual([first.model.status, second.model.status], [.off, .off])
+    }
+
+    func testWhichLanguageIsEnglish() {
+        XCTAssertTrue(SystemEars.isEnglish("en", preferred: ["de-DE"]))
+        XCTAssertTrue(SystemEars.isEnglish(nil, preferred: ["en-US", "de-DE"]))
+        XCTAssertFalse(SystemEars.isEnglish(nil, preferred: ["de-DE", "en-US"]))
+        XCTAssertFalse(SystemEars.isEnglish("fr", preferred: ["en-US"]))
+        XCTAssertFalse(SystemEars.isEnglish(nil, preferred: []))
     }
 }

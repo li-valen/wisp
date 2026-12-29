@@ -48,14 +48,14 @@ struct EarNotice: View {
         }
     }
 
-    private static let size = EarFileList.downloadSize.formatted(.byteCount(style: .file))
+    private static let size = EarFileList.european.downloadSize.formatted(.byteCount(style: .file))
 }
 
 @MainActor
 enum EarWords {
     static let own = "Parakeet", mac = "macOS"
     static let meanwhile = "macOS listens."
-    static let credit = "Parakeet Ultra by moondream, made from NVIDIA's Parakeet (CC BY 4.0). It runs on this Mac."
+    static let credit = "Parakeet by NVIDIA, and Parakeet Ultra by moondream (CC BY 4.0). They run on this Mac."
 
     /// Why macOS listens although Parakeet is chosen, if that will stay so.
     static func note(_ ears: EarSettings, _ model: EarModel) -> String? {

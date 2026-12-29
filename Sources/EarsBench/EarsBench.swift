@@ -43,5 +43,13 @@ struct EarsBench {
 enum Places {
     static var wisp: URL { URL.applicationSupportDirectory.appending(path: "Wisp", directoryHint: .isDirectory) }
     static var voice: URL { wisp.appending(path: "voice", directoryHint: .isDirectory) }
+    /// The one that only knows English, if `WISP_EARS_ENGLISH` says where it is.
+    static var english: URL? { ProcessInfo.processInfo.environment["WISP_EARS_ENGLISH"].map { URL(filePath: $0, directoryHint: .isDirectory) } }
+    /// What Wisp hears with: both models, if the second one is here.
+    static func reader() async throws -> any SpeechReading {
+        let first = try await Parakeet(folder: parakeet).rehearsed()
+        guard let english else { return first }
+        return SecondReader(first, and: try await Parakeet(folder: english, kind: .english).rehearsed())
+    }
     static var parakeet: URL { wisp.appending(path: "ears/parakeet-ultra-coreml", directoryHint: .isDirectory) }
 }
