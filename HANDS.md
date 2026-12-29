@@ -530,7 +530,7 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 6. While Wisp fills in a form behind your window: **"volume 40"**, **"scroll down"**, **"press command S"**, **"open Calculator"**, and a tap of the keys. Each is done at once in the window that you see, and Wisp goes on. Then **"stop"**: it is over before the keys are up, and a note says whether something was sent or done.
    Then talk to it: "Put lunch with Anna on Monday at noon, the seminar on Wednesday at three and the dentist on Friday at ten into my calendar", and in the middle **"Tuesday instead"**, **"what does kernel mean?"** and **"and leave the dentist out"**. Wisp is quiet at once, does nothing more of what it had begun with, and goes on with what you said within some 3 seconds. Nothing is there twice, and the question is answered in one sentence.
 7. Ask for something, and press **Esc twice while the ring still turns**. "Stopped." comes up, and nothing of it is said or done. With two boards open, one of them stays, however often you press within a second.
-8. **"How do I export this as a PDF?"** in Preview, and then **"do it for me"**, or a click on the slip that hangs there. First Wisp only shows where, then it looks anew and does it. The slip is under the label and off the button, and the first click elsewhere takes it away, also one on a menu. "Do the next step" does only one.
+8. **"How do I rotate this page?"** in Preview, where one click does it, and then **"do it for me"**, or a click on the slip that hangs there. First Wisp only shows where, then it looks anew and does it. The slip is under the label and off the button, and the first click elsewhere takes it away, also one on a menu. "Do the next step" does only one.
 9. **"What is a derivative? Show it moving"**, and when it has moved, something that takes Wisp a while in another window. Meanwhile **"again"**, **"slower"**, **"pause"**, **"animate it"**, **"clear that"**: each happens on the board at once, and Wisp goes on behind. After that **"speak slower"** and **"say that again"**: the slider under More has moved, and the last answer
    comes once more in the new pace. Say **"speak slower"** in the middle of a long answer as well: the last few words come again, slower, and then the rest.
 10. In Claude Code, with "Let Claude Code use Wisp" on: **"ask Wisp to show me where I can print and export here"**. The ember draws one ring after the other, both stay with their names, nobody says a word, and Claude Code gets the answer. A plot of yours that moves goes on.
@@ -606,18 +606,18 @@ Tests cannot tell these. **The ten that say the most**, each with what should ha
 
 **Guides.** In this order: if the first two do not work, nothing after them does.
 
-64. "How do I export this as a PDF?" in Pages. A ring around File, one sentence, and a slip under the menu bar. Click on File: does the ring go at once, with a small green tick, and is the next one in the open menu within a second? **If nothing happens until the menu has closed**, macOS does not
+67. "How do I export this as a PDF?" in Pages. A ring around File, one sentence, and a slip under the menu bar. Click on File: does the ring go at once, with a small green tick, and is the next one in the open menu within a second? **If nothing happens until the menu has closed**, macOS does not
     hand on clicks while a menu of another app is open: `OutsideClicks.follow`. **If the ring in the menu comes only after two seconds and more**, its items cannot be read while it is open, and Claude has to look: `Hands.controlsInFront`.
-65. The same, and only point at "Export To" without a click: the next ring comes in the menu that opens. Then click through the menus faster than the rings come: none may hold you up, and none may stay behind. Then close the menu instead of going on. After two seconds the ring is around File again, and nobody says a word.
-66. Somewhere in the middle go to another app for a minute, and come back. No word, no ring over the other app, and then the ring is there again.
-67. Scroll the marked thing away and back, and drag its window. The ring goes at once and is drawn anew where the thing is, once all of it rests. It must never lie on something else.
-68. "Walk me through cutting a clip" in DaVinci Resolve or a crop in Preview: something that is dragged. After letting go Wisp takes one picture. Does it say what is missing in one short sentence, or go on? How long does that take?
-69. Do nothing for five minutes in the middle of it. Nothing may be said, and the line about the last answer under Claude in the panel may not grow.
-70. Click the wrong thing, and wait. One sentence that leads back, or on from there. Do it again and again: after two such looks Wisp has to wait for a word.
-71. In the middle: "what does that mean?", then "next", "one step back", "where?", "I'm stuck", "how many more?", "do this one for me", "stop the guide".
-72. A step where you type a name. Is it done when you press Return, and not while you think of a name? And one with a password: it is only done once you leave the field.
-73. The same with "Look along during a guide" off: only "next" and the button on the slip go on, and no picture is taken by itself.
-74. In System Settings, on a page in Chrome, and in Terminal, which names nothing. Write down for each step whether the ring was right, whether it was noticed without a word, and whether it was "done" too early, which must never happen.
+68. The same, and only point at "Export To" without a click: the next ring comes in the menu that opens. Then click through the menus faster than the rings come: none may hold you up, and none may stay behind. Then close the menu instead of going on. After two seconds the ring is around File again, and nobody says a word.
+69. Somewhere in the middle go to another app for a minute, and come back. No word, no ring over the other app, and then the ring is there again.
+70. Scroll the marked thing away and back, and drag its window. The ring goes at once and is drawn anew where the thing is, once all of it rests. It must never lie on something else.
+71. "Walk me through cutting a clip" in DaVinci Resolve or a crop in Preview: something that is dragged. After letting go Wisp takes one picture. Does it say what is missing in one short sentence, or go on? How long does that take?
+72. Do nothing for five minutes in the middle of it. Nothing may be said, and the line about the last answer under Claude in the panel may not grow.
+73. Click the wrong thing, and wait. One sentence that leads back, or on from there. Do it again and again: after two such looks Wisp has to wait for a word.
+74. In the middle: "what does that mean?", then "next", "one step back", "where?", "I'm stuck", "how many more?", "do this one for me", "stop the guide".
+75. A step where you type a name. Is it done when you press Return, and not while you think of a name? And one with a password: it is only done once you leave the field.
+76. The same with "Look along during a guide" off: only "next" and the button on the slip go on, and no picture is taken by itself.
+77. In System Settings, on a page in Chrome, and in Terminal, which names nothing. Write down for each step whether the ring was right, whether it was noticed without a word, and whether it was "done" too early, which must never happen.
 
 ## 9. Speed
 

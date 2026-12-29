@@ -244,7 +244,7 @@ final class TaskSlipTests: HandsTestCase {
     func testItIsGoneAfterEveryOtherWayInWhichATaskEnds() async throws {
         for (name, end) in [
             ("lock", { $0.macWasLocked() }), ("forget", { $0.clearHistory() }), ("failure", { $0.fail("No") }), ("panel", { $0.cancel() }),
-            ("question", { $0.ask("Which one is new?") }), ("connection", { $0.use(.plan) }),
+            ("question", { $0.ask("Stop, and which one is new?") }), ("connection", { $0.use(.plan) }),
         ] as [(String, (AppState) -> Void)] {
             let app = try await working()
             try await eventually("the slip is there") { self.words(app) != nil }

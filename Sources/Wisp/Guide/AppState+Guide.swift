@@ -146,6 +146,7 @@ extension AppState {
             let (next, sentences) = chunker.appending(words)
             (chunker, told) = (next, told + words)
             sentences.forEach(say)
+            drawings.wordsCame()
         }
         for try await piece in pieces {
             try await waitWhilePaused()
@@ -174,6 +175,7 @@ extension AppState {
     private func take(step words: String) {
         let (rest, sentences) = SpeechChunker().appending(words)
         (sentences + rest.finish()).forEach(say)
+        drawings.wordsCame()
     }
 
     private func endStep() async throws {

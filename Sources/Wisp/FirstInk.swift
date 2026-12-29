@@ -4,7 +4,8 @@ import Foundation
 extension AppState {
     /// Something of the answer is there in so many seconds. The way there is no ink yet: when the answer is stopped on it, nobody has seen anything.
     func inkComes(in seconds: TimeInterval) {
-        guard record.times?.reached[.firstInk] == nil else { return }
+        // A step that a guide tells, or an answer that comes once more, is no part of what was counted last.
+        guard !drawings.told.isStep, !drawings.answer.isAgain, record.times?.reached[.firstInk] == nil else { return }
         inkTask?.cancel()
         guard seconds > 0 else { return mark(.firstInk) }
         inkTask = Task { [weak self] in

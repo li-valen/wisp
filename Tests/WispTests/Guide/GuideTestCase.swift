@@ -20,7 +20,7 @@ class GuideTestCase: HandsTestCase {
     }
 
     /// - Parameter pages: The answers of Claude, in the order in which they are asked for.
-    func wisp(_ answers: String..., looksAlong: Bool = true) throws -> AppState {
+    func wisp(_ answers: String..., looksAlong: Bool = true, via connection: ConnectionKind = .apiKey) throws -> AppState {
         for text in answers { answer(text) }
         let defaults = try settings()
         defaults.set(true, forKey: AppState.stopHintKey)
@@ -29,7 +29,7 @@ class GuideTestCase: HandsTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}), client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
         try connector.loadKey()
-        connector.choose(.apiKey)
+        connector.choose(connection)
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(SpokenScript())), speaker: Speaker(makeSynthesizer: makeVoice),
             camera: Camera(find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero }, windows: { [cutter] in cutter.windows }),
