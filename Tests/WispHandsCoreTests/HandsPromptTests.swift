@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 3_220
+    private let longest = 3_140
 
     // MARK: - The system prompt
 
@@ -104,6 +104,11 @@ final class HandsPromptTests: XCTestCase {
             }
         }
         XCTAssertEqual(LineLimits.waitSeconds.upperBound, 10)
+    }
+
+    /// "Price is shown in your cart": the real Claude put it there in 5 of 5 runs when it was asked how much it is.
+    func testAMereQuestionChangesNothing() {
+        for asks in [true, false] { XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain).contains("For a mere question change nothing, not even a cart: say what it would take.")) }
     }
 
     /// One line for each paragraph sent each of them by itself.
@@ -282,6 +287,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [2030247118049801405, 14956669188400136517])
+        XCTAssertEqual(sums, [14700251214339672581, 10686721819144866973])
     }
 }

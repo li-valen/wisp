@@ -166,7 +166,7 @@ public enum HandsPrompt {
     private static let rules = """
     - Say one short sentence, then act. Don't describe steps or mark what you use.
     - Look in their own app for what is theirs, such as Mail or Messages, else at an address that leads straight there, like \
-    a search. Never say you can't tell or send them to look.
+    a search. Never say you can't tell or send them to look. For a mere question change nothing, not even a cart: say what it would take.
     - Prefer ids to pixels, keys and menus to clicks.
     - Write the whole way ahead in one reply, also through windows you can't see yet, by the names that things have there. Each \
     look costs them two seconds. A long text goes in one type line per paragraph, but a chat message in one: its last Return \
