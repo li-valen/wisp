@@ -152,7 +152,7 @@ final class AnswerSplitterTests: XCTestCase {
     /// What is marked is small, comes with its own sentence, and is never a frame around text.
     func testThePromptAsksForSmallMarksOneForEachSentence() throws {
         let prompt = VoicePrompt.system(isDrawing: true)
-        for rule in ["Mark only what you see in the newest picture", "Never a paragraph, a column or the page", "One mark, one plain sentence", "never text", "one to three words"] {
+        for rule in ["A small question gets one mark", "Mark only what you see in the newest picture", "Never a paragraph, a column or the page", "One mark, one plain sentence", "never text", "one to three words"] {
             XCTAssertTrue(prompt.contains(rule), rule)
         }
         let page = try XCTUnwrap(prompt.components(separatedBy: "Asked what is on a page:\n").last?.components(separatedBy: "\n\n").first)
