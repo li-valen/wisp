@@ -8,7 +8,7 @@ import XCTest
 final class DiaryQuestionTests: DiaryTestCase {
     private func last(_ app: AppState) throws -> DiaryEntry { try XCTUnwrap(app.diary.book.entries.last) }
 
-    /// README promises it, and the switch is off until the person turns it on.
+    /// docs/privacy.md promises it, and the switch is off until the person turns it on.
     func testWithTheSwitchOffNothingIsKept() async throws {
         let app = try await app()
         XCTAssertFalse(app.diary.isOn)

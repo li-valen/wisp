@@ -84,7 +84,7 @@ final class WhoseSentenceTests: InstantTestCase {
         await app.shutdown()
     }
 
-    /// README tells people to say "make it shorter" to a text. "Softer" is no different, and a circle says what is meant.
+    /// docs/marks-and-boards.md tells people to say "make it shorter" to a text. "Softer" is no different, and a circle says what is meant.
     func testMakeItSofterIsAboutTheTextOrWhatIsCircled() async throws {
         let app = try await app(after: Self.reply)
         let aboutText = ["make it softer", "Make that softer", "make this a little softer", "make it louder", "make it a bit quieter"]

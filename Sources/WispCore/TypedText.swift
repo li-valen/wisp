@@ -3,7 +3,7 @@ import Foundation
 /// What Wisp typed can be a letter or a code. Where an answer or a name on the screen repeats it, only its length is kept.
 ///
 /// It is found word for word: all of a text, each of its lines and each of its sentences, also when only the beginning is there with "…"
-/// behind it. Something said in other words, or a single word of it, is not found. README says so.
+/// behind it. Something said in other words, or a single word of it, is not found. docs/privacy.md says so.
 public struct TypedText: Equatable, Sendable {
     /// Shorter ones are in every other sentence. So many letters are also what a piece is looked up by.
     private static let shortest = 3
