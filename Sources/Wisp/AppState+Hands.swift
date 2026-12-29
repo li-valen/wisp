@@ -152,7 +152,7 @@ extension AppState {
         guard drawings.isLending != isLending else { return }
         let places = [aim.point, aim.end].compactMap { $0.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) } }
         let isCovered = isLending && drawings.covers(places)
-        drawings.isLending = isLending
+        (drawings.workSlips.aims, drawings.isLending) = (isLending ? places : [], isLending)
         guard isCovered else { return }
         // Being cancelled is no error here: the loop notices it by itself.
         do { try await Task.sleep(for: Self.lettingThrough) } catch { return }
