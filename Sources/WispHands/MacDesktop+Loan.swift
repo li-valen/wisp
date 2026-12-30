@@ -35,6 +35,7 @@ extension MacDesktop {
     }
 
     public func comeForward() throws {
+        if let place = task.place, let tab = place.tab { return try comeForward(tab, place) }
         guard let place = task.place, let window = place.window, !place.hasQuit else { throw AccessError.unsupported }
         task.comesForward()
         do { try Self.ask { try window.set(kAXMainAttribute, to: kCFBooleanTrue) } } catch let error as AccessError where error != .gone && error != .notAllowed {

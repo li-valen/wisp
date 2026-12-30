@@ -105,19 +105,21 @@ extension PageMoves {
       const enter = (el, facts) => {
         const view = viewOf(el);
         // WebKit hands a form in by itself, also for a key that no keyboard has sent.
-        let isHandedIn = false;
-        const hears = event => { isHandedIn = isHandedIn || event.type === "submit" || event.target !== el; };
+        let isPressed = false, handedIn = null;
+        const hears = event => { if (event.type === "submit") handedIn = event; else if (event.target !== el) isPressed = true; };
         for (const type of ["submit", "click"]) view.addEventListener(type, hears, true);
         const isFree = sendKey(el, "keydown", "Enter", 13, facts) && sendKey(el, "keypress", "Enter", 13, facts);
+        if (isFree && !isPressed && !handedIn && el.isConnected) enterFreely(el, facts);
         for (const type of ["submit", "click"]) view.removeEventListener(type, hears, true);
-        if (isFree && !isHandedIn && el.isConnected) {
-          const tag = tagOf(el), breaks = facts.shiftKey === true || facts.altKey === true;
-          if (tag === "textarea") command(el, "insertText", "\n") || setText(el, "\n", el.value);
-          else if (editor(el)) command(el, breaks ? "insertLineBreak" : "insertParagraph");
-          else if (tag === "input" && !one(typeOf(el), ["button", "submit", "reset", "image", "checkbox", "radio"])) submit(el);
-          else if (el.matches("a[href],button,summary,input")) click(el, 1);
-        }
+        if (handedIn) more = handedIn.defaultPrevented ? "took" : "goes"; else if (!isFree) more = "took";
         if (el.isConnected) sendKey(el, "keyup", "Enter", 13, facts);
+      };
+      const enterFreely = (el, facts) => {
+        const tag = tagOf(el), breaks = facts.shiftKey === true || facts.altKey === true;
+        if (tag === "textarea") command(el, "insertText", "\n") || setText(el, "\n", el.value);
+        else if (editor(el)) command(el, breaks ? "insertLineBreak" : "insertParagraph");
+        else if (tag === "input" && !one(typeOf(el), ["button", "submit", "reset", "image", "checkbox", "radio"])) submit(el);
+        else if (el.matches("a[href],button,summary,input")) click(el, 1);
       };
       const escape = el => {
         const isFree = sendKey(el, "keydown", "Escape", 27, {});

@@ -31,9 +31,9 @@ extension PageEngine {
     }
 
     func path(to name: String) async throws -> String {
-        let all = try await sight().things.filter { $0.name == name && !$0.path.isEmpty }
+        let all = try await sight().things.filter { $0.name == name && !$0.key.contains("t") }
         XCTAssertEqual(all.count, 1, name)
-        return try XCTUnwrap(all.first?.path, name)
+        return try XCTUnwrap(all.first?.key, name)
     }
 
     /// Where the middle of that element is, as a part of the page.
@@ -62,6 +62,7 @@ final class ChromeEngine: PageEngine, @unchecked Sendable {  // used by one test
     static var isWanted: Bool { ProcessInfo.processInfo.environment["WISP_OWN_CHROME"] != nil && FileManager.default.isExecutableFile(atPath: chrome) }
     struct Trouble: Error { let what: String }
 
+    var pid: pid_t { process.processIdentifier }
     private let process = Process(), folder: URL, socket: URLSessionWebSocketTask
     private var number = 0, world = 0
     let address: String
@@ -71,6 +72,10 @@ final class ChromeEngine: PageEngine, @unchecked Sendable {  // used by one test
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let page = folder.appendingPathComponent("start.html")
         try Data(html.utf8).write(to: page)
+        // As the person turns it on in the menu.
+        let settings = folder.appendingPathComponent("profile/Default")
+        try FileManager.default.createDirectory(at: settings, withIntermediateDirectories: true)
+        try Data(#"{"browser":{"allow_javascript_apple_events":true}}"#.utf8).write(to: settings.appendingPathComponent("Preferences"))
         process.executableURL = URL(fileURLWithPath: Self.chrome)
         process.arguments = [
             "--headless=new", "--no-first-run", "--mute-audio", "--user-data-dir=\(folder.path)/profile", "--remote-debugging-port=0", "--window-size=1000,700",

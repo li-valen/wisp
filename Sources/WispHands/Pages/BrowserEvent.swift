@@ -1,8 +1,8 @@
 import Foundation
 import WispHandsCore
 
-/// The one thing that Wisp ever asks of a browser: to run a script of its own, `PageScript` or `PageEyes`, which only reads, in the page in front. The codes are those of the
-/// browsers' scripting dictionaries (Safari 26.6, Chrome 159).
+/// What Wisp asks of a browser: to run a script of its own in a page. `PageScript`, `PageEyes` and `TabEyes` only read, `PageMoves` carries out a step. For steps in a window
+/// that is not in front, BrowserEvent+Tabs asks which windows and tabs there are, and opens one. The codes are those of the browsers' scripting dictionaries (Safari 26.6, Chrome 159).
 enum BrowserEvent {
     /// Safari: "do JavaScript ... in document 1". Chrome and its like: "execute active tab of window 1 javascript ...".
     static func run(_ script: String, in kind: BrowserKind, _ process: pid_t) -> NSAppleEventDescriptor {
@@ -42,17 +42,17 @@ enum BrowserEvent {
     }
 
     /// The direct object of a question, and the answer in a reply.
-    private static let result = code("----")
+    static let result = code("----")
 
-    private static func first(_ type: String) -> NSAppleEventDescriptor {
+    static func first(_ type: String) -> NSAppleEventDescriptor {
         specifier(type, form: "indx", NSAppleEventDescriptor(int32: 1), of: .null())
     }
 
-    private static func property(_ name: String, of owner: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+    static func property(_ name: String, of owner: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
         specifier("prop", form: "prop", NSAppleEventDescriptor(typeCode: code(name)), of: owner)
     }
 
-    private static func specifier(
+    static func specifier(
         _ type: String, form: String, _ data: NSAppleEventDescriptor, of owner: NSAppleEventDescriptor
     ) -> NSAppleEventDescriptor {
         let record = NSAppleEventDescriptor.record()

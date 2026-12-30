@@ -35,6 +35,8 @@ struct AppLauncher: AppOpening {
     var beside: OwnWindow?
     /// What was opened before a step asked for it.
     var ready = ReadyPage()
+    /// Opens a page in a tab that nobody is looking at, and says whether it could.
+    var behind: @Sendable (URL, pid_t) -> Bool = { _, _ in false }
 
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
         let isAwaited = isAwaited(mayComeForward), item = try await item(for: request)
@@ -82,6 +84,8 @@ struct AppLauncher: AppOpening {
         _ item: Workspace.Item, called title: String?, isAwaited: @escaping @Sendable () -> Bool, through gate: InputGate
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
+        // For somebody who has gone on, a tab behind is best of all: nothing comes forward, and nobody's keys are held.
+        if !isAwaited(), let opener, case let .link(url) = item, ["http", "https"].contains(url.scheme?.lowercased()), behind(url, opener) { return .opened(opener) }
         // It would add a tab to the window that they are writing in, over their text.
         if !isAwaited(), let opener, await workspace.frontApp() == opener {
             guard let beside else { throw HandsFailure.theirWindow }

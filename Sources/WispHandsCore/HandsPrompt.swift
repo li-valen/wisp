@@ -52,7 +52,7 @@ public enum HandsPrompt {
     choice: type e7 "Blue". Type rather than copy and paste.
     """
     private static let withoutPicture = "There is no picture of it this time, so go by the list."
-    private static let elsewhere = "They are on another desktop now. Ids and typing still reach your window, everything else does not."
+    private static let elsewhere = "They are on another desktop or tab now. Ids and typing still reach your window, and in a web page Return, scrolling and cmd+[ do too. Nothing else does."
     private static let outOfReach = "It is open on another desktop, where you cannot reach it. Ask them to go there. Don't open it again."
     private static let hidden = "Your window is minimized or hidden, so there is no picture. Ids and typing still reach it."
     private static let cursorIsTheirs = "They typed or clicked in your window, so the cursor is where they left it. Place it before you type."

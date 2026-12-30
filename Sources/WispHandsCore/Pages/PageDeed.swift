@@ -91,6 +91,14 @@ public struct PageDeed: Equatable, Sendable {
 }
 
 extension PageDeed.Act {
+    /// Whether text or a key goes in.
+    public var writes: Bool {
+        switch self {
+        case .fill, .key, .selectAll: return true
+        case .press, .choose, .scroll, .show, .holds, .look, .focus, .back, .forward, .reload: return false
+        }
+    }
+
     fileprivate var fields: [String] {
         switch self {
         case let .press(twice): return ["\"act\":\"press\"", "\"twice\":\(twice)"]

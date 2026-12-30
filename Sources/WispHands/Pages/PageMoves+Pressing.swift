@@ -41,7 +41,19 @@ extension PageMoves {
         }
         if (!inner.isConnected) return;
         send(inner, "pointerup", {}); send(inner, "mouseup", { detail: count });
-        if (inner.isConnected) send(inner, "click", { detail: count });
+        if (!inner.isConnected) return;
+        let handedIn = null;
+        const hears = event => { handedIn = event; }, view = viewOf(el);
+        view.addEventListener("submit", hears, true);
+        const isFree = send(inner, "click", { detail: count });
+        view.removeEventListener("submit", hears, true);
+        // A page that keeps the browser from doing what it would do has taken it on itself.
+        if (handedIn ? !handedIn.defaultPrevented : isFree && isForElsewhere(inner)) more = "goes"; else if (handedIn || !isFree) more = "took";
+      };
+      // Whether the browser now loads something else, which may take a while to show.
+      const isForElsewhere = el => {
+        const link = linkOf(el);
+        return link !== null && one(link.protocol, ["http:", "https:", "file:"]) && attributeOf.call(link, "download") === null && link.href.split("#")[0] !== window.location.href.split("#")[0];
       };
       const linkOf = el => { for (let near = el, i = 0; near && i < 12; near = around(near), i++) if (one(tagOf(near), ["a", "area"]) && near.href) return near; return null; };
       const opensAnother = el => {

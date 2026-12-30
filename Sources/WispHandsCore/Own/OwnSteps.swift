@@ -173,6 +173,7 @@ private struct PlainListing: ElementListing {
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasVisited(since: moment) }
     func hasTyped(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasTyped(since: moment) }
     func namedWindow() async -> Int? { await listing.namedWindow() }
+    func staysInTab() async -> Bool { await listing.staysInTab() }
     // Nobody lists anything here, and a page that has to be asked for it is not.
     func preview(isNew: Bool) async throws -> ElementList { .nothing }
     func adopt(_ list: ElementList) async {}

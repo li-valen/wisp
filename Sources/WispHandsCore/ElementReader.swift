@@ -82,7 +82,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
 
     private func look(isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
         let list = try await lookOnce(isNew: isNew, after: before)
-        guard let app = list.app, ![.inFront, .closed].contains(app.sight), desktop.pagesTakeClicks, !leavesOut(app.bundleID) else { return list }
+        guard let app = list.app, ![.inFront, .closed].contains(app.sight), desktop.pagesTakeClicks || desktop.isInTab, !leavesOut(app.bundleID) else { return list }
         return try await quiet(list) { try await self.lookOnce(isNew: isNew, after: before) }
     }
 

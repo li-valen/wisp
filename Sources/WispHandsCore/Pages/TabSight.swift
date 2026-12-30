@@ -14,8 +14,8 @@ public struct TabLook: Equatable, Sendable {
 /// not fit makes all of it void. What they say is material like any other list of controls.
 public struct TabSight: Equatable, Sendable {
     public struct Thing: Equatable, Sendable {
-        /// Its way down the page. Empty for plain text.
-        public let path: String
+        /// Its way down the page, "0.2.s.1". Of a plain text the way to what it stands in, and "t" with its number there.
+        public fileprivate(set) var key: String
         public let role: String, subrole: String
         /// In CSS pixels from the corner of the page.
         public let place: CGRect
@@ -25,7 +25,9 @@ public struct TabSight: Equatable, Sendable {
         public fileprivate(set) var children: [Int] = []
     }
 
-    private static let mostThings = 6_000, longestText = 400
+    private static let mostThings = 6_000, longestText = 1_000
+    /// Nobody could work in a smaller one, so a browser that says so does not know.
+    private static let leastWindow = 60.0
     private static let roles: Set = [
         "AXGroup", "AXStaticText", "AXImage", "AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXMenuItem", "AXSlider", "AXTextField", "AXTextArea", "AXComboBox", "AXPopUpButton",
     ]
@@ -61,8 +63,12 @@ public struct TabSight: Equatable, Sendable {
             guard let depth = Self.depth(of: line), let thing = Self.thing(line, in: open.last?.index) else { return nil }
             let index = things.count
             things.append(thing)
+            if thing.key.isEmpty, thing.role == "AXStaticText" {
+                let siblings = thing.parent.map { things[$0].children } ?? top
+                things[index].key = (thing.parent.map { things[$0].key } ?? "") + "t\(siblings.count)"
+            }
             if let parent = thing.parent { things[parent].children.append(index) } else { top.append(index) }
-            if !thing.path.isEmpty { places[thing.path] = index }
+            places[things[index].key] = index
             open.append((depth, index))
         }
         (self.things, self.top, self.places) = (things, top, places)
@@ -78,7 +84,7 @@ public struct TabSight: Equatable, Sendable {
               place[2] >= 0, place[3] >= 0, isPath(parts[1]), parts[8...].allSatisfy({ $0.utf16.count <= longestText }) else { return nil }
         let isSecret = role.count > 1 && role[1] == "AXSecureTextField"
         return Thing(
-            path: String(parts[1]), role: first, subrole: role.count > 1 ? role[1] : "", place: CGRect(x: place[0], y: place[1], width: place[2], height: place[3]),
+            key: String(parts[1]), role: first, subrole: role.count > 1 ? role[1] : "", place: CGRect(x: place[0], y: place[1], width: place[2], height: place[3]),
             name: isSecret ? "" : String(parts[8]), value: isSecret ? "" : String(parts[9]), example: isSecret ? "" : String(parts[10]),
             isDimmed: flags.contains("d"), isFocused: flags.contains("f"), isSelected: flags.contains("s"), isAllSelected: flags.contains("a"), parent: parent
         )
@@ -88,7 +94,7 @@ public struct TabSight: Equatable, Sendable {
         text.utf8.count <= 2_000 && text.utf8.allSatisfy { (48...57).contains($0) || ".sf".utf8.contains($0) }
     }
 
-    public func index(of path: String) -> Int? { places[path] }
+    public func index(of key: String) -> Int? { places[key] }
 
     /// Host and path. Another page has other things on the same ways down.
     public var mark: String { PageAddress.mark(of: address) }
@@ -98,7 +104,8 @@ public struct TabSight: Equatable, Sendable {
     /// Where the page lies in its window: at the bottom and as wide as it, below the toolbars.
     /// - Parameter screens: A window of which nothing can be seen on any of them, as of one that is minimized, is taken to be on the first, or everything in it would count as out of sight.
     public func view(on screens: [CGRect]) -> CGRect {
-        let isThere = screens.isEmpty || screens.contains { $0.intersection(window).width > 60 && $0.intersection(window).height > 60 }
+        guard window.width >= Self.leastWindow, window.height >= Self.leastWindow else { return CGRect(origin: screens.first?.origin ?? .zero, size: size) }
+        let isThere = screens.isEmpty || screens.contains { $0.intersection(window).width > Self.leastWindow && $0.intersection(window).height > Self.leastWindow }
         let scale = window.width >= size.width * 0.2 && size.width > 0 ? min(max(window.width / size.width, 0.2), 5) : 1
         let page = CGSize(width: size.width * scale, height: min(size.height * scale, max(window.height, 1)))
         let frame = isThere ? window : CGRect(origin: screens[0].origin, size: CGSize(width: min(window.width, screens[0].width), height: min(window.height, screens[0].height)))

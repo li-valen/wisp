@@ -88,6 +88,9 @@ public enum PageAddress {
         return plain(host + url.path())
     }
 
+    /// Google Docs draws its pages, and what is typed goes into a field that nobody sees and that always looks empty.
+    public static func drawsItsText(_ address: String) -> Bool { URL(string: address)?.host() == "docs.google.com" }
+
     /// All of it, also what stands behind "?" and "#", where many sites say which message or product it is. For whoever is about to do something there.
     /// `PageMoves` does the same.
     public static func wholeMark(of address: String) -> String { plain(address) }

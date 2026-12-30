@@ -6,10 +6,12 @@ import WispHandsCore
 /// off the main thread.
 public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an immutable reference that any thread may use
     public let element: AXUIElement
+    /// Something in a tab that accessibility does not reach. Then `element` is only its app, and nothing here asks that.
+    let tabNode: PageTab.Node?
 
-    public init(_ element: AXUIElement) {
-        self.element = element
-    }
+    public init(_ element: AXUIElement) { (self.element, tabNode) = (element, nil) }
+
+    init(_ node: PageTab.Node) { (element, tabNode) = (AXUIElementCreateApplication(node.tab.ref.process), node) }
 
     /// The root of an app's tree.
     public static func application(_ pid: pid_t) -> AXHandle {
@@ -24,11 +26,12 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
     }
 
     public static func == (one: AXHandle, other: AXHandle) -> Bool {
-        CFEqual(one.element, other.element)
+        one.tabNode == other.tabNode && CFEqual(one.element, other.element)
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(CFHash(element))
+        hasher.combine(tabNode)
+        if tabNode == nil { hasher.combine(CFHash(element)) }
     }
 
     // MARK: - AccessNode
@@ -40,6 +43,10 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
     func pageOutline() throws -> NodeOutline<AXHandle> { try outline { AXValues.pageChildren(visibleRows: $0, all: $1) } }
 
     private func outline(_ children: (CFTypeRef?, CFTypeRef?) -> [AXUIElement]) throws -> NodeOutline<AXHandle> {
+        if let tabNode {
+            let facts = try tabNode.outline()
+            return NodeOutline(role: facts.role, subrole: facts.subrole, frame: facts.frame, children: facts.children.map(AXHandle.init))
+        }
         let values = try values(of: [
             kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXVisibleRowsAttribute,
             kAXChildrenAttribute,
@@ -51,6 +58,7 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
     }
 
     public func details() throws -> NodeDetails {
+        if let tabNode { return try tabNode.details() }
         let values = try values(of: [
             kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute, kAXHelpAttribute, kAXValueAttribute,
             kAXEnabledAttribute, kAXFocusedAttribute, kAXSelectedAttribute,
@@ -64,18 +72,27 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
     }
 
     public func parent() throws -> AXHandle? {
-        try handle(kAXParentAttribute)
+        if let tabNode { return try tabNode.parent().map(AXHandle.init) }
+        return try handle(kAXParentAttribute)
     }
 
     /// Chromium answers "ok" to a press in a page and does nothing. It only says so by not listing the action.
     public func press() throws {
+        try checkIsElement()
         if try WebTree.shared.showsPages(pid()), try !actions().contains(kAXPressAction) { throw AccessError.unsupported }
         try Self.check(AXUIElementPerformAction(element, kAXPressAction as CFString))
     }
 
-    public func scrollIntoSight() throws { try Self.check(AXUIElementPerformAction(element, "AXScrollToVisible" as CFString)) }
+    public func scrollIntoSight() throws {
+        if let tabNode {
+            guard let path = tabNode.path else { throw AccessError.unsupported }
+            do { _ = try tabNode.tab.does(PageDeed(.show), at: .path(path)) } catch is PageTrouble { throw AccessError.unsupported }
+            return
+        }
+        try Self.check(AXUIElementPerformAction(element, "AXScrollToVisible" as CFString))
+    }
 
-    public func dismiss() throws { try Self.check(AXUIElementPerformAction(element, kAXCancelAction as CFString)) }
+    public func dismiss() throws { try checkIsElement(); try Self.check(AXUIElementPerformAction(element, kAXCancelAction as CFString)) }
 
     public func select() throws { try set(kAXSelectedAttribute, to: kCFBooleanTrue) }
 
@@ -108,12 +125,13 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
         AXValues.text(try value(of: kAXMenuItemCmdCharAttribute))
     }
 
-    public func linkAddress() throws -> String? { AXValues.text(try value(of: kAXURLAttribute)) }
+    public func linkAddress() throws -> String? { try tabNode.map { try $0.address() } ?? AXValues.text(try value(of: kAXURLAttribute)) }
 
     // MARK: - Single attributes
 
     /// The value of one attribute, or nil when the element has none.
     public func value(of attribute: String) throws -> CFTypeRef? {
+        if tabNode != nil { return nil }
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
         if error == .noValue || error == .attributeUnsupported { return nil }
@@ -133,15 +151,20 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
     }
 
     public func set(_ attribute: String, to value: CFTypeRef) throws {
+        try checkIsElement()
         try Self.check(AXUIElementSetAttributeValue(element, attribute as CFString, value))
     }
 
     /// Several attributes in one trip, in the order asked. Nil for one the element does not have.
     func values(of attributes: [String]) throws -> [CFTypeRef?] {
+        if tabNode != nil { return attributes.map { _ in nil } }
         var result: CFArray?
         try Self.check(AXUIElementCopyMultipleAttributeValues(element, attributes as CFArray, [], &result))
         return try AXValues.present(in: result as [AnyObject]?, count: attributes.count)
     }
+
+    /// Nothing in a tab is told anything through accessibility.
+    private func checkIsElement() throws { if tabNode != nil { throw AccessError.unsupported } }
 
     static func check(_ error: AXError) throws {
         switch error {

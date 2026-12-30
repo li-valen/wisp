@@ -201,6 +201,12 @@ final class HandsTask {
         let ahead = isInFront ? try await lookInFront(on: screens, at: takenAt) : nil
         var look = if let ahead { ahead } else { try await lookBehind(on: screens, at: takenAt) }
         runner.noteTab(in: look.list.app, hasUsed: hasUsed)
+        // They have put another tab in front. Where the browser lets it, the task goes on in its own one behind that.
+        if runner.isTabTheirs, await parts.listing.staysInTab() {
+            await runner.noteLook(isBehind: true)
+            look = try await lookBehind(on: screens, at: takenAt)
+            runner.staysInTab(look.list.app)
+        }
         look.isTabTheirs = runner.isTabTheirs
         return look
     }

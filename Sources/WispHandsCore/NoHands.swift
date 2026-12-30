@@ -28,6 +28,7 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func hasVisited(since moment: ContinuousClock.Instant) -> Bool { false }
     func hasTyped(since moment: ContinuousClock.Instant) -> Bool { false }
     func namedWindow() -> Int? { nil }
+    func staysInTab() -> Bool { false }
     func judges(_ asksBeforeRisky: Bool) {}
     func taskBegins() {}
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) throws -> HandsEffect { throw reason }

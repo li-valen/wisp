@@ -54,7 +54,7 @@ enum TabEyes {
       const started = +new Date(), r = value => Math.round(value * 10) / 10;
       let out = "", count = 0, wasCut = 0;
       const tell = (depth, path, role, flags, place, name, value, example) => {
-        const line = depth + "\t" + path + "\t" + role + "\t" + flags + "\t" + r(place.x) + "\t" + r(place.y) + "\t" + r(place.w) + "\t" + r(place.h) + "\t" + clean(name, 200) + "\t" + clean(value, 400) + "\t" + clean(example, 100) + "\n";
+        const line = depth + "\t" + path + "\t" + role + "\t" + flags + "\t" + r(place.x) + "\t" + r(place.y) + "\t" + r(place.w) + "\t" + r(place.h) + "\t" + clean(name, 200) + "\t" + clean(value, 400) + "\t" + clean(example, 900) + "\n";
         if (out.length + line.length > ask.limit) { wasCut = 1; return; }
         out += line; count++;
       };
@@ -71,7 +71,7 @@ enum TabEyes {
         if (role === "" && !isInside && isVisible && ((pointer && !hand) || attributeOf.call(el, "onclick") !== null) && tag !== "label" && tag !== "body" && place.h < 200 && !el.querySelector("a[href],button,input,select,textarea,[role=button]") && clean(words(el, 80), 61).length < 60) role = "AXButton";
         if (role !== "" && isVisible) {
           const isText = /^AX(Text|Combo)/.test(role), flags = (isOff(el) || el.readOnly === true ? "d" : "") + (el === active ? "f" : "") + (attribute(el, "aria-selected") === "true" ? "s" : "") + (isText && el.isContentEditable !== true && el.selectionStart === 0 && el.value !== "" && el.selectionEnd === el.value.length ? "a" : "");
-          tell(depth, path, role, flags, place, nameOf(el, role), valueOf(el, role), isText ? attribute(el, "placeholder") || attribute(el, "aria-placeholder") : attribute(el, "title"));
+          tell(depth, path, role, flags, place, nameOf(el, role), valueOf(el, role), role === "AXLink" ? "" + (el.href || "") : isText ? attribute(el, "placeholder") || attribute(el, "aria-placeholder") : attribute(el, "title"));
           inner++;
           if (role.indexOf("AXGroup") !== 0) inControl = true;
         } else if (!isInside && isVisible && tag !== "html" && tag !== "body" && el.childElementCount > 1) {

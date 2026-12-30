@@ -77,6 +77,9 @@ public enum ReflexGuard {
 
     static func commits(_ name: String) -> Bool { RiskText(name).hasPhrase(of: committing) }
 
+    /// Whether it is something that asks whether somebody is human.
+    public static func checksForHumans(_ name: String) -> Bool { isHumanCheck(name) }
+
     static func isHumanCheck(_ text: String) -> Bool {
         let text = RiskText(text)
         return text.hasPhrase(of: human) || text.hasWord(startingWith: phrases(["captcha", "recaptcha", "hcaptcha"]))

@@ -9,6 +9,7 @@ import WispHandsCore
 /// asks for it. While a task runs, it is about the app and window of the task: see MacDesktop+Place.
 public struct MacDesktop: AccessDesktop {
     let task: TaskWindow
+    let tabs: BrowserTabs
     /// One call to the app in front. Shorter than for a single element: an app that hangs is found out with the first call.
     private static let appCall: Float = 0.1
     private static let callTime = Result { try AXHandle.limitCallTime() }
@@ -16,7 +17,7 @@ public struct MacDesktop: AccessDesktop {
     public init() { self.init(lastTyped: { nil }) }
 
     /// - Parameter lastTyped: When the person typed their last letter, wherever that was.
-    init(lastTyped: @escaping @Sendable () -> ContinuousClock.Instant?) { task = TaskWindow(lastTyped: lastTyped) }
+    init(lastTyped: @escaping @Sendable () -> ContinuousClock.Instant?, tabs: BrowserTabs = .live) { (task, self.tabs) = (TaskWindow(lastTyped: lastTyped), tabs) }
 
     /// Lets Chrome begin with the accessibility tree of its page, which it only has once asked. Call it when the user begins to
     /// speak, so that the first look does not have to wait. Does not block.
@@ -44,10 +45,12 @@ public struct MacDesktop: AccessDesktop {
 
     public func showPage() throws {
         if let app = process() { try WebTree.shared.wake(app, isForTask: true) }
+        noteShownTab()
     }
 
     public func frontWindow() throws -> AXHandle? {
         guard let app = process() else { return nil }
+        if let tab = task.place?.tab { return AXHandle(tab.window) }
         try WebTree.shared.wake(app)
         let window = try window(of: app)
         if let window { try WebTree.shared.waitForPage(of: app, in: window) }
@@ -55,7 +58,7 @@ public struct MacDesktop: AccessDesktop {
     }
 
     public func openMenus() throws -> [AXHandle] {
-        guard let app = process(), try !isTheirWindowOpen() else { return [] }
+        guard let app = process(), !isInTab, try !isTheirWindowOpen() else { return [] }
         let root = try Self.root(of: app)
         // Context menus hang from the app itself, next to its windows.
         let own = try (root.value(of: kAXChildrenAttribute) as? [AXUIElement] ?? []).prefix(32).map(AXHandle.init)
@@ -74,7 +77,7 @@ public struct MacDesktop: AccessDesktop {
     }
 
     public func defaultButton() throws -> AXHandle? {
-        guard let app = process() else { return nil }
+        guard let app = process(), !isInTab else { return nil }
         return try window(of: app)?.handle(kAXDefaultButtonAttribute)
     }
 
@@ -105,6 +108,7 @@ public struct MacDesktop: AccessDesktop {
     /// own panel has the keyboard, it is what has the focus in the app of the task.
     public func focusedNode() throws -> AXHandle? {
         _ = try Self.callTime.get()
+        if let tab = task.place?.tab { return try tab.focused().map(AXHandle.init) }
         guard let app = try appWithFocus(), var focus = try app.handle(kAXFocusedUIElementAttribute) else { return nil }
         // Browsers may name the page. It knows more, and a page can hold another one.
         for _ in 0..<4 {
@@ -118,6 +122,7 @@ public struct MacDesktop: AccessDesktop {
     /// Never something of Wisp's: the companion sits right on the target and lets clicks through, so what is behind it counts.
     public func node(at point: CGPoint) throws -> AXHandle? {
         _ = try Self.callTime.get()
+        if let tab = task.place?.tab { return try tab.node(at: point).map(AXHandle.init) }
         if let place = task.place, try lastSight() != .inFront { return try node(at: point, in: place) }
         do {
             let top = try Self.hit(point, in: AXHandle(AXUIElementCreateSystemWide()))
@@ -137,7 +142,7 @@ public struct MacDesktop: AccessDesktop {
     }
 
     public var isTypingProtected: Bool {
-        guard IsSecureEventInputEnabled() else { return false }
+        guard !isInTab, IsSecureEventInputEnabled() else { return false }
         return task.place.map { $0.pid == Self.frontProcess()?.processIdentifier } ?? true
     }
 
@@ -149,7 +154,7 @@ public struct MacDesktop: AccessDesktop {
         return ids.prefix(Int(count)).map(CGDisplayBounds)
     }
 
-    public func controls(in page: AXHandle) throws -> [AXHandle] { try WebTree.controls(in: page) }
+    public func controls(in page: AXHandle) throws -> [AXHandle] { page.tabNode == nil ? try WebTree.controls(in: page) : [] }
 
     public func label(of node: AXHandle) throws -> AXHandle? { try node.handle(kAXTitleUIElementAttribute) }
 

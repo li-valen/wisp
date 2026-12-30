@@ -60,7 +60,7 @@ public struct PageReader<Browser: PageBrowser>: PageReading {
             part.note ?? "", isCut ? "There was more than Wisp could read in time, so its end is missing." : "",
             page.isLoaded ? "" : "It is still loading, so there may be more in a moment.",
             isCovered && behind == nil ? "A dialog on the page hides everything behind it from Wisp. If the answer is not in it, ask them to close it." : "",
-            Self.drawsItsText(page.address) ? "Google Docs draws its pages, so this is mostly its menus. For the text itself, go by the pictures." : "",
+            PageAddress.drawsItsText(page.address) ? "Google Docs draws its pages, so this is mostly its menus. For the text itself, go by the pictures." : "",
             advice,
         ])
     }
@@ -100,7 +100,6 @@ public struct PageReader<Browser: PageBrowser>: PageReading {
         "Page: \(ElementListText.oneLine(node.name, limit: 200))\nAddress: \(PageAddress.clean(page.address))\n\n"
     }
 
-    private static func drawsItsText(_ address: String) -> Bool { URL(string: address)?.host() == "docs.google.com" }
 }
 
 public enum PageLimits {

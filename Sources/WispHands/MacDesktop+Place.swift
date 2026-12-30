@@ -15,6 +15,10 @@ extension MacDesktop {
         let before = task.place.flatMap { $0.pid == pid ? $0 : nil }
         let place = TaskWindow.Place(app: name, process: process, window: nil, number: app.windowNumber)
         guard process != nil else { return task.set(place) }
+        if let tab = task.takesOpened(in: pid) { return task.set(place.with(tab)) }
+        // Its app only names windows that the person uses.
+        if let before, before.tab != nil, app.windowNumber == nil || app.windowNumber == before.number { return }
+        defer { goesByTabIfNeeded() }
         for _ in 0..<Self.tries {
             do { return task.set(try self.place(for: place, listed: window, before)) } catch AccessError.busy {
                 Thread.sleep(forTimeInterval: Self.betweenTries)
@@ -45,21 +49,25 @@ extension MacDesktop {
 
     /// Asks the app only if it is in front: then the person may use another window of it.
     public func sight() throws -> Sight {
+        if let place = task.place, let tab = place.tab {
+            if let sight = sight(of: tab, place) { return sight }
+        }
         guard let place = try found() else { return .inFront }
         return isFront(place) ? try look(at: place).sight : try whereabouts(of: place)
     }
 
     public func lastSight() throws -> Sight {
-        guard let place = task.place, isFront(place), task.wasInFront(within: Self.moment) else { return try sight() }
+        guard let place = task.place, place.tab == nil, isFront(place), task.wasInFront(within: Self.moment) else { return try sight() }
         return .inFront
     }
 
     /// Covers the calls of one step, and no more.
     private static let moment: Duration = .milliseconds(100)
 
-    public var isAppInFront: Bool { task.place.map(isFront) ?? true }
+    /// Whoever has the browser in front has another tab or window of it there.
+    public var isAppInFront: Bool { task.place.map { $0.tab == nil && isFront($0) } ?? true }
 
-    private func isFront(_ place: TaskWindow.Place) -> Bool { Self.frontProcess()?.processIdentifier == place.pid }
+    func isFront(_ place: TaskWindow.Place) -> Bool { Self.frontProcess()?.processIdentifier == place.pid }
 
     /// The window of the task or the sheet on it, and how it can be reached. An app that is in front is asked once.
     private func look(at place: TaskWindow.Place) throws -> (window: AXHandle?, sight: Sight) {
@@ -90,7 +98,7 @@ extension MacDesktop {
 
     /// The place of the task. If its app has named no window so far, or did not answer, it is asked again.
     private func found() throws -> TaskWindow.Place? {
-        guard let place = task.place, place.window == nil, !place.hasQuit else { return task.place }
+        guard let place = task.place, place.window == nil, place.tab == nil, !place.hasQuit else { return task.place }
         let root = try Self.root(of: place.pid)
         if let number = place.number {
             do { return try Self.window(number, of: root).map { task.found($0, for: place) } ?? place } catch AccessError.busy {
@@ -124,6 +132,7 @@ extension MacDesktop {
 
     /// Also once it has quit: then nobody else takes its place.
     func app(of task: TaskWindow.Place) throws -> FrontApp {
+        if let tab = task.tab { return try app(of: tab, task) }
         let bare = { (place: TaskWindow.Place, sight: Sight) in
             FrontApp(name: place.app.name, bundleID: place.app.bundleID, pid: place.pid, windowNumber: place.number, sight: sight)
         }
@@ -149,6 +158,7 @@ extension MacDesktop {
     }
 
     public func isInWorkplace(_ node: AXHandle) throws -> Bool {
+        if let tab = task.place?.tab { return node.tabNode?.tab === tab }
         guard let window = try found()?.window else { return task.place == nil }
         if node == window { return true }
         if let number = task.place?.number, number == WindowCalls.number(of: node.element) { return true }
@@ -194,16 +204,17 @@ extension MacDesktop {
     /// Keys go to the window that the app names as its focused one, whatever they are addressed to. On another desktop it names none, and then
     /// what has the focus decides.
     public func hasKeys() throws -> Bool {
+        if isInTab { return true }
         guard let place = try found(), let window = place.window, !place.hasQuit else { return false }
         let root = try Self.root(of: place.pid)
         if let focused = try root.handle(kAXFocusedWindowAttribute) { return try focused == window || Self.base(of: focused) == window }
         return try root.handle(kAXFocusedUIElementAttribute).map(isInWorkplace) ?? false
     }
 
-    public func takeKeys() throws { try task.place?.window?.set(kAXMainAttribute, to: kCFBooleanTrue) }
+    public func takeKeys() throws { if !isInTab { try task.place?.window?.set(kAXMainAttribute, to: kCFBooleanTrue) } }
 
     public func cancelButton() throws -> AXHandle? {
-        guard let app = process() else { return nil }
+        guard let app = process(), !isInTab else { return nil }
         return try window(of: app)?.handle(kAXCancelButtonAttribute)
     }
 
@@ -215,7 +226,7 @@ extension MacDesktop {
     }
 
     public func coveredWindow() throws -> Int? {
-        guard let place = task.place, !isFront(place), let number = place.number else { return nil }
+        guard let place = task.place, place.tab == nil, !isFront(place), let number = place.number else { return nil }
         switch try whereabouts(of: place) {
         case .elsewhere: return number
         case .behind: return try isInTheOpen() ? nil : number
@@ -224,13 +235,14 @@ extension MacDesktop {
     }
 
     public func isInTheOpen() throws -> Bool {
-        guard let number = task.place?.number else { return false }
+        guard let number = task.place?.number, !isInTab else { return false }
         let windows = WindowOrder.windows()
         return windows.contains { $0.number == number } && WindowOrder.covers(of: number, in: windows, without: getpid()).isEmpty
     }
 
     /// Chromium corrects everything once it is asked what is at a place.
     public func refresh() throws {
+        if let tab = task.place?.tab { return tab.forget() }
         guard let place = task.place, pagesTakeClicks, let window = place.window else { return }
         let values = try window.values(of: [kAXPositionAttribute, kAXSizeAttribute])
         guard let frame = AXValues.frame(position: values[0], size: values[1]) else { return }
@@ -246,7 +258,7 @@ extension MacDesktop {
     }
 
     public func namedWindow() throws -> Int? {
-        guard let place = task.place, !place.hasQuit else { return nil }
+        guard let place = task.place, place.tab == nil, !place.hasQuit else { return nil }
         return try Self.root(of: place.pid).handle(kAXFocusedWindowAttribute).flatMap { WindowCalls.number(of: try Self.base(of: $0).element) }
     }
 
