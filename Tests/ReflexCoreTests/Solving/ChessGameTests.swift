@@ -22,7 +22,7 @@ final class ChessGameTests: XCTestCase {
 
     struct Game: BoardGame {
         let rules: SolverRules, weAreWhite: Bool, needsDrag: Bool, instant: Bool
-        private(set) var state: BoardState, marked: Set<BoardCell> = [], plies = 0, rejected = 0
+        private(set) var state: BoardState, marked: Set<BoardCell> = [], plies = 0, rejected: [String] = []
         var dice: Dice, longest = 60
 
         init(_ rules: SolverRules, white: Bool, seed: UInt64, needsDrag: Bool = false, instant: Bool = false, from: [String: Any] = ChessGameTests.start) {
@@ -45,7 +45,7 @@ final class ChessGameTests: XCTestCase {
             guard isOurs, isDrag == needsDrag else { return }
             // This page always makes a queen.
             let move = Self.name(from) + Self.name(to)
-            if !go(move), !go(move + "q") { rejected += 1 }
+            if !go(move), !go(move + "q") { rejected.append("\(move) at \(state.text), ply \(plies)") }
             if instant { _ = answers() }
         }
 
@@ -109,7 +109,7 @@ final class ChessGameTests: XCTestCase {
         let isThrough = result.end == .stopped && world.game.plies >= longest || result.end == .finished(say: nil)
         // An arrow can hide both ends of a move. Then it goes back to Claude, or clicks once more, and never takes the board for another one.
         if arrows, longest > 60 { handedBack += isThrough ? 0 : 1 } else {
-            XCTAssertEqual(world.game.rejected, 0, file: file, line: line)
+            XCTAssertEqual(world.game.rejected, [], "seed \(seed)", file: file, line: line)
             XCTAssertTrue(isThrough, "seed \(seed): \(result.end) after \(world.game.plies): \(result.finding ?? "")", file: file, line: line)
         }
         XCTAssertEqual(engine.wrong, [], "seed \(seed)", file: file, line: line)

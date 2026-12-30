@@ -66,12 +66,17 @@ extension BoardPlay {
         while true {
             let seen = look(picture)
             if doubt(seen, next) < Self.mostDoubt { return false }
+            if try nearest(seen, of: answers) != nil { return false }
             if let index = seen.indices.first(where: { seen[$0].name == name && before[$0] != name && seen[$0].isSure }) {
-                let box = reader.grid.box(reader.grid.cells[index])
+                let cell = reader.grid.cells[index], box = reader.grid.box(cell)
+                // It may be the choice, or the thing itself that came without one while the other side already moves. Once it stands still that is known.
+                if next.cells[cell.row][cell.column] == name, let later = try reflex.next(after: picture, until: reflex.now + Self.still) {
+                    picture = later
+                    continue
+                }
                 try reflex.parts.hands.click(box.midX, box.midY)
                 return true
             }
-            if try nearest(seen, of: answers) != nil { return false }
             guard let later = try reflex.next(after: picture, until: limit) else { throw Stuck(words: "No choice with \(name) came up. Make that choice yourself.") }
             picture = later
         }
