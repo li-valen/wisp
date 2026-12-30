@@ -22,6 +22,9 @@ struct FallingPiece: Equatable, Sendable {
         /// What it is made of, however it is turned.
         var parts: [String] { cells.values.sorted() }
 
+        /// The same cells, whatever is in them.
+        var plain: Shape { Shape(cells: cells.mapValues { _ in FallingPiece.full }) }
+
         /// A quarter further, clockwise.
         var turned: Shape {
             let last = cells.keys.map(\.row).max() ?? 0

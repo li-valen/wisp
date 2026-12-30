@@ -58,9 +58,17 @@ extension FallingPlay {
     // MARK: - Where to
 
     private func choose(for piece: FallingPiece) throws -> FallingPiece {
-        let all = try rules.places(for: piece, on: pile, next: next)
+        let all = try places(for: piece)
         // If it cannot get anywhere it falls as it is.
         return all.first { isOpen($0, for: piece) } ?? pile.landing(of: piece)
+    }
+
+    /// Once a game runs nobody can write another solver in time, so where it fails the piece falls as it is. Again and again that is no game any more.
+    private func places(for piece: FallingPiece) throws -> [FallingPiece] {
+        do { return try rules.places(for: piece, on: pile, next: next) } catch let trouble as SolverTrouble where trouble != .stopped && pieces > 0 && troubles < Self.mostMisses {
+            troubles += 1
+            return []
+        }
     }
 
     /// Whether it gets there, with what it falls until the keys are pressed.
