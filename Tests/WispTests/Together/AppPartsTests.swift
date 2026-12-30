@@ -32,7 +32,7 @@ final class AppPartsTests: XCTestCase {
                 "clickedWisp: { watch.clickWasForWisp() }", "letsStay: { hands.mayStay() }", "dropsStarting: { hands.dropStarting() }", "prepare: { MacDesktop.prepare() }",
             ],
             "MacHands": [
-                "OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)", "AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside)",
+                "OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)", "AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside, behind: { desktop.",
                 "apps: apps, starting: starting, fronts: .live, lender: lender, waking: waking", "try await InputMethod.pause()", "starting.isWatched(by: loan.late)",
             ],
         ] {
