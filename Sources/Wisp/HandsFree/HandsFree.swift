@@ -15,6 +15,8 @@ final class HandsFree: ObservableObject {
         var echo: Duration = .milliseconds(300)
         /// Nobody has said anything to Wisp for so long, so it ends by itself.
         var silence: Duration = .seconds(45)
+        /// So long after a sound its first word is here at the latest.
+        var wordsBehind: Duration = .milliseconds(800)
         /// A bit more, if there is something to be heard right then.
         var lastWord: Duration = .seconds(3)
         /// Whoever goes on after a question went out and before its answer has only paused for thought, or wants to put it right.
@@ -82,6 +84,8 @@ final class HandsFree: ObservableObject {
     var word = LoudWord()
     /// A task went on when it looked around last.
     var wasWorking = false
+    /// When it last did.
+    var workedUntil: Instant?
     /// Whether it listened when the shortcut went down.
     var wasListening = false
     /// When the third tap began.
@@ -106,6 +110,7 @@ final class HandsFree: ObservableObject {
     func begins() {
         (turn, silentSince, spokeAt, unanswered, loudness, endless, wasListening) = (SpokenTurn(), .now, nil, nil, nil, 0, false)
         (breakIn, lastBreakIn, mistakes, wentOutAt, hasGreeted) = (nil, nil, 0, nil, false)
+        (wasWorking, workedUntil) = (false, nil)
         (live, deeds, cuts, certainAt) = (LiveCommands(), nil, 0, nil)
     }
 

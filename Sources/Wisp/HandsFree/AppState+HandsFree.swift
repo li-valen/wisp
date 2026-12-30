@@ -137,7 +137,7 @@ extension AppState {
         if dictation.isReady { state.soundAt = now } else if state.soundAt.duration(to: now) > state.timing.gone { return endHandsFree(saying: Self.wordsForNoSound) }
         if isActing || phase == .thinking { state.silentSince = now }  // they look on, or wait
         if isActing { return looksAtTaskTalk(at: now) }
-        if dropsTaskTalk() { return }
+        if dropsTaskTalk(at: now) { return }
         // The words can be there before it is certain that somebody has said them.
         if !state.turn.text.isEmpty { hear(state.turn.text, isReleased: false) }
         guard press == nil else { return }

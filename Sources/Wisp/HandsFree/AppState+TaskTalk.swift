@@ -8,7 +8,7 @@ extension AppState {
     /// Every look around, while a task goes on and the ear is open.
     func looksAtTaskTalk(at now: HandsFree.Instant) {
         let state = handsFree
-        state.wasWorking = true
+        (state.wasWorking, state.workedUntil) = (true, now)
         if let begunAt = state.turn.begunAt, begunAt.duration(to: now) > state.timing.stretch { return listensAnew() }  // that is a film, or people who talk
         guard state.turn.isOver(at: now, .init(tellsSettled: dictation.tellsSettled)) else {
             if state.turn.text.isEmpty, state.openedAt.duration(to: now) > state.timing.stretch, !state.room.isLoud(at: now, within: .seconds(1)) { listensAnew() }
@@ -19,12 +19,20 @@ extension AppState {
     }
 
     /// The task is over in the middle of a sentence. That was said while it went on, so it is no question now unless it is for Wisp.
-    /// - Returns: Whether there was one that is not.
-    func dropsTaskTalk() -> Bool {
-        guard handsFree.wasWorking else { return false }
-        handsFree.wasWorking = false
-        guard !handsFree.turn.text.isEmpty, !mayBeForTask(handsFree.turn.text) else { return false }
-        listensAnew()
+    /// Words come later than their sound, so the first ones may only be here a moment after the task, and the rest of the sentence belongs to them.
+    /// - Returns: Whether there is, or may be, one that is not.
+    func dropsTaskTalk(at now: HandsFree.Instant) -> Bool {
+        let state = handsFree
+        guard state.wasWorking, let end = state.workedUntil else { return false }
+        let first = state.turn.begunAt ?? now, isOlder = end.duration(to: first) < state.timing.wordsBehind
+        guard isOlder, state.turn.text.isEmpty || !mayBeForTask(state.turn.text) else {
+            state.wasWorking = false
+            return false
+        }
+        if !state.turn.text.isEmpty, state.turn.isOver(at: now, .init(tellsSettled: dictation.tellsSettled)) || first.duration(to: now) > state.timing.stretch {
+            state.wasWorking = false
+            listensAnew()
+        }
         return true
     }
 
