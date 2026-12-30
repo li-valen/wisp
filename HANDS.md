@@ -252,7 +252,7 @@ which puts text and frames right in about 10 ms (`refresh`). A window over which
 - **the same element**: apps use an element again for the next row or the next step of a form. It has to have the kind and
   name it was listed with; fields only if the name comes from a label, a title or a description. If another one in the list has the
   same kind and name, such as "Delete" in each row, the nearest text beside it has to be the same as well (`NearbyText`). The list waits 30 ms
-  for these texts. What a slow app has not said by then is read right after Claude got the list, for at most half a second (`ElementReader.readTheRest`).
+  for these texts. What a slow app has not said by then is read right after Claude got the list, for at most half a second (`ElementReader.readTheRest`), one by one, and a step that is there already goes first.
 - **click**: `ElementKind.canBePressed` things (buttons, links, checkboxes, tabs, menu items) get `press()`: it needs no free
   view and leaves the mouse alone. `AccessError.busy` is success: the app got it and is opening a dialog. Everything else, and
   what takes no press, gets a real click in the middle of the visible part, where the element is now. A pop-up button too: it

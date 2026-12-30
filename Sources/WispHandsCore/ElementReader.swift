@@ -109,18 +109,29 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     private func remember(_ list: ElementList) {
         guard let next = list.memory.value as? ElementMemory<Node> else { return }
         (memory, hasLooked) = (next, true)
-        if !next.unread.isEmpty { Task { readTheRest() } }
+        if !next.unread.isEmpty { Task { await readTheRest() } }
     }
 
     /// Of an app that was too slow for the list. Claude has it by now and still thinks, and without this the "Delete" of one row could pass for that
-    /// of another.
-    private func readTheRest() {
-        let looks = looksForList(until: now() + ListLimits.restTime)
-        for id in memory.unread {
-            guard let node = memory.listed[id]?.node else { continue }
-            do { memory.note(beside: try looks.textBeside(node), of: id) } catch is AccessError { continue } catch { break }
+    /// of another. After each one whoever waits goes first: with an answer that was begun early, a step can be there already.
+    private func readTheRest() async {
+        let end = now() + ListLimits.restTime
+        while let id = memory.unread.first {
+            // Each by itself: a step may have changed something in between.
+            guard now() < end, readBeside(id, looksForList(until: end)) else { return memory.missing([]) }
+            await Task.yield()
         }
-        memory.missing([])
+    }
+
+    /// Also for a step that is about one of them before its turn has come.
+    /// - Returns: False if there is no more time.
+    @discardableResult
+    func readBeside(_ id: ElementID, _ looks: Looks) -> Bool {
+        guard memory.unread.contains(id) else { return true }
+        memory.hasRead(id)
+        guard let node = memory.listed[id]?.node else { return true }
+        do { memory.note(beside: try looks.textBeside(node), of: id) } catch is AccessError { return true } catch { return false }
+        return true
     }
 
     /// Chromium reports what is typed, the focus and the title, but not that a page has changed by itself. In front the pictures show that. Behind,

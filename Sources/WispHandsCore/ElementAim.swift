@@ -96,6 +96,7 @@ extension ElementReader {
             return spot
         case .named: throw HandsFailure.notThere  // it gets its number first
         case .element(let id):
+            readBeside(id, looksForAim())
             guard let listed = memory.listed[id] else { throw HandsFailure.gone }
             let outline = try looks.outline(of: listed.node)
             guard outline.kind == listed.kind else { throw HandsFailure.gone }
