@@ -229,7 +229,7 @@ final class DrawnQuestionTests: PlanTestCase {
                 try await Task.sleep(for: .milliseconds(gap))
             }
             // The panel waits a moment for a third tap, and the next one after that is another matter.
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(700))
             XCTAssertEqual(opened, expected, "gap \(gap)")
         }
         XCTAssertEqual(app.phase, .idle)

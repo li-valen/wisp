@@ -86,8 +86,8 @@ final class SpokenProofTests: XCTestCase {
     /// The log shows why something was left alone, and never what was said.
     func testTheLogHasNumbersOnly() {
         let voice = RoomLevel.Voice(length: .milliseconds(1800), swing: 1.52)
-        XCTAssertEqual(SpokenProof(voice: voice, certainty: 0.987).numbers(for: "Call Sam at noon"), "4 words, 1.80 s of voice, swing 1.5 dB, certainty 0.99")
-        XCTAssertEqual(SpokenProof(voice: .none, certainty: nil).numbers(for: ""), "0 words, 0.00 s of voice, swing 0.0 dB, certainty unknown")
+        XCTAssertEqual(SpokenProof(voice: voice, certainty: 0.987).numbers(for: "Call Sam at noon"), "4 words, 1.80 s of voice, swing 1.5 dB, 20 dB above the room, certainty 0.99")
+        XCTAssertEqual(SpokenProof(voice: .none, certainty: nil).numbers(for: ""), "0 words, 0.00 s of voice, swing 0.0 dB, 0 dB above the room, certainty unknown")
     }
 
     /// Measured in a real room, whose echo fills the gaps between the syllables. What hums is never that sure.
