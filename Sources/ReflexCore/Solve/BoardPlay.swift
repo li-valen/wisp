@@ -27,6 +27,8 @@ final class BoardPlay {
     var drags = false
     private(set) var moves = 0
     private var surprises = 0
+    /// Whether some moves were made while a light hid what came of them.
+    var isUnproved = false
     /// What Claude had read wrong.
     let corrected: [String]
 
@@ -64,7 +66,11 @@ final class BoardPlay {
         let first = state
         if order.letsThemBegin, try !waitsForOther() { return true }
         var plan: [SolverCheck.Step] = []
-        while try !rules.won(state) {
+        while true {
+            if try rules.won(state) {
+                if try isProved() { break }
+                plan = []
+            }
             try reflex.check()
             if plan.isEmpty { plan = try nextSteps() }
             let step = plan.removeFirst()

@@ -92,14 +92,14 @@ final class ChessGameTests: XCTestCase {
     /// - Returns: How it ended, and how many positions were read wrong.
     @discardableResult
     static func play(
-        _ style: BoardStyle, white: Bool = true, seed: UInt64 = 1, needsDrag: Bool = false, instant: Bool = false, arrows: Bool = false, longest: Int = 60, leaves: Int = .max, code: String = "chess-engine",
+        _ style: BoardStyle, white: Bool = true, seed: UInt64 = 1, needsDrag: Bool = false, instant: Bool = false, arrows: Bool = false, isRestless: Bool = false, longest: Int = 60, leaves: Int = .max, code: String = "chess-engine",
         file: StaticString = #filePath, line: UInt = #line
     ) throws -> (world: BoardWorld<Game>, engine: Engine) {
         let longest = isSlow ? min(longest, 5) : longest
         var game = Game(try page(), white: white, seed: seed, needsDrag: needsDrag, instant: instant)
         game.longest = longest
         let world = BoardWorld(game, style), engine = Engine()
-        (world.hasArrows, engine.leaves) = (arrows, leaves)
+        (world.hasArrows, world.isRestless, engine.leaves) = (arrows, isRestless, leaves)
         engine.truth = { [unowned world] in ((try? world.game.rules.position(world.game.state)) ?? "", world.game.choose().map { $0.count > 4 ? $0.prefix(4) + "q" : $0 }) }
         world.isAllowed = { [unowned world] in if world.game.plies >= longest { throw Over(end: .stopped) } }
         let have = "have:{turn:\"w\",castle:\"KQkq\",c:\"KQkq\",ep:\"-\"}", first = white ? "" : ",first:\"them\""
@@ -144,6 +144,12 @@ final class ChessGameTests: XCTestCase {
 
     func testABoardThatWantsPiecesDragged() throws { try Self.play(BoardStyle.chess[1], white: false, needsDrag: true, longest: 16) }
     func testAnOtherSideThatAnswersAtOnce() throws { try Self.play(BoardStyle.chess[0], instant: true, longest: 40) }
+    /// Seen on lichess.org: the page around the board never stands still.
+    func testAPageThatMovesAllTheTime() throws {
+        let game = try Self.play(BoardStyle.chess[0], isRestless: true, longest: 12)
+        XCTAssertLessThan(game.world.waits.max() ?? 0, 1)
+    }
+
     func testArrowsOverTheBoard() throws { try Self.play(BoardStyle.chess[0], arrows: true, longest: 24) }
 
     func testGoesOnByItsOwnMovesOnceTheEngineIsGone() throws {

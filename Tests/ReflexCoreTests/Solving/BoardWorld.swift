@@ -33,6 +33,11 @@ final class BoardWorld<Game: BoardGame>: ReflexClock, ReflexEyes, PictureReading
     var pause = 0.4
     /// Pictures with an arrow over the board, as some sites draw them.
     var hasArrows = false
+    /// Something beside the board moves all the time.
+    var isRestless = false
+    /// A row that has become full lights up for so long, as on many a page with sudokus.
+    var flash = 0.0
+    private var lit: (cells: Set<BoardCell>, until: Double) = ([], 0)
     /// How long a move of the other side was over until the next click of ours.
     private(set) var waits: [Double] = []
     private(set) var clicks = 0
@@ -87,6 +92,10 @@ final class BoardWorld<Game: BoardGame>: ReflexClock, ReflexEyes, PictureReading
 
     private func notes() {
         guard game.state != shown else { return }
+        if flash > 0 {
+            let full = shown.cells.indices.filter { shown.cells[$0].contains(".") && !game.state.cells[$0].contains(".") }
+            if !full.isEmpty { lit = (Set(full.flatMap { row in shown.cells[row].indices.map { BoardCell(row: row, column: $0) } }), time + flash) }
+        }
         slides.append(Slide(before: shown.cells, after: game.state.cells, begin: time))
         (shown, isDirty) = (game.state, true)
     }
@@ -94,13 +103,14 @@ final class BoardWorld<Game: BoardGame>: ReflexClock, ReflexEyes, PictureReading
     private func draw() {
         frame += 1
         slides.removeAll { time > $0.begin + style.slide }
-        guard isDirty || !slides.isEmpty else { return }
+        if !lit.cells.isEmpty, time > lit.until { (lit.cells, isDirty) = ([], true) }
+        guard isDirty || !slides.isEmpty || isRestless else { return }
         // One more once everything has come to rest.
         isDirty = !slides.isEmpty
         serial += 1
         let (moving, hidden) = slides.last.map(pieces) ?? ([], [])
         let arrow = hasArrows && serial % 3 == 0 ? (BoardCell(row: 6, column: 1), BoardCell(row: 4, column: 3)) : nil
-        coming.append((BoardPainter.picture(shown.cells, style, marked: game.marked, moving: moving, hidden: hidden, arrow: arrow, area: area, at: time, serial: serial), time + 0.01))
+        coming.append((BoardPainter.picture(shown.cells, style, marked: game.marked, moving: moving, hidden: hidden, arrow: arrow, lit: lit.cells, area: area, at: time, serial: serial), time + 0.01))
     }
 
     /// What slides from where to where.

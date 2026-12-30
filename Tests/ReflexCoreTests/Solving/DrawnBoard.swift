@@ -37,7 +37,7 @@ struct BoardStyle {
 enum BoardPainter {
     struct Moving { let name: String, from: CGRect, to: CGRect, share: Double }
 
-    static func picture(_ cells: [[String]], _ style: BoardStyle, marked: Set<BoardCell> = [], moving: [Moving] = [], hidden: Set<BoardCell> = [], arrow: (BoardCell, BoardCell)? = nil, area: PixelRect, at: Double, serial: Int) -> ColorPicture {
+    static func picture(_ cells: [[String]], _ style: BoardStyle, marked: Set<BoardCell> = [], moving: [Moving] = [], hidden: Set<BoardCell> = [], arrow: (BoardCell, BoardCell)? = nil, lit: Set<BoardCell> = [], area: PixelRect, at: Double, serial: Int) -> ColorPicture {
         ColorPicture(frame: area, at: at, serial: serial) { bytes in
             guard let context = ColorPicture.context(bytes, area.width, area.height, stride: area.width * 4) else { return }
             context.translateBy(x: CGFloat(-area.x), y: CGFloat(area.maxY))
@@ -49,7 +49,10 @@ enum BoardPainter {
                 for (column, name) in names.enumerated() {
                     let box = style.box(row, column, rows, columns), cell = BoardCell(row: row, column: column)
                     fill(context, box, marked.contains(cell) && style.last != nil ? style.last! : style.grounds[name] ?? ((row + column) % 2 == 0 ? style.light : style.dark))
-                    if !hidden.contains(cell) { draw(context, name, box, style) }
+                    if lit.contains(cell) {
+                        fill(context, box, PixelColor(red: 50, green: 89, blue: 176))
+                        if name != "." { text(context, name, box, "Helvetica-Bold", 0.6, CGColor(gray: 1, alpha: 1), nil) }
+                    } else if !hidden.contains(cell) { draw(context, name, box, style) }
                 }
             }
             for piece in moving {

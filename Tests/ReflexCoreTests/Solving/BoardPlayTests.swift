@@ -11,10 +11,14 @@ final class BoardPlayTests: XCTestCase {
     private struct Sudoku: BoardGame {
         var state = BoardState(cells: BoardState.cells(["53..7....", "6..195...", ".98....6.", "8...6...3", "4..8.3..1", "7...2...6", ".6....28.", "...419..5", "....8..79"])!)!
         static let solved = BoardState.cells(["534678912", "672195348", "198342567", "859761423", "426853791", "713924856", "961537284", "287419635", "345286179"])!
-        var on: BoardCell?, wrong = 0
+        var on: BoardCell?, wrong = 0, count = 0
+        /// The number of a digit that gets lost.
+        var drops = -1
         mutating func clicked(_ cell: BoardCell) { on = cell }
         mutating func typed(_ text: String) {
             guard let on, state.cells[on.row][on.column] == "." else { return }
+            count += 1
+            guard count != drops else { return }
             var cells = state.cells
             cells[on.row][on.column] = text
             if text != Self.solved[on.row][on.column] { wrong += 1 }
@@ -33,6 +37,28 @@ final class BoardPlayTests: XCTestCase {
         XCTAssertEqual(world.game.state.cells, Sudoku.solved)
         XCTAssertEqual(world.game.wrong, 0)
         XCTAssertLessThan(world.time, 5, "51 digits")
+    }
+
+    /// Seen on sudoku.com: whatever is full flashes for a second and a half, and nothing in it can be read meanwhile.
+    func testARowThatLightsUpIsNoOtherBoard() {
+        let world = BoardWorld(Sudoku(), Self.paper)
+        world.flash = 1.5
+        let result = world.run(call(world), ("sudoku", ChessGameTests.fixture("sudoku")))
+        XCTAssertEqual(result.end, .finished(say: "Solved."), result.finding ?? "")
+        XCTAssertEqual(world.game.state.cells, Sudoku.solved)
+        XCTAssertEqual(world.game.wrong, 0)
+        XCTAssertLessThan(world.time, 9, "It need not wait for the light")
+    }
+
+    /// A digit that the page did not take while something lit up is seen before it says that it is done.
+    func testADigitThatWasLostIsPutInAgain() {
+        var game = Sudoku()
+        game.drops = 20
+        let world = BoardWorld(game, Self.paper)
+        world.flash = 1.5
+        let result = world.run(call(world), ("sudoku", ChessGameTests.fixture("sudoku")))
+        XCTAssertEqual(result.end, .finished(say: "Solved."), result.finding ?? "")
+        XCTAssertEqual(world.game.state.cells, Sudoku.solved)
     }
 
     /// Claude takes one digit for another now and then. What looks the same as others and reads otherwise shows it.

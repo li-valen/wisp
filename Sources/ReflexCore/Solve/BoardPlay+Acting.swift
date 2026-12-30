@@ -118,19 +118,29 @@ extension BoardPlay {
     /// Waits for the picture that shows the board after a move.
     func outcome(of next: BoardState, from before: BoardState) throws -> Outcome {
         let sent = reflex.lastAct
-        var picture = reflex.newest, limit = sent + Self.answer, moved = false
+        var picture = reflex.newest, limit = sent + Self.answer, moved = false, changed = reflex.now
+        /// Only the board has to stand still. Beside it something may move for ever.
+        func follow(_ later: ColorPicture) {
+            if LookFinder.hasChanged(later, picture, in: reader.grid.frame) { (limit, changed) = (min(max(limit, reflex.now + 0.4), sent + Self.longestAnswer), reflex.now) }
+            picture = later
+        }
         while true {
             let seen = look(picture), isNew = picture.at > sent - Reflex.play
             // Nothing in it is new, so it need not stand still.
             if isNew, next.isKnown, seen.allSatisfy(\.isSure), doubt(seen, next) == 0 { return took(seen, as: next) }
+            if isNew, isOnlyLit(seen, next) {
+                isUnproved = true
+                return .became(next)
+            }
             if doubt(seen, before) >= Self.mostDoubt || !next.isKnown && seen.map(\.look) != cells.map(\.look) { moved = true }
-            if let later = try reflex.next(after: picture, until: min(limit, reflex.now + Self.still)) {
-                if LookFinder.hasChanged(later, picture, in: reader.grid.frame) { limit = min(max(limit, reflex.now + 0.4), sent + Self.longestAnswer) }
-                picture = later
+            if reflex.now < changed + Self.still, let later = try reflex.next(after: picture, until: min(limit, changed + Self.still)) {
+                follow(later)
             } else if moved, let outcome = try settled(picture, next, before, isLast: reflex.now >= limit) {
                 return outcome
             } else if reflex.now >= limit {
                 return try settled(picture, next, before, isLast: true) ?? .nothing
+            } else if let later = try reflex.next(after: picture, until: min(limit, reflex.now + Self.still)) {
+                follow(later)
             }
         }
     }
@@ -199,7 +209,8 @@ extension BoardPlay {
                 picture = later
                 continue
             }
-            if let later = try reflex.next(after: picture, until: reflex.now + Self.still) {
+            // Only the board has to stand still. Beside it something may move for ever.
+            if reflex.now < changed + Self.still, let later = try reflex.next(after: picture, until: changed + Self.still) {
                 if LookFinder.hasChanged(later, picture, in: reader.grid.frame) { changed = reflex.now }
                 picture = later
             } else if let next = try nearest(seen, of: boards) {
@@ -208,6 +219,9 @@ extension BoardPlay {
                 return true
             } else if reflex.now > changed + Self.unclear {
                 throw Stuck(words: "The other side has made something of \(state.text) that is no move by the rules: it reads \(BoardState.text(Self.rows(known(picture), reader.grid))). Look at it, and play on from there.")
+            } else if let later = try reflex.next(after: picture, until: reflex.now + Self.still) {
+                if LookFinder.hasChanged(later, picture, in: reader.grid.frame) { changed = reflex.now }
+                picture = later
             }
         }
     }
