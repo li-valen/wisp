@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Night watch</title><body><header></header><main><h1>Night watch</h1><div id="b"></div><p class="note" id="n">Press a window and it changes, and so do those above, below, left and right of it. Put out all the lights.</p></main>
+<script src="board.js"></script><script>
+const N = num("n", 5), size = 84; document.head.insertAdjacentHTML("beforeend", `<style>#b { display: grid; grid-template-columns: repeat(${N}, ${size}px); gap: 8px; background: #1c2733; padding: 14px; width: max-content; border-radius: 8px } .w { height: ${size}px; border-radius: 6px; background: #33475b; transition: background .12s } .w.on { background: #ffd76a }</style>`);
+const on = Array.from({ length: N }, () => Array(N).fill(false)), cells = [], flip = (r, c) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([y, x]) => { if (on[r + y]?.[c + x] !== undefined) on[r + y][c + x] = !on[r + y][c + x] });
+for (let i = 0; i < 12; i++) flip(chance(N), chance(N));
+const draw = () => cells.forEach((e, i) => e.classList.toggle("on", on[Math.floor(i / N)][i % N]));
+for (let i = 0; i < N * N; i++) { const e = el("div", "w", b); cells.push(e); e.onmousedown = () => { if (R.over) return; moved(); flip(Math.floor(i / N), i % N); draw(); if (on.every(r => r.every(x => !x))) { R.won = R.over = true; n.textContent = "Good night!" } } }
+draw();
+</script>

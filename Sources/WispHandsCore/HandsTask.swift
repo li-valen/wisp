@@ -11,7 +11,7 @@ final class HandsTask {
     private let canAct: Bool
     private let looksAhead: Bool, catchesExcuses: Bool
     /// Also once they have asked for it in the middle of the task.
-    private var mayReflex: Bool
+    private var mayReflex: Bool, solving: SolvingHelp?
     /// The pages that Claude reads for this answer.
     private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
@@ -28,6 +28,7 @@ final class HandsTask {
     ) {
         (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
         (mayReflex, catchesExcuses) = (canAct && settings.mayReflex, canAct && settings.catchesExcuses)
+        solving = canAct ? settings.solving : nil
         self.parts = parts
         self.reading = reading
         self.limits = limits
@@ -46,6 +47,7 @@ final class HandsTask {
         guard isActing, words.hear(theirs, canWait: canWait) else { return false }
         runner.hears(settings)
         mayReflex = mayReflex || canAct && settings.mayReflex
+        solving = solving ?? (canAct ? settings.solving : nil)
         reading.hears(theirs.text)
         clock.startAnew()
         return true
@@ -120,7 +122,7 @@ final class HandsTask {
             var turn = HandsTurn(
                 number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain, isSecondTry: isSecondTry, said: said
             )
-            (turn.mayReflex, turn.reflex) = (mayReflex, reflex)
+            (turn.mayReflex, turn.solving, turn.reflex) = (mayReflex, solving, reflex)
             let ending = ReplyEnding(), overlap = overlap(on: look.screens, after: ending)
             defer { overlap.stop() }
             let player = ReplyPlayer(

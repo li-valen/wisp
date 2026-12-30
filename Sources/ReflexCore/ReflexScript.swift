@@ -14,9 +14,12 @@ final class ReflexScript {
     /// A whole move came to its end by itself.
     private var isQuiet = false
 
-    init?(_ reflex: Reflex) {
+    private let desk: SolverDesk?
+
+    /// - Parameter desk: For `play` and `advise`. Without it a program has neither.
+    init?(_ reflex: Reflex, desk: SolverDesk? = nil) {
         guard let context = JSContext() else { return nil }
-        (self.reflex, self.context) = (reflex, context)
+        (self.reflex, self.context, self.desk) = (reflex, context, desk)
     }
 
     /// - Parameter hasToEnd: Asked every 20 ms, from this thread, for a script that never calls anything.
@@ -62,6 +65,10 @@ final class ReflexScript {
     }
 
     private func installMoves() {
+        if let desk {
+            set("play") { [unowned self] in try ask(desk, .play, $0) }
+            set("advise") { [unowned self] in try ask(desk, .advise, $0) }
+        }
         set("each") { [unowned self] all in
             // each(640,312), each("red") and each(look(640,312)) all mean the same.
             let isPlace = all.count > 1 && all[0].isNumber, look = try isPlace ? sample(all) : look(all.first)
@@ -80,6 +87,13 @@ final class ReflexScript {
             try reflex.click([words.box], called: words.text)
             return JSValue(bool: true, in: context)
         }
+    }
+
+    /// Everything in the call goes along as data, so nothing of it is run here. Once a puzzle is solved the program is through.
+    private func ask(_ desk: SolverDesk, _ call: SolverDesk.Call, _ all: [JSValue]) throws -> JSValue? {
+        guard let value = all.first, value.isObject, let json = context.objectForKeyedSubscript("JSON")?.invokeMethod("stringify", withArguments: [value])?.toString() else { throw WrongCall() }
+        if let words = try desk.answer(call, json, with: reflex) { throw Over(end: .finished(say: words)) }
+        return nil
     }
 
     /// A whole move ends when nothing comes any more, and the program goes on behind it.

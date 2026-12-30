@@ -311,6 +311,15 @@ A sentence that asks for it goes nowhere at all if it sounds like a password.
 With the Claude plan, Claude Code gets it when it is started, so your other programs can see it in
 the list of processes, like the rest of Wisp's instructions.
 
+### Solvers for games and puzzles
+
+Kept on this Mac, in `~/Library/Application Support/Wisp/solvers.json`, which only your user account can
+read: the code that Claude wrote, and up to three boards that it has solved, as rows of signs. Nothing
+says on which site that was. You delete them under More, **Games and puzzles**.
+
+To Anthropic, only when you ask about a game or puzzle: their names, such as "sudoku", and the signs of
+their boards.
+
 ### What Claude Code gets
 
 Only if you turn on "Let Claude Code use Wisp": pictures of all your screens, or after steps behind
@@ -365,7 +374,7 @@ sign-in itself.
 
 ## What Wisp connects to
 
-- **With an API key,** apart from the two downloads below, Wisp connects only to `api.anthropic.com`. It
+- **With an API key,** apart from what is listed below, Wisp connects only to `api.anthropic.com`. It
   opens that connection as soon as you hold the keys, so your question does not wait for it. That
   alone sends neither your key nor anything you say or see.
 - **With another model,** it connects to the server that you chose instead, see [With another
@@ -378,6 +387,8 @@ sign-in itself.
   English to Wisp, `FluidInference/parakeet-tdt-0.6b-v2-coreml` on huggingface.co, at fixed versions,
   and are checked in the same way. Hugging Face sees your IP address during those downloads, and
   nothing you say.
+- **Stockfish,** only if you say yes to the question about it: Wisp then runs `brew install stockfish`, and
+  Homebrew connects to its own servers.
 - **Nothing else.** Wisp has no analytics, no auto-updater, and no login item unless you turn on
   "Open at login". macOS keeps that setting, and you can also change it in System Settings.
 

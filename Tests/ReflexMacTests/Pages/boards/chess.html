@@ -1,0 +1,40 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Chess against the computer</title><body><header></header><main><h1>Practice against the computer</h1><div id="b"></div><p class="note" id="n"></p></main>
+<script src="board.js"></script><script src="chess-rules.js"></script><script>
+const size = num("cell", 88), black = ask.get("side") == "black", slide = num("slide", 180), set = ask.get("set") ?? "signs", takes = ask.get("takes") ?? "both", pause = num("pause", 300);
+const [light, dark] = (ask.get("colors") ?? "eeeed2,769656").split(",").map(c => "#" + c);
+document.head.insertAdjacentHTML("beforeend", `<style>#b { position: relative; width: ${size * 8}px; height: ${size * 8}px; user-select: none } .f, .p, .pick { position: absolute; width: ${size}px; height: ${size}px }
+ .p { transition: left ${slide}ms, top ${slide}ms; display: grid; place-items: center; font-size: ${size * .8}px; line-height: 1; pointer-events: none } .last { background: #f6f669aa !important } .on { background: #f6b569 !important }
+ .dot::after { content: ""; position: absolute; left: 36%; top: 36%; width: 28%; height: 28%; border-radius: 50%; background: #0003 } .pick { background: #fff; box-shadow: 0 0 8px #0006; display: grid; place-items: center; font-size: ${size * .8}px; z-index: 9 }
+ .name { position: absolute; font-size: 11px; opacity: .7; padding: 2px }</style>`);
+// Three sets of pieces: the signs of the typeface, shapes, and letters in discs.
+const shapes = { p: "M50 25a13 13 0 0 1 8 23l10 32H32l10-32a13 13 0 0 1 8-23", n: "M30 82c0-22 16-26 14-38l-16 8-4-10 24-24 6 6c18 8 22 30 18 58z", b: "M50 14c18 18 18 34 8 46h8v8H34v-8h8c-10-12-10-28 8-46M30 74h40v8H30z",
+  r: "M28 20h10v8h7v-8h10v8h7v-8h10v20h-8v32h8v10H28V72h8V40h-8z", q: "M18 28l14 18 6-26 12 24 12-24 6 26 14-18-10 44H28zM28 76h44v8H28z", k: "M45 10h10v10h10v9H55v8c20-6 30 10 18 30H27c-12-20-2-36 18-30v-8H35v-9h10zM28 74h44v10H28z" };
+const drawn = p => { const w = white(p), k = p.toLowerCase(), fill = w ? "#fff" : "#222", line = w ? "#222" : "#ddd";
+  if (set == "signs") return `<span style="color:${w ? "#fff" : "#111"};-webkit-text-stroke:${w ? 1.5 : 0}px #222;font-family:'Apple Symbols'">${"♟♞♝♜♛♚"["pnbrqk".indexOf(k)]}\uFE0E</span>`;
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}">` + (set == "discs" ? `<circle cx="50" cy="50" r="36" fill="${w ? "#fbe9c6" : "#5b2333"}" stroke="#222" stroke-width="3"/><text x="50" y="66" text-anchor="middle" font-size="46" font-weight="bold" fill="${w ? "#222" : "#fff"}">${k.toUpperCase()}</text>`
+    : `<path d="${shapes[k]}" fill="${fill}" stroke="${line}" stroke-width="3"/>`) + "</svg>" };
+let s = start(), on = null, busy = false, pieces = [], picks = [], last = []; const turn = i => black ? 7 - i : i, xy = (e, r, c) => { e.style.left = turn(c) * size + "px"; e.style.top = turn(r) * size + "px" };
+const fields = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const f = el("div", "f", b); f.style.background = (r + c) % 2 ? dark : light; xy(f, r, c); fields.push(f); if (turn(r) == 7) el("span", "name", f, "abcdefgh"[c]); if (turn(c) == 0) el("span", "name", f, 8 - r).style.top = 0 }
+const put = (p, r, c) => { const e = el("div", "p", b); e.innerHTML = drawn(p); xy(e, r, c); pieces.push({ p, r, c, e }) };
+s.b.forEach((r, y) => r.forEach((p, x) => p != "." && put(p, y, x)));
+const mark = () => fields.forEach((f, i) => { const r = i >> 3, c = i % 8; f.classList.toggle("last", last.some(l => l[0] == r && l[1] == c)); f.classList.toggle("on", !!on && on[0] == r && on[1] == c); f.classList.toggle("dot", !!on && legal(s).some(m => m[0] == on[0] && m[1] == on[1] && m[2] == r && m[3] == c)) });
+R.fens = []; const fen = () => s.b.map(r => r.join("").replace(/\.+/g, d => d.length)).join("/");
+const go = m => { const next = play(s, m); s = next; last = [[m[0], m[1]], [m[2], m[3]]]; R.fens.push(fen()); R.board = fen();
+  // The pieces that moved slide, and what they take goes once they are there.
+  const left = [...pieces], want = []; next.b.forEach((r, y) => r.forEach((p, x) => p != "." && want.push([p, y, x])));
+  const open = want.filter(([p, y, x]) => { const i = left.findIndex(q => q.p == p && q.r == y && q.c == x); if (i >= 0) left.splice(i, 1); return i < 0 });
+  for (const [p, y, x] of open) { const i = left.findIndex(q => q.p == p && (p.toLowerCase() != "p" || Math.abs(q.c - x) < 2)); if (i < 0) { setTimeout(() => put(p, y, x), slide); continue } const [q] = left.splice(i, 1); q.r = y; q.c = x; xy(q.e, y, x) }
+  setTimeout(() => left.forEach(q => q.e.remove()), slide); pieces = pieces.filter(q => !left.includes(q)); mark(); over() };
+const over = () => { if (legal(s).length) { if (R.fens.length > 600) { R.over = true; n.textContent = "Draw" } return } R.over = true; R.won = inCheck(s.b, s.w) && s.w == black; n.textContent = inCheck(s.b, s.w) ? (R.won ? "Checkmate, you won" : "Checkmate, you lost") : "Stalemate" };
+const answer = () => { if (R.over) return; busy = true; setTimeout(() => { const all = legal(s), skill = num("skill", 1), gain = m => worth[s.b[m[2]][m[3]].toLowerCase()] + (m[4] ? 8 : 0) - (attacked(play(s, m).b, m[2], m[3], !s.w) ? worth[s.b[m[0]][m[1]].toLowerCase()] : 0);
+  const m = skill ? all.map(m => [gain(m) + chance(100) / 100, m]).sort((x, y) => y[0] - x[0])[0][1] : all[chance(all.length)]; R.asked = Math.round(performance.now()); go(m); R.shown = R.asked + slide; busy = false }, pause) };
+const own = p => p != "." && white(p) != black, answers = []; R.answers = answers;
+const done = m => { moved(); if (R.shown) answers.push(Math.round(performance.now()) - R.shown); on = null; go(m); answer() };
+const choose = all => { picks = all.map((m, i) => { const e = el("div", "pick", b); e.innerHTML = drawn(m[4]); xy(e, m[2] + (m[2] ? -i : i), m[3]); e.onmousedown = v => { v.stopPropagation(); picks.forEach(p => p.remove()); picks = []; done(m) }; return e }) };
+const tried = (r, c) => { const all = legal(s).filter(m => m[0] == on[0] && m[1] == on[1] && m[2] == r && m[3] == c); if (!all.length) { R.wrong++; on = null; mark(); return } if (all.length > 1 && !ask.get("queen")) choose(all); else done(all[0]) };
+const cell = e => { const q = b.getBoundingClientRect(); return [turn(Math.floor((e.clientY - q.top) / size)), turn(Math.floor((e.clientX - q.left) / size))] };
+let down = null;
+b.onmousedown = e => { if (busy || R.over || picks.length) return; const [r, c] = cell(e); down = [r, c]; if (own(s.b[r][c])) { if (takes != "drag") { on = [r, c]; mark() } else on = [r, c] } else if (on && takes != "drag") tried(r, c) };
+onmouseup = e => { if (busy || !on || !down || picks.length) return; const [r, c] = cell(e); if (r == down[0] && c == down[1]) { if (takes == "drag") on = null; return } if (takes == "clicks") return; tried(r, c) };
+n.textContent = black ? "You play black" : "You play white"; if (black) answer();
+</script>

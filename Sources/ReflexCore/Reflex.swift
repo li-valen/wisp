@@ -86,6 +86,8 @@ final class Reflex {
     var isLastGameOver = false, hasBegunAnew = false
     /// Whether the page has answered a click or key, whatever it was.
     private(set) var hasDoneSomething = false
+    /// What a solver has found or where it got stuck, for Claude.
+    var finding: String?
 
     init?(_ parts: ReflexParts, area: PixelRect, given: ColorPicture?, words givenWords: [SeenWords] = [], seconds: Double) {
         guard let first = given ?? parts.eyes.newest else { return nil }
@@ -100,6 +102,9 @@ final class Reflex {
 
     /// The newest picture. There is one before a program begins.
     var newest: ColorPicture { parts.eyes.newest ?? given }
+
+    /// Whether it must not go on, for whoever only asks. Nobody waits here.
+    var hasToEnd: Bool { now >= end || parts.isStopped() }
 
     /// Throws once it must not go on, and waits while the person talks to Wisp.
     func check() throws {
@@ -266,4 +271,6 @@ struct ReflexParts {
     let hands: any ReflexActing
     /// Throws `Over` after a stop, and waits while the hands rest.
     let isAllowed: () throws -> Void
+    /// The same as a question, which does not wait.
+    var isStopped: () -> Bool = { false }
 }

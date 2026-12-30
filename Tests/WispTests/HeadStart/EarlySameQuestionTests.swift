@@ -59,6 +59,10 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertSameQuestion("play this game for me", says: " reflex 60 ")
     }
 
+    func testAQuestionThatMayNeedASolver() async throws {
+        try await assertSameQuestion("what is the best move for white here", says: " solver \"")
+    }
+
     func testAQuestionAboutAnOpenBoard() async throws {
         try await assertSameQuestion("add a second step after this", board: Self.flow, says: "The board that is open now")
     }

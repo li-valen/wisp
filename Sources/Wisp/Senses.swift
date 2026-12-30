@@ -1,5 +1,7 @@
 import Foundation
 import LiveWatch
+import ReflexCore
+import ReflexMac
 import WispDoor
 import WispHands
 import WispHandsCore
@@ -28,6 +30,8 @@ struct Senses {
     var diary = Diary()
     /// What the person told Wisp to remember. In memory only and without apps, so that no test reads or writes theirs.
     var memory = Memory()
+    /// Solvers for games and puzzles. Keeps nothing and knows none.
+    var solvers = Solvers()
     var clipboard = Clipboard.general
     /// How Claude Code comes in. Leads nowhere, so that no test ever opens the user's own.
     var door = Door()
@@ -62,15 +66,16 @@ struct Senses {
     /// Several features add to this call. The line above is out of their way, because nobody would notice at once if it got lost.
     private static var liveWithoutEarParts: Senses {
         let drawings = Drawings(reader: { ScreenReader.words(on: $0) })  // only here the words on the pictures are read
+        let shelf = SolverShelf(file: SolverShelf.standardFile), question = EnginePanel(over: drawings), shop = EngineShop { await question.ask($0) }
         return Senses(
             loginItem: LoginItem(.mac), dictation: Dictation(ears: SystemEars(model: .standard())),
             speaker: Speaker(natural: NaturalVoice()), drawings: drawings, proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            diary: Diary(folder: Diary.standardFolder), memory: .live, door: Door(at: .standard),
+            diary: Diary(folder: Diary.standardFolder), memory: .live, solvers: Solvers(shelf: shelf, engines: { shop.installed }), door: Door(at: .standard),
             hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
-                ).with(reflexes: drawings.reflexes)
+                ).with(reflexes: drawings.reflexes(shelf: shelf, engines: shop))
             }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowser: FrontApp.isBrowser, frontWindow: FrontWindow.seen, clicks: .mac, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
         )
     }

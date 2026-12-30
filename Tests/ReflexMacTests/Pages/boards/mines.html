@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Meadow</title><body><header></header><main><h1>Meadow</h1><div id="b"></div><p class="note" id="n"></p></main>
+<script src="board.js"></script><script>
+const H = num("h", 9), W = num("w", 9), M = num("mines", 10), size = 52; document.head.insertAdjacentHTML("beforeend", `<style>#b { display: grid; grid-template-columns: repeat(${W}, ${size}px); width: max-content; border: 4px solid #777; user-select: none } .c { height: ${size}px; box-sizing: border-box; display: grid; place-items: center; font: bold 28px Verdana; background: #d9d9d9; border: 1px solid #b5b5b5 }
+ .c.up { background: #a8c66c; border: 4px outset #c6e08f } .c.up:hover { background: #b6d37c }</style>`);
+n.textContent = `${M} moles are hiding. A number says how many are in the eight places around it. Open everything else.`;
+const mine = new Set(), open = new Set(), cells = [], tint = ["", "#1a3fd0", "#17751c", "#c41d1d", "#12127a", "#7a1212", "#0d7a7a", "#000", "#666"], near = i => { const r = Math.floor(i / W), c = i % W, all = []; for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) if ((y || x) && r + y >= 0 && r + y < H && c + x >= 0 && c + x < W) all.push((r + y) * W + c + x); return all }, count = i => near(i).filter(j => mine.has(j)).length;
+const go = i => { if (R.over || open.has(i)) return; moved(); if (!open.size) while (mine.size < M) { const j = chance(H * W); if (j != i && !near(i).includes(j)) mine.add(j) }
+  if (mine.has(i)) { R.over = true; R.wrong++; mine.forEach(j => { cells[j].className = "c"; cells[j].textContent = "●" }); n.textContent = "A mole! Game over."; return }
+  const next = [i]; while (next.length) { const j = next.pop(); if (open.has(j)) continue; open.add(j); cells[j].className = "c"; const k = count(j); cells[j].textContent = k || ""; cells[j].style.color = tint[k]; if (!k) next.push(...near(j)) }
+  if (open.size == H * W - M) { R.won = R.over = true; n.textContent = "The meadow is yours!" } };
+for (let i = 0; i < H * W; i++) { const e = el("div", "c up", b); cells.push(e); e.onmousedown = v => v.button == 0 && go(i) }
+</script>

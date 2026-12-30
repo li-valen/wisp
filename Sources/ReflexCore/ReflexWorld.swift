@@ -40,6 +40,8 @@ public struct SeenWords: Equatable, Sendable {
 public protocol PictureReading: Sendable {
     func lines(_ picture: ColorPicture, in area: PixelRect) -> [SeenWords]
     func numbers(_ picture: ColorPicture, in area: PixelRect) -> [SeenWords]
+    /// What is written in each of these cells: "" for nothing at all, and nil if there is something that cannot be read.
+    func cells(_ picture: ColorPicture, _ boxes: [PixelRect]) -> [String?]
 }
 
 /// Words and places from somewhere else than the picture: the page itself, or the list of controls. Asked beside the program, which goes on meanwhile.
@@ -72,12 +74,18 @@ protocol ReflexActing {
     /// These will be clicked right after each other.
     func getReady(for burst: [PixelRect])
     func click(_ x: Int, _ y: Int) throws
+    /// Presses at the one place and lets go at the other.
+    func drag(_ from: (x: Int, y: Int), _ to: (x: Int, y: Int)) throws
+    /// The pointer goes there, and nothing is pressed.
+    func hover(_ x: Int, _ y: Int) throws
     func press(_ chord: KeyChord) throws
     func type(_ letters: String) throws
 }
 
 extension ReflexActing {
     func getReady(for burst: [PixelRect]) {}
+    func drag(_ from: (x: Int, y: Int), _ to: (x: Int, y: Int)) throws {}
+    func hover(_ x: Int, _ y: Int) throws {}
 }
 
 /// The program is over. Thrown through the script, whatever it catches.

@@ -88,6 +88,7 @@ struct MoreSection: View {
             if !isSettingUp { ConnectionRow(state: state, isOpen: isOpen(.connection)) }
             DoorSection(door: state.door, clipboard: state.clipboard, asksBeforeRisky: state.asksBeforeRisky, isOpen: isOpen(.door))
             SayingsSection(isOpen: isOpen(.sayings))
+            SolversSection(solvers: state.solvers, isOpen: isOpen(.solvers))
             if !state.rows.isMemoryFirst { memory }
         }
     }

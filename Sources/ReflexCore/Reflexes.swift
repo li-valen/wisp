@@ -53,6 +53,7 @@ public final class Reflexes: ReflexRunning {
     private static let log = Logger(subsystem: "com.valen.wisp", category: "reflex")
 
     private let opener: any ReflexOpening, reader: any PictureReading, clock: any ReflexClock
+    private let bench: SolverBench, engines: any EngineOpening
     /// What stands in the picture that Claude is looking at, read while it still writes.
     private let early = OSAllocatedUnfairLock<EarlyReading?>(initialState: nil)
 
@@ -61,9 +62,14 @@ public final class Reflexes: ReflexRunning {
         let words: Task<[SeenWords], Never>
     }
 
-    public init(opener: any ReflexOpening, reader: any PictureReading, clock: any ReflexClock) {
-        (self.opener, self.reader, self.clock) = (opener, reader, clock)
+    /// - Parameters:
+    ///   - shelf: Where solvers that have worked are kept.
+    ///   - engines: Programs of others that play better than one that is written on the spot.
+    public init(opener: any ReflexOpening, reader: any PictureReading, clock: any ReflexClock, shelf: any SolverKeeping = NoShelf(), engines: any EngineOpening = NoEngines()) {
+        (self.opener, self.reader, self.clock, bench, self.engines) = (opener, reader, clock, SolverBench(shelf), engines)
     }
+
+    public func tryOut(_ solver: SolverOrder) { bench.tryOut(SolverText(name: solver.name, code: solver.code)) }
 
     public func getReady(for look: ScreenLook) {
         opener.getReady()
@@ -105,12 +111,13 @@ public final class Reflexes: ReflexRunning {
         let fence = ReflexFence(always: scene.closed)
         fence.close(ReflexGuard.outOfBounds(in: place.list))
         let given = place.seen.flatMap { Self.given($0, in: whole) }
-        return await onThread { [clock, reader] in
+        let written = words.map(\.text) + [place.app.window].compactMap { $0 } + place.list.elements.map(\.name)
+        return await onThread { [clock, reader, bench, engines] in
             let hands = GateHands(way, screen: place.screen, area: whole, app: place.app, fence: fence, clock: clock, lookout: ReflexLookout(scene, clock))
             let trace = ReflexTrace(order, given: place.seen?.jpeg, area: whole, screen: place.screen, eyes: scene.eyes, clock: clock)
             hands.trace = trace
-            let parts = ReflexParts(clock: clock, eyes: scene.eyes, reader: reader, others: scene.others, hands: hands, isAllowed: hands.checkIsAllowed)
-            guard let reflex = Reflex(parts, area: whole, given: given, words: words, seconds: Double(order.seconds)), let script = ReflexScript(reflex) else {
+            let parts = ReflexParts(clock: clock, eyes: scene.eyes, reader: reader, others: scene.others, hands: hands, isAllowed: hands.checkIsAllowed, isStopped: { way.gate.stopReason != nil || way.rest.breaksOff || fence.trouble != nil })
+            guard let reflex = Reflex(parts, area: whole, given: given, words: words, seconds: Double(order.seconds)), let script = ReflexScript(reflex, desk: SolverDesk(bench: bench, engines: engines, reader: reader, unfair: { FairPlay.refusal($0, words: written) })) else {
                 return ReflexReport(end: .refused(.noPictures))
             }
             let side = Self.watch(ReflexWatch(
@@ -123,7 +130,7 @@ public final class Reflexes: ReflexRunning {
             let end = script.run(order.script) { way.gate.stopReason != nil || way.rest.breaksOff || fence.trouble != nil || clock.now() > reflex.end }
             trace?.end("\(end), \(hands.clicks) clicks")
             Self.putBack(scene.pointer, hands, way.gate)
-            return ReflexReport(end: end, clicks: hands.clicks, keys: hands.keys, seconds: clock.now() - reflex.begin)
+            return ReflexReport(end: end, clicks: hands.clicks, keys: hands.keys, seconds: clock.now() - reflex.begin, finding: reflex.finding)
         }
     }
 

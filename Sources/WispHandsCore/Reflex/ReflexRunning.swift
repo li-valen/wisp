@@ -41,6 +41,12 @@ public protocol ReflexRunning: Sendable {
     func getReady(for look: ScreenLook)
     /// Returns once it is over, however it ended, and nothing is captured or posted any more.
     func run(_ order: ReflexOrder, at place: ReflexPlace, _ way: ReflexWay) async -> ReflexReport
+    /// Tries out a solver beside everything else. Returns at once. What is wrong with it is said to whoever plays with it.
+    func tryOut(_ solver: SolverOrder)
+}
+
+extension ReflexRunning {
+    public func tryOut(_ solver: SolverOrder) {}
 }
 
 /// For whoever has no live pictures.

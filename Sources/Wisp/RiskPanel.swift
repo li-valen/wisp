@@ -19,12 +19,21 @@ final class RiskPanel {
     /// False for no, and when the task is stopped meanwhile.
     /// - Parameter showWindow: Brings the window that it is about to the front. The question stays.
     func ask(_ question: RiskQuestion, showWindow: @escaping @MainActor () async -> Void) async -> Bool {
+        await ask { self.show(question, showWindow) }
+    }
+
+    /// The same for a question about something else than a step.
+    func ask(_ words: String) async -> Bool {
+        await ask { self.show(RiskQuestionView(text: words) { [weak self] in self?.clicked(isYes: $0) }, at: nil) }
+    }
+
+    private func ask(_ show: @MainActor () -> Void) async -> Bool {
         close(with: false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { answer in
                 guard !Task.isCancelled else { return answer.resume(returning: false) }
                 self.answer = answer
-                show(question, showWindow)
+                show()
             }
         } onCancel: {
             Task { @MainActor in self.close(with: false) }
@@ -33,12 +42,17 @@ final class RiskPanel {
 
     private func show(_ question: RiskQuestion, _ showWindow: @escaping @MainActor () async -> Void) {
         let onShow: (() -> Void)? = question.isCovered ? { Task { await showWindow() } } : nil
-        let window = RiskWindow(RiskQuestionView(question, onShow: onShow) { [weak self] in self?.clicked(isYes: $0) })
+        let place = question.place.map { _ in Self.place(of: question, pointer: NSEvent.mouseLocation, mainHeight: TaskCamera.mainHeight) }
+        show(RiskQuestionView(question, onShow: onShow) { [weak self] in self?.clicked(isYes: $0) }, at: place)
+    }
+
+    /// - Parameter spot: Where the person looks, if that is known.
+    private func show(_ view: RiskQuestionView, at spot: CGPoint?) {
+        let window = RiskWindow(view)
         self.window = window
-        let pointer = NSEvent.mouseLocation
-        let place = Self.place(of: question, pointer: pointer, mainHeight: TaskCamera.mainHeight)
+        let pointer = NSEvent.mouseLocation, place = spot ?? pointer
         let screen = NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? NSScreen.main
-        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer, and: question.place == nil ? nil : place)) }
+        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer, and: spot)) }
         window.orderFrontRegardless()
         self.place.opened(window)
     }

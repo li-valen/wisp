@@ -11,7 +11,7 @@ public protocol TextRecognizing: Sendable {
 /// Reads numbers in some 9 ms for forty of them: each is cut out and put on a sheet with room around it, which the fast recognizer reads in one go. In the whole
 /// picture it finds none.
 public struct PictureReader: PictureReading {
-    private let recognizer: any TextRecognizing
+    let recognizer: any TextRecognizing
 
     public init(_ recognizer: any TextRecognizing) { self.recognizer = recognizer }
 
