@@ -30,7 +30,13 @@ final class OutsideBrain: HandsBrain, @unchecked Sendable {  // everything mutab
         process.waitUntilExit()
     }
 
+    /// Only one reply is read at a time. One that nobody listens to any more, because a step of it failed, is read to its end first.
+    private func isRead() async { while lock.withLock({ isReading }) { try? await Task.sleep(for: .milliseconds(5)) } }
+    private var isReading = false
+
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
+        await isRead()
+        lock.withLock { isReading = true }
         lock.withLock { (asked, first) = (asked + 1, first ?? clock.now()) }
         let pictures = turn.look.pictures.map { ["jpeg": $0.jpeg.base64EncodedString(), "label": $0.label] }
         let data = try JSONSerialization.data(withJSONObject: ["text": HandsPrompt.message(for: turn), "pictures": pictures])
@@ -38,6 +44,7 @@ final class OutsideBrain: HandsBrain, @unchecked Sendable {  // everything mutab
         let lines = output.fileHandleForReading
         return AsyncThrowingStream { [self] continuation in
             let thread = Thread {
+                defer { self.lock.withLock { self.isReading = false } }
                 var (rest, text) = (Data(), "")
                 while true {
                     while let end = rest.firstIndex(of: 10) {
@@ -73,14 +80,15 @@ struct TrialScreen: PictureTaking, ElementListing {
     }
 
     private var app: FrontApp { FrontApp(name: "Google Chrome", bundleID: "com.google.Chrome", window: title, frame: Self.screen.frame, pid: 5, windowNumber: 9) }
+    private var here: ActionContext { ActionContext(app: app) }
     func begin() async {}
     func read() async throws -> ElementList { ElementList(app: app, elements: []) }
     func inFront() async -> FrontApp? { app }
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
         switch command {
-        case let .click(.pixel(place), _), let .type(_, .pixel(place)?): return Aim(point: CGPoint(x: place.x, y: place.y))
-        case let .drag(.pixel(from), .pixel(to)): return Aim(point: CGPoint(x: from.x, y: from.y), end: CGPoint(x: to.x, y: to.y))
-        case .key, .type(_, nil), .wait, .scroll, .done, .open, .focus, .menu: return Aim()
+        case let .click(.pixel(place), _), let .type(_, .pixel(place)?): return Aim(point: CGPoint(x: place.x, y: place.y), context: here)
+        case let .drag(.pixel(from), .pixel(to)): return Aim(point: CGPoint(x: from.x, y: from.y), end: CGPoint(x: to.x, y: to.y), context: here)
+        case .key, .type(_, nil), .wait, .scroll, .done, .open, .focus, .menu: return Aim(context: here)
         default: throw HandsFailure.notThere
         }
     }
@@ -118,6 +126,7 @@ final class TrialStage: HandsStage {
     func replyEnded() { heard += " | " }
     func approach(_ aim: Aim, for command: HandCommand) async {}
     func confirm(_ question: RiskQuestion) async -> Bool { true }
+    func stepFailed(_ failure: HandsFailure) { heard += "[failed: \(failure)] " }
     func reflexEnded(_ report: ReflexReport) { reports.append(report) }
 }
 

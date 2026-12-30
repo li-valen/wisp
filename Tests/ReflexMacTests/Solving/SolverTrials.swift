@@ -11,8 +11,8 @@ import XCTest
 ///     WISP_SOLVER_ASK="python3 brain.py" WISP_SOLVER_PAGES=trials.txt swift test -c release -Xswiftc -enable-testing --filter SolverTrials
 ///
 /// `WISP_SOLVER_ASK` is a program that gets a JSON line for each turn, with the text and the pictures, and answers with lines such as {"c":"a piece"} and a last one
-/// without a piece. Each line of `trials.txt` is a page with its query, a tab, and what the person says. `WISP_SOLVER_OFF` leaves solvers out, for comparing, and
-/// `WISP_SOLVER_SHELF` is a file that keeps them from one trial to the next.
+/// without a piece. Each line of `trials.txt` is a page with its query, a tab, and what the person says. `WISP_SOLVER_OFF` leaves solvers out, for comparing,
+/// `WISP_SOLVER_TURNS` ends each after so many replies, and `WISP_SOLVER_SHELF` is a file that keeps them from one trial to the next.
 @MainActor
 final class SolverTrials: XCTestCase {
     private static let world = ProcessInfo.processInfo.environment
@@ -48,7 +48,7 @@ final class SolverTrials: XCTestCase {
         if Self.world["WISP_SOLVER_OFF"] == nil, SolverWords.mayNeed(words) { settings.solving = shelf.help(engines: engines.names) }
         let loop = HandsLoop(
             brain: brain, pictures: screen, listing: screen, hands: TrialHands(), settling: TrialSettling(), watcher: TrialWatcher(), stage: stage, poster: browser,
-            reflexes: reflexes, settings: settings
+            reflexes: reflexes, settings: settings, limits: HandsLimits(turns: Self.world["WISP_SOLVER_TURNS"].flatMap(Int.init) ?? 30)
         )
         try await Task.sleep(for: .seconds(3))  // the process of the plan is started ahead in the app, too
         let begin = HostClockNow().now()
