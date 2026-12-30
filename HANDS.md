@@ -22,9 +22,9 @@ draw line. The prompt and `HandsLoop` have to use the same mark; both take `Step
 
     @do click T            also: double T, right T
     @do type "text"        into what has the focus
-    @do type T "text"      into that element: replaces a one-line field, adds at the cursor in a text area, chooses that item of a pop-up button
+    @do type T "text"      into that element: replaces a one-line field, adds at the cursor in a text area, chooses that item of a pop-up button, sets a slider or a stepper to a number
     @do key cmd+s          also: key down 3, for three presses
-    @do open "Notes"       an app, a web or mail address, or a folder such as "Downloads" or "~/Work"
+    @do open "Notes"       an app, a web or mail address, or a folder such as "Downloads" or "~/Work". A document by its path, in the app of the task
     @do scroll down 5      also: scroll T down 5. up, down, left, right; 1 to 50 steps, 5 if left out
     @do drag T T
     @do wait 2             seconds, up to 10. More counts as 10. Alone: until the screen is quiet
@@ -233,8 +233,18 @@ none across desktops: that would move the whole screen, and a full-screen deskto
 - `StepRunner.act` waits up to a minute for the hands, or five seconds if nobody has touched anything meanwhile, because then something else is in the way. The clock stands still, and it aims anew by the same rule as after a yes. If they have used the very window of the task meanwhile, the reply ends there without a failure, and Claude looks first. After that it fails as `.onlyInFront`. A step that waits counts as neither done nor failed (`TaskTrace.postponing`).
 
 What works behind, and what does not. All of it was seen on macOS 26.6 with made-up apps, and what is said about Chromium with a real Chrome:
-- **Press, select, take the focus** through accessibility work everywhere, also on another desktop. A row is read back, because some say "ok" and do nothing. **Shortcuts with Command or Control and items of the menu bar never**: those meant for a window answer "ok" and
-  do nothing in an app that is not active, and the next text would go to the wrong place. Neither do double clicks, drags, sliders, right clicks and pop-ups, whose menu would have the person's keyboard.
+- **Press, select, take the focus** through accessibility work everywhere, also on another desktop. A row is read back, because some say "ok" and do nothing.
+- **Shortcuts and items of the menu bar** (`BehindHands+Menus`) are pressed as items (`AXPress`), without a menu on the screen and without the app coming forward, also on another desktop. An app that is not active has no key window, so AppKit finds nobody for an item that is meant for a window: the item is dimmed then, and still answers "ok" to a press and
+  does nothing. That it is dimmed is what tells the two apart, seen with an app of our own. So **what the app itself does goes from behind** (a new document, its own windows, many apps with menus of their own), **and what a window does still needs the front**: Save, Close, Undo, Copy, Select All in most AppKit apps. That gets a loan on the same desktop and fails as `.onlyInFront` on another.
+  - A shortcut is looked up when the step is aimed at (`ElementReader+Menus`, `MenuShelf`): menu after menu until an item has the same key and modifiers, 300 ms at most, never the first menu, which is that of macOS. What was read is kept for the task, and the item is asked once more each time. An item that nobody has, or that is dimmed, goes as before. An app fills in a menu while it is asked for it (`menuNeedsUpdate`). One that only
+    does so once the menu is on the screen shows none here.
+  - It is judged by the name of its item, as a click on it would be (`ActionContext.onShortcut`), and the question names the item: "Empty Trash…" and not "Command+Shift+Delete". `MacHands` presses that very item, and only if it is still called that. In front nothing is looked up, and a shortcut is judged as before.
+  - Many apps do something about the window that had their keys last, so the window of the task gets them first (`reachesWindow`), by the rule for letters below. Not from behind: Paste, which is typing; anything in a browser, whose pages have their own way; in the app that the person is using; in an app for passwords.
+  - **Seen or not** (`sees`, `AppSigns`). What can be seen of the app is compared before and up to 600 ms after: its window and what lies in it, a sheet, the window it names, the focus and what that holds, the item, the clipboard. A dialog counts as done. If nothing is different, the step fails as `.unseen`: the app has taken it, and Claude looks. It is never done twice by itself, and if Claude sends it again, it goes another way.
+  - An item can bring its app forward by itself. For five seconds from the press it goes back as after a loan (`LateFront`).
+- **What elements offer** (`AccessAction`, `BehindHands+Offers`). A double click is `AXOpen`, if the thing or something in it has that, as files in the Finder do. A right click is `AXShowMenu`: only on the same desktop and once their hands rest, because an open menu has their keyboard; it closes as soon as they press or click something, and after ten seconds (`OpenedMenus`). The rows of an AppKit table do not offer it, only the table does, and that menu is closed again because the list has only rows. A slider takes its number, and a
+  stepper goes one step after the other, each only once the one before it is seen: it says "ok" to a number, shows it, and its app hears nothing (`NumberSetter`, also in front). A field on another desktop to which no key gets takes its text in place of what is selected (`AXSelectedText`) and Return as `AXConfirm`, never in a page. Without the focus, its app would not hear of the text. A row that cannot be selected is selected by
+  its table (`AXSelectedRows`), and a window that does not become the first of its app is raised within it (`AXRaise`). Drags and double and right clicks that nothing offers need the front.
 - **A pop-up button** is never opened behind for Claude to look into (`.opensMenu`). Choosing in one step works, `type e7 "Blue"`, in front and on loan with the same code (`MacHands+Choose`): press it, wait up to 250 ms for its menu, press the item with that very title. A beginning is not enough: nobody would see
   what was chosen instead. The menu is where the button has it, or for Safari's `<select>` over the button with the focus. Whatever goes wrong, it is closed with Esc, and after a stop by telling the menu itself. `HandCommand.meaning` makes an item of a menu of such a step, and as that it is asked about, waited for and
   remembered.
@@ -305,6 +315,7 @@ which puts text and frames right in about 10 ms (`refresh`). A window over which
   - **A page or folder in the very app that they are using** would become a tab over what they write. It gets a window of its own (`OwnWindow`): once their hands have rested for a second, their keys are held as in a loan, cmd+n is pressed for real, and when the app names a window that was not there before,
     the page is sent for, without coming forward. If it does not show up in time, the step says `.notInSight` with that window, because the cursor of an empty window is in its address field. A mail address gets no cmd+n: it opens a window of its own, and an empty mail would stay behind. The new window is the one of the task, theirs gets the keys back, and what they have typed meanwhile comes after that. Their keys do not break it off. All of it has to fit into one hold: with less than 0.4 s left nothing is sent for any more, or it could get
     into their window, and the last 0.2 s are kept for giving theirs back. No new window, a window in full screen (the next one would take the whole screen to another desktop), or a macOS that lets nobody hold keys: `.theirWindow`, and nothing is opened. A page that the browser opens in yet another window of its own is found there, and the next page of the same task goes to the same window, without cmd+n.
+  - **A document** (`OwnDocument`) opens in the app of the task, without coming forward for somebody who has gone on, and in no other: nothing is started for it. Not if it is a program or a script, hidden, was downloaded and not looked at by macOS yet, if the app does not say that it opens such files, or if that is a terminal and the like. While the person uses that very app: `.theirWindow`.
 - **menu**: found through accessibility and pressed without opening it. Titles match in any case, with or without "…" or
   "...", else by their beginning if only one fits. The place is the title in the menu bar.
 - **scroll**: 100 points a step, one event each, 8 ms apart. **drag**: down, 50 ms, eight moves 12 ms apart, up. Nothing may lie on
@@ -466,6 +477,7 @@ quietly, never prompt.
 | Asks/PermissionQuestion, ElementReader+Host | what only the person answers, whose an element is |
 | AccessNode | `AccessNode`, `AccessDesktop`, `Arrangement`: the accessibility tree, live or made up, and what lay in front |
 | ElementReader, ElementReader+Place, ElementReader+Names, ElementWalk, ElementAim, ElementMenu, ElementContext, ElementMemory | reading the list, which window it is about, finding a target again, what is around it, which number is which element |
+| Behind/MenuItemFacts, MenuShelf, ElementReader+Menus, AccessAction | the item that a shortcut stands for, and what was read of the menus of an app; what elements do besides being pressed |
 | NodeLooks, NearbyText, ScreenLayers, PersonalField | names and states, texts beside a control and in a box, what lies on top, which fields ask for personal details |
 | InputEvent, InputGate, InputPlanner, InputRunner | events as data, the only way to the poster, a command as events, posting them with their pauses |
 | Pages | reading web pages: PAGES.md |
@@ -480,6 +492,8 @@ quietly, never prompt.
 | MacHands, MacHands+Click, MacHands+Keys, MacHands+Choose | which way a step takes; carrying it out in the window in front; choosing from a pop-up in one step |
 | LetterChoice | choosing in a `<select>` of Chromium by its letters |
 | BehindHands, BehindHands+Keys | carrying it out while the person has something else in front |
+| Behind/BehindHands+Menus, BehindHands+Offers, NumberSetter, AppSigns, AXHandle+Actions | the same for menus and shortcuts, for what elements do besides being pressed, and for sliders; what can be seen of an app before and after |
+| Behind/OwnDocument | which file the app of the task opens |
 | PageHands | the same in a web page, by the page itself |
 | FrontLoan, LateFront, LoanMac, MacDesktop+Loan | borrowing the front for a step and giving everything back; sending back an app that comes forward unasked; what that takes of macOS, and holding the keys meanwhile; the windows |
 | FrontGuard, FrontCauses, StillStarting | what Wisp has brought up while they type, and how that is known, and which window of an app has its keys; an app that is still starting when they say the next thing |
@@ -692,6 +706,9 @@ Whether a browser in full screen would open the new window for a link without mo
 
 **In a page, from behind.** Tried in WebKit without a window and in a Chrome of the tests' own, never in a browser that somebody uses, nor with a real full screen or second desktop. Not possible: pages that only believe a real mouse (Claude hears that nothing has changed, and after that the step needs the window in front), frames of other sites, Google Docs and other pages that draw their text, uploads, a Tab in a text,
 other menus than a `<select>` in one step, and a new page in Chrome while its only window is the one that the person is using: that takes cmd+n as before, and in full screen it is not opened. A tab behind has no picture, so what is only drawn there cannot be seen.
+
+**Shortcuts and menus from behind** were tried with an app of our own (`BehindAppTests`, scripts/behind-app.swift), and in no other: which items of Mail, Notes or Pages are for the app and which for its window, each app decides. A menu of a right click has only been opened there for a moment, by hand. All of it on another desktop, and an app that brings itself forward have only been tried on the made-up Mac. An app on another
+desktop whose item brings it forward may move the screen before Wisp can give the front back.
 
 **Behind another window**, not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.
 
