@@ -98,7 +98,8 @@ struct BoardReader {
         if parts.shade != paint.name(of: cell.look) { return 1 }
         // Something new can be anything that has never been there.
         guard let distance = book.distance(cell.look, to: parts.text) else { return cell.name == nil ? 0.1 : 1 }
-        return min(1, max(0, distance - book.reading(cell.look).distance) / book.gap)
+        // Nothing else may be nearer because there is nothing else yet: then what is far from it is something new, and not that.
+        return min(1, max(0, distance - book.reading(cell.look).distance, distance - LookBook.far) / book.gap)
     }
 }
 

@@ -104,12 +104,24 @@ struct CellLook: Equatable, Sendable {
     func difference(to other: CellLook) -> Double {
         // Nearly nothing on both.
         guard max(ink, other.ink) >= Self.least else { return 0 }
+        // A white letter on gray has nothing that an empty white cell could not have on another ground. But one is empty and the other is not.
+        if min(ink, other.ink) < Self.least { return (ink > other.ink ? self : other).standing }
         let asItIs = difference(points, other.points, other)
         guard asItIs > Self.sameThing, shift != other.shift else { return asItIs }
         return min(asItIs, difference(centered, other.centered, other) + isElsewhere(than: other), 1)
     }
 
     private static let least = 6, sameThing = 0.02
+
+    /// How clearly something stands out from its own ground, from 0 to 1.
+    private var standing: Double {
+        let sum = stride(from: 0, to: points.count, by: 4).reduce(0.0) { sum, index in
+            guard points[index + 3] == 1 else { return sum }
+            let far = SIMD3(Int(points[index]), Int(points[index + 1]), Int(points[index + 2])) &- ground.simd
+            return sum + min(Double(far.size) / Self.full, 1)
+        }
+        return min(sum / Double(max(ink, Self.least)), 1)
+    }
 
     private func difference(_ points: [Int16], _ others: [Int16], _ other: CellLook) -> Double {
         let room = Double(max(ink, other.ink, Self.least))

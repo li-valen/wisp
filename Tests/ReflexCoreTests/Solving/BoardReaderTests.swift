@@ -71,6 +71,25 @@ final class BoardReaderTests: XCTestCase {
         XCTAssertFalse(seen.allSatisfy(\.isSure) && seen.map(\.name) == next.joined().map { $0 }, "it is not there yet")
     }
 
+    func testSomethingNewIsNotTheOnlyThingThatIsKnown() throws {
+        let covers = PixelColor(red: 168, green: 198, blue: 108), style = BoardStyle(cell: 60, light: PixelColor(red: 217, green: 217, blue: 217), dark: PixelColor(red: 217, green: 217, blue: 217), things: .letters, last: nil, grounds: ["#": covers])
+        let before = [[String]](repeating: ["#", "#", "#"], count: 3), picture = BoardPainter.picture(before, style, area: area, at: 0, serial: 1), grid = try grid(style, 3, 3).snapped(to: picture)
+        let reader = try BoardReader.learned(picture, grid, see: before, paint: BoardPaint(), reader: Reader()).reader
+        let seen = reader.cells(BoardPainter.picture([["#", ".", "3"], ["#", "#", "#"], ["#", "#", "#"]], style, area: area, at: 0, serial: 2))
+        XCTAssertEqual(reader.doubt(seen[0], is: "#"), 0)
+        XCTAssertGreaterThan(reader.doubt(seen[1], is: "#"), 0.3)
+        XCTAssertGreaterThan(reader.doubt(seen[2], is: "#"), 0.3)
+    }
+
+    func testAWhiteLetterOnGrayIsNoEmptyWhiteCell() throws {
+        let gray = PixelColor(red: 136, green: 136, blue: 136)
+        let page = BoardStyle(cell: 60, light: .white, dark: .white, things: .letters, last: nil), tiles = BoardStyle(cell: 60, light: gray, dark: gray, things: .letters, last: nil)
+        let empty = CellLook(BoardPainter.picture([[".", "."]], page, area: area, at: 0, serial: 1), PixelRect(x: 60, y: 40, width: 60, height: 60))
+        let letter = CellLook(BoardPainter.picture([["A", "."]], tiles, area: area, at: 0, serial: 2), PixelRect(x: 60, y: 40, width: 60, height: 60))
+        XCTAssertGreaterThan(letter.difference(to: empty), 0.5)
+        XCTAssertGreaterThan(empty.difference(to: letter), 0.5)
+    }
+
     func testColorsThatMeanSomething() throws {
         let style = BoardStyle(cell: 70, things: .letters, last: nil, grounds: ["A": PixelColor(red: 106, green: 170, blue: 100), "B": PixelColor(red: 201, green: 180, blue: 88), "C": PixelColor(red: 120, green: 124, blue: 126)])
         let picture = BoardPainter.picture([["A", "B", "C"], ["C", "A", "B"]], style, area: area, at: 0, serial: 1), grid = try grid(style, 2, 3).snapped(to: picture)
