@@ -14,6 +14,8 @@ protocol Ears {
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone
+    /// Takes Wisp's own voice out of whatever microphone is opened from now on. Nil for all of the sound.
+    func takesOut(_ voice: OwnVoice?)
     /// Counts from the next time on. What is being listened to goes on as it began.
     func use(_ choice: EarChoice)
     /// The one that `recognize` listened for last, or nil if nobody knows.
@@ -76,6 +78,7 @@ final class SystemEars: Ears {
     private var recognizer: SFSpeechRecognizer?
     private var choice = EarChoice()
     private var expected: [String] = []
+    private var ownVoice: OwnVoice?
     private let microphones: Microphones
     private let makeSource: @Sendable () -> any SoundSource
     let model: EarModel?
@@ -108,6 +111,7 @@ final class SystemEars: Ears {
     }
 
     func expect(_ words: [String]) { expected = words }
+    func takesOut(_ voice: OwnVoice?) { ownVoice = voice }
 
     var language: Locale? { recognizer?.locale }
 
@@ -162,7 +166,7 @@ final class SystemEars: Ears {
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        MicrophoneFeed(format: format, pick: pick, makeSource: makeSource, onAudio: onAudio, onSound: onSound, onLive: onLive)
+        MicrophoneFeed(format: format, pick: pick, makeSource: makeSource, ownVoice: ownVoice, onAudio: onAudio, onSound: onSound, onLive: onLive)
     }
 
     /// Takes the chosen language, or the first of the user's languages that macOS can recognize, on this Mac if possible. A recognizer for

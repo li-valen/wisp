@@ -15,9 +15,11 @@ public struct RoomLevel: Equatable, Sendable {
         public let length: Duration
         /// How much it went up and down, in decibels. A voice does that with every syllable, and a hum does not.
         public let swing: Double
+        /// How much louder than the room it was, in the mean. Somebody at the Mac is far above it, and the next room or a film is not.
+        public let above: Double
 
-        public init(length: Duration, swing: Double) { (self.length, self.swing) = (length, swing) }
-        public static let none = Voice(length: .zero, swing: 0)
+        public init(length: Duration, swing: Double, above: Double = 20) { (self.length, self.swing, self.above) = (length, swing, above) }
+        public static let none = Voice(length: .zero, swing: 0, above: 0)
     }
 
     /// Less than this above the room is the room. Six decibels are twice the sound, and softly spoken words have ten and more.
@@ -47,7 +49,8 @@ public struct RoomLevel: Equatable, Sendable {
         guard !loud.isEmpty else { return .none }
         let mean = loud.map(\.decibels).reduce(0, +) / Double(loud.count)
         let swing = (loud.map { ($0.decibels - mean) * ($0.decibels - mean) }.reduce(0, +) / Double(loud.count)).squareRoot()
-        return Voice(length: loud.map(\.length).reduce(.zero, +), swing: swing)
+        let now = Self.floor(of: pieces.suffix(Self.known).map(\.decibels)), above = loud.map { $0.decibels - min($0.floor, now) }.reduce(0, +) / Double(loud.count)
+        return Voice(length: loud.map(\.length).reduce(.zero, +), swing: swing, above: above)
     }
 
     /// Whether something has stood out just now.

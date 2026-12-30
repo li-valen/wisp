@@ -109,11 +109,14 @@ final class ShortcutStore: ObservableObject {
     // MARK: - Using it
 
     /// How many quick taps there are in a row with this one, see `TapsInARow`.
-    func tapsInARow(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> Int {
-        let (next, count) = taps.tapped(from: start, to: end)
+    func tapsInARow(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant, isAwaited: Bool) -> Int {
+        let (next, count) = taps.tapped(from: start, to: end, isAwaited: isAwaited)
         taps = next
         return count
     }
+
+    /// Whether a press that began then would belong to the tap before.
+    func isBehindATap(_ start: ContinuousClock.Instant) -> Bool { taps.isFollowed(by: start) }
 
     /// The last tap has done something by itself, so what follows at once belongs to it.
     func tapIsSpent() { taps = taps.spent }

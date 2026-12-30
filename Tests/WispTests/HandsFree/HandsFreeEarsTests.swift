@@ -17,18 +17,23 @@ final class HandsFreeEarsTests: EarsTestCase {
         await app.shutdown()
     }
 
-    func testTheHintComesThreeTimes() async throws {
+    /// Each time, and without the panel: also with the ember hidden.
+    func testTheSlipIsThereFromTheFirstMomentToTheEnd() async throws {
         let app = try listeningApp()
-        for count in 1 ... 5 {
+        for isHidden in [false, true] {
+            app.isHidden = isHidden
+            XCTAssertNil(app.handsFree.board.news)
             app.startHandsFree()
-            XCTAssertEqual(app.notice == app.wordsForListening, count <= 3, "\(count)")
-            app.endHandsFree()
+            XCTAssertNotNil(app.handsFree.board.news)
+            XCTAssertNil(app.notice, "The slip says it")
+            app.handsFree.board.onEnd()
+            XCTAssertFalse(app.isHandsFree, "Its cross ends it")
+            XCTAssertNil(app.handsFree.board.news)
         }
-        app.isHidden = true
         app.startHandsFree()
-        XCTAssertEqual(app.notice, app.wordsForListening, "Without the ember no ring says it")
         await app.shutdown()
         XCTAssertFalse(app.isHandsFree)
         XCTAssertFalse(app.dictation.isListening)
+        XCTAssertNil(app.handsFree.board.news)
     }
 }

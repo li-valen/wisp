@@ -30,9 +30,11 @@ final class TaskWords {
     var areNew: Bool { !waiting.isEmpty }
 
     /// False once the task takes nothing more. Then it is a question of its own.
-    func hear(_ words: TheirWords) -> Bool {
+    /// - Parameter canWait: A program plays, and this is not about it. Claude gets it with the next turn, and nothing is broken off for it.
+    func hear(_ words: TheirWords, canWait: Bool = false) -> Bool {
         guard !isOver else { return false }
         waiting += [words]
+        if canWait { return true }
         if endsReply != nil { rest.breaksOff = true }
         endsReply?()
         endsWait?()

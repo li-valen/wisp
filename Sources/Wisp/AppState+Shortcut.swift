@@ -16,7 +16,10 @@ extension AppState {
             self?.endHandsFree()
             self?.macWasLocked()
         }
-        gate.onSleep = { [weak self] in self?.endHandsFree() }
+        gate.onSleep = { [weak self] in
+            self?.endHandsFree()
+            self?.dropTalk()
+        }
         shortcuts.onChange = { [weak self] in self?.shortcutChanged() }
         permissions.isAccessibilityNeeded = shortcuts.shortcut.key == nil
         gate.open()
@@ -34,7 +37,8 @@ extension AppState {
 
     /// Two quick taps open the panel, and three begin hands-free, see AppState+HandsFree.swift.
     func noteTap(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) {
-        let count = shortcuts.tapsInARow(from: start, to: end)
+        let count = shortcuts.tapsInARow(from: start, to: end, isAwaited: handsFree.isThirdAwaited)
+        handsFree.isThirdAwaited = false
         guard count > 0 else { return }
         if isHandsFree {
             shortcuts.tapIsSpent()

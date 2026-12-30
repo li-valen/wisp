@@ -303,6 +303,7 @@ extension AppState {
         record.ended(end)
         taskSlip.comes(to: end)
         drawings.isStoppedByEscape = end == .stopped(.escape)
+        if drawings.isStoppedByEscape { taskEnd = .escape }
         switch end {
         case .answered, .done: hands.log.end(words == nil ? .finished : .nothingDone)
         case let .stopped(reason): hands.log.end(.stopped(reason))

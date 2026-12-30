@@ -44,6 +44,7 @@ enum SpeechWay: Equatable, Sendable {
 
 extension Ears {
     func use(_ choice: EarChoice) {}
+    func takesOut(_ voice: OwnVoice?) {}
     var language: Locale? { nil }
     func way() -> SpeechWay? { nil }
     func lookAgain() {}

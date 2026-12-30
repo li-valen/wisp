@@ -34,6 +34,8 @@ final class TaskSlip {
     private var timer: Task<Void, Never>?
     private var looking: Task<Void, Never>?
     private var isUp = false, isOn = false
+    /// Whether a program of Claude's plays just now.
+    private(set) var isPlaying = false
     private var changedAt: ContinuousClock.Instant?
 
     init(on slips: WorkSlips) { self.slips = slips }
@@ -71,6 +73,7 @@ final class TaskSlip {
 
     /// A program of Claude's has the mouse, so they have to see at once how to stop it. Nil once that is over.
     func plays(_ words: String?) {
+        isPlaying = isOn && words != nil
         guard isOn else { return }
         change { $0.playing(words) }
         guard words != nil else { return }
@@ -87,7 +90,7 @@ final class TaskSlip {
 
     func ends(_ trace: TaskTrace) {
         guard isOn else { return }
-        isOn = false
+        (isOn, isPlaying) = (false, false)
         // A guide goes on, whose Next is what they need now. Its next ring says what came of it.
         guard isUp, slips[.guide] == nil, let end = news.end(of: trace, by: outcome) else { return takeDown() }
         slips.show(WorkSlip(end.words, isDone: end.isDone, steps: news.steps, onClick: { [weak self] in self?.takeDown() }), for: .task)
@@ -167,5 +170,9 @@ extension AppState {
     }
 
     /// The same as Esc twice, at any moment of a task: also while it asks, waits, or rests because somebody talks.
-    func stopTask() { if isActing { stoppedByThem() } }
+    func stopTask() {
+        guard isActing else { return }
+        taskEnd = .button
+        stoppedByThem()
+    }
 }

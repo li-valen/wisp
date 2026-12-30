@@ -31,6 +31,7 @@ final class MicrophoneFeed: @unchecked Sendable {
     private let format: AVAudioFormat
     private let pick: MicrophonePick
     private let makeSource: @Sendable () -> any SoundSource
+    private let ownVoice: OwnVoice?
     private let onAudio: AudioHandler
     private let onSound: SoundHandler
     private let onLive: LiveHandler
@@ -53,13 +54,14 @@ final class MicrophoneFeed: @unchecked Sendable {
     /// stops, because an engine can take a second to start.
     init(
         format: AVAudioFormat, pick: MicrophonePick, makeSource: @escaping @Sendable () -> any SoundSource,
-        patience: TimeInterval = MicrophoneFeed.patience,
+        patience: TimeInterval = MicrophoneFeed.patience, ownVoice: OwnVoice? = nil,
         onAudio: @escaping AudioHandler, onSound: @escaping SoundHandler, onLive: @escaping LiveHandler
     ) {
         self.format = format
         self.pick = pick
         self.makeSource = makeSource
         self.patience = patience
+        self.ownVoice = ownVoice
         self.onAudio = onAudio
         self.onSound = onSound
         self.onLive = onLive
@@ -192,14 +194,17 @@ final class MicrophoneFeed: @unchecked Sendable {
     private func receive(_ buffer: AVAudioPCMBuffer, until end: ContinuousClock.Instant, converter: inout AVAudioConverter?, band: inout VoiceBand?) {
         guard !isStopped else { return }
         do {
-            let levels = Self.channelLevels(of: buffer)
-            onAudio(try convert(buffer, levels: levels, with: &converter))
+            let levels = Self.channelLevels(of: buffer), converted = try convert(buffer, levels: levels, with: &converter)
+            guard let heard = ownVoice.map({ $0.cleaned(converted, until: end) }) ?? (converted, end) else { return }
+            onAudio(heard.buffer)
             let isFirst = report.withLock { report in
                 guard !report.isLive else { return false }
                 (report.isLive, report.hasAudio, report.beginnings) = (true, true, report.beginnings + 1)
                 return true
             }
-            let sound = SpeechEnd.Sound(level: Self.meterLevel(of: levels.max() ?? 0), decibels: Self.voiceLevel(of: buffer, in: &band), until: end)
+            let sound = ownVoice == nil
+                ? SpeechEnd.Sound(level: Self.meterLevel(of: levels.max() ?? 0), decibels: Self.voiceLevel(of: buffer, in: &band), until: end)
+                : SpeechEnd.Sound(level: Self.meterLevel(of: Self.channelLevels(of: heard.buffer).max() ?? 0), decibels: Self.voiceLevel(of: heard.buffer, in: &band), until: heard.until)
             DispatchQueue.main.async {
                 if isFirst { self.onLive(true) }
                 self.onSound(sound)

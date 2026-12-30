@@ -37,6 +37,12 @@ public enum HandsFreeWords {
         return words.contains { !sounds.contains($0) }
     }
 
+    /// "No, not that one", "wait".
+    public static func takesBack(_ text: String) -> Bool { text.spokenWords.first.map { ["no", "wait", "stop"].contains($0) } ?? false }
+
+    /// Only sounds, or no word at all.
+    public static func isNothing(_ text: String) -> Bool { text.spokenWords.allSatisfy(sounds.contains) }
+
     /// How many words there are. Where they stand without spaces between them, two signs count as one.
     public static func count(in text: String) -> Int { max(text.spokenWords.count, text.unicodeScalars.count(where: isDense) / 2) }
 

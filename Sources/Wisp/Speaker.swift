@@ -127,7 +127,23 @@ final class Speaker: NSObject, ObservableObject {
         }
     }
 
+    /// Whether it is written now, because nobody could hear it.
+    var isWritten: Bool { isWriting == true }
+    /// Whether something is heard now that nobody could take out of the sound of the microphone.
+    var isHeardFromMac: Bool { !queue.isEmpty || natural.map { $0.isSpeaking && $0.played == nil } ?? false }
+
     // MARK: - How far it is
+
+    /// The words that it says just now, with some before and behind them.
+    var wordsAround: String {
+        let words = answer.split(whereSeparator: \.isWhitespace), before = words.reduce(into: (letters: 0, count: 0)) { sum, word in
+            if sum.letters < passed { sum = (sum.letters + String(word).letterCount, sum.count + 1) }
+        }.count
+        let now = unheard.first?.split(whereSeparator: \.isWhitespace).count ?? 0
+        return words[max(0, before - Self.near) ..< min(words.count, before + now + Self.near)].joined(separator: " ")
+    }
+
+    private static let near = 6
 
     /// In letters and digits of all that it was given since the last `stop()`: the last one but one of the sentence or slip that is there now, or else all
     /// that was said or read. Marks come by this, whether anybody hears the answer or reads it, and captions turn by it.

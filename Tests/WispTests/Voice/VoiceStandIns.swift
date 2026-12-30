@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import WispCore
 @testable import Wisp
 
 /// Makes a short tone for every sentence, or fails, waits and hangs when told to.
@@ -56,6 +57,8 @@ final class FakeOutput: SpeechOutput {
     private(set) var waiting: [Int] = []
     /// Nobody has to say when a sentence was heard.
     var endsAtOnce = false
+    /// Nil, as if nobody knew what is played.
+    var played: PlayedSound?
 
     func wake() { log += ["wake"] }
     func play(_ samples: [Float], id: Int) {

@@ -1,8 +1,19 @@
 import AppKit
 import WispCore
+import os
 
 /// How whatever goes on is stopped, and what is said when something fails.
 extension AppState {
+    /// What has ended a task before its time, for the log. Never a word of what was said.
+    enum TaskEnd: String { case words = "words that were said", keys = "a question with the keys", button = "the button", escape = "Escape", lock = "a lock", other = "a new question or something else that they did" }
+    private static let taskLog = Logger(subsystem: "com.valen.wisp", category: "task")
+
+    /// Call it before `isActing` is over.
+    func logTaskEnd() {
+        if isActing { Self.taskLog.notice("A task\(self.taskSlip.isPlaying ? " and its program" : "", privacy: .public) was stopped by \(self.taskEnd.rawValue, privacy: .public)") }
+        taskEnd = .other
+    }
+
     func stopEverything(keepsMarks: Bool = false) {
         endPress()
         dropHeadStart()
@@ -14,6 +25,7 @@ extension AppState {
         [replyTask, paused?.work].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
         (replyTask, paused, commandAtWork) = (nil, nil, nil)
         headStart.stopAnswer()
+        logTaskEnd()
         if isActing { stoppedLog = hands.log }  // before it is the person's again
         windDown(keepsMarks: keepsMarks)
         door.leave()

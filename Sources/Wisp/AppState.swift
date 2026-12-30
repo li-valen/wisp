@@ -148,6 +148,7 @@ final class AppState: ObservableObject {
     var paused: PausedAnswer? { didSet { talkChanged() } }
     var copyWhenDone: Sentence?, hasMovedPage = false
     /// See AppState+BesideTask.swift.
+    var taskEnd = TaskEnd.other
     var isBesideTask = false, newsStays: ContinuousClock.Instant?, stopping: Task<Void, Never>?
     /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
@@ -228,6 +229,7 @@ final class AppState: ObservableObject {
         self.overlay = overlay
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
+        handsFree.window = ListeningWindow(handsFree.board, in: drawings)
         hands.watchOwnClicks()
         trail.window = TrailWindow(trail)
         loadKey()

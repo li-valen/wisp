@@ -10,16 +10,40 @@ public struct SpokenTurn: Equatable, Sendable {
         public var isWhole: Bool
         /// Claude was asked these very words already, so nothing is lost by going on now.
         public var isAsked: Bool
+        /// They are a whole request by themselves. What comes after it is asked together with it.
+        public var isRequest: Bool
         /// The recognizer says by itself when words have settled.
         public var tellsSettled: Bool
 
-        public init(isWhole: Bool = false, isAsked: Bool = false, tellsSettled: Bool = false) { (self.isWhole, self.isAsked, self.tellsSettled) = (isWhole, isAsked, tellsSettled) }
+        public init(isWhole: Bool = false, isAsked: Bool = false, isRequest: Bool = false, tellsSettled: Bool = false) {
+            (self.isWhole, self.isAsked, self.isRequest, self.tellsSettled) = (isWhole, isAsked, isRequest, tellsSettled)
+        }
     }
 
-    /// How long nobody has to talk until a sentence counts as over.
-    static let quiet: Duration = .milliseconds(1200), quietOnceAsked: Duration = .milliseconds(900), quietBehindCommand: Duration = .milliseconds(600)
-    /// Behind "and then".
-    static let quietInTheMiddle: Duration = .milliseconds(2500)
+    /// How long nobody has to talk until a sentence counts as over. Whoever was only thinking and goes on before the answer comes is asked as one, so a sentence that
+    /// is cut costs a question and not the sentence.
+    public struct Pace: Equatable, Sendable {
+        public var quiet: Duration = .milliseconds(850), onceAsked: Duration = .milliseconds(650), behindCommand: Duration = .milliseconds(500)
+        /// Behind a whole request: hardly longer than between two words.
+        public var behindRequest: Duration = .milliseconds(450)
+        /// Behind one to three words: "so what", and then comes the question.
+        public var behindFewWords: Duration = .milliseconds(1200)
+        /// Behind "and then".
+        public var inTheMiddle: Duration = .milliseconds(2500)
+
+        public init() {}
+        public static let standard = Pace()
+
+        func wait(behind text: String, _ hint: Hint) -> Duration {
+            if HandsFreeWords.goOn(text) { return inTheMiddle }
+            if hint.isWhole { return behindCommand }
+            if HandsFreeWords.count(in: text) < SpokenTurn.few { return behindFewWords }
+            let usual = hint.isAsked ? onceAsked : quiet
+            return hint.isRequest ? min(behindRequest, usual) : usual
+        }
+    }
+
+    static let few = 4
     /// How long words have to rest if nobody says that they have settled.
     static let rest: Duration = .milliseconds(500)
     /// On top of that where the voice cannot be told from the room, as with music on: there only the words count.
@@ -31,12 +55,14 @@ public struct SpokenTurn: Equatable, Sendable {
     private var changedAt: Instant?
     private var hasSettled = false
     private var voice = Voice.unknown
+    private let pace: Pace
 
     private enum Voice: Equatable { case unknown, heard, quiet(since: Instant) }
 
-    public init() {}
+    public init(pace: Pace = .standard) { self.pace = pace }
 
     public var isVoiceHeard: Bool { voice == .heard }
+    public var isSettled: Bool { hasSettled }
 
     public func hearing(_ text: String, at now: Instant) -> SpokenTurn {
         guard text != self.text else { return self }
@@ -55,15 +81,15 @@ public struct SpokenTurn: Equatable, Sendable {
     /// When all of it was said, if nothing more is heard. Nil as long as they talk, or if they have not begun.
     public func endsAt(_ hint: Hint = Hint()) -> Instant? {
         guard let changedAt, !text.isEmpty else { return nil }
-        let wait = HandsFreeWords.goOn(text) ? Self.quietInTheMiddle : hint.isWhole ? Self.quietBehindCommand : hint.isAsked ? Self.quietOnceAsked : Self.quiet
+        let wait = pace.wait(behind: text, hint)
         // Words come later than their sound, so they have to be all there.
-        if hint.tellsSettled, !hasSettled { return voice == .heard ? nil : changedAt + max(wait, Self.quiet) + Self.restInNoise }
+        if hint.tellsSettled, !hasSettled { return voice == .heard ? nil : changedAt + max(wait, pace.behindFewWords) + Self.restInNoise }
         let known = hint.tellsSettled ? changedAt : changedAt + Self.rest
         switch voice {
         case let .quiet(since): return max(since + wait, known)
         // Nothing new for so long: that is somebody else, or a noise.
-        case .heard: return changedAt + Self.quietInTheMiddle + Self.restInNoise
-        case .unknown: return changedAt + wait + Self.restInNoise
+        case .heard: return changedAt + pace.inTheMiddle + Self.restInNoise
+        case .unknown: return changedAt + max(wait, pace.behindFewWords) + Self.restInNoise
         }
     }
 

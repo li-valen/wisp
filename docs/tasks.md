@@ -76,7 +76,17 @@ comes afterwards, and a question in between gets a short answer while the task g
 - It takes two or three seconds. A click that is under way is finished first, and a long text stops
   after a few words.
 - If Wisp was asking about a risky step, that question goes away, and nothing of the step is done.
-- [Fast things](#fast-things) end when you say something, and Claude hears how far they got.
+- [Fast things](#fast-things) go on, and Claude hears of it when they are over. Only what is about
+  them ends them: "no, not that one", "play faster", "click only the red ones".
+- "Louder" and "volume 40" are done beside it, and nothing waits for that.
+- **Without a key, sound alone changes nothing.** While you are [hands-free](using-wisp.md#hands-free)
+  a noise, music, a game, a film and other people hold up nothing and end nothing. Wisp only takes a
+  whole sentence that was said clearly and close by, and that is an order or a correction: "use the
+  left one", "no, the other one". With anything else say its name: "Wisp, what does kernel mean?".
+- To end it by voice, say "stop" or "Wisp, stop" by itself, with a short pause before it. In a loud
+  room Esc twice and the button are surer, and they always work.
+- With the keys held it rests while you talk. If only a noise was heard, it goes on as if nothing had
+  been.
 - A check of a proof, LaTeX and hints end the task, and so does anything you ask before its first
   step.
 

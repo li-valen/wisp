@@ -17,7 +17,7 @@ extension AppState {
     var hasTaskWaiting: Bool { paused != nil && isActing }
 
     /// Holding the keys, and until what was said is done.
-    func talkChanged() { hands.isResting = press != nil || paused != nil }
+    func talkChanged() { hands.isResting = press.map { $0.way != .handsFree } ?? false || paused != nil || mayStillGoOn }
 
     /// Returns once they do not talk any more, and whatever they have said is done. If it was for this answer to end, that is cancelled.
     func waitWhileTheyTalk() async throws {
@@ -50,13 +50,14 @@ extension AppState {
     /// - Parameter isSettled: The recognizer itself says that nothing came after it, so most of the wait is over.
     func heardInTask(_ soFar: String, isSettled: Bool = false) {
         stopping?.cancel()
-        guard let press, instant.command(in: soFar)?.wish == .stop, isSettled || !dictation.tellsSettled else { return }
+        guard let press, instant.command(in: soFar)?.wish == .stop, isSettled || !dictation.tellsSettled, dictation.certainty ?? 1 >= SpokenProof.certain else { return }
         let isLong = drawings.motion.mayFreeze || drawings.isFilming
         let rest = isSettled ? (isLong ? Self.longWordRest - Self.settledRest : .zero) : isLong ? Self.longWordRest : Self.wordRest
         stopping = Task {
             do { try await pause(for: rest) } catch { return }  // there are more words, or other ones
             guard isActing, self.press?.startedAt == press.startedAt else { return }
             self.press?.hasStoppedTask = true
+            taskEnd = .words
             if paused == nil { stopReply(keepsMarks: true) } else { dropPaused() }
             phase = .listening  // also in the first moment, when nothing has waited yet
             connector.warm(model: model, system: system)

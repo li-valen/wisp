@@ -55,7 +55,8 @@ If you then say something else, let go without wanting an answer, or press anoth
 Wisp drops that answer and shows you nothing of it. But Anthropic has received what you said until
 then, the pictures and everything else that goes with a question [as listed
 below](#what-goes-where). So the time to hide something is before you hold the keys. After a click
-on the microphone in the panel all of this is the same until the click that ends it.
+on the microphone in the panel all of this is the same until the click that ends it, or until three
+minutes have passed without a new word, which drops what was said.
 
 A sentence that Wisp answers by itself, such as "show my boards", "scroll down" or "open Notes", is
 not sent.
@@ -69,23 +70,34 @@ the same. All of these are single pictures, so macOS shows no sign that the scre
 
 ## Hands-free
 
-After [three quick taps](using-wisp.md#hands-free) the microphone is open without a key: from then on
-until you end it, whenever Wisp itself does not talk, and only while the ring around the ember is
-there. A short sound tells the beginning and the end.
+After [three taps](using-wisp.md#hands-free) the microphone is open without a key, from then on until
+you end it: while Wisp waits, while it thinks, **and also while it talks**, so that you can talk over
+it. A slip under the menu bar is there for all of that time, and its microphone is coral for exactly
+as long as the real one is on. It is off while the voice of macOS talks, and for the rest of an answer
+that was interrupted three times by a noise. A short sound tells the beginning and the end.
 
+- While Wisp talks, nothing that the microphone hears is turned into text. Wisp takes its own voice
+  out of the sound and only looks how loud the rest is. Once somebody talks over it, it falls silent,
+  and from a moment before that on the sound is read as at any other time.
 - What it hears is turned into text on your Mac, and only there: in a language that macOS would send
   to Apple, hands-free does not begin. The sound is in memory only, for about a minute at most, and
-  is dropped with the text.
+  is dropped with the text. The last two seconds are always kept there, so that no first word is
+  lost, and so are the last four seconds of what Wisp itself has said.
 - A sentence goes to Anthropic like a question that you ask with the keys, with pictures of your
-  screens. With "Head start" on, that can happen in a pause of yours before the sentence is over.
+  screens. It goes out as soon as it can be a whole question, half a second after a word, and once
+  more with the rest if you go on: at most twice in one sentence before the last time. With "Head
+  start" on, that can happen in a shorter pause as well, also twice at most.
 - A sound, a single word that Wisp does not know, and a voice that is much softer than yours go
   nowhere. Neither do words for which no voice was heard, or of which the recognizer is not sure:
   it can make whole sentences out of a silent room. No picture is taken for any of that. But Wisp
   cannot tell who is meant, so what somebody next to you says can be sent, too.
+- While Wisp does something for you, only a sentence that was said clearly and close by, and that is an
+  order, a correction or has Wisp's name in it, goes to Anthropic.
 - To tell a voice from the room, Wisp keeps in memory how loud the last minute was, and which
   languages you have asked in. Neither is saved. The Mac's own log gets numbers only, such as how many
   words and how sure, and never a word.
-- It ends after 20 seconds without a question, with a lock, sleep, Esc and one tap.
+- It ends after 45 seconds without a question, with a lock, sleep, Esc, one tap and the cross on the
+  slip.
 
 ## While Wisp does something for you
 

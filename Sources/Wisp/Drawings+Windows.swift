@@ -8,6 +8,8 @@ enum OwnWindow: Hashable {
     case shelf, questions
     /// Under the menu bar, see `WorkSlip`.
     case work
+    /// While it listens without a key, see `ListeningSlip`.
+    case listening
 }
 
 /// Follows one of them, which the person can drag somewhere else.
@@ -37,6 +39,7 @@ final class WindowPlace {
 extension Drawings {
     /// Everything of Wisp's that is no board. Nothing new is put there.
     var windowFrames: [CGRect] { [panelFrame()].compactMap { $0 } + ownWindows.values }
+    func windowFrames(but kind: OwnWindow) -> [CGRect] { [panelFrame()].compactMap { $0 } + ownWindows.filter { $0.key != kind }.values }
 
     /// What still takes clicks while Wisp uses the mouse itself: the slip, for its Stop button. All others let them through, see `isLending`.
     var framesThatStop: [CGRect] { ownWindows[.work].map { [$0] } ?? [] }

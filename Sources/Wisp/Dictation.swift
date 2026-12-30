@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import Foundation
 import WispCore
@@ -35,14 +36,17 @@ enum DictationError: LocalizedError, Equatable {
 
 /// One press of the hotkey, from the first sound to the transcript. It ends exactly once.
 @MainActor
-private final class DictationSession {
+final class DictationSession {
     private static let shortestHold: Duration = .milliseconds(250)
     private static let deadline: Duration = .milliseconds(2200)  // leaves room below the promised 2.5 s
     /// On top of that for a recognizer that is only slow when something is wrong, such as a model that macOS has to stand in for.
     private static let extraTime: Duration = .seconds(4)
     private static let maximumTasks = 30
 
+    typealias MicrophoneMaker = @MainActor (AVAudioFormat, OpenMicrophone.Handlers) -> any Microphone
+
     private let ears: any Ears
+    private let makeMicrophone: MicrophoneMaker
     private let onLevel: @MainActor (Double) -> Void
     private let onText: @MainActor (String, Bool) -> Void
     private let onSettled: @MainActor (String) -> Void
@@ -72,10 +76,11 @@ private final class DictationSession {
     private var waiters: [CheckedContinuation<String, Error>] = []
 
     init(
-        ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onText: @escaping @MainActor (String, Bool) -> Void,
+        ears: any Ears, makeMicrophone: @escaping MicrophoneMaker, onLevel: @escaping @MainActor (Double) -> Void, onText: @escaping @MainActor (String, Bool) -> Void,
         onSettled: @escaping @MainActor (String) -> Void, onSpeech: @escaping @MainActor (SpeechEnd, SpeechEnd.Sound) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         self.onSpeech = onSpeech
+        self.makeMicrophone = makeMicrophone
         self.ears = ears
         self.onLevel = onLevel
         self.onText = onText
@@ -84,24 +89,26 @@ private final class DictationSession {
     }
 
     var loudness: Double? { speechEnd.loudness }
+    var isWordless: Bool { transcript.text.isEmpty }
     private var isFinishing: Bool { releasedAt != nil }
     private var isListening: Bool { !isFinishing && outcome == nil }
 
     func begin() throws {
-        let feed = ears.microphone(
-            format: try recognize().format,
+        let feed = makeMicrophone(try recognize().format, OpenMicrophone.Handlers(
             onAudio: { [recognition] buffer in recognition.withLockUnchecked { $0?.append(buffer) } },
             onSound: { [weak self] in self?.hear($0) },
             onLive: { [weak self] isLive in
                 if let self, self.isListening { self.onLive(isLive) }
-            })
+            }))
         microphone = feed
         feed.start()
     }
 
-    func finish(isWhole: @escaping (String) -> Bool) async throws -> String {
+    /// - Parameter isAllHere: The microphone belongs to somebody else by now, so nothing more comes.
+    func finish(isAllHere: Bool = false, isWhole: @escaping (String) -> Bool) async throws -> String {
         self.isWhole = isWhole
         if !isFinishing { wrapUp() }
+        if isAllHere { closeMicrophone() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { waiter in
                 if let outcome { waiter.resume(with: outcome) } else { waiters += [waiter] }
@@ -247,7 +254,7 @@ private final class DictationSession {
 final class Dictation: ObservableObject {
     private static let decay = 0.6
     /// Loudness of the voice from 0 to 1, for drawing.
-    @Published private(set) var level: Double = 0
+    @Published var level: Double = 0
     /// Whether sound is arriving. Starting a microphone can take a second, and words said before that are lost.
     @Published private(set) var isReady = false
     /// Called with all that was understood so far. Later words can change earlier ones. The last ones often come after the keys were let go,
@@ -260,9 +267,12 @@ final class Dictation: ObservableObject {
     /// Called right before that, with the sound itself.
     var onSound: ((SpeechEnd.Sound) -> Void)?
 
-    private let ears: any Ears
+    let ears: any Ears
     /// The one that is listening. One that only waits for its text belongs to the call of `finish()`.
-    private var session: DictationSession?
+    var session: DictationSession?
+    /// See Dictation+Open.swift.
+    var onEverySound: ((SpeechEnd.Sound) -> Void)?
+    var open: OpenMicrophone?, mayStayOpen = false, ownVoice: OwnVoice?
 
     init(ears: any Ears = SystemEars()) {
         self.ears = ears
@@ -272,6 +282,9 @@ final class Dictation: ObservableObject {
     var isListening: Bool { session != nil }
     /// How loud whoever talks is, on the scale of `level`. Nil as long as hardly anything was heard.
     var loudness: Double? { session?.loudness }
+
+    /// Whether no word was understood yet of what is listened to now.
+    var isWordless: Bool { session?.isWordless ?? true }
 
     /// How sure the recognizer is of what it has told last, also of the final text. Nil if it does not say.
     var certainty: Double? { session.map(\.certainty) ?? lastCertainty }
@@ -300,11 +313,12 @@ final class Dictation: ObservableObject {
 
     /// Checks everything that can be checked at once, then opens the microphone in the background. Problems found later
     /// are thrown by `finish()`. Never prompts for permission.
-    func start() throws {
+    /// - Parameter start: From when on, if a microphone is open already: see `staysOpen()`.
+    func start(from start: ContinuousClock.Instant = .now) throws {
         cancel()
         try ears.check()
         let started = DictationSession(
-            ears: ears,
+            ears: ears, makeMicrophone: { [weak self] in self?.microphone($0, $1, from: start) ?? Nothing() },
             onLevel: { [weak self] loudness in
                 guard let self else { return }
                 // Rises at once and falls gently, but a microphone that is muted reads as silence.
@@ -331,6 +345,14 @@ final class Dictation: ObservableObject {
         let text = try await finishing.finish(isWhole: isWhole)
         lastCertainty = finishing.certainty
         return text
+    }
+
+    /// The same for whoever listens on at once: call it, open the microphone again, and then wait for what it returns, which also says how sure the recognizer is.
+    func handsOver() -> @MainActor () async throws -> (text: String, certainty: Double?) {
+        guard let finishing = session else { return { ("", nil) } }
+        session = nil
+        resetMeter()
+        return { (try await finishing.finish(isAllHere: true) { _ in false }, finishing.certainty) }
     }
 
     /// Stops listening and throws away what was heard since `start()`.

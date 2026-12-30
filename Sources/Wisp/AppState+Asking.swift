@@ -55,8 +55,10 @@ extension AppState {
     func beginListening(by way: Press.Way = .keys) {
         guard !isShutDown, !isTalking else { return }
         if press?.way == .handsFree { abandonListening() }  // they hold the keys in the middle of a sentence, and begin anew
-        if way != .handsFree { handsFree.isEarOpen = false }  // the microphone is for this now
-        hands.isResting = true  // first, because opening the microphone takes a moment
+        if way != .handsFree { (handsFree.isEarOpen, handsFree.breakIn) = (false, nil) }  // the microphone is for this now
+        if way == .keys, handsFree.isThirdAwaited { keepsMicrophoneOpen() }
+        // First, because opening the microphone takes a moment. Without the keys nothing goes on that could rest, and commands are done while they talk.
+        if way != .handsFree { hands.isResting = true }
         let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
@@ -92,7 +94,9 @@ extension AppState {
         guard let press = pressAtRelease() else { return }  // stopped while the keys were down
         mark(.released)
         let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way != .keys)
-        guard isHold || isClick else { return finishTap(press) }
+        guard isClick || isHold && !isSlowTap(press) else { return finishTap(press) }
+        countsAsFirstTap(press)
+        if !isHandsFree { dictation.letsGo() }
         // The circle of the last question fades, and this one's stays until the answer begins.
         if !hasTaskWaiting, paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
         typed.answered()
@@ -114,6 +118,7 @@ extension AppState {
             mark(.transcript)
             let heard = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let question = press.way == .handsFree ? wordsForHandsFree(heard, after: live) : heard else { return leavesTheRoomAlone(press) }
+            if press.way == .handsFree { await handsFree.deeds?.value }  // what they have said before comes first
             // Also in a hold it can be a guess, if nobody has said anything.
             if press.way != .handsFree, dictation.certainty ?? 1 >= SpokenProof.certain { notesLanguage(of: question) }
             var sentence = Sentence(
@@ -121,7 +126,8 @@ extension AppState {
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
                 hasStoppedCommand: press.hasStoppedCommand, stillOpening: press.stillOpening, isSpoken: true, askedAt: askedAt, askedIn: askedIn
             )
-            if question.isEmpty, hasTaskWaiting { return leaveTaskAlone(saying: press.nothingHeard(keys: shortcutName)) }
+            // Only a noise, or nothing: then the task goes on as if nobody had held them.
+            if hasTaskWaiting, question.isEmpty || dictation.certainty ?? 1 < SpokenProof.noise { return leaveTaskAlone(saying: nil) }
             if paused != nil, try await doBesideAnswer(sentence) { return }
             if hasTaskWaiting {
                 if try await tellTask(sentence, marked: traced, seen: look) { return }

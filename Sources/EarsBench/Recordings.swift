@@ -54,7 +54,7 @@ struct RecordingMaker {
             let made = try await speak(sentence.spoken, with: kokoro, voice: voice, pace: pace)
             try write(made, rate: Double(KokoroAneConstants.sampleRate), to: folder.appending(path: "\(sentence.id)-\(voice).wav"))
             let mac = Self.macVoices[index % Self.macVoices.count]
-            try say(sentence.spoken, voice: mac, to: folder.appending(path: "\(sentence.id)-\(mac.prefix { $0 != " " }.lowercased()).wav"))
+            try Self.say(sentence.spoken, voice: mac, to: folder.appending(path: "\(sentence.id)-\(mac.prefix { $0 != " " }.lowercased()).wav"))
         }
     }
 
@@ -84,7 +84,7 @@ struct RecordingMaker {
     }
 
     /// Writes a file and plays nothing: that is what -o does.
-    private func say(_ text: String, voice: String, to file: URL) throws {
+    static func say(_ text: String, voice: String, to file: URL) throws {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/say")
         process.arguments = ["-v", voice, "-o", file.path, "--data-format=LEI16@22050", text]

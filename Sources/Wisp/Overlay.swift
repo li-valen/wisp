@@ -113,8 +113,9 @@ final class Overlay {
         state.dictation.$isReady
             .sink { [weak self] isReady in self?.model.isMicrophoneReady = isReady }
             .store(in: &subscriptions)
-        state.handsFree.$isEarOpen
-            .sink { [weak self] in self?.model.isEarOpen = $0 }
+        // What it thinks about is the news then, and the slip says that it still listens.
+        state.handsFree.$isEarOpen.combineLatest(state.$phase, state.$isActing)
+            .sink { [weak self] in self?.model.isEarOpen = $0 && ($1 != .thinking || $2) }
             .store(in: &subscriptions)
         state.trail.$marks
             .sink { [weak self] marks in

@@ -27,6 +27,9 @@ public final class LiveReader {
         public static let standard = Pace(every: .milliseconds(200), share: 0.5)
     }
 
+    /// On a Mac that is busy a reading takes seconds, and a word needs two of them. Resting for as long after each one would double that.
+    private static let longestRest: Duration = .milliseconds(400)
+
     public nonisolated let sound = SoundSoFar()
     private let language: String?
     private let words: [String]
@@ -87,7 +90,7 @@ public final class LiveReader {
                     (last, readUpTo) = (news, samples.count)
                 }
                 let took = started.duration(to: .now)
-                try await Task.sleep(for: max(pace.every, took / pace.share) - took)
+                try await Task.sleep(for: min(max(pace.every, took / pace.share) - took, Self.longestRest))
             }
         } catch {
             // The end of the hold cuts off a reading. Any other trouble comes up again when all of it is read, and is told then.

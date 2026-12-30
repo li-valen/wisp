@@ -42,8 +42,8 @@ final class HandsTask {
     var isActing: Bool { runner.isActing }
 
     /// They say something to it. False if it has not begun to act, or is over: then it is no part of it.
-    func hear(_ theirs: TheirWords, _ settings: HandsSettings) -> Bool {
-        guard isActing, words.hear(theirs) else { return false }
+    func hear(_ theirs: TheirWords, _ settings: HandsSettings, canWait: Bool) -> Bool {
+        guard isActing, words.hear(theirs, canWait: canWait) else { return false }
         runner.hears(settings)
         mayReflex = mayReflex || canAct && settings.mayReflex
         reading.hears(theirs.text)
