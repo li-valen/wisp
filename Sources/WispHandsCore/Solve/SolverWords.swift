@@ -12,7 +12,7 @@ public enum SolverWords {
     /// Whether the title of a window names a game with rules, such as "Play Chess Online Against the Computer". Nobody has to say it once it is there.
     public static func isGame(_ title: String) -> Bool { title.contains { !$0.isWhitespace } && titles.matches(AskedWords.plain(title)) }
 
-    private static let titles = WordPattern("\\b(?:sudoku|chess|checkers|draughts|crossword|nonograms?|picross|minesweeper|wordle|2048|connect (?:four|4)|reversi|othello|gomoku|tic tac toe|puzzles?|schach|ratsel|echecs|ajedrez)\\b|象棋|数独")
+    private static let titles = WordPattern("\\b(?:sudoku|chess|checkers|draughts|crossword|nonograms?|picross|minesweeper|wordle|2048|connect (?:four|4)|tetris|reversi|othello|gomoku|tic tac toe|puzzles?|schach|ratsel|echecs|ajedrez)\\b|象棋|数独")
 
     /// Sounds like somebody who wants to be shown the way through an app, and may be about a board all the same. Claude sees which.
     private static let coaching = WordPattern("\\bwhat (?:should|do|would|can) (?:i|you|we) (?:do|play|move)\\b")

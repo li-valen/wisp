@@ -1,0 +1,22 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Jewel shaft</title><body><header></header><main><h1>Jewel shaft</h1><canvas id="b" width="700" height="640"></canvas></main>
+<script src="board.js"></script><script>
+// Three jewels fall as a column. Up puts the lowest on top. Three or more of a color in a line, also aslant, go, and what is above comes down. ?row=ms, goal=30
+const W = 6, H = 13, S = 44, X = 30, Y = 20, g = b.getContext("2d"), colors = ["#e2574c", "#3fa7d6", "#59cd90", "#fac05e"];
+let G = [...Array(H)].map(() => Array(W).fill(-1)), P = null, on = false, due = 0, lit = null; R.gone = 0; R.pieces = 0;
+const fits = p => [0, 1, 2].every(i => p.c >= 0 && p.c < W && p.r + i < H && G[p.r + i][p.c] < 0);
+const spawn = now => { P = { r: 0, c: 3, m: [chance(4), chance(4), chance(4)] }; due = now + num("row", 700); if (!fits(P)) { P = null; R.over = true } };
+const go = (dr, dc) => { const q = { ...P, r: P.r + dr, c: P.c + dc }; return fits(q) && (P = q, true) };
+const lines = () => { const all = new Set(); for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const run = [0, 1, 2].map(i => [r + dr * i, c + dc * i]); if (run.every(([y, x]) => G[y]?.[x] >= 0 && G[y][x] == G[r][c])) run.forEach(([y, x]) => all.add(y * W + x)) } return all };
+const rest = now => { const all = lines(); if (all.size) lit = { all, end: now + 250 }; else if (R.gone >= num("goal", 30)) R.over = R.won = true; else spawn(now) };
+const lie = now => { P.m.forEach((v, i) => G[P.r + i][P.c] = v); P = null; R.pieces++; moved(); rest(now) };
+onkeydown = e => { if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"].includes(e.key)) return; e.preventDefault(); if (!on) { if (e.key == "Enter") { on = true; spawn(performance.now()) } return } if (!P) return;
+  if (e.key == "ArrowLeft") go(0, -1); if (e.key == "ArrowRight") go(0, 1); if (e.key == "ArrowUp") P.m = [P.m[2], P.m[0], P.m[1]]; if (e.key == "ArrowDown") { while (go(1, 0)); lie(performance.now()) } };
+const jewel = (r, c, v, a = 1) => { g.globalAlpha = a; g.fillStyle = colors[v]; g.beginPath(); g.arc(X + c * S + S / 2, Y + r * S + S / 2, S * .44, 0, 7); g.fill(); g.globalAlpha = 1 };
+const step = now => { if (on && !R.over) { if (lit && now > lit.end) { lit.all.forEach(i => G[Math.floor(i / W)][i % W] = -1); R.gone += lit.all.size; lit = null; for (let c = 0; c < W; c++) { const left = G.map(r => r[c]).filter(v => v >= 0); for (let r = 0; r < H; r++) G[r][c] = r < H - left.length ? -1 : left[r - H + left.length] } rest(now) }
+    if (P && now > due) { due = now + num("row", 700); if (!go(1, 0)) lie(now) } }
+  g.fillStyle = "#efe7da"; g.fillRect(0, 0, 700, 640); g.fillStyle = "#3b3147"; g.fillRect(X, Y, W * S, H * S); g.strokeStyle = "#4a3f58"; g.lineWidth = 1; for (let r = 0; r <= H; r++) { g.beginPath(); g.moveTo(X, Y + r * S + .5); g.lineTo(X + W * S, Y + r * S + .5); g.stroke() } for (let c = 0; c <= W; c++) { g.beginPath(); g.moveTo(X + c * S + .5, Y); g.lineTo(X + c * S + .5, Y + H * S); g.stroke() }
+  G.forEach((row, r) => row.forEach((v, c) => v >= 0 && jewel(r, c, v, lit?.all.has(r * W + c) ? .4 + .4 * (Math.floor(now / 50) % 2) : 1))); if (P) P.m.forEach((v, i) => jewel(P.r + i, P.c, v));
+  g.fillStyle = "#3b3147"; g.font = "16px sans-serif"; ["Three jewels of a color in a line,", "straight or aslant, disappear,", "and those above them come down.", "", "← → move the column", "↑ puts its lowest jewel on top", "↓ drops it", "", "Colors: red, blue, green, yellow", "", `Jewels gone: ${R.gone} of ${num("goal", 30)}`, "", R.over ? (R.won ? "You made it!" : "Game over") : on ? "" : "Press Enter to begin"].forEach((t, i) => g.fillText(t, 330, 50 + i * 24));
+  requestAnimationFrame(step) };
+requestAnimationFrame(step);
+</script>

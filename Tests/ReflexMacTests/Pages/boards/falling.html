@@ -1,0 +1,34 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Falling blocks</title><body><header></header><main><h1>Falling blocks</h1><canvas id="b" width="760" height="720"></canvas></main>
+<script src="board.js"></script><script>
+// ?look=dark|light|old, keys=wasd, row=ms for a row, faster=0.85 for every ten rows, goal=40, flash=ms, ghost=pale|line|none, cell=32, soft=1 for no hard drop
+const look = ask.get("look") ?? "dark", W = 10, H = 20, S = num("cell", 32), g = b.getContext("2d"), wasd = ask.get("keys") == "wasd", soft = num("soft", 0);
+const L = { dark: ["#10131a", "#10131a", "#262b38", ["#00e5e5", "#e5d500", "#a030e0", "#20d040", "#e03838", "#3858e8", "#e58a10"]], light: ["#fbfaf5", "#eceff3", null, ["#2f6f9f", "#c98a1b", "#7b4fa3", "#3e8e5a", "#b5423c", "#34508f", "#c4632a"]], old: ["#c4cfa1", "#c4cfa1", null, ["#4d533c", "#4d533c", "#4d533c", "#4d533c", "#4d533c", "#4d533c", "#4d533c"]] }[look];
+const shapes = [["....", "####"], ["##", "##"], [".#.", "###", "..."], [".##", "##.", "..."], ["##.", ".##", "..."], ["#..", "###", "..."], ["..#", "###", "..."]].map(s => { const n = s[0].length; return [...Array(n)].map((_, r) => [...Array(n)].map((_, c) => s[r]?.[c] == "#")) });
+const names = wasd ? { a: "left", d: "right", w: "turn", s: "drop" } : { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "turn", ArrowDown: "down", " ": soft ? "" : "drop" };
+let G = [...Array(H)].map(() => Array(W).fill(-1)), bag = [], P = null, N = null, lit = null, on = false, due = 0, score = 0; R.lines = 0; R.pieces = 0; R.row = 0;
+const roll = () => { if (!bag.length) bag = [0, 1, 2, 3, 4, 5, 6]; return bag.splice(chance(bag.length), 1)[0] };
+const cells = p => p.m.flatMap((r, y) => r.flatMap((v, x) => v ? [[p.r + y, p.c + x]] : [])), fits = p => cells(p).every(([r, c]) => c >= 0 && c < W && r < H && (r < 0 || G[r][c] < 0));
+const speed = () => num("row", 800) * num("faster", .85) ** Math.floor(R.lines / 10);
+const spawn = now => { const k = N ?? roll(); N = roll(); P = { k, m: shapes[k], r: k ? 0 : -1, c: k == 1 ? 4 : 3 }; due = now + speed(); if (!fits(P)) { R.over = true; R.diedAt = Math.round(speed()); P = null } };
+const go = (dr, dc) => { const q = { ...P, r: P.r + dr, c: P.c + dc }; return fits(q) && (P = q, true) };
+const turn = () => { const n = P.m.length, m = P.m.map((_, y) => P.m.map((_, x) => P.m[n - 1 - x][y])); for (const [dc, dr] of [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]]) { const q = { ...P, m, r: P.r + dr, c: P.c + dc }; if (fits(q)) { P = q; return } } };
+const lie = now => { cells(P).forEach(([r, c]) => { if (r >= 0) G[r][c] = P.k }); P = null; R.pieces++; moved(); const full = G.flatMap((r, y) => r.every(v => v >= 0) ? [y] : []); if (full.length) lit = { full, end: now + num("flash", 300) }; else spawn(now) };
+onkeydown = e => { const d = names[e.key]; if (!d) return; e.preventDefault(); if (!P) return; if (d == "left") go(0, -1); if (d == "right") go(0, 1); if (d == "turn") turn(); if (d == "down" && !go(1, 0)) lie(performance.now()); if (d == "drop") { while (go(1, 0)); lie(performance.now()) } };
+const button = [W * S / 2 - 70, H * S / 2 - 24, 140, 48];
+b.onclick = e => { const [x, y, w, h] = button; if (!on && e.offsetX > x && e.offsetX < x + w && e.offsetY > y && e.offsetY < y + h) { on = true; spawn(performance.now()) } };
+const block = (x, y, s, color) => { g.fillStyle = color; g.fillRect(x + 1, y + 1, s - 2, s - 2); if (look == "dark") { g.fillStyle = "#fff5"; g.fillRect(x + 1, y + 1, s - 2, 4) } if (look == "old") { g.fillStyle = L[0]; g.fillRect(x + 4, y + 4, s - 8, s - 8); g.fillStyle = color; g.fillRect(x + 7, y + 7, s - 14, s - 14) } };
+const draw = now => {
+  const ink = look == "dark" ? "#eee" : "#222"; g.fillStyle = look == "dark" ? "#1c2130" : look == "old" ? "#aab58a" : "#fff"; g.fillRect(0, 0, 760, 720);
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { if (L[2]) { g.fillStyle = L[2]; g.fillRect(c * S, r * S, S, S) } g.fillStyle = L[(r + c) % 2]; L[2] ? g.fillRect(c * S + 1, r * S + 1, S - 1, S - 1) : g.fillRect(c * S, r * S, S, S); if (G[r][c] >= 0) block(c * S, r * S, S, L[3][G[r][c]]) }
+  if (lit) { g.fillStyle = Math.floor(now / 60) % 2 ? "#fff" : "#999"; lit.full.forEach(r => g.fillRect(0, r * S, W * S, S)) }
+  if (P) { const q = { ...P }, kind = ask.get("ghost") ?? "pale"; while (fits({ ...q, r: q.r + 1 })) q.r++;
+    if (kind != "none") cells(q).forEach(([r, c]) => { if (kind == "pale") { g.globalAlpha = .3; g.fillStyle = L[3][P.k]; g.fillRect(c * S + 1, r * S + 1, S - 2, S - 2); g.globalAlpha = 1 } else { g.strokeStyle = L[3][P.k]; g.lineWidth = 2; g.strokeRect(c * S + 2, r * S + 2, S - 4, S - 4) } });
+    cells(P).forEach(([r, c]) => block(c * S, r * S, S, L[3][P.k])) }
+  const x = W * S + 40; g.fillStyle = ink; g.font = "bold 18px sans-serif"; g.fillText("NEXT", x, 24); g.fillText("LINES", x, 210); g.fillText("SCORE", x, 290); g.font = "28px sans-serif"; g.fillText(R.lines, x, 242); g.fillText(score, x, 322);
+  g.fillStyle = L[0]; g.fillRect(x, 36, 140, 110); if (on && N != null) shapes[N].forEach((r, y) => r.forEach((v, c) => v && block(x + 24 + c * 24, 52 + y * 24, 24, L[3][N])));
+  g.fillStyle = ink; g.font = "15px sans-serif"; (wasd ? ["A and D move", "W turns", "S drops"] : ["← and → move", "↑ turns", "↓ goes down faster", ...(soft ? [] : ["Space drops"])]).forEach((t, i) => g.fillText(t, x, 370 + i * 24));
+  if (!on || R.over) { g.fillStyle = "#000a"; g.fillRect(0, 0, W * S, H * S); g.fillStyle = "#fff"; g.font = "bold 24px sans-serif"; g.textAlign = "center"; if (R.over) g.fillText(R.won ? "You made it!" : "Game over", W * S / 2, H * S / 2); else { g.fillStyle = "#2f7de1"; g.fillRect(...button); g.fillStyle = "#fff"; g.fillText("Start", W * S / 2, H * S / 2 + 8) } g.textAlign = "left" } };
+const step = now => { if (on && !R.over) { if (lit && now > lit.end) { const n = lit.full.length; G = [...Array(n)].map(() => Array(W).fill(-1)).concat(G.filter((_, y) => !lit.full.includes(y))); lit = null; R.lines += n; score += [0, 100, 300, 500, 800][n]; if (R.lines >= num("goal", 40)) { R.over = R.won = true } else spawn(now) }
+    while (P && now > due) { due += speed(); if (!go(1, 0)) lie(now) } R.row = Math.round(speed()) } draw(now); requestAnimationFrame(step) };
+requestAnimationFrame(step);
+</script>

@@ -28,7 +28,7 @@ final class SolverWorld: @unchecked Sendable {  // one thread at a time, under `
         let has = try run("JSON.stringify(\(Self.list(Function.allCases.map(\.rawValue))).filter(k => typeof P[k] == 'function'))", within: 1, named: "the solver")
         functions = Set((Self.array(has) as? [String] ?? []).compactMap(Function.init))
         guard functions.contains(.after) else { throw SolverTrouble.missing("after") }
-        let tests = try run("JSON.stringify((Array.isArray(P.tests) ? P.tests : []).slice(0, 6).map(t => JSON.stringify(t)))", within: 1, named: "tests")
+        let tests = try run("JSON.stringify((Array.isArray(P.tests) ? P.tests : []).slice(0, 24).map(t => JSON.stringify(t)))", within: 1, named: "tests")
         self.tests = Self.array(tests) as? [String] ?? []
         engine = try? run("typeof P.engine == 'string' ? P.engine : ''", within: 1, named: "engine").lowercased()
         if engine?.isEmpty ?? true || !functions.contains(.fen) { engine = nil }

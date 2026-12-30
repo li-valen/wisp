@@ -36,6 +36,7 @@ struct SolverCheck {
     /// Everything that can be tried without the board at hand. Throws what is wrong.
     /// - Parameter kept: Boards that it has solved before.
     func passesTests(_ kept: [String] = []) throws {
+        if FallingRules.isMeant(rules.world) { return try FallingRules(rules).passes() }
         for test in rules.world.tests + kept {
             guard let state = BoardState(json: test) else { throw SolverTrouble.odd("no board in b", in: "tests") }
             let counts = state.facts["n"] as? [NSNumber]
