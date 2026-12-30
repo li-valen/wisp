@@ -19,7 +19,7 @@ final class HandsFreeTests: HandsFreeTestCase {
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(opened, 0)
         XCTAssertEqual(cues.played.last, .listen)
-        XCTAssertEqual(app.notice, "I'm listening. Tap Control and Option to stop.")
+        XCTAssertEqual(app.handsFree.board.news?.line, "Listening")
         tap(app)
         isOver(app)
         XCTAssertEqual(cues.played.last, .heard)

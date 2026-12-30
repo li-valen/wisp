@@ -12,6 +12,7 @@ struct WorkSlipPlace {
     var controls: [CGRect] = []
     /// Where they have dragged it. Then nothing else counts.
     var moved: CGVector?
+    var size = WorkSlipView.size
 
     /// To the menu bar, and to the sides.
     private static let gap: CGFloat = 4, margin: CGFloat = 8
@@ -27,14 +28,14 @@ struct WorkSlipPlace {
 
     var frame: CGRect? {
         guard let display = displays.first(where: { $0.holds(pointer) }) ?? displays.first else { return nil }
-        let usual = Self.usual(on: display)
+        let usual = Self.usual(on: display, size: size)
         if let moved { return usual.offsetBy(dx: moved.dx, dy: moved.dy).moved(inside: Self.room(of: display)) }
         return Self.along(usual, in: Self.room(of: display)).min { cost(of: $0, from: usual) < cost(of: $1, from: usual) }
     }
 
     /// In the middle, right under the menu bar.
-    static func usual(on display: Display) -> CGRect {
-        let size = WorkSlipView.size, room = room(of: display)
+    static func usual(on display: Display, size: CGSize = WorkSlipView.size) -> CGRect {
+        let room = room(of: display)
         return CGRect(x: (room.midX - size.width / 2).rounded(), y: room.maxY - size.height, width: size.width, height: size.height)
     }
 

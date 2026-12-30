@@ -85,17 +85,23 @@ The others are `way.weather`, `way.near`, `way.search` and `way.video`.
 
 ### Hands-free
 
-Tap your shortcut three times quickly, and you need not hold it. Wisp listens, and your question goes
-out by itself when you stop talking, after a bit more than a second. A pause behind "and then" or a
-comma may be longer. If you go on right after it went out, both halves are asked as one. After the
-answer Wisp listens again.
+Tap your shortcut three times, as quickly as you like within half a second from one tap to the next,
+and you need not hold it. Wisp listens, and your question goes out by itself when you stop talking,
+after a bit less than a second. A pause behind "and then" or a comma may be longer. If you go on
+while Wisp still thinks, both halves are asked as one. After the answer Wisp listens again. Two taps
+open the panel, half a second after the second one, because a third may still come.
 
-- **The ring around the ember is there for exactly as long as the microphone is open.** While Wisp
-  talks it is closed, so that Wisp does not hear itself.
-- **To end it,** tap the shortcut once, press Esc, or say "stop listening" or "that's all". It ends
-  by itself after 20 seconds without a question, when you lock the Mac or it goes to sleep, and when
-  nothing comes from the microphone.
-- One tap while it talks silences it, and it listens at once.
+- **A slip under the menu bar is there for as long as this goes on,** and says what Wisp does.
+  The microphone on it is coral while the real one is on, and moves with your voice, and gray and
+  crossed out while it is off. Wait for the short sound at the beginning: with a wireless headset the
+  microphone takes a second. Clicks go through the slip to what lies under it, except on its cross.
+- **To end it,** tap the shortcut once, press Esc, click the cross, or say "stop listening" or
+  "that's all". It ends by itself after 45 seconds without a question, when you lock the Mac or it
+  goes to sleep, and when nothing comes from the microphone.
+- **Talk over Wisp, and it falls silent** within half a second and listens: "stop", "louder", "no, I
+  meant the other one". If nobody has said anything after all, it goes on where it was. This works
+  with the natural voice. While the voice of macOS talks the microphone is off, because Wisp could
+  not tell that voice from yours. One tap silences either of them, and Wisp listens at once.
 - While Wisp does something for you, what you say [goes into the
   task](tasks.md#talk-to-it-while-it-works), and "stop" ends the task but not the listening.
 - You can hold the keys or type in between, and it goes on afterwards.
@@ -105,10 +111,10 @@ answer Wisp listens again.
   again a bit louder, or hold the keys.
 - In a language that is not one of your Mac's, Wisp has to hear you more clearly, until you have
   asked something in it with the keys or by typing.
-- Wisp cannot know who is meant: a film or somebody next to you can still ask it something. Then tap
-  once.
-- It works only in a language that your Mac understands by itself. With a wireless headset each
-  change between listening and talking takes about a second.
+- Wisp cannot know who is meant: a film or somebody next to you can still ask it something, and can
+  make it fall silent for a moment while it talks. Then tap once.
+- It works only in a language that your Mac understands by itself. With very loud loudspeakers you
+  have to talk louder than usual to be noticed over Wisp.
 
 ### Talk without the keys
 

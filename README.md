@@ -74,7 +74,7 @@ how to remove it all again.
 | Esc | silences it and takes its marks away |
 | Esc twice | stops what it is doing |
 | Control+Option twice, quickly | opens the panel, where you can type instead |
-| Control+Option three times, quickly | Wisp listens [without the keys](docs/using-wisp.md#hands-free) until you tap once more |
+| Control+Option three times | Wisp listens [without the keys](docs/using-wisp.md#hands-free) until you tap once more |
 
 ## Ten good things to say
 

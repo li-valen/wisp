@@ -54,7 +54,8 @@ extension AppState {
     func beginListening(by way: Press.Way = .keys) {
         guard !isShutDown, !isTalking else { return }
         if press?.way == .handsFree { abandonListening() }  // they hold the keys in the middle of a sentence, and begin anew
-        if way != .handsFree { handsFree.isEarOpen = false }  // the microphone is for this now
+        if way != .handsFree { (handsFree.isEarOpen, handsFree.breakIn) = (false, nil) }  // the microphone is for this now
+        if way == .keys, handsFree.isThirdAwaited { keepsMicrophoneOpen() }
         hands.isResting = true  // first, because opening the microphone takes a moment
         let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
@@ -92,6 +93,7 @@ extension AppState {
         let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way != .keys)
         guard isClick || isHold && !isSlowTap(press) else { return finishTap(press) }
         countsAsFirstTap(press)
+        if !isHandsFree { dictation.letsGo() }
         // The circle of the last question fades, and this one's stays until the answer begins.
         if !hasTaskWaiting, paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
         typed.answered()

@@ -14,6 +14,9 @@ final class ScriptedEars: Ears {
     init(_ script: SpokenScript = SpokenScript()) { self.script = script }
 
     var tellsSettled: Bool { script.tellsSettled }
+    /// What takes Wisp's own voice out of the sound. A test says when somebody talks over it.
+    private(set) var ownVoice: OwnVoice?
+    func takesOut(_ voice: OwnVoice?) { ownVoice = voice }
     /// Why nothing can be heard.
     var trouble: DictationError?
     var soundGoes: SpeechWay?
@@ -31,7 +34,7 @@ final class ScriptedEars: Ears {
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        let microphone = ScriptedMicrophone(script, format: format, onAudio: onAudio, onSound: onSound, onLive: onLive)
+        let microphone = ScriptedMicrophone(script, turn: { [weak self] in self.map { ($0.script, $0.recognitions.count) } }, format: format, onAudio: onAudio, onSound: onSound, onLive: onLive)
         microphones += [microphone]
         return microphone
     }
@@ -84,6 +87,8 @@ final class ScriptedRecognition: Recognition, @unchecked Sendable {
 final class ScriptedMicrophone: Microphone {
     private(set) var stoppedAt: ContinuousClock.Instant?
     private let script: SpokenScript
+    /// What is said now, and how often the recognizer has begun. A microphone can stay open for several questions.
+    private let turn: @MainActor () -> (script: SpokenScript, number: Int)?
     private let buffer: AVAudioPCMBuffer
     private let onAudio: MicrophoneFeed.AudioHandler
     private let onSound: MicrophoneFeed.SoundHandler
@@ -92,12 +97,13 @@ final class ScriptedMicrophone: Microphone {
     private var running: Task<Void, Error>?
 
     init(
-        _ script: SpokenScript, format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
+        _ script: SpokenScript, turn: @escaping @MainActor () -> (script: SpokenScript, number: Int)? = { nil }, format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         let frames = AVAudioFrameCount((script.bufferLength / .seconds(1) * format.sampleRate).rounded())
         buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
         buffer.frameLength = frames
+        self.turn = turn
         (self.script, self.onAudio, self.onSound, self.onLive) = (script, onAudio, onSound, onLive)
     }
 
@@ -105,13 +111,16 @@ final class ScriptedMicrophone: Microphone {
         MainActor.assumeIsolated {
             let startedAt = ContinuousClock.now
             running = Task {
+                var (last, first) = (turn()?.number, 0)
                 for number in 0... {
                     let end = startedAt + script.bufferLength * (number + 1)
                     try await Task.sleep(until: end + script.microphoneDelay, clock: .continuous)
                     onAudio(buffer)
                     if !hasAudio { onLive(true) }
                     hasAudio = true
-                    onSound(.init(level: script.level(ofBuffer: number), decibels: script.decibels(ofBuffer: number), until: end))
+                    if turn()?.number != last { (last, first) = (turn()?.number, number) }
+                    let now = turn()?.script ?? script
+                    onSound(.init(level: now.level(ofBuffer: number - first), decibels: now.decibels(ofBuffer: number - first), until: end))
                 }
             }
         }

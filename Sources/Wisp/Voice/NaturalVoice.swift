@@ -172,6 +172,9 @@ final class NaturalVoice: ObservableObject {
 
     // MARK: - Speaking
 
+    /// See `OwnVoice`.
+    var played: PlayedSound? { output.played }
+
     /// Whether there is anything left to be heard.
     var isSpeaking: Bool { !waiting.isEmpty || !playing.isEmpty }
     /// What was not heard to its end, in its order, and whether the first of it can be heard now.

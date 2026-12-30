@@ -65,13 +65,19 @@ the same. All of these are single pictures, so macOS shows no sign that the scre
 
 ## Hands-free
 
-After [three quick taps](using-wisp.md#hands-free) the microphone is open without a key: from then on
-until you end it, whenever Wisp itself does not talk, and only while the ring around the ember is
-there. A short sound tells the beginning and the end.
+After [three taps](using-wisp.md#hands-free) the microphone is open without a key, from then on until
+you end it: while Wisp waits, while it thinks, **and also while it talks**, so that you can talk over
+it. A slip under the menu bar is there for all of that time, and its microphone is coral for exactly
+as long as the real one is on. It is off while the voice of macOS talks, and for the rest of an answer
+that was interrupted three times by a noise. A short sound tells the beginning and the end.
 
+- While Wisp talks, nothing that the microphone hears is turned into text. Wisp takes its own voice
+  out of the sound and only looks how loud the rest is. Once somebody talks over it, it falls silent,
+  and from a moment before that on the sound is read as at any other time.
 - What it hears is turned into text on your Mac, and only there: in a language that macOS would send
   to Apple, hands-free does not begin. The sound is in memory only, for about a minute at most, and
-  is dropped with the text.
+  is dropped with the text. The last two seconds are always kept there, so that no first word is
+  lost, and so are the last four seconds of what Wisp itself has said.
 - A sentence goes to Anthropic like a question that you ask with the keys, with pictures of your
   screens. With "Head start" on, that can happen in a pause of yours before the sentence is over.
 - A sound, a single word that Wisp does not know, and a voice that is much softer than yours go
@@ -81,7 +87,8 @@ there. A short sound tells the beginning and the end.
 - To tell a voice from the room, Wisp keeps in memory how loud the last minute was, and which
   languages you have asked in. Neither is saved. The Mac's own log gets numbers only, such as how many
   words and how sure, and never a word.
-- It ends after 20 seconds without a question, with a lock, sleep, Esc and one tap.
+- It ends after 45 seconds without a question, with a lock, sleep, Esc, one tap and the cross on the
+  slip.
 
 ## While Wisp does something for you
 

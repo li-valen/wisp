@@ -226,6 +226,7 @@ final class AppState: ObservableObject {
         self.overlay = overlay
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
+        handsFree.window = ListeningWindow(handsFree.board, in: drawings)
         hands.watchOwnClicks()
         trail.window = TrailWindow(trail)
         loadKey()

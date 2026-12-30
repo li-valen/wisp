@@ -13,11 +13,13 @@ final class HandsFree: ObservableObject {
         /// The room still sounds a little when Wisp's own voice is over.
         var echo: Duration = .milliseconds(300)
         /// Nobody has said anything to Wisp for so long, so it ends by itself.
-        var silence: Duration = .seconds(20)
+        var silence: Duration = .seconds(45)
         /// A bit more, if there is something to be heard right then.
         var lastWord: Duration = .seconds(3)
-        /// Whoever goes on right after a question went out has only paused for thought.
-        var secondThought: Duration = .seconds(2)
+        /// Whoever goes on after a question went out and before its answer has only paused for thought, or wants to put it right.
+        var secondThought: Duration = .seconds(60)
+        /// Somebody has talked over Wisp, and so long nothing more was heard. And at most.
+        var wordless: Duration = .milliseconds(1_200), longestBreak: Duration = .seconds(5)
         /// No sound at all comes from the microphone.
         var gone: Duration = .seconds(4)
         /// Nobody asks for so long without a pause. That is a film, or people who talk to each other.
@@ -30,6 +32,12 @@ final class HandsFree: ObservableObject {
 
     /// How much softer than the person somebody may be, on the scale of the meter: some 10 dB, as from the other end of a room.
     static let farther = 0.25
+    /// So long before somebody was noticed they may have begun: over loud loudspeakers only a louder syllable stands out.
+    static let lead: Duration = .milliseconds(800)
+    /// Its own voice has died away in the room so long after it fell silent, and a voice after that is somebody's.
+    static let fades: Duration = .milliseconds(200), clearly: Duration = .milliseconds(150)
+    /// So many times it fell silent for nothing in one answer, and it no longer does.
+    static let mostMistakes = 3
     /// So many endless talks, and it stops listening.
     static let mostEndless = 2
 
@@ -63,13 +71,31 @@ final class HandsFree: ObservableObject {
     var endless = 0
     /// Whether it listened when the shortcut went down.
     var wasListening = false
+    /// When the third tap began.
+    var tapBegan: Instant?
+    /// When the last question went out. What is said right after it belongs to the next one.
+    var wentOutAt: Instant?
+
+    /// Somebody talks over Wisp, which is silent since then. With what it was just saying.
+    struct BreakIn { let at: Instant, words: String }
+    var breakIn: BreakIn? { didSet { if let breakIn { lastBreakIn = breakIn } } }
+    private(set) var lastBreakIn: BreakIn?
+    /// How often there was nobody after all since the last question.
+    var mistakes = 0
+    var isDeaf: Bool { mistakes >= Self.mostMistakes }
+
+    /// What the slip shows, and its window.
+    let board = ListeningBoard()
+    var window: ListeningWindow?
+    var hasGreeted = false
 
     /// It begins, and nothing of the last time counts.
     func begins() {
         (turn, silentSince, spokeAt, unanswered, loudness, endless, wasListening) = (SpokenTurn(), .now, nil, nil, nil, 0, false)
+        (breakIn, lastBreakIn, mistakes, wentOutAt, hasGreeted) = (nil, nil, 0, nil, false)
     }
 
-    func earOpens() { (isEarOpen, turn, openedAt, soundAt) = (true, SpokenTurn(), .now, .now) }
+    func earOpens(from start: Instant) { (isEarOpen, turn, openedAt, soundAt) = (true, SpokenTurn(), start, .now) }
 
     /// Only what somebody asks with the keys down, or types.
     func learnsLanguage(of words: String, own: Locale) {

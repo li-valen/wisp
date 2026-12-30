@@ -51,8 +51,11 @@ extension AppState {
     // MARK: - No question after all
 
     func finishTap(_ tap: Press) {
-        abandonListening()
+        abandonListening(isTap: true)
+        handsFree.tapBegan = tap.startedAt
         noteTap(from: wentDown(tap), to: .now)
+        handsFree.tapBegan = nil
+        if !isHandsFree { dictation.letsGo() }
     }
 
     /// A single modifier is only reported once it has been down for a moment.
@@ -72,11 +75,13 @@ extension AppState {
     }
 
     /// The keys were not held for a question after all. What was heard is thrown away, a paused answer goes on, and a message is there again.
-    func abandonListening() {
+    /// - Parameter isTap: It may be the third one, and then the microphone stays on.
+    func abandonListening(isTap: Bool = false) {
         guard let press else { return }
         endPress()
         dropHeadStart()
         dictation.cancel()
+        if !isHandsFree, !isTap { dictation.letsGo() }
         if paused == nil {
             speaker.resume()
             if phase == .listening { phase = press.before }

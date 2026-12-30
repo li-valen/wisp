@@ -57,7 +57,7 @@ final class WorkSlipWindow {
     private func frame(near pointer: CGPoint) -> CGRect? {
         WorkSlipPlace(
             displays: drawings.displays(), pointer: pointer,
-            shown: drawings.boards.map(\.frame) + drawings.windowFrames + drawings.allMarked.flatMap(\.markedAreas),
+            shown: drawings.boards.map(\.frame) + drawings.windowFrames(but: .listening) + drawings.allMarked.flatMap(\.markedAreas),
             controls: slips.controls ?? drawings.keeper.fit().controls, moved: slips.moved
         ).frame
     }
