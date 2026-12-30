@@ -64,6 +64,31 @@ final class GateHands: ReflexActing {
         trace?.note("click \(x),\(y)")
     }
 
+    /// Slowly enough for a page to see that something is dragged. Both ends have to be free to be clicked.
+    func drag(_ from: (x: Int, y: Int), _ to: (x: Int, y: Int)) throws {
+        let steps = 4, pause = 0.012
+        guard area.contains(x: from.x, y: from.y), area.contains(x: to.x, y: to.y), let start = point(from.x, from.y), let end = point(to.x, to.y) else {
+            throw Over(end: .broken("RangeError"))
+        }
+        if fence.isClosed(start) || fence.isClosed(end) { throw Over(end: .refused(.risky(nil))) }
+        guard clicks < ReflexLimits.clicks else { throw Over(end: .refused(.limit)) }
+        try post([.move(to: start), .buttonDown(.left, at: start)], at: start)
+        for step in 1...steps {
+            clock.sleep(until: clock.now() + pause)
+            let share = Double(step) / Double(steps)
+            try post([.drag(.left, to: CGPoint(x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share))], at: end)
+        }
+        clock.sleep(until: clock.now() + pause)
+        try post([.buttonUp(.left, at: end)], at: end)
+        (lastClick, lastPlace, clicks, allowed) = (clock.now(), end, clicks + 1, [:])
+        trace?.note("drag \(from.x),\(from.y) to \(to.x),\(to.y)")
+    }
+
+    func hover(_ x: Int, _ y: Int) throws {
+        guard area.contains(x: x, y: y), let point = point(x, y) else { return }
+        try post([.move(to: point)])
+    }
+
     func press(_ chord: KeyChord) throws {
         let presses = [ChordKey.named(.enter), .named(.space)].contains(chord.key)
         try checkFocus(presses: presses)

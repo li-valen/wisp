@@ -1,4 +1,5 @@
 import CoreGraphics
+import Darwin
 import LiveWatchCore
 
 /// One moment of the area that a reflex works in: four bytes a pixel, blue, green, red and one that says nothing, as the capture hands them over. Never changes
@@ -71,6 +72,12 @@ public final class ColorPicture: @unchecked Sendable {
                 }
             }
         }
+    }
+
+    /// Whether it is the same there to the last pixel.
+    func isSame(as other: ColorPicture, in area: PixelRect) -> Bool {
+        guard frame == other.frame, let area = area.intersection(frame) else { return false }
+        return self === other || (area.y..<area.maxY).allSatisfy { memcmp(pixel(area.x, $0), other.pixel(area.x, $0), area.width * 4) == 0 }
     }
 
     /// Whether the two show the same there, up to the noise of a JPEG.

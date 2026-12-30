@@ -74,8 +74,8 @@ let package = Package(
         .testTarget(name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore", "WispHandsFakes"]),
         .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes", "WispHands", "WispHandsFakes"]),
-        .testTarget(name: "ReflexCoreTests", dependencies: ["ReflexCore", "LiveWatchCore", "WispHandsCore"]),
-        .testTarget(name: "ReflexMacTests", dependencies: ["ReflexMac", "ReflexCore", "LiveWatchCore", "WispHands", "WispHandsCore"], resources: [.copy("Pages")]),
+        .testTarget(name: "ReflexCoreTests", dependencies: ["ReflexCore", "LiveWatchCore", "WispHandsCore"], exclude: ["Solving/Fixtures"]),
+        .testTarget(name: "ReflexMacTests", dependencies: ["ReflexMac", "ReflexCore", "LiveWatchCore", "WispHands", "WispHandsCore", "WispHandsFakes"], resources: [.copy("Pages")]),
         .testTarget(name: "WispDoorTests", dependencies: ["WispDoor"]),
         .testTarget(name: "WispTests", dependencies: [
             "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes", "WispHandsFakes",
