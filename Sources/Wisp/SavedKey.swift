@@ -5,6 +5,8 @@ import WispCore
 /// What is known about the saved API key without showing it.
 enum KeyStatus: Equatable {
     case missing
+    /// Nobody knows yet. The Keychain can ask the person first.
+    case reading
     case saved
     /// A key is stored, but the Keychain would not hand it over. The reason is ready to show.
     case unreadable(String)
@@ -43,6 +45,10 @@ final class SavedKey: ObservableObject {
     private nonisolated static let prefix = "sk-ant-"
     private let store: KeyStore
     private let check: (String) throws -> String
+    /// The read under way. Whoever wants the key meanwhile waits for the same one, so that there is one dialog and not two.
+    private var reading: Task<String, Error>?
+    /// How often the key was saved or removed. What was read before that counts no more.
+    private var changes = 0
 
     /// - Parameter check: Trims a key that is to be saved, and throws if it is something else.
     init(store: KeyStore, check: @escaping (String) throws -> String = SavedKey.trimmed) {
@@ -51,9 +57,25 @@ final class SavedKey: ObservableObject {
 
     /// Goes to the Keychain every time, so a Keychain that was locked or refused once is simply asked again. That can show
     /// a system dialog, so it must only follow something the user did, or launching.
-    func read() throws -> String {
+    func read() async throws -> String { try await startReading().value }
+
+    /// The same without waiting. From here on `status` says at least that it is being read.
+    func startReading() -> Task<String, Error> {
+        if let reading { return reading }
+        if status == .missing { status = .reading }
+        let task = Task { [store, changes] in
+            let result = await Self.awayFromTheMainThread(store.read)
+            guard changes == self.changes else { return try await read() }
+            reading = nil
+            return try note(result)
+        }
+        reading = task
+        return task
+    }
+
+    private func note(_ result: Result<String?, Error>) throws -> String {
         do {
-            let key = try store.read()
+            let key = try result.get()
             update(to: key == nil ? .missing : .saved)
             guard let key else { throw ClaudeError.missingKey }
             return key
@@ -63,9 +85,23 @@ final class SavedKey: ObservableObject {
         }
     }
 
+    /// The Keychain holds up the thread that asks it until a dialog is answered. On the main one that would stop all of Wisp, and tasks have too few of the others.
+    private nonisolated static func awayFromTheMainThread(_ read: @escaping @Sendable () throws -> String?) async -> Result<String?, Error> {
+        await withCheckedContinuation { goesOn in
+            DispatchQueue.global(qos: .userInitiated).async { goesOn.resume(returning: Result { try read() }) }
+        }
+    }
+
     func save(_ key: String) throws {
-        try store.save(try check(key))
+        let key = try check(key)
+        forgetReading()
+        try store.save(key)
         update(to: .saved)
+    }
+
+    private func forgetReading() {
+        changes += 1
+        reading = nil
     }
 
     /// Catches a mistaken paste before some other secret is stored and sent to Anthropic.
@@ -84,6 +120,7 @@ final class SavedKey: ObservableObject {
     }
 
     func remove() throws {
+        forgetReading()
         try store.delete()
         update(to: .missing)
     }

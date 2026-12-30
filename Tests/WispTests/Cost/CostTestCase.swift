@@ -75,7 +75,7 @@ class CostTestCase: PlanTestCase {
         let defaults = try settings()
         let connector = Connector(setup: try setup(), keyStore: vault.store, client: ClaudeClient(session: session), defaults: defaults, others: others)
         connector.choose(kind)
-        do { try connector.loadKey() } catch is KeychainError {}
+        connector.loadKey()
         return AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: permissions), dictation: Dictation(ears: ScriptedEars(script)),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),

@@ -79,10 +79,10 @@ enum StatusMark: Equatable {
         }
     }
 
-    /// The first check of the plan takes a moment, and nothing is asked of the user until it is through.
+    /// The first check of the plan or the key takes a moment, and nothing is asked of the user until it is through.
     @MainActor
     private static func isReady(_ state: AppState) -> Bool {
-        let isChecking = state.connection.kind == .plan && state.connection.plan == nil
+        let isChecking = state.connection.isReadingKey || state.connection.kind == .plan && state.connection.plan == nil
         return state.permissions.allGranted && !state.permissions.needsFirstPicture && state.shortcut == .ready
             && (state.connection.isReady || isChecking)
     }

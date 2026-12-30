@@ -59,7 +59,8 @@ final class StatusItem: NSObject {
     }
 
     private func openUnlessSettled() async {
-        // Whether the plan is signed in takes a moment to find out.
+        // Whether there is a key and the plan is signed in takes a moment to find out.
+        await state.connector.finishKeyCheck()
         await state.connector.finishPlanCheck()
         guard !panel.isVisible else { return }
         let isSettled = state.isSetUp || (state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey))

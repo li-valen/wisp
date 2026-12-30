@@ -105,10 +105,10 @@ struct ConnectionState: Equatable {
     /// What the panel lets the user choose from.
     var kinds: [ConnectionKind] { offersPlan ? ConnectionKind.allCases : [.apiKey, .other] }
 
-    /// Without a choice it is the key once one is saved, and the plan until then. Never another model: that one has to be chosen.
+    /// Without a choice it is the key once one is saved, and the plan until then, also while the Keychain is still asked: `Connector.knowsConnection`. Never another model: that one has to be chosen.
     var kind: ConnectionKind {
         guard offersPlan else { return choice == .other ? .other : .apiKey }
-        return choice ?? (key == .missing ? .plan : .apiKey)
+        return choice ?? (key == .missing || key == .reading ? .plan : .apiKey)
     }
 
     /// What has to be set up before a question can be asked. It never looks at the connection that is off.
@@ -131,6 +131,9 @@ struct ConnectionState: Equatable {
         case .other: return other.missing == nil && !isKeyUnreadable
         }
     }
+
+    /// Whether the Keychain is still asked for a key that may be the one that counts.
+    var isReadingKey: Bool { kind == .other ? other.key == .reading : choice != .plan && key == .reading }
 
     /// Whether the key of the connection that is on is there, and the Keychain does not hand it over.
     var isKeyUnreadable: Bool {

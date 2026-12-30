@@ -80,6 +80,7 @@ private struct OtherKeyRow: View {
 
     var body: some View {
         switch other.key {
+        case .reading: Text("Asking the Keychain for your key\u{2026}")
         case .saved: savedRow("Key is saved")
         case let .unreadable(reason):
             savedRow("Key cannot be read", isUsable: false)

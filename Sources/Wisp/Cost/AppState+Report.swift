@@ -40,6 +40,7 @@ extension AppState {
         let key = switch connection.key {
         case .saved: "saved"
         case .missing: "not saved"
+        case .reading: "the Keychain has not answered yet"
         case .unreadable: "the Keychain does not hand it over"
         }
         return [

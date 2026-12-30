@@ -59,7 +59,7 @@ class WatchTestCase: PlanTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(.apiKey)
         let tools = hands.tools
         let app = AppState(connector: connector, senses: Senses(

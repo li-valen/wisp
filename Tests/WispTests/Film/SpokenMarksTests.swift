@@ -46,7 +46,7 @@ final class SpokenMarksTests: PlanTestCase {
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}), client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         return AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars()),
             speaker: Speaker(makeSynthesizer: {

@@ -38,6 +38,7 @@ final class PanelCursorTests: ShortcutAppCase {
     /// The panel keeps the field that was used last, and that can be the one for the key.
     func testItIsTheQuestionFieldAndNotTheOneForTheKey() async throws {
         let app = try app(key: nil)
+        await app.connector.finishKeyCheck()
         let window = panel(app)
         let key = try field("Anthropic API key", in: window)
         app.typed.callCursor()
@@ -55,6 +56,7 @@ final class PanelCursorTests: ShortcutAppCase {
 
     func testTheCursorIsNotTakenFromSomebodyWhoTypes() async throws {
         let app = try app(key: nil)
+        await app.connector.finishKeyCheck()
         let window = panel(app)
         app.typed.callCursor()
         settle(window)
@@ -193,6 +195,7 @@ final class PanelCursorTests: ShortcutAppCase {
     func testTheMicrophoneTakesTheFirstClickAndNoneWhileItIsOff() async throws {
         for (key, isOn) in [("sk-ant-test", true), (nil, false)] as [(String?, Bool)] {
             let app = try app(key: key)
+            await app.connector.finishKeyCheck()
             app.isPanelOpen = true
             let window = panel(app)
             let button = try XCTUnwrap(views(TalkButton.Catcher.self, in: window.contentView).first)

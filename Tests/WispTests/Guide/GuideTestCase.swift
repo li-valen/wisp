@@ -28,7 +28,7 @@ class GuideTestCase: HandsTestCase {
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}), client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(connection)
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ears), speaker: Speaker(makeSynthesizer: makeVoice),

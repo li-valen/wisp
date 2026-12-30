@@ -30,6 +30,8 @@ extension AppState {
     ) async throws {
         showWhatEnded()
         waitBegins(for: question, marked: marked)
+        await connector.knowsConnection()  // the pictures and what is remembered depend on it
+        try Task.checkCancellation()
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
             question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing,

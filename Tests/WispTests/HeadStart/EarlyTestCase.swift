@@ -78,7 +78,7 @@ class EarlyTestCase: PlanTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: session ?? StubAPI.session()), defaults: defaults, others: others
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(kind)
         let mac = mac
         let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { mac.pointer })

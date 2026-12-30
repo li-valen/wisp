@@ -19,7 +19,7 @@ final class OtherDesk: ObservableObject {
     private let keys: @Sendable (String) -> KeyStore
     private let client: OtherClient
     private var savedKey: SavedKey?
-    private var listing: Task<Void, Never>?, looking: Task<Void, Never>?
+    private var listing: Task<Void, Never>?, looking: Task<Void, Never>?, opening: Task<Void, Never>?, keyCheck: Task<Void, Never>?
 
     init(
         defaults: UserDefaults = .standard, keys: @escaping @Sendable (String) -> KeyStore = { .keychain(for: $0) }, client: OtherClient = OtherClient()
@@ -40,7 +40,11 @@ final class OtherDesk: ObservableObject {
     /// The person has turned to other models.
     func open() {
         loadKey()
-        loadModels()
+        opening?.cancel()
+        opening = Task {
+            await finishKeyCheck()
+            if !Task.isCancelled { loadModels() }
+        }
     }
 
     /// They have turned away, and nothing more is asked.
@@ -75,7 +79,8 @@ final class OtherDesk: ObservableObject {
     private func stopAsking() {
         listing?.cancel()
         looking?.cancel()
-        (listing, looking) = (nil, nil)
+        opening?.cancel()
+        (listing, looking, opening) = (nil, nil, nil)
         if state.list == .loading { state.list = .none }
     }
 
@@ -84,9 +89,15 @@ final class OtherDesk: ObservableObject {
     /// Finds out whether there is one, without keeping it. Only after something that the person did, or at launch.
     func loadKey() {
         guard state.provider.keyUse != .none, let savedKey else { return }
-        _ = try? savedKey.read()  // `status` says what went wrong
+        let reading = savedKey.startReading()
         state.key = savedKey.status
+        keyCheck = Task {
+            _ = await reading.result  // `status` says what went wrong
+            if savedKey === self.savedKey { state.key = savedKey.status }
+        }
     }
+
+    func finishKeyCheck() async { await keyCheck?.value }
 
     /// Asks the server about the key and saves it unless it is refused.
     /// - Returns: What the person should know although it is saved.
@@ -99,6 +110,7 @@ final class OtherDesk: ObservableObject {
         // They may have turned to another one meanwhile. The key is saved for the one that it was typed for.
         guard savedKey === self.savedKey else { return nil }
         state.key = savedKey.status
+        opening?.cancel()  // or it would ask for the list as well
         loadModels()
         return doubt.map { "The key is saved, but it could not be checked. \($0)" }
     }
@@ -180,6 +192,7 @@ final class OtherDesk: ObservableObject {
 
     /// Waits for whatever is being asked. For tests.
     func settle() async {
+        await opening?.value
         await listing?.value
         await looking?.value
     }

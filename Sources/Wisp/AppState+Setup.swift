@@ -82,7 +82,10 @@ extension AppState {
 
     /// With the plan on, a key that cannot be read is only mentioned next to the key itself.
     func loadKey() {
-        do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(Problem(error.localizedDescription, cause: error)) } }
+        let loading = connector.loadKey()
+        Task {
+            do { try await loading.value } catch { if isAtTheKey { fail(Problem(error.localizedDescription, cause: error)) } }
+        }
     }
 
     func removeKey() {

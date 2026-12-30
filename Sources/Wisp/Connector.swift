@@ -32,6 +32,7 @@ final class Connector: ObservableObject {
     private var leaving: Task<Void, Never>?
     private var keyChanges: AnyCancellable?, otherChanges: AnyCancellable?
     private var planCheck: Task<Void, Never>?
+    private var keyCheck: Task<Void, Never>?
     /// Warming, forgetting and stopping, one after the other. A question waits for them, so that forgetting can never hit
     /// a question that was asked after it.
     private var errands: Task<Void, Never>?
@@ -81,7 +82,7 @@ final class Connector: ObservableObject {
     ///   - guest: Whoever asks, if it is not the person's own talk. The same one always gets the same process, which remembers what it was asked.
     ///   - rank: Who comes first if more of them ask at once than there are processes for.
     func ask(_ question: ScreenQuestion, for guest: UUID? = nil, as rank: GuestRank = .visitor) async throws -> AsyncThrowingStream<String, Error> {
-        if state.choice == nil, state.kind == .plan { await finishPlanCheck() }
+        await knowsConnection()
         await errands?.value
         try Task.checkCancellation()
         if state.choice == nil { settle(on: state.kind) }
@@ -142,7 +143,7 @@ final class Connector: ObservableObject {
     /// Whether an early question can go out. It never settles which connection is used.
     var takesEarlyQuestions: Bool {
         switch state.choice {
-        case .apiKey: state.key == .saved
+        case .apiKey: state.key == .saved || state.key == .reading  // the question waits for it
         case .plan: state.plan == .ready
         case .other: state.isReady
         case nil: false
@@ -213,7 +214,8 @@ final class Connector: ObservableObject {
 
     /// Switches connections. The one that was on is stopped, so no process stays behind.
     func choose(_ kind: ConnectionKind) {
-        let (old, isChange) = (current, state.kind != kind)
+        // As long as the key is being read, nothing was begun for the plan either.
+        let (old, isChange) = (current, state.kind != kind || state.choice == nil && state.isReadingKey)
         settle(on: kind)
         guard isChange else { return }
         if kind == .other { others.open() } else { others.close() }
@@ -232,7 +234,7 @@ final class Connector: ObservableObject {
 
     /// Checks the sign-in again if the plan is on but not known to be ready.
     func refreshPlan() {
-        guard state.kind == .plan, state.plan != .ready else { return }
+        guard state.kind == .plan, state.plan != .ready, !state.isReadingKey else { return }
         checkPlan()
     }
 
@@ -245,8 +247,19 @@ final class Connector: ObservableObject {
             planCheck = nil
             // A check that was stopped found out nothing.
             state = noting(Task.isCancelled ? state.plan : status)
-            if state.choice == nil, state.kind == .plan, state.plan == .ready { settle(on: .plan) }
+            settleOnReadyPlan()
         }
+    }
+
+    private func settleOnReadyPlan() {
+        if state.choice == nil, state.kind == .plan, state.plan == .ready, !state.isReadingKey { settle(on: .plan) }
+    }
+
+    /// Returns once it is clear which connection is on. Only without a choice that takes a look at the key and at the plan.
+    func knowsConnection() async {
+        guard state.choice == nil else { return }
+        await finishKeyCheck()
+        if state.kind == .plan { await finishPlanCheck() }
     }
 
     private func noting(_ status: PlanStatus?) -> ConnectionState {
@@ -259,10 +272,25 @@ final class Connector: ObservableObject {
 
     // MARK: - API key
 
-    /// Finds out whether a key is saved, without keeping it.
-    func loadKey() throws {
+    /// Finds out whether a key is saved, without keeping it. Nobody has to wait for that: the Keychain may ask the person first.
+    @discardableResult
+    func loadKey() -> Task<Void, Error> {
         if state.kind == .other { others.loadKey() }
-        do { _ = try savedKey.read() } catch ClaudeError.missingKey { return }
+        let reading = savedKey.startReading()
+        let loading = Task {
+            defer {
+                settleOnReadyPlan()
+                if state.choice == nil { refreshPlan() }  // it has waited for this
+            }
+            do { _ = try await reading.value } catch ClaudeError.missingKey {}
+        }
+        keyCheck = Task { _ = await loading.result }
+        return loading
+    }
+
+    func finishKeyCheck() async {
+        await keyCheck?.value
+        await others.finishKeyCheck()
     }
 
     /// What Anthropic says about a key that is about to be saved. Never asked before a question.

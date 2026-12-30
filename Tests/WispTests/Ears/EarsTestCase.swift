@@ -76,7 +76,7 @@ class EarsTestCase: ShortcutAppCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(.apiKey)
         let picture = SyntheticScreen.blank(PixelSize(width: 100, height: 80))
         let frame = CGRect(x: 0, y: 0, width: 100, height: 80)

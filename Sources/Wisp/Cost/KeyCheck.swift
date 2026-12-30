@@ -88,7 +88,7 @@ extension AppState {
     }
 
     /// The check can take seconds. Whoever uses the plan or gets an answer by now is not interrupted for the key.
-    private var isAtTheKey: Bool {
+    var isAtTheKey: Bool {
         guard connection.kind == .apiKey else { return false }
         return switch phase {
         case .idle, .failed: true

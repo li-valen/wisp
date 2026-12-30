@@ -19,6 +19,7 @@ final class PanelSetupTests: ShortcutAppCase {
     /// The last step ends with a tick where the step was, and the next time it is gone.
     func testItStaysUntilThePanelCloses() async throws {
         let app = try app(key: nil)
+        await app.connector.finishKeyCheck()
         app.isPanelOpen = true
         let window = panel(app)
         XCTAssertTrue(texts(in: window).contains("Open the Claude Console"))
@@ -59,7 +60,9 @@ final class PanelSetupTests: ShortcutAppCase {
         app.permissions.isAccessibilityNeeded = false
         XCTAssertFalse(app.needsSetup)
         await app.shutdown()
-        XCTAssertTrue(try self.app(key: nil).needsSetup)
+        let without = try self.app(key: nil)
+        await without.connector.finishKeyCheck()
+        XCTAssertTrue(without.needsSetup)
         XCTAssertTrue(try self.app(permissions: PermissionReader(screen: { true }, microphone: { false }, speech: { true }, accessibility: { true })).needsSetup)
     }
 

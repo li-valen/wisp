@@ -18,7 +18,7 @@ final class ConnectorTests: PlanTestCase {
             KeyStore(
                 read: {
                     self.reads += 1
-                    MainActor.assumeIsolated { self.onRead?() }
+                    DispatchQueue.main.sync { MainActor.assumeIsolated { self.onRead?() } }
                     return self.key
                 },
                 save: { self.key = $0 }, delete: { self.key = nil }
@@ -33,12 +33,12 @@ final class ConnectorTests: PlanTestCase {
         try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
     }
 
-    private func connector(_ vault: Vault, defaults: UserDefaults, command: String? = nil) throws -> Connector {
+    private func connector(_ vault: Vault, defaults: UserDefaults, command: String? = nil) async throws -> Connector {
         let connector = Connector(
             setup: try setup(command: command), keyStore: vault.store, client: ClaudeClient(session: StubAPI.session()),
             defaults: defaults
         )
-        try connector.loadKey()
+        _ = await connector.loadKey().result
         return connector
     }
 
@@ -78,24 +78,25 @@ final class ConnectorTests: PlanTestCase {
         }
     }
 
-    func testTheUsersChoiceIsKept() throws {
+    func testTheUsersChoiceIsKept() async throws {
         let defaults = try defaults()
-        let first = try connector(Vault(nil), defaults: defaults)
+        let first = try await connector(Vault(nil), defaults: defaults)
         XCTAssertEqual(first.state.kind, .plan)
         first.choose(.apiKey)
-        XCTAssertEqual(try connector(Vault(nil), defaults: defaults).state.kind, .apiKey)
+        let later = try await connector(Vault(nil), defaults: defaults)
+        XCTAssertEqual(later.state.kind, .apiKey)
     }
 
     func testSigningInMakesThePlanTheDefaultForGood() async throws {
         let defaults = try defaults()
         try signIn(true)
-        let first = try connector(Vault(nil), defaults: defaults)
+        let first = try await connector(Vault(nil), defaults: defaults)
         await check(first)
         XCTAssertEqual(first.state.choice, .plan)
         XCTAssertTrue(first.state.isReady)
 
         try signIn(false)
-        let later = try connector(Vault(Self.savedKey), defaults: defaults)
+        let later = try await connector(Vault(Self.savedKey), defaults: defaults)
         await check(later)
         XCTAssertEqual(later.state.kind, .plan, "Signing out must not move the bill to the API account")
         XCTAssertEqual(later.state.missing, .plan(.signedOut))
@@ -104,7 +105,7 @@ final class ConnectorTests: PlanTestCase {
     func testASavedKeyIsTheDefaultEvenWithAPlan() async throws {
         try signIn(true)
         let vault = Vault(Self.savedKey)
-        let connector = try connector(vault, defaults: try defaults())
+        let connector = try await connector(vault, defaults: try defaults())
         connector.refreshPlan()
         XCTAssertEqual(try launches().count, 0, "Claude Code is not even started")
         await check(connector)
@@ -117,7 +118,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testRemovingTheKeyBringsThePlanBack() async throws {
         try signIn(true)
-        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        let connector = try await connector(Vault(Self.savedKey), defaults: try defaults())
         XCTAssertEqual(connector.state.kind, .apiKey)
         try connector.removeKey()
         await connector.finishPlanCheck()
@@ -127,7 +128,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testThePlanIsTriedWhileItIsUnclearWhetherItWorks() async throws {
         try Data("oops".utf8).write(to: config.appending(path: "auth.json"))
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         await check(connector)
         XCTAssertEqual(connector.state.kind, .plan)
         XCTAssertNil(connector.state.missing, "The question itself finds out")
@@ -140,7 +141,7 @@ final class ConnectorTests: PlanTestCase {
     func testNoFailureOfThePlanEverUsesTheKey() async throws {
         try signIn(true)
         let vault = Vault(Self.savedKey)
-        let connector = try connector(vault, defaults: try defaults())
+        let connector = try await connector(vault, defaults: try defaults())
         connector.choose(.plan)
         await check(connector)
         let readsBefore = vault.reads
@@ -156,7 +157,7 @@ final class ConnectorTests: PlanTestCase {
     }
 
     func testTheKeyConnectionNeverStartsClaudeCode() async throws {
-        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        let connector = try await connector(Vault(Self.savedKey), defaults: try defaults())
         connector.choose(.apiKey)
         connector.refreshPlan()
         connector.warm(model: .opus)
@@ -172,7 +173,7 @@ final class ConnectorTests: PlanTestCase {
     /// The Keychain can show a dialog, and the user can change their mind meanwhile.
     func testAQuestionThatIsStoppedWhileTheKeyIsReadIsNeverSent() async throws {
         let vault = Vault(Self.savedKey)
-        let connector = try connector(vault, defaults: try defaults())
+        let connector = try await connector(vault, defaults: try defaults())
         connector.choose(.apiKey)
         var asking: Task<Outcome, Never>?
         vault.onRead = { asking?.cancel() }
@@ -186,7 +187,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testHoldingTheKeysOpensTheConnectionWithoutTheKeyOrAnyContent() async throws {
         let vault = Vault(Self.savedKey)
-        let connector = try connector(vault, defaults: try defaults())
+        let connector = try await connector(vault, defaults: try defaults())
         connector.choose(.apiKey)
         let readsBefore = vault.reads
         connector.warm(model: .sonnet)
@@ -208,7 +209,7 @@ final class ConnectorTests: PlanTestCase {
     }
 
     func testHoldingTheKeysWithThePlanOnContactsNothing() async throws {
-        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        let connector = try await connector(Vault(Self.savedKey), defaults: try defaults())
         connector.choose(.plan)
         connector.warm(model: .sonnet)
         await connector.shutdown()
@@ -217,7 +218,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testAMissingKeyIsReportedOnlyWhileTheKeyIsOn() async throws {
         try signIn(true)
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         await check(connector)
         XCTAssertNil(connector.state.missing)
         connector.choose(.apiKey)
@@ -231,7 +232,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testLosingTheSignInShowsInTheStateAndInTheSharedError() async throws {
         try signIn(true)
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         for (prompt, expected) in [("signed-out", PlanError.signedOut), ("api-key", .billsAPIKey)] {
             await check(connector)
             XCTAssertTrue(connector.state.isReady)
@@ -244,7 +245,7 @@ final class ConnectorTests: PlanTestCase {
     }
 
     func testAMissingCommandIsNoticed() async throws {
-        let connector = try connector(Vault(nil), defaults: try defaults(), command: "/nowhere/else")
+        let connector = try await connector(Vault(nil), defaults: try defaults(), command: "/nowhere/else")
         await check(connector)
         XCTAssertEqual(connector.state.missing, .plan(.missingCLI))
     }
@@ -252,7 +253,7 @@ final class ConnectorTests: PlanTestCase {
     // MARK: Warming, forgetting, stopping
 
     func testAWarmProcessAnswersTheQuestion() async throws {
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         connector.choose(.plan)
         connector.warm(model: .opus)
         let outcome = await ask(connector, "hello")
@@ -263,7 +264,7 @@ final class ConnectorTests: PlanTestCase {
     }
 
     func testForgettingNeverHitsAQuestionAskedRightAfterIt() async throws {
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         connector.choose(.plan)
         for round in 1...10 {
             _ = await ask(connector, "hello")
@@ -278,7 +279,7 @@ final class ConnectorTests: PlanTestCase {
 
     /// The app cancels the task of the old question and starts a new one at once, wherever the old one happens to be.
     func testACancelledQuestionNeverReachesTheNextAnswer() async throws {
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         connector.choose(.plan)
         for round in 0..<30 {
             let old = Task { await self.ask(connector, "slow") }
@@ -293,7 +294,7 @@ final class ConnectorTests: PlanTestCase {
     }
 
     func testSwitchingStopsThePlanAndSwitchingBackBringsTheConversation() async throws {
-        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        let connector = try await connector(Vault(Self.savedKey), defaults: try defaults())
         connector.choose(.plan)
         _ = await ask(connector, "hello")
         connector.choose(.apiKey)
@@ -307,7 +308,7 @@ final class ConnectorTests: PlanTestCase {
     }
 
     func testTheAppPassesForgettingSwitchingAndQuittingOn() async throws {
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         let app = AppState(connector: connector)
         app.use(.plan)
         _ = await ask(connector, "hello")
@@ -326,7 +327,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testQuittingEndsARunningSignInCheck() async throws {
         try setMode("hang")
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         connector.checkPlan()
         try await eventually("the check started") { try launches().count == 1 }
         await connector.shutdown()
@@ -337,7 +338,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testAfterItWasStoppedTheConnectionCanBeUsedAndCheckedAgain() async throws {
         try signIn(true)
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         await connector.shutdown()
         await check(connector)
         XCTAssertTrue(connector.state.isReady)
@@ -348,7 +349,7 @@ final class ConnectorTests: PlanTestCase {
 
     func testQuittingLeavesNoProcessBehind() async throws {
         try setMode("keep-running")
-        let connector = try connector(Vault(nil), defaults: try defaults())
+        let connector = try await connector(Vault(nil), defaults: try defaults())
         connector.choose(.plan)
         let hung = Task { await self.ask(connector, "hard-hang") }
         try await eventually("the question arrived") { try questions().count == 1 }
