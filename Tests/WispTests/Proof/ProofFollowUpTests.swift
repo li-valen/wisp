@@ -94,7 +94,9 @@ final class ProofFollowUpTests: ProofTestCase {
         for question in ["What should I do here?", "What do I do now?"] {
             try await ask(app, "Check my proof")
             try await ask(app, question)
-            XCTAssertEqual(try sent().prompt, app.prompt(for: question, board: nil), "Nothing of the proof")
+            // It may be about a game, too, so what Claude hears of those can stand before it.
+            XCTAssertTrue(try sent().prompt.hasSuffix(app.prompt(for: question, board: nil)), "Nothing of the proof")
+            XCTAssertFalse(try sent().prompt.contains("Check my proof"))
         }
         await app.shutdown()
     }
