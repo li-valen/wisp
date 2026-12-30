@@ -162,6 +162,8 @@ final class AppState: ObservableObject {
     var setupTask: Task<Void, Never>?
     /// Asks Claude how something moves, see AppState+Motion.swift.
     var stepsTask: Task<Void, Never>?
+    /// Whose steps those are.
+    var stepsBoard: UUID?
     /// Notes when the first thing of an answer can be seen, see FirstInk.swift.
     var inkTask: Task<Void, Never>?
     /// Says what goes on if the answer lets wait for itself.

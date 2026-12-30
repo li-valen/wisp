@@ -31,6 +31,28 @@ final class WindowStreamTests: XCTestCase {
         }, sleep: { [state] time in state.withLock { $0.log.append("wait \(time)") } })
     }
 
+    /// macOS never answers. Whoever is stopped must not wait for that, or the next task would never begin.
+    func testNobodyWaitsForACaptureThatDoesNotStart() async throws {
+        let late = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: nil), state = state
+        let stream = WindowStream(isWanted: { true }, start: { window, _ in
+            await withCheckedContinuation { go in late.withLock { $0 = go } }
+            return Capture { state.withLock { $0.log.append("stop \(window)") } }
+        }, sleep: { _ in })
+        let begun = ContinuousClock.now, step = Task { await stream.wake(7) }
+        while late.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(5)) }
+        step.cancel()
+        let isAwake = await step.value
+        XCTAssertFalse(isAwake)
+        XCTAssertLessThan(begun.duration(to: .now), .seconds(1))
+        let ending = Task { await stream.rest() }
+        ending.cancel()
+        await ending.value
+        XCTAssertLessThan(begun.duration(to: .now), .seconds(1))
+        late.withLock { $0 }?.resume()
+        for _ in 0..<200 where log.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(log, ["stop 7"], "It has begun too late, and nobody else would end it")
+    }
+
     func testItBeginsOnceForAWindowAndEndsWithTheTask() async {
         let stream = stream()
         for _ in 0..<3 {

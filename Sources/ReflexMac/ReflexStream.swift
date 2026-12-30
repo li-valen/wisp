@@ -9,6 +9,7 @@ import WispHandsCore
 /// sharing sign meanwhile. Wisp's own windows and those of password managers are not in them.
 final class ReflexStream: NSObject, ReflexEyes, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {  // everything mutable is guarded by `condition`
     private static let picturesInASecond: Int32 = 120
+    private static let patience: Duration = .seconds(3)
     private static let log = Logger(subsystem: "com.valen.wisp", category: "reflex")
 
     private let area: PixelRect
@@ -34,17 +35,20 @@ final class ReflexStream: NSObject, ReflexEyes, SCStreamOutput, SCStreamDelegate
         self.stream = stream
         do {
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-            try await stream.startCapture()
+            try await ScreenCall.answer(within: Self.patience, late: { [weak self] in await self?.stop() }) { try await stream.startCapture() }
+            try await firstPicture()
         } catch {
             Self.log.error("No live pictures: \((error as NSError).code)")
+            // Also when it was cancelled: nobody else knows of it yet, and it would go on for good.
+            await stop()
             throw ReflexRefusal.noPictures
         }
+    }
+
+    private func firstPicture() async throws {
         let limit = clock.now() + 1
         while newest == nil {
-            guard clock.now() < limit, !Task.isCancelled else {
-                await stop()
-                throw ReflexRefusal.noPictures
-            }
+            guard clock.now() < limit else { throw ReflexRefusal.noPictures }
             try await Task.sleep(for: .milliseconds(2))
         }
     }
@@ -66,7 +70,10 @@ final class ReflexStream: NSObject, ReflexEyes, SCStreamOutput, SCStreamDelegate
             condition.broadcast()
             return self.stream
         }
-        do { try await stream?.stopCapture() } catch {
+        guard let stream else { return }
+        // Of its own, because whoever stops it is mostly cancelled by now.
+        let ending = Task { try await ScreenCall.answer(within: Self.patience) { try await stream.stopCapture() } }
+        do { try await ending.value } catch {
             Self.log.info("Stopping the live pictures: \((error as NSError).code)")  // mostly because they had ended by themselves
         }
     }

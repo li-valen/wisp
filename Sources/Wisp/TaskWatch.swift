@@ -34,6 +34,7 @@ final class TaskWatch {
         // A look for the next turn can begin before the screen has settled, so a frame has to be true at that very moment.
         let parts = LiveParts(feed: feed, tools: tools, oldest: .zero, pointer: Self.mouse)
         eyes = LiveEyes(parts: parts, camera: camera) { Hands.frames(of: camera.screens) }
+        eyes.hasToHide = { await camera.hasToHide }
         eyes.onTrouble = { [weak self] problem in
             if problem == .endedByUser { self?.onEnd() }
             // About the capture, never about what is on the screen.

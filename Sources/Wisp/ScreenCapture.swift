@@ -57,6 +57,8 @@ struct Shot: Sendable {
     let hidesWisp: Bool
     /// Whether a window is open there that no picture may show, see `LeftOutApps`. The picture shows what lies behind it, and Claude has to know that.
     var leavesOut = false
+    /// The processes that its pictures leave out for that. One that has opened its first window since is not among them.
+    var hiddenProcesses: Set<Int32> = []
     let take: @Sendable () async throws -> CGImage
     /// Takes all of it in a larger picture, to read a proof in. No side gets longer than the number it is given.
     var takeSharp: Sharp?
@@ -84,8 +86,12 @@ struct Camera {
     var feed: (() -> any LiveFeed)?
     /// Where all windows are, see `WindowWatch.desk`. A stand-in has none, so that no test looks at the windows of this Mac.
     var windows: (@Sendable () -> [DeskWindow]?)?
+    /// Which processes have a window on the screen now that no picture may show. A stand-in has none.
+    var leftOut: (@Sendable () -> Set<Int32>)?
 
-    static let screens = Camera(find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) })
+    static let screens = Camera(
+        find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) }, leftOut: { LeftOutWindows.processes() }
+    )
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
     /// saves the wait, but only counts if the displays are still where they were.
@@ -108,10 +114,16 @@ struct Camera {
     func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
         guard let earlier else { return try await find() }
         // A failure is not lost: the search is repeated, and reports it.
-        guard let shots = try? await earlier.value, shots.allSatisfy(\.hidesWisp),
+        let open = await openLeftOut()
+        guard let shots = try? await earlier.value, shots.allSatisfy({ $0.hidesWisp && open.isSubset(of: $0.hiddenProcesses) }),
               shots.map(\.displayFrame) == displayFrames() else { return try await find() }
         return shots
     }
+
+    func openLeftOut() async -> Set<Int32> { await Self.processes(leftOut) }
+
+    /// Off the main thread.
+    private nonisolated static func processes(_ leftOut: (@Sendable () -> Set<Int32>)?) async -> Set<Int32> { leftOut?() ?? [] }
 }
 
 enum ScreenCaptureError: LocalizedError, Equatable {
@@ -140,7 +152,7 @@ enum ScreenCapture {
     /// The longest side of a picture for reading a proof. Claude looks at up to 2576 pixels. Claude Code (2.1.296) shrinks what is over
     /// 2000 on its way and leaves the label as it was, so marks could land on another line. Up to 2000, the picture stays as it is.
     nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .plan ? 2000 : 2576 }
-    private static let rehearsalEdge = 16
+    nonisolated private static let rehearsalEdge = 16
     /// Under a picture that leaves something out. It names no app.
     nonisolated static let leftOutNote = "a password manager is open there and left out"
     /// From here on it is the menu bar, where such an app may have an icon.
@@ -150,7 +162,7 @@ enum ScreenCapture {
 
     /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
     static func rehearse() async throws {
-        try await readingErrors {
+        try await readingErrors(hasLimit: false) {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first else { throw ScreenCaptureError.noDisplay }
             let configuration = SCStreamConfiguration()
@@ -161,22 +173,25 @@ enum ScreenCapture {
         }
     }
 
-    private nonisolated static func readingErrors<Result>(_ capture: () async throws -> Result) async throws -> Result {
+    /// - Parameter hasLimit: Not where macOS asks the person something first. Being cancelled always ends it.
+    private nonisolated static func readingErrors<Result>(hasLimit: Bool = true, _ capture: @escaping @Sendable () async throws -> Result) async throws -> Result {
         // Asking ScreenCaptureKit without permission would put up a system prompt in the middle of a question.
         guard CGPreflightScreenCaptureAccess() else { throw ScreenCaptureError.permissionNeeded }
 
         do {
-            return try await capture()
+            return try await ScreenCall.answer(within: hasLimit ? ScreenCall.patience : .seconds(3600), capture)
         } catch let error as SCStreamError where error.code == .userDeclined {
             throw ScreenCaptureError.permissionNeeded
         } catch let error as SCStreamError {
+            throw ScreenCaptureError.captureFailed(error.localizedDescription)
+        } catch let error as ScreenCall.Unanswered {
             throw ScreenCaptureError.captureFailed(error.localizedDescription)
         }
     }
 
     /// Displays without an NSScreen, such as the copies in a mirrored set, are left out: nothing could be drawn on them.
     static func shots() async throws -> [Shot] {
-        try await readingErrors(findShots)
+        try await readingErrors { try await findShots() }
     }
 
     private static func findShots() async throws -> [Shot] {
@@ -191,7 +206,7 @@ enum ScreenCapture {
                 window.isOnScreen && window.windowLayer < menuBarLayer && window.frame.intersects(display.frame)
                     && LeftOutApps.contains(window.owningApplication?.bundleIdentifier ?? "")
             }
-            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty, leavesOut: leavesOut)
+            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty, leavesOut: leavesOut, hidden: Set(leftOut.map(\.processID)))
             shot.takeWindow = { number in
                 try await readingErrors { try await WindowPicture.take(of: number, on: display, size: pictureSize(of: filter)) }
             }
@@ -199,15 +214,18 @@ enum ScreenCapture {
         }
     }
 
-    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, leavesOut: Bool, showsPointer: Bool = true) -> Shot {
-        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp, leavesOut: leavesOut) {
+    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, leavesOut: Bool, hidden: Set<Int32>, showsPointer: Bool = true) -> Shot {
+        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, hiddenProcesses: hidden) {
             try await readingErrors { try await picture(of: filter, showsPointer: showsPointer) }
         } takeSharp: { edge in
-            try await readingErrors { try await picture(of: filter, maxEdge: edge, showsPointer: showsPointer) }
+            try LeftOutWindows.check(hidden)
+            return try await readingErrors { try await picture(of: filter, maxEdge: edge, showsPointer: showsPointer) }
         } takePart: { part in
-            try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
+            // These two can come seconds later, and then without the look in `usableShots`.
+            try LeftOutWindows.check(hidden)
+            return try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
         }
-        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, showsPointer: false) } }
+        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, hidden: hidden, showsPointer: false) } }
         return shot
     }
 

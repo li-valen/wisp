@@ -17,6 +17,8 @@ import WispHandsCore
 public actor WindowStream: WindowWaking {
     /// How long after the start a page that slept is awake, its list right, and a picture of it new. It was 117 ms at most.
     static let waking: Duration = .milliseconds(150)
+    /// How long anybody waits for macOS to begin or end it. A capture that begins later is ended as soon as it has.
+    static let patience: Duration = .seconds(3)
     private static let log = Logger(subsystem: "com.valen.wisp", category: "live screen")
 
     /// Starts to capture the window with that number, and calls the other when it ends by itself.
@@ -51,7 +53,7 @@ public actor WindowStream: WindowWaking {
             await rest()
             return false
         }
-        if let run, run.window == window { return await run.opening.value != nil }
+        if let run, run.window == window { return await isAwake(run) }
         let old = run
         let onEnd: @Sendable () -> Void = { [weak self] in Task { await self?.ended(window) } }
         let new = Run(window: window, opening: Task { [start, sleep] in
@@ -67,7 +69,12 @@ public actor WindowStream: WindowWaking {
         })
         run = new
         await stop(old)
-        return await new.opening.value != nil
+        return await isAwake(new)
+    }
+
+    /// Whoever was cancelled looks no more, so it does not matter what they are told.
+    private func isAwake(_ run: Run) async -> Bool {
+        do { return try await ScreenCall.answer(within: Self.patience) { await run.opening.value != nil } } catch { return false }
     }
 
     public func rest() async {
@@ -83,7 +90,9 @@ public actor WindowStream: WindowWaking {
     }
 
     private func stop(_ run: Run?) async {
-        if let capture = await run?.opening.value { await capture.stop() }
+        guard let run else { return }
+        let ending = Task { if let capture = await run.opening.value { await capture.stop() } }
+        do { try await ScreenCall.answer(within: Self.patience) { await ending.value } } catch { return }  // it goes on by itself
     }
 }
 

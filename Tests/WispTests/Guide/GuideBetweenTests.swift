@@ -112,6 +112,19 @@ final class GuideBetweenTests: GuideTestCase {
         await app.shutdown()
     }
 
+    func testWhoeverGoesOnClickingGetsNoMorePictures() async throws {
+        let app = try await atGIF(Self.name, Self.name, Self.name, Self.name, Self.name, Self.name, Self.name, Self.name)
+        StubAPI.pace = 0.15
+        try await cutter.clicks(Layout.gif)
+        try await eventually("Claude looks") { StubAPI.questions.count == 2 }
+        for _ in 1 ... 5 {
+            try await cutter.clicks(Layout.preview)
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        XCTAssertLessThanOrEqual(StubAPI.questions.count - 1, 3, "The first one, and twice anew")
+        await app.shutdown()
+    }
+
     func testAStepWithoutARingIsNoticedAsWell() async throws {
         let app = try await atGIF("Wait until it is finished.\n@until see \"Done\"", Self.done)
         try await cutter.clicks(Layout.gif)
