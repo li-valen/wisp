@@ -27,6 +27,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var mayLose = true
     /// Whether their own words ask for something that a reflex may be needed for: `ReflexWords`. Never for somebody else.
     public var mayReflex = false
+    /// The same for a game or puzzle with rules: `SolverWords`.
+    public var solving: SolvingHelp?
     /// Whether an answer that is only an excuse is asked for once more. Not while hints are given: "where would you look?" is one.
     public var catchesExcuses = true
 
@@ -41,6 +43,7 @@ public struct HandsSettings: Equatable, Sendable {
         // Something to do makes the page a tool that was only looked at, and a question in between shows nothing.
         if later.showing == .atOnce || later.showing == .atTheEnd && showing == .ifTheyRest { next.showing = later.showing }
         (next.mayCopy, next.mayLose, next.mayReflex) = (mayCopy || later.mayCopy, mayLose || later.mayLose, mayReflex || later.mayReflex)
+        next.solving = solving ?? later.solving
         return next
     }
 }

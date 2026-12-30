@@ -11,6 +11,7 @@ public enum HandLine {
     /// `.unreadable` at the first one that makes no sense.
     static func pieces(in line: String, mark: StepMark) -> [HandsPiece] {
         if ReflexOrder.isMeant(in: line, mark: mark) { return [ReflexOrder(line: line, mark: mark).map(HandsPiece.reflex) ?? .unreadable] }
+        if SolverOrder.isMeant(in: line, mark: mark) { return [SolverOrder(line: line, mark: mark).map(HandsPiece.solver) ?? .unreadable] }
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
               tokens.first == .word(mark.text) else { return [.unreadable] }
         var pieces: [HandsPiece] = []

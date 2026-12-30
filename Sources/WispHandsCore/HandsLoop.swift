@@ -86,9 +86,9 @@ public final class HandsLoop {
     public func expect(_ screens: [ScreenFrame]) { ahead?.list.screens = screens }
 
     /// What Claude would get for the first turn, if `run` were called now with this list. Changes nothing.
-    public static func firstTurn(_ request: String, pictures: [HandsPicture], list: EarlyList?, mayReflex: Bool = false) -> HandsTurn {
+    public static func firstTurn(_ request: String, pictures: [HandsPicture], list: EarlyList?, mayReflex: Bool = false, solving: SolvingHelp? = nil) -> HandsTurn {
         var turn = HandsTurn(number: 1, request: request, look: list?.look(with: pictures) ?? .withoutList(pictures))
-        turn.mayReflex = mayReflex
+        (turn.mayReflex, turn.solving) = (mayReflex, solving)
         return turn
     }
 

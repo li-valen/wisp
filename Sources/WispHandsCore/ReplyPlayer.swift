@@ -75,7 +75,7 @@ final class ReplyPlayer {
     /// Returns how the task ended, or nil when Claude has to see the screen again.
     func play(_ turn: HandsTurn) async throws -> HandsOutcome? {
         guard !isBrokenOff else { return nil }
-        if turn.mayReflex { runner.parts.reflexes.getReady(for: turn.look) }
+        if turn.mayReflex || turn.solving != nil { runner.parts.reflexes.getReady(for: turn.look) }
         let (steps, queue) = AsyncStream.makeStream(of: HandsPiece.self)
         self.queue = queue
         async let reading: Void = readReply(to: turn, into: queue)
@@ -214,6 +214,13 @@ final class ReplyPlayer {
                 case let .ends(outcome): return outcome
                 }
             }
+            if case let .solver(order) = piece {
+                guard turn.solving != nil, reading?.mayReflex(asks: runner.settings.askBeforeRisky) ?? true else { return fail(.reflex) }
+                runner.parts.reflexes.tryOut(order)
+                stepsDone += 1
+                overlap?.stepLanded(isLast: stepsDone == stepsRead)
+                continue
+            }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command {
                 return try await runner.hasLostWhatItTyped() ? fail(.notFilledIn) : finish(saying: sentence)
@@ -275,7 +282,7 @@ final class ReplyPlayer {
         }
         overlap?.stepBegins()
         let report: ReflexReport
-        do { report = try await runner.run(order, mayRun: turn.mayReflex, on: turn.look) } catch let refusal as StepRunner.CannotStart {
+        do { report = try await runner.run(order, mayRun: turn.mayReflex || turn.solving != nil, on: turn.look) } catch let refusal as StepRunner.CannotStart {
             throw refusal.reason
         } catch let look as StepRunner.HasToLook {
             isDisturbed = look.isTheirDoing && stepsDone == 0
@@ -323,6 +330,7 @@ private extension HandsPiece {
         switch self {
         case .text, .read, .reflex: return false
         case .unreadable: return true
+        case .solver: return false
         case .step: return isDone
         }
     }
@@ -338,7 +346,7 @@ private extension HandsPiece {
     var standsAlone: Bool {
         switch self {
         case .text, .read, .reflex: return false
-        case .unreadable: return true
+        case .unreadable, .solver: return true
         case let .step(step): return step.command.standsAlone
         }
     }

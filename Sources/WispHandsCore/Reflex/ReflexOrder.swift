@@ -42,6 +42,8 @@ public enum ReflexLimits {
     static let script = 4_000
     /// For each task.
     static let programs = 3
+    /// So many more if a solver or a board was wrong before anything was clicked.
+    static let corrections = 2
     public static let clicks = 5_000
     public static let clicksInASecond = 400
     public static let letters = 2_000

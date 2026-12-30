@@ -47,6 +47,10 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
     case noPictures
     /// More clicks or letters than anything needs.
     case limit
+    /// A live game against somebody else, where no program may help.
+    case livePerson
+    /// There is no solver that has passed, or the board could not be read for sure. What it was stands in `ReflexReport.finding`.
+    case solver, board
 
     var kind: String {
         switch self {
@@ -71,6 +75,9 @@ public enum ReflexRefusal: Error, Equatable, Sendable {
         case let .risky(risk?): return "it was about to press something that \(risk.rawValue)"
         case .noPictures: return "there are no live pictures"
         case .limit: return "it did more than anything needs"
+        case .livePerson: return "this looks like a live game against another person: tell them in one short sentence that help would be unfair and that sites close accounts for it"
+        case .solver: return "the solver did not pass"
+        case .board: return "the board could not be read for sure"
         }
     }
 }
@@ -80,16 +87,20 @@ public struct ReflexReport: Equatable, Sendable {
     public let clicks: Int
     public let keys: Int
     public let seconds: Double
+    /// What a solver has found or where it got stuck, for Claude. Wisp's own words, with nothing in them but the names, moves and numbers of a board.
+    public let finding: String?
 
-    public init(end: ReflexEnd, clicks: Int = 0, keys: Int = 0, seconds: Double = 0) {
-        (self.end, self.clicks, self.keys, self.seconds) = (end, clicks, keys, seconds)
+    public init(end: ReflexEnd, clicks: Int = 0, keys: Int = 0, seconds: Double = 0, finding: String? = nil) {
+        (self.end, self.clicks, self.keys, self.seconds, self.finding) = (end, clicks, keys, seconds, finding.map { ElementListText.oneLine($0, limit: 900) })
     }
 
     /// The same is said whether it never began or was ended.
     var hasBegun: Bool { if case .refused = end { clicks + keys > 0 } else { true } }
 
     /// What Claude gets with the next pictures. Wisp's own words, with nothing in them from the screen.
-    public var note: String {
+    public var note: String { [ending, finding].compactMap { $0 }.joined(separator: " ") }
+
+    private var ending: String {
         guard hasBegun, case let reason = reason else { return "The reflex did not begin: \(self.reason)." }
         let done = [clicks > 0 ? "\(clicks) clicks" : nil, keys > 0 ? "\(keys) keys" : nil].compactMap { $0 }
         return "The reflex ran \(tenths(seconds)) s: \(done.isEmpty ? "nothing was pressed" : done.joined(separator: " and ")). It ended because \(reason)."

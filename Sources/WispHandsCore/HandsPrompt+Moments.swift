@@ -10,10 +10,10 @@ extension HandsPrompt {
     }
 
     private static func reflex(for turn: HandsTurn) -> String? {
-        guard turn.mayReflex else { return nil }
+        guard turn.mayReflex || turn.solving != nil else { return nil }
         // A plain wish brings these words along by itself, right behind this.
         let isTold = turn.number <= 1 && turn.request.contains(HasteNote.minimalThinking)
-        return ([ReflexPrompt.text()] + (isTold ? [] : [HasteNote.minimalThinking])).joined(separator: "\n\n")
+        return ((turn.mayReflex ? [ReflexPrompt.text()] : []) + [turn.solving.map { SolverPrompt.text($0) }].compactMap { $0 } + (isTold ? [] : [HasteNote.minimalThinking])).joined(separator: "\n\n")
     }
 
     // MARK: - What they say in the middle of it

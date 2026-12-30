@@ -8,7 +8,7 @@ extension StepRunner {
         guard mayRun else { return ReflexReport(end: .refused(.notAsked)) }
         reflexes.count += 1
         let left = ReflexLimits.seconds - Int(reflexes.seconds)
-        guard reflexes.count <= ReflexLimits.programs, left > 0 else { return ReflexReport(end: .refused(.tooMany)) }
+        guard reflexes.count <= ReflexLimits.programs + min(reflexes.corrected, ReflexLimits.corrections), left > 0 else { return ReflexReport(end: .refused(.tooMany)) }
         try await rests()
         if !isActing { try await startActing() }
         if try await makeRoom() { throw HasToLook() }
@@ -27,6 +27,8 @@ extension StepRunner {
         }
         parts.stage.reflexEnded(report)
         reflexes.seconds += report.seconds
+        // One that never began because of a mistake in it may be written again, twice at most.
+        if [.refused(.solver), .refused(.board)].contains(report.end), report.clicks + report.keys == 0 { reflexes.corrected += 1 }
         didReflex()
         try checkGate()
         return report

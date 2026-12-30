@@ -17,6 +17,8 @@ public struct HandsTurn: Sendable {
     public let said: [TheirWords]
     /// Whether the person's own words ask for something that may be too fast to look each time. Only then a reflex may run.
     public var mayReflex = false
+    /// Set if those words may be about a game or puzzle with rules. Only then Claude hears of solvers.
+    public var solving: SolvingHelp?
     /// How the reflex of the turn before went.
     public var reflex: ReflexReport?
 
@@ -37,7 +39,7 @@ public struct HandsTurn: Sendable {
     /// The same turn with another look, as when a picture is left out. Everything else goes along.
     public func with(_ look: ScreenLook) -> HandsTurn {
         var next = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier, isAgain: isAgain, isSecondTry: isSecondTry, said: said)
-        (next.mayReflex, next.reflex) = (mayReflex, reflex)
+        (next.mayReflex, next.solving, next.reflex) = (mayReflex, solving, reflex)
         return next
     }
 }
