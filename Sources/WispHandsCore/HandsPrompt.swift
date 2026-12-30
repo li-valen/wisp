@@ -48,11 +48,11 @@ public enum HandsPrompt {
     private static let behind = "They are working in another window now, and yours is behind it. " + fromBehind
     private static let covered = "Another window has come up over yours. " + fromBehind
     private static let fromBehind = """
-    Steps still reach it. Prefer ids and typing: shortcuts, menus, drags and pixels have to wait until they pause. To choose in a pop-up, type the \
-    choice: type e7 "Blue". Type rather than copy and paste.
+    Steps still reach it. Prefer ids and typing. Many shortcuts and menu items work as well; the others, drags and pixels have to wait until they pause. To choose in a pop-up, type the \
+    choice: type e7 "Blue". A slider takes its number like that. Type rather than copy and paste.
     """
     private static let withoutPicture = "There is no picture of it this time, so go by the list."
-    private static let elsewhere = "They are on another desktop or tab now. Ids and typing still reach your window, and in a web page Return, scrolling and cmd+[ do too. Nothing else does."
+    private static let elsewhere = "They are on another desktop or tab now. Ids and typing still reach your window, many shortcuts and menu items do, and in a web page Return, scrolling and cmd+[ too. Nothing else does."
     private static let outOfReach = "It is open on another desktop, where you cannot reach it. Ask them to go there. Don't open it again."
     private static let hidden = "Your window is minimized or hidden, so there is no picture. Ids and typing still reach it."
     private static let cursorIsTheirs = "They typed or clicked in your window, so the cursor is where they left it. Place it before you type."

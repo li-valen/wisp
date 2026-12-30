@@ -219,6 +219,7 @@ extension ElementReader {
         context.isUnnamed = facts != nil && !name.hasLetters
         context.focus = node.map { FocusMark($0) }
         context.draft = kind?.isText == true ? facts?.value : nil
+        context.extras.shortcut = try shortcut(of: command, in: app, kind: kind)
         return Aim(label: Self.label(name), context: try hosted(context, command, by: node, looks))
     }
 

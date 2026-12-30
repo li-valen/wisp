@@ -30,6 +30,18 @@ public protocol AccessNode: Hashable, Sendable {
     func shortcutLetter() throws -> String?
     /// Where a link leads, or nil.
     func linkAddress() throws -> String?
+    /// What an item of a menu says about itself, in one trip.
+    func menuItem() throws -> MenuItemFacts
+    /// What it does besides that. Asking changes nothing.
+    func offered() throws -> Set<AccessAction>
+    /// The menu that hangs from it while it is open.
+    func shownMenu() throws -> Self?
+    /// Throws `AccessError.unsupported` if it does not offer that. `AccessError.busy` means the same as for a press.
+    func perform(_ action: AccessAction) throws
+    /// Puts a text in the place of what is selected in it, or where the cursor is.
+    func replaceSelection(with text: String) throws
+    /// Of a slider.
+    func set(number: Double) throws
 }
 
 extension AccessNode {
@@ -40,6 +52,15 @@ extension AccessNode {
     public func isEditable() throws -> Bool { false }
     public func shortcutLetter() throws -> String? { nil }
     public func linkAddress() throws -> String? { nil }
+    public func menuItem() throws -> MenuItemFacts {
+        let details = try details(), letter = try shortcutLetter()
+        return MenuItemFacts(title: details.name, isEnabled: details.isEnabled, letter: letter, modifiers: letter == nil ? [] : .command, mark: details.value)
+    }
+    public func shownMenu() throws -> Self? { try outline().children.first { try $0.outline().role == "AXMenu" } }
+    public func offered() throws -> Set<AccessAction> { [] }
+    public func perform(_ action: AccessAction) throws { throw AccessError.unsupported }
+    public func replaceSelection(with text: String) throws { throw AccessError.unsupported }
+    public func set(number: Double) throws { throw AccessError.unsupported }
 }
 
 /// Whether whoever asks wants to know what is in front, although a task may work somewhere else at that moment. For a new question.

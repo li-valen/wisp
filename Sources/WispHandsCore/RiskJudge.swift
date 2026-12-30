@@ -24,7 +24,9 @@ public enum RiskJudge {
             let names = [titles.last ?? "", context.kind == .item ? context.name : ""]
             return names.reduce(into: []) { $0.formUnion(risks(ofName: $1, in: context)) }
         case let .key(chord, _):
-            return risks(of: chord, in: context, typed: typed)
+            // A shortcut does what its item does, and that says what it is.
+            let item = context.onShortcut.map { risks(ofName: $0.name, in: $0) } ?? []
+            return risks(of: chord, in: context, typed: typed).union(item)
         case let .type(text, _):
             let lines = (typed + text).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).dropLast()
             return lines.reduce(into: []) { $0.formUnion(risksOfReturn(in: context, line: String($1))) }

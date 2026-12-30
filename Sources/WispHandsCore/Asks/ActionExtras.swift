@@ -9,6 +9,8 @@ struct ActionExtras: Equatable, Sendable {
     var hasSent = false
     /// The files that this task has downloaded in a terminal, by name, with the line that did it.
     var downloads: [String: String] = [:]
+    /// What the shortcut of the step stands for in the menus of an app that is not in front.
+    var shortcut: ShortcutItem?
 }
 
 /// What the person has said yes to in one task, and how long that holds.

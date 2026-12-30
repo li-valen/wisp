@@ -29,7 +29,7 @@ extension ElementReader {
 private extension HandCommand {
     /// "Search" is often a field and the button beside it.
     func canUse(_ kind: ElementKind) -> Bool {
-        if case .type = self { return kind.isText || kind == .popup }
+        if case .type = self { return kind.isText || kind == .popup || kind.takesNumber }
         return true
     }
 }

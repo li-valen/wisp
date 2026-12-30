@@ -14,6 +14,8 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     private var hasLooked = false
     /// What the last aim went through on its way up, for the one right after it.
     var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
+    /// What the shortcuts of the app stand for.
+    var menus = MenuShelf<Node>()
     let now: @Sendable () -> ContinuousClock.Instant
     let leavesOut: @Sendable (_ bundleID: String) -> Bool
     let waking: any WindowWaking
@@ -36,6 +38,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     public func begin() {
         memory = ElementMemory()
         parents = nil
+        menus = MenuShelf()
         hasLooked = false
     }
 
