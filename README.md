@@ -34,7 +34,9 @@ model](docs/setup.md#other-models) if you prefer.
 | reads the whole web page, not only what is in view | “Skip the story. What do I need?” |
 | looks up what isn't on your screen | “When does the library close?” |
 | plays what is too fast to look each time | “Play this for me.” “Take the first free slot.” |
+| solves puzzles and plays board games against the computer | “Solve this sudoku.” “Play chess for me and win.” |
 | works in one window while you type in another | “Add those to my shopping note.” |
+| fills in a web page on another desktop while your screen stays as it is | “Fill in this form, but don’t submit it.” |
 | guides you, one ring at a time, while you click | “How do I export this as a PDF?” |
 | lets you put it right while it works | “No, the other one.” “Also add Sam.” |
 | does short commands at once, without Claude | “Scroll down.” “Next tab.” “Volume 40.” |
