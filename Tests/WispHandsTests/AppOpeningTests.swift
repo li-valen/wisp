@@ -271,6 +271,23 @@ final class AppOpeningTests: XCTestCase {
         XCTAssertEqual([desk.front, pid_t(desk.looks)], [1, 9], "it counts as there once it has a window")
     }
 
+    /// Nothing is brought up and nobody's keys are held, also if they are using that very browser.
+    func testAPageGoesIntoATabBehindForSomebodyWhoHasGoneOn() async throws {
+        for (comes, isPossible) in [(false, true), (false, false), (true, true)] {
+            let desk = Desk(), asked = CallNotes()
+            (desk.windows, desk.front) = ([7], comes ? 7 : 1)
+            var launcher = desk.launcher(finder(), opener: 7, titles: ["Before", "After"])
+            launcher.behind = { url, app in
+                asked.all.append("\(url) in \(app)")
+                return isPossible
+            }
+            let effect = try await launcher.open(.link(XCTUnwrap(URL(string: "https://a.example/"))), mayComeForward: comes, through: gate())
+            XCTAssertEqual(effect, .opened(7))
+            XCTAssertEqual(asked.all, comes ? [] : ["https://a.example/ in 7"])
+            XCTAssertEqual(desk.activated, comes ? [true] : isPossible ? [] : [false])
+        }
+    }
+
     /// Finding the app takes a moment.
     func testSomebodyWhoBeginsToTypeRightBeforeItKeepsTheFront() async throws {
         let desk = Desk()

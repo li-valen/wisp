@@ -20,13 +20,19 @@ final class FakeMac: @unchecked Sendable {
         /// Whether it takes text although it is no field.
         var isEditable = false
         /// Of the shortcut of a menu item.
-        var letter: String?
+        var letter: String?, modifiers = KeyModifiers.command
+        /// Of an item: whether the app itself does something about it, and not only its windows.
+        var isForApp = false
+        /// What it does besides being pressed.
+        var offers: [AccessAction: Action] = [:]
         /// Of a link.
         var address: String?
         /// The text next to it that says what it is for.
         var label: Int?
         /// Whether it says yes to everything, and letters that are sent to its app vanish.
         var isDeaf = false
+        /// Whether it ignores a click that a script has made.
+        var wantsRealClick = false
         /// Whether it only takes the focus from a real click.
         var wantsClick = false
         /// Of a window or a sheet: what Return and Esc press.
@@ -112,6 +118,8 @@ final class FakeMac: @unchecked Sendable {
     var menuPressesHang = true
     /// Runs when a menu has just opened.
     var onMenu: Action?
+    /// Whether its browsers run scripts for others, and what stands in the way. Nil in a Mac without any.
+    var scripts: PageScripts?
     /// How often something was copied.
     var copies = 0
     /// Runs when the window of the task has just come to the front for a step.

@@ -123,12 +123,20 @@ public struct ActionContext: Equatable, Sendable {
     /// Whether nothing around has changed. The title of the window may, and does when mail comes.
     func isSamePlace(as other: ActionContext) -> Bool {
         let isSameApp = app.map { app in other.app.map(app.isSame) ?? false } ?? (other.app == nil)
-        return isSameApp && kind == other.kind && name == other.name && dialog == other.dialog
+        return isSameApp && kind == other.kind && name == other.name && dialog == other.dialog && extras.shortcut?.name == other.extras.shortcut?.name
     }
 
     /// Whether it is the same thing under a pixel. Numbers may change: many names count or show a time.
     func isSameThing(as other: ActionContext) -> Bool {
         kind == other.kind && name.filter { !$0.isNumber } == other.name.filter { !$0.isNumber }
+    }
+
+    /// As if the item were chosen that the shortcut stands for. Nil without one.
+    var onShortcut: ActionContext? {
+        guard let shortcut = extras.shortcut else { return nil }
+        var item = ActionContext(app: app, kind: .item, name: shortcut.name, dialog: dialog, hasPersonalDetails: hasPersonalDetails)
+        (item.hadPersonalDetails, item.hasTyped, item.extras) = (hadPersonalDetails, hasTyped, extras)
+        return item
     }
 
     /// With what the task has done in the app before. The app may not show it yet, or not any more, as on the last page of a form.
@@ -144,6 +152,8 @@ struct FocusMark: Equatable, @unchecked Sendable {  // holds a `Node`, which is 
     private let element: AnyHashable
 
     init(_ element: some Hashable & Sendable) { self.element = AnyHashable(element) }
+
+    func element<Node: AccessNode>(as kind: Node.Type) -> Node? { element.base as? Node }
 }
 
 /// What the user is asked before a risky step, or before one that may come from a web page and not from them.

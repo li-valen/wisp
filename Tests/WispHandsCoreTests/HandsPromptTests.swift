@@ -259,7 +259,7 @@ final class HandsPromptTests: XCTestCase {
         XCTAssertFalse(behind.contains("no picture"))
         XCTAssertTrue(behind.contains("type the choice: type e7 \"Blue\"."), behind)
         for (look, words) in [
-            (look(.behind, isBlind: true), "There is no picture of it this time"), (look(.elsewhere), "They are on another desktop now."),
+            (look(.behind, isBlind: true), "There is no picture of it this time"), (look(.elsewhere), "They are on another desktop or tab now."),
             (look(.elsewhere, isEmpty: true), "Don't open it again."), (look(.hidden, isBlind: true), "Your window is minimized or hidden"),
             (look(.closed, isBlind: true, isEmpty: true), "Your window was closed, perhaps by them."),
             (look(.inFront, isCursorTheirs: true), "They typed or clicked in your window"),

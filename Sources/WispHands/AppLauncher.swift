@@ -35,18 +35,27 @@ struct AppLauncher: AppOpening {
     var beside: OwnWindow?
     /// What was opened before a step asked for it.
     var ready = ReadyPage()
+    /// Opens a page in a tab that nobody is looking at, and says whether it could.
+    var behind: @Sendable (URL, pid_t) -> Bool = { _, _ in false }
+    /// The app that the task works in, where it lies. Only that one opens a document.
+    var ownApp: @Sendable () -> URL? = { nil }
 
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
         let isAwaited = isAwaited(mayComeForward), item = try await item(for: request)
         if let effect = try await showReady(item, isAwaited: isAwaited, through: gate) { return effect }
-        let title: String? = if case let .folder(url) = item { FileManager.default.displayName(atPath: url.path) } else { nil }
+        let title: String? = switch item {
+        case let .folder(url), let .document(url, _): FileManager.default.displayName(atPath: url.path)
+        case .app, .link: nil
+        }
         return try await bringUp(item, called: title, isAwaited: isAwaited, through: gate)
     }
 
     private func item(for request: OpenRequest) async throws -> Workspace.Item {
         switch request {
         case let .link(url): return .link(url)
-        case let .folder(path): return .folder(try Self.folder(at: path))
+        case let .folder(path):
+            if let document = try OwnDocument.at(path, for: ownApp()) { return document }
+            return .folder(try Self.folder(at: path))
         case let .app(name):
             // "github.com" is mostly meant as an address, but zoom.us is an app.
             if let site = try OpenRequest.site(named: name), await finder.app(called: name) == nil { return .link(site) }
@@ -82,8 +91,12 @@ struct AppLauncher: AppOpening {
         _ item: Workspace.Item, called title: String?, isAwaited: @escaping @Sendable () -> Bool, through gate: InputGate
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
+        // For somebody who has gone on, a tab behind is best of all: nothing comes forward, and nobody's keys are held.
+        if !isAwaited(), let opener, case let .link(url) = item, ["http", "https"].contains(url.scheme?.lowercased()), behind(url, opener) { return .opened(opener) }
         // It would add a tab to the window that they are writing in, over their text.
         if !isAwaited(), let opener, await workspace.frontApp() == opener {
+            // Of a document nobody knows whether it gets a window of its own.
+            if case .document = item { throw HandsFailure.theirWindow }
             guard let beside else { throw HandsFailure.theirWindow }
             if let theirs = try beside.theirs(in: opener) { return try await beside.open(item, beside: theirs, in: opener, through: gate) }
         }
@@ -183,7 +196,7 @@ struct AppLauncher: AppOpening {
         }
     }
 
-    /// Only a folder. A file or an app at a path is not opened: it could be anything that was once downloaded.
+    /// Only a folder. A file is `OwnDocument`, and an app at a path is not opened: it could be anything that was once downloaded.
     static func folder(at path: String) throws -> URL {
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL
         var isFolder: ObjCBool = false

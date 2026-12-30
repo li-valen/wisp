@@ -1,5 +1,15 @@
 // Finding out where a step acts and what is there, right before it does.
 extension StepRunner {
+    /// Once, and only of the app that a step is about: some take Wisp for a screen reader from then on and act differently. What is opened makes no use of the app
+    /// that happened to be in front. Whatever is listed or named later asks by itself.
+    func asksForPage(before command: HandCommand? = nil) async {
+        if let command, command.standsAlone { return }
+        if case .wait? = command { return }
+        guard !hasAskedForPage else { return }
+        hasAskedForPage = true
+        await parts.listing.taskBegins()
+    }
+
     func aim(_ command: HandCommand) async throws -> Aim {
         if case let .key(chord, _) = command, chord.isForMacOSOnly { throw HandsFailure.forMacOSOnly }
         // The same number would mean a place that Claude did not see this time.

@@ -158,7 +158,7 @@ extension RiskQuestion {
     /// The button or key that does it. Typed text is not shown.
     private static func name(of command: HandCommand, aim: Aim) -> String {
         switch command.meaning(in: aim.context) {
-        case let .key(chord, _): return chord.spelledOut
+        case let .key(chord, _): return aim.context.extras.shortcut.map { short($0.name) } ?? chord.spelledOut
         case let .type(text, _) where text.contains(where: \.isNewline): return KeyChord(.named(.enter)).spelledOut
         case .type: return "Typing"
         // Claude may have shortened the title.

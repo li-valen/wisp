@@ -50,6 +50,7 @@ public struct TrackedListing: ElementListing {
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasVisited(since: moment) }
     public func hasTyped(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasTyped(since: moment) }
     public func namedWindow() async -> Int? { await listing.namedWindow() }
+    public func staysInTab() async -> Bool { await listing.staysInTab() }
     public func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     public func taskBegins() async { await listing.taskBegins() }
 

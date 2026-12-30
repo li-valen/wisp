@@ -48,6 +48,8 @@ extension ElementReader {
     }
 
     public func canBeSeen() async -> Bool {
+        // Its window shows something else, or lies where no picture has been tried.
+        if desktop.isInTab { return false }
         switch await sight() {
         case .inFront: return true
         case .hidden, .closed: return false
@@ -86,6 +88,12 @@ extension ElementReader {
 
     public func namedWindow() async -> Int? {
         do { return try desktop.namedWindow() } catch { return nil }  // it does not answer, and then nothing is known
+    }
+
+    public func staysInTab() async -> Bool {
+        guard desktop.staysInTab() else { return false }
+        parents = nil
+        return true
     }
 
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool {

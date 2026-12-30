@@ -60,6 +60,9 @@ public enum ElementKind: String, CaseIterable, Sendable {
         }
     }
 
+    /// Whether it is set to a number. Typed text means that.
+    public var takesNumber: Bool { self == .slider || self == .stepper }
+
     /// What is left out first when a list gets too long: the highest numbers. Links and rows are often many, and the fields and
     /// buttons of a form are what a task needs.
     static func weight(_ kind: ElementKind, isFocused: Bool, isOnTop: Bool) -> Int {

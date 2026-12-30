@@ -5,8 +5,8 @@ import WispHandsCore
 ///
 /// There are few ways, and only those that a test has seen working: press, select and focus through accessibility, letters and plain keys sent
 /// to the process, and the wheel. In a page of Chromium a press does nothing, but a click sent to the process arrives. Everything else is
-/// `NeedsHands`, and then nothing of the step has arrived anywhere. A shortcut or a menu item is always that: in an app that is not active the
-/// items meant for a window answer "ok" and do nothing, and the next text would go to the wrong place.
+/// `NeedsHands`, and then nothing of the step has arrived anywhere. Shortcuts and items of a menu stand in BehindHands+Menus, and what elements offer besides
+/// a press in BehindHands+Offers.
 struct BehindHands<Desktop: AccessDesktop>: Sendable {
     typealias Node = Desktop.Node
     typealias Control = ScreenProbe<Desktop>.Control
@@ -20,6 +20,12 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
     let waking: any WindowWaking
     let letters: LetterChoice<Node>
     let keeper: FrontGuard
+    let unmoved: UnmovedPresses
+    let menus: OpenedMenus
+    /// From here on the app of the task may come forward by itself, and has to go back.
+    let watchesFront: @Sendable () -> Void
+    /// How often something was put on the clipboard, and how often an app has come forward and gone back.
+    let counts: @Sendable () -> [Int]
     let node: @Sendable (ElementID) async throws -> Node
 
     func carryOut(_ command: HandCommand) async throws {
@@ -30,15 +36,14 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         case let .key(chord, _): try await press(chord, command)
         case let .scroll(_, _, target): try await scroll(command, at: target)
         case .drag: try await drag(command)
-        case .menu, .open, .focus, .wait, .done: throw NeedsHands()
+        case let .menu(titles): try await choose(titles)
+        case .open, .focus, .wait, .done: throw NeedsHands()
         }
     }
 
     // MARK: - Click
 
     private func click(_ target: HandTarget, _ kind: ClickKind) async throws {
-        // Its menu would have the keyboard while Claude thinks.
-        if kind == .right { throw HandsFailure.onlyInFront }
         switch target {
         case let .element(id):
             let node = try await node(id)
@@ -52,12 +57,14 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
 
     private func click(_ control: Control, _ kind: ClickKind) async throws {
         let (node, outline) = control
+        if kind == .right { return try await showsMenu(node) }
         if outline.kind == .popup { throw HandsFailure.opensMenu }
         if try await takesEvents(node) {
             if let point = step.aim.point, try await probe.isCovered(node, at: point) { throw HandsFailure.covered }
             return try await sendClick(kind)
         }
-        guard kind == .single, let control = outline.kind else { throw NeedsHands() }
+        if kind == .double { return try await opens(node) }
+        guard let control = outline.kind else { throw NeedsHands() }
         switch control {
         case .item where PasteItem.isPaste(title: step.aim.context.name, letter: try await probe.answer(node.shortcutLetter)): throw NeedsHands()
         case .button, .link, .item: try await pressOnce(node)
@@ -77,7 +84,9 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
             if control.outline.kind == .area, try await !takesEvents(hit), try await !isEmpty(control.node) { throw NeedsHands() }
             return try await click(control, kind)
         }
+        if kind == .right { return try await showsMenu(hit) }
         if try await takesEvents(hit) { return try await sendClick(kind) }
+        if kind == .double { return try await opens(hit) }
         // Many pages draw a button as a plain box, which takes a press all the same.
         try await checkIsNotTheirApp()
         guard kind == .single, try await probe.isInPage(hit),
@@ -91,6 +100,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
     /// Something that may open a window.
     private func pressOnce(_ node: Node) async throws {
         try await checkIsNotTheirApp()
+        watchesFront()
         try press(node)
     }
 

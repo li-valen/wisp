@@ -183,6 +183,12 @@ extension StepRunner {
         if !isTabTheirs { shown = app }
     }
 
+    /// The task is in its own tab again, and theirs is none of its business.
+    func staysInTab(_ app: FrontApp?) {
+        (isTabTheirs, shown) = (false, app ?? shown)
+        theirs = theirs.withCursor(isTheirs: false)
+    }
+
     /// A text without a target goes to wherever the cursor is, and the clipboard holds whatever was copied last.
     func checkIsOurs(_ command: HandCommand, _ context: ActionContext) throws {
         if isTabTheirs, command.changesTab(on: context) { throw HandsFailure.theirTab }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 // The accessibility tree as the reader sees it, so that the walk, the numbering and the checks can be tested with a made-up
 // tree. The live versions are in WispHands.
@@ -29,6 +30,18 @@ public protocol AccessNode: Hashable, Sendable {
     func shortcutLetter() throws -> String?
     /// Where a link leads, or nil.
     func linkAddress() throws -> String?
+    /// What an item of a menu says about itself, in one trip.
+    func menuItem() throws -> MenuItemFacts
+    /// What it does besides that. Asking changes nothing.
+    func offered() throws -> Set<AccessAction>
+    /// The menu that hangs from it while it is open.
+    func shownMenu() throws -> Self?
+    /// Throws `AccessError.unsupported` if it does not offer that. `AccessError.busy` means the same as for a press.
+    func perform(_ action: AccessAction) throws
+    /// Puts a text in the place of what is selected in it, or where the cursor is.
+    func replaceSelection(with text: String) throws
+    /// Of a slider.
+    func set(number: Double) throws
 }
 
 extension AccessNode {
@@ -39,6 +52,15 @@ extension AccessNode {
     public func isEditable() throws -> Bool { false }
     public func shortcutLetter() throws -> String? { nil }
     public func linkAddress() throws -> String? { nil }
+    public func menuItem() throws -> MenuItemFacts {
+        let details = try details(), letter = try shortcutLetter()
+        return MenuItemFacts(title: details.name, isEnabled: details.isEnabled, letter: letter, modifiers: letter == nil ? [] : .command, mark: details.value)
+    }
+    public func shownMenu() throws -> Self? { try outline().children.first { try $0.outline().role == "AXMenu" } }
+    public func offered() throws -> Set<AccessAction> { [] }
+    public func perform(_ action: AccessAction) throws { throw AccessError.unsupported }
+    public func replaceSelection(with text: String) throws { throw AccessError.unsupported }
+    public func set(number: Double) throws { throw AccessError.unsupported }
 }
 
 /// Whether whoever asks wants to know what is in front, although a task may work somewhere else at that moment. For a new question.
@@ -111,6 +133,24 @@ public protocol AccessDesktop: Sendable {
     /// Brings up to date what the app says about a page that is not in front. Not needed in front. Afterwards its frames are right, also after it has scrolled.
     func refresh() throws
 
+    // For steps in a web page, by asking the browser itself.
+
+    /// Whether the task works in a tab that accessibility does not reach: its window lies on another desktop, or shows another tab. Then this is the only way.
+    var isInTab: Bool { get }
+    /// Whether its app is a browser that runs scripts for others, if the person lets it.
+    var takesScripts: Bool { get }
+    /// Does something in the page of the task: at the element, or else at the place, or else where the focus is. Blocks until the page has answered. Throws `PageTrouble`
+    /// if the page cannot be reached that way, and then nothing has happened, except for `.tookTooLong`: then nobody knows.
+    func does(_ deed: PageDeed, on node: Node?, at point: CGPoint?) throws -> PageAnswer
+    /// Whether what the page shows is complete.
+    func isPageLoaded() throws -> Bool
+    /// Opens a web page in a tab that nobody is looking at, for the next `work(in:window:)`. Nothing comes forward. False if there is no such place, and then nothing was opened.
+    func opensBehind(_ page: URL, in app: Int32) -> Bool
+    /// The task goes on with whatever its app shows, and not in the tab from before.
+    func leavesTab()
+    /// The person has put another tab in front in the window of the task. True if it goes on in its own one behind that.
+    func staysInTab() -> Bool
+
     // For a step that borrows the front.
 
     /// What the person has in front now, to be put back when the window of the task has been there.
@@ -166,6 +206,13 @@ extension AccessDesktop {
     public func coveredWindow() throws -> Int? { nil }
     public func isInTheOpen() throws -> Bool { false }
     public func refresh() throws {}
+    public var isInTab: Bool { false }
+    public var takesScripts: Bool { false }
+    public func does(_ deed: PageDeed, on node: Node?, at point: CGPoint?) throws -> PageAnswer { throw PageTrouble.noScripts }
+    public func isPageLoaded() throws -> Bool { true }
+    public func opensBehind(_ page: URL, in app: Int32) -> Bool { false }
+    public func leavesTab() {}
+    public func staysInTab() -> Bool { false }
     public func arrangement() throws -> Arrangement { Arrangement(app: nil) {} }
     public func comeForward() throws { throw AccessError.unsupported }
     public func defaultButton() throws -> Node? { nil }

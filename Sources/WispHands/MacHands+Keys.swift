@@ -14,6 +14,7 @@ extension MacHands {
             let outline = try await probe.usable(node)
             if outline.kind == .popup { return try await choose(text, in: node, at: .element(id), step) }
             if outline.isPassword { throw HandsFailure.passwordField }
+            if let kind = outline.kind, kind.takesNumber { return try await NumberSetter(probe: probe, gate: step.gate).set(text, on: node, kind: kind) }
             if try await !probe.takesFocus(node, through: step.gate) {
                 try await checkInSight(node, at: step.aim.point)
                 try await run(.click(.element(id)), step)

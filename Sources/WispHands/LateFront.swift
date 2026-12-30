@@ -3,7 +3,7 @@ import WispHandsCore
 
 /// Sends an app back that comes to the front although nobody wants it there: one that was asked to and did not come in time, or one that was opened
 /// behind and brings itself up once it has started. It would take the person's keyboard in the middle of a word.
-final class LateFront: @unchecked Sendable {  // `watches` and `count` are guarded by `lock`
+final class LateFront: @unchecked Sendable {  // everything mutable is guarded by `lock`
     private static let betweenLooks: Duration = .milliseconds(10), betweenLateLooks: Duration = .milliseconds(50)
 
     private struct Watch {
@@ -17,6 +17,10 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
     private let lock = NSLock()
     private var watches: [pid_t: Watch] = [:]
     private var count = 0
+    private var returned = 0
+
+    /// How often an app went back so far. It has come and gone before anybody else could look.
+    var returns: Int { lock.withLock { returned } }
 
     init(_ fronts: FrontSwitch, sinceSwitch: @escaping @Sendable () -> Duration, sinceTyping: @escaping @Sendable () -> Duration) {
         (self.fronts, self.sinceSwitch, self.sinceTyping) = (fronts, sinceSwitch, sinceTyping)
@@ -67,6 +71,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
                 } else {
                     // Whoever has gone there themselves stays there.
                     guard !isWanted(), !isLate || LoanMac.isWriting(sinceTyping: sinceTyping(), sinceSwitch: sinceSwitch()), await hasComeByItself(since: max(seen - HandsTiming.before, used), toldWithin: time), !Task.isCancelled else { return }
+                    lock.withLock { returned += 1 }
                     await fronts.give(to: theirs)
                     after()
                     hasCome = true

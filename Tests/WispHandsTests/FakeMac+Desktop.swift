@@ -22,7 +22,7 @@ extension FakeMac: EventPosting {
 extension FakeMac: AccessDesktop {
     /// Everything that a real app would be asked. Each one is a trip to it, and `trips` is how many `MacDesktop` makes of it for a window in front.
     /// They were counted once with a real window.
-    fileprivate func asks(_ trips: Int = 1) { lock.withLock { self.trips += trips } }
+    func asks(_ trips: Int = 1) { lock.withLock { self.trips += trips } }
 
     func frontApp() throws -> FrontApp? {
         asks(2)
@@ -52,7 +52,7 @@ extension FakeMac: AccessDesktop {
     func openMenus() -> [MacNode] {
         asks(wasSeenInFront ? 7 : 8)
         lock.withLock { onList?(self) }
-        return [node(lock.withLock { whereabouts() == .inFront ? menu : nil })].compactMap { $0 }
+        return [node(lock.withLock { whereabouts() == .inFront || menu.map(root) == place?.window ? menu : nil })].compactMap { $0 }
     }
 
     func menuBar() -> MacNode? { asks(); return node(lock.withLock { bar }) }
@@ -240,8 +240,8 @@ extension FakeMac: AccessDesktop {
                 throw AccessError.busy  // it answers once its menu is closed
             }
             if owner(of: root(of: id)).flatMap({ apps[$0]?.isChromium }) == true, isInPage(id) { throw AccessError.unsupported }
-            // An item that is meant for the window answers "ok" and does nothing while its app is not active.
-            if let place, root(of: id) == bar, place.app.name != front { return }
+            // An item that is meant for the window is dimmed while its app is not active, answers "ok" and does nothing.
+            if isAsleep(id) { return }
             activate(id)
         }
     }
@@ -293,7 +293,7 @@ struct MacNode: AccessNode {
     static func == (one: MacNode, other: MacNode) -> Bool { one.id == other.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    private func item() throws -> FakeMac.Item {
+    func item() throws -> FakeMac.Item {
         mac.asks()
         guard let item = mac.item(self) else { throw AccessError.gone }
         if mac.isHanging, mac.isInWorkplace(self) { throw AccessError.busy }
@@ -312,7 +312,7 @@ struct MacNode: AccessNode {
         let item = try item()
         if item.subrole == "AXSecureTextField" { throw FakeMac.ReadPassword() }
         return NodeDetails(
-            title: item.title, value: item.value, isEnabled: item.isEnabled, isFocused: mac.hasFocus(id),
+            title: item.title, value: item.value, isEnabled: item.isEnabled && !mac.isAsleep(id), isFocused: mac.hasFocus(id),
             isSelected: item.isSelected
         )
     }

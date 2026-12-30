@@ -73,7 +73,7 @@ extension MacHands {
         guard try await probe.isInFront(step.aim.context.app) else { throw HandsFailure.gone }
         guard var parent = try await probe.answer(probe.desktop.menuBar) else { throw HandsFailure.noSuchMenu }
         for title in titles {
-            parent = try await item(title, in: parent)
+            parent = try await probe.menuItem(title, in: parent)
         }
         let letter = try await probe.answer(parent.shortcutLetter)
         try await checkPaste(step.aim.context.name, letter: letter, step)
@@ -84,20 +84,6 @@ extension MacHands {
     func checkPaste(_ title: String, letter: String?, _ step: Step) async throws {
         guard PasteItem.isPaste(title: title, letter: letter) else { return }
         _ = try await typist(for: step).place()
-    }
-
-    /// `parent` is the menu bar, or an item that has its own menu as its only child.
-    private func item(_ title: String, in parent: Desktop.Node) async throws -> Desktop.Node {
-        var items = try await probe.answer(parent.outline).children
-        if let menu = items.first, items.count == 1 {
-            let outline = try await probe.answer(menu.outline)
-            if outline.role == "AXMenu" { items = outline.children }
-        }
-        var details: [NodeDetails] = []
-        for item in items { details.append(try await probe.answer(item.details)) }
-        guard let index = MenuPath.index(of: title, in: details.map(\.name)) else { throw HandsFailure.noSuchMenu }
-        guard details[index].isEnabled else { throw HandsFailure.dimmed }
-        return items[index]
     }
 }
 

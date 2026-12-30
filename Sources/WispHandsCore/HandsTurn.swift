@@ -177,6 +177,24 @@ public enum HandsFailure: Error, Equatable, Sendable {
 
     /// It would change what the person has in their window now.
     public static let theirTab = HandsFailure.system("that would change the tab they work in: open what you need with open")
+    /// A page has got a click that no mouse has made, and looks as before. Some do nothing then, and others show nothing.
+    public static let unmoved = HandsFailure.system("the page got it but shows no change: look. If it is still to do, send it again: it goes another way")
+    /// An app that is not in front has taken a press or a shortcut, and nothing of it can be seen.
+    public static let unseen = HandsFailure.system("the app took it, but no change can be seen: look. Only if it is still to do, send it again")
+    public static let wantsNumber = HandsFailure.system("a slider takes only a number, and not each one: look where it is now")
+    public static let pageIsBusy = HandsFailure.system("the page is busy or shows a message, so it may be done or not: look first")
+    public static let wantsFormat = HandsFailure.system("that field wants a plain number, a date like 2027-03-31 or a time like 14:30")
+    /// The browser lets nobody in, and nobody is there to click for real.
+    public static func pageIsShut(_ trouble: PageTrouble, in bundleID: String) -> HandsFailure? {
+        switch trouble {
+        case .settingOff:
+            let place = BrowserKind(bundleID: bundleID) == .safari ? "Settings > Developer" : "View > Developer"
+            return .system("tell them to go there, or to turn on \(place) > Allow JavaScript from Apple Events")
+        case .notAllowed, .notAsked, .unanswered: return .system("macOS doesn't let Wisp use that browser from behind: tell them, and ask them to go there")
+        case .refused, .tookTooLong, .otherPage, .noScripts, .failed: return nil
+        }
+    }
+
     public static let forMacOSOnly = HandsFailure.system("only macOS gets that shortcut: use open, focus or a menu")
 }
 

@@ -1,6 +1,6 @@
 # Reading web pages
 
-How Claude gets the page in front: its text, and its code if the browser allows it. The parts are the folders `Pages` in WispHandsCore and WispHands, and `PageAhead` in the app.
+How Claude gets the page in front: its text, and its code if the browser allows it, and how a step is done in a page that is not in front. The parts are the folders `Pages` in WispHandsCore and WispHands, and `PageAhead` in the app.
 HANDS.md has the loop that they hang in, and its rules hold here as well.
 
 "Summarize this article", "why is this button off-center?" Claude asks for a page with `@do read ...` and has it with the next turn.
@@ -60,6 +60,26 @@ what is looked for. It only reads, for 60 ms at most, and never tells what stand
 - A page that is a canvas, a film or a frame of another site for 30% or more says nothing either, and neither does one that is hidden or was cut off. After two answers that took longer than 0.25 s it is left alone.
 - The script took 0.1 ms for 40 tiles in Chrome, and some 4 ms for 3,000 elements. **How long the event takes to a real browser and back has not been measured.**
 
+## Doing something in a page
+
+`PageDeed`, `PageAnswer`, `TabSight` in WispHandsCore, `PageMoves`, `TabEyes`, `BrowserTabs`, `PageTab`, `MacDesktop+Tab` and `PageHands` in WispHands. For steps in a window or tab that is not in front (HANDS.md, section 4). Only for a step of a task, after `StepRunner` has aimed it, judged it and asked about it like any other: `RiskJudge`, "Ask before risky steps", `StepRule` and password fields count as ever, and
+a check whether somebody is human is not for the page to answer (`ReflexGuard.checksForHumans`, `isRiddle`).
+
+- **`PageMoves` is the only script that changes something.** It is a constant as well. What goes in is data: which page, where, what has to be there (`Want`, the folded name), the text. `PageDeed.call` writes all of it with `PageQuestion.quoted`.
+- **The same tab and page.** The browser is asked for the very tab (`TabRef`), never for the one in front. In the same call the script compares the whole address, with what stands behind "?" and "#", and then the name and kind of the thing. If one of them is another, nothing happens. The window of the task is found by its frame and title (`TabChoice.shown`), and by nothing if two could be meant.
+- **Where**, for an element that accessibility knows: the middle of it as a part of what can be seen of the page. If something else is there, its name has to be the only one like it. In a tab that accessibility does not reach: its way down the page ("0.2.s.1"), which `TabEyes` has told.
+- **A click** is the whole row of events from `pointerover` to `click`. A link for a new tab opens in the same one where nobody can click for real, because no script may open a tab.
+- **Text** goes in by the browser's own editing (`insertText`), so that a page hears of it as of typing, also one that keeps its fields to itself, as with React. Chromium does not ask the page first, as it does for real keys (`beforeinput`), so the script does, and leaves it to the page if that says so. Only where that changes nothing, the value is set past whatever the page has put in its way. An editor may take a moment (`.later`, `.holds`), and never gets the text twice.
+- **While its window has no keys, a browser moves the focus and tells the page nothing**, so the script tells it.
+- **Has it worked?** A number stands for how the page looks (`print`). If it is the same a second after a click, and the page has not taken the event on itself, Claude hears that nothing has changed (`HandsFailure.unmoved`), and the next time that very step goes another way. Never by itself: a slow page may have got it. A clock on the page passes for a change, and that is only the same as before, when nobody looked.
+- **If the page shows a message of its own**, the browser answers only once that is gone: 3 s, then `.pageIsBusy`. Nobody knows then whether it was done, and Claude looks.
+- `TabEyes` reads and changes nothing. A password field is told as one, and what stands in it never. `TabSight` is the only place that reads its lines, and a line that does not fit makes all of it void.
+- **macOS is never made to ask**, and a browser that has said no is left alone for 20 s (`BrowserTabs.Doors`).
+- In Safari tabs have no name, only their place from the left. The address decides there.
+- Google Docs draws its pages (`PageAddress.drawsItsText`): nothing is typed there this way.
+
+`WISP_OWN_CHROME=1 swift test --filter "PageMovesTests|OwnChromeTabTests"` runs all of it in a Chrome of the tests' own, without a window and with a profile that is thrown away, the Apple events included if macOS lets whoever runs the tests ask Chrome. Without it the scripts run in WebKit only.
+
 ## How long it takes
 
 A debug build on an M5 Pro, from the first call to the finished text, with waking the tree / without. Own test pages, not real sites. Not measured again after the last changes, except as below the table.
@@ -118,11 +138,15 @@ plan, and no longer counts as read. A program that they have asked for (`mark re
 | PageText, PageSearch | what of it goes along, finding words in it |
 | PageAddress, PageSecrets | addresses without keys, and which names are private |
 | PageQuestion | what the script is asked, as data |
+| PageDeed, TabSight | what a page is told to do, and its answer; what there is in a tab, as a tree |
 
 | WispHands/Pages | Holds |
 | --- | --- |
 | MacPages, PageFinder, PageHandle | finding the page of an app and reading its elements |
-| BrowserLine, BrowserEvent | asking a browser, and what its answers mean |
+| BrowserLine, BrowserEvent, +Tabs | asking a browser, and what its answers mean; its windows and tabs |
+| BrowserTabs, PageTab, MacDesktop+Tab | one certain tab: finding it, what is in it, a step there, a new one behind |
+| PageMoves, +Pressing, +Typing | the script that does something |
+| TabEyes | the script that says what there is in a tab |
 | PageScript, +Cleaning, +Finding, +Layout | the script |
 
 ## Try this first in the real app

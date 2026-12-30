@@ -38,7 +38,7 @@ public struct PageQuestion: Equatable, Sendable {
         return line.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "<", with: "&lt;")
     }
 
-    private static func number(_ value: Double) -> String { value.isFinite ? String(format: "%.6f", min(max(value, 0), 1)) : "0" }
+    static func number(_ value: Double) -> String { value.isFinite ? String(format: "%.6f", min(max(value, 0), 1)) : "0" }
 
     /// Everything but plain letters and digits becomes \uXXXX, so nothing in the text can end the string that it is in.
     static func quoted(_ text: String) -> String {

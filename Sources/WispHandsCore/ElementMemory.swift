@@ -60,6 +60,9 @@ struct ElementMemory<Node: AccessNode> {
 
     mutating func note(beside text: String, of id: ElementID) { listed[id]?.beside = text }
 
+    /// Nobody looks for its text any more.
+    mutating func hasRead(_ id: ElementID) { unread.removeAll { $0 == id } }
+
     /// Says whether one of them is filled in.
     mutating func notePersonalFields(in found: [FoundElement<Node>], app: String) -> Bool {
         // The address bar of a browser is a filled-in field called "address", so with a page only the page counts.

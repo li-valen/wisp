@@ -10,6 +10,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
         /// The window itself, and not a sheet on it. It goes on working on another desktop, where the app names none. Nil until it has named one.
         let window: AXHandle?
         let number: Int?
+        /// Its page, if accessibility does not reach that. Then everything goes by the browser.
+        var tab: PageTab?
 
         var pid: pid_t { app.pid ?? 0 }
         var hasQuit: Bool { process?.isTerminated ?? true }
@@ -17,6 +19,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
         func with(_ window: AXHandle?) -> Place {
             Place(app: app, process: process, window: window, number: window.flatMap { WindowCalls.number(of: $0.element) })
         }
+
+        func with(_ tab: PageTab?) -> Place { Place(app: app, process: process, window: window, number: number, tab: tab) }
     }
 
     private let lastTyped: @Sendable () -> ContinuousClock.Instant?
@@ -33,6 +37,15 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     /// When the person typed the last letter in its app before they left.
     private var typedAt: ContinuousClock.Instant?
     private var changes: [any NSObjectProtocol] = []
+    /// What Wisp has opened in a tab behind, for the next place in that app.
+    private var opened: PageTab?
+    /// Which tab a window of the task has shown, and what the window was called then.
+    private var known: KnownTab?
+
+    struct KnownTab: Sendable {
+        let window: Int, title: String
+        let tab: PageTab
+    }
 
     /// - Parameter lastTyped: When the person typed their last letter, wherever that was.
     init(lastTyped: @escaping @Sendable () -> ContinuousClock.Instant? = { nil }) { self.lastTyped = lastTyped }
@@ -51,6 +64,17 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
             watch(isOn: place != nil)
         }
     }
+
+    func opens(_ tab: PageTab) { lock.withLock { opened = tab } }
+    func takesOpened(in app: pid_t) -> PageTab? {
+        lock.withLock {
+            defer { opened = nil }
+            return opened?.ref.process == app ? opened : nil
+        }
+    }
+
+    func knows(_ tab: KnownTab) { lock.withLock { known = tab } }
+    func knownTab(of window: Int?) -> KnownTab? { lock.withLock { known?.window == window ? known : nil } }
 
     /// It comes to the front for a moment now. That is no visit of the person's.
     func comesForward() { lock.withLock { (lentAt, inFrontAt) = (.now, nil) } }

@@ -7,6 +7,7 @@ public enum InputPlanner {
     static let betweenPresses: Duration = .milliseconds(10)
     static let betweenScrolls: Duration = .milliseconds(8)
     static let pointsPerScrollStep = 100.0
+    public static let pointsPerStep = pointsPerScrollStep
     /// How long the button is down before a drag moves. Without it many apps see a click.
     static let beforeDragging: Duration = .milliseconds(50)
     static let betweenDragMoves: Duration = .milliseconds(12)

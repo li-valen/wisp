@@ -34,11 +34,14 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     let loan: FrontLoan<Desktop>
     private let waking: any WindowWaking
     let letters = LetterChoice<Desktop.Node>()
+    /// What pages have not reacted to.
+    private let unmoved = UnmovedPresses()
+    private let menus: OpenedMenus
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
         let lender = LoanMac.live(person), beside = OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)
-        let starting = StillStarting(), apps = AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside)
+        let starting = StillStarting(), apps = AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside, behind: { desktop.opensBehind($0, in: $1) }) { OwnDocument.app(of: desktop) }
         self.init(
             desktop: desktop, node: { await reader.node(for: $0) }, apps: apps, starting: starting, fronts: .live, lender: lender, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
@@ -53,6 +56,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         findNode = node
         (self.apps, self.starting) = (EarlyPage(apps, sinceUse: lender.sinceUse), starting)
         loan = FrontLoan(probe: probe, fronts: fronts, mac: lender)
+        menus = OpenedMenus(lender)
         starting.isWatched(by: loan.late)
         self.waking = waking
         self.pauseInputMethod = pauseInputMethod
@@ -93,6 +97,8 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             try await mayComeForward ? loan.late.comesForward(sinceUse: loan.mac.sinceUse, open) : loan.late.staysBehind(open)
         }
         loan.keeper.opened(effect.opener)
+        // The task goes on with what that shows. Not before it is there: without its tab it would be in whatever window the person uses.
+        if effect.opener != nil { probe.desktop.leavesTab() }
         return effect
     }
 
@@ -129,7 +135,10 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         loan.keeper.begins(at: moment, onReturn: onReturn)
     }
 
-    public func taskEnds() async { await loan.keeper.ends() }
+    public func taskEnds() async {
+        menus.close()
+        await loan.keeper.ends()
+    }
 
     public func comeForward() async {
         loan.late.isOver()
@@ -143,7 +152,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool {
         do {
-            guard try await probe.answer(probe.desktop.sight) != .inFront, probe.desktop.pagesTakeClicks else { return false }
+            guard try await probe.answer(probe.desktop.sight) != .inFront, probe.desktop.pagesTakeClicks || probe.desktop.isInTab else { return false }
             let node = try await node(element)
             guard let page = try await probe.page(around: node).frame else { return false }
             try gate.check()
@@ -177,14 +186,34 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             return .done
         }
         do {
-            try await behind(step, sight).carryOut(command)
+            try await fromBehind(command, step, sight)
             return .done
         } catch is NeedsHands {
             // Bringing it up would move the person's whole screen to another desktop.
-            if [.elsewhere, .hidden].contains(sight) { throw HandsFailure.onlyInFront }
+            if [.elsewhere, .hidden].contains(sight) { throw outOfReach(step) }
             guard sight == .behind, step.mayTakeFront, try await !probe.answer(probe.desktop.isKeyboardTaken) else { throw NeedsHands() }
             return try await lent(command, step.lent)
         }
+    }
+
+    /// Events that are sent to the app are as good as real ones, so a page gets those where they arrive. In Chromium they do not on another desktop.
+    private func fromBehind(_ command: HandCommand, _ step: Step, _ sight: Sight) async throws {
+        unmoved.trouble = nil
+        let page = PageHands(probe: probe, step: step, sight: sight, unmoved: unmoved, node: { try await node($0) }), isInTab = probe.desktop.isInTab
+        let isPageFirst = isInTab || sight != .behind && probe.desktop.pagesTakeClicks
+        do { try await isPageFirst ? page.carryOut(command) : behind(step, sight).carryOut(command) } catch is NeedsHands {
+            if isInTab { throw NeedsHands() }
+            try await isPageFirst ? behind(step, sight).carryOut(command) : page.carryOut(command)
+        } catch HandsFailure.opensMenu where !isPageFirst && probe.desktop.takesScripts {
+            // Many menus are drawn by the page itself, and take nobody's keyboard. For a real one it says the same again.
+            try await page.carryOut(command)
+        }
+    }
+
+    /// Why a step in a window on another desktop cannot be done, and what would help.
+    private func outOfReach(_ step: Step) -> HandsFailure {
+        guard let trouble = unmoved.trouble, let app = step.aim.context.app else { return .onlyInFront }
+        return .pageIsShut(trouble, in: app.bundleID) ?? .onlyInFront
     }
 
     private func lent(_ command: HandCommand, _ step: Step) async throws -> HandsEffect {
@@ -200,7 +229,18 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     private func behind(_ step: Step, _ sight: Sight) -> BehindHands<Desktop> {
-        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, keeper: loan.keeper, node: { try await node($0) })
+        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, keeper: loan.keeper, unmoved: unmoved, menus: menus,
+                             watchesFront: { [self] in watchFront(sight) }, counts: { [loan] in [loan.mac.copies(), loan.late.returns] }, node: { try await node($0) })
+    }
+
+    /// An item of a menu may bring its app forward by itself, now or in a moment. Then the person gets back what they had in front.
+    private func watchFront(_ sight: Sight) {
+        do {
+            guard let theirs = loan.fronts.front(), let own = try probe.desktop.eventTarget()?.pid, own != theirs else { return }
+            loan.late.watch(own, for: HandsTiming.late, since: .now, theirs: theirs, toldWithin: sight == .behind ? .zero : HandsTiming.desktop)
+        } catch {
+            // It does not answer, and so the step does not begin either.
+        }
     }
 
     /// The same hands, whose pauses are those of a loan.

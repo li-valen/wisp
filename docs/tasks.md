@@ -115,7 +115,15 @@ it leaves that alone.
 **Your clipboard.** Wisp does not paste what you have copied since, and while you go on working it
 does not put anything in its place unless you ask for a copy.
 
-**Other desktops.** In a window on another desktop it can only press and type.
+**Menus and shortcuts.** Many of them work while the app stays behind your window or on another
+desktop, such as a new note or a new message. What an app only does for the window in front, often
+Save, Undo or Copy, makes it come forward for a moment once your hands rest, and never from another
+desktop.
+
+**Other desktops.** In a window on another desktop it can press, type, and use many menu items and
+shortcuts. In a web page it can
+also choose, scroll and go back, there and in a tab behind the one you look at, if your
+[browser allows it](web-pages.md).
 
 ## Fast things
 
