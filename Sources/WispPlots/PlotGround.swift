@@ -138,7 +138,9 @@ struct PlotGround {
             let top = y - words.size.height / 2
             // The lowest one stays out of the strip under the picture.
             guard top + words.size.height <= brush.room.page.area.maxY + 5 else { return nil }
-            let (left, right) = (corner.x - way - words.size.width, corner.x + way)
+            let right = corner.x + way, beside = corner.x - way - words.size.width
+            // A long number has no other side when that one is off the sheet.
+            let left = beside >= Metrics.margin ? beside : isLeft ? beside : right
             return Placed(words, x: isLeft ? left : right, y: top).movable(across: isLeft ? right : left, outward: CGVector(dx: 0, dy: y < corner.y ? -1 : 1))
         }
     }

@@ -236,8 +236,8 @@ private enum DrawLine {
             return .node(id: id, text: text, kind: try fields.isEmpty ? .step : fields.kind())
         case "@edge": return .edge(from: try fields.word(), to: try fields.word(), label: fields.label())
         case "@group": return .group(id: try fields.word(), title: try fields.text(), members: try fields.words())
-        case "@bar": return .bar(label: try fields.visibleText(), value: try fields.number())
-        case "@dot": return .dot(label: try fields.text(), x: try fields.number(), y: try fields.number())
+        case "@bar": return .bar(label: try fields.visibleText(), value: try fields.amount())
+        case "@dot": return .dot(label: try fields.text(), x: try fields.amount(), y: try fields.amount())
         case "@axis": return .axis(x: try fields.text(), y: fields.label())
         case "@col": return .col(title: try fields.text())
         case "@item": return .item(text: try fields.visibleText())
@@ -336,6 +336,17 @@ private struct DrawFields {
             throw MalformedLine()
         }
         return screen
+    }
+
+    /// A number on a chart, also with the signs that people write around one: `$1,200`, `42%`, `35€`.
+    mutating func amount() throws -> Double {
+        guard case let .word(word)? = rest.first else { throw MalformedLine() }
+        let signs: Set<Character> = ["$", "€", "£", "¥", "%", "~"]
+        let bare = word.drop { signs.contains($0) }.reversed().drop { signs.contains($0) }.reversed().map(String.init).joined()
+        let groups = bare.split(separator: ",", omittingEmptySubsequences: false)
+        let isGrouped = groups.count > 1 && (1 ... 3).contains(groups[0].drop { "+-".contains($0) }.count) && groups.dropFirst().dropLast().allSatisfy { $0.count == 3 } && groups[groups.count - 1].prefix { $0 != "." }.count == 3
+        rest[rest.startIndex] = .word(isGrouped ? groups.joined() : bare)
+        return try number()
     }
 
     mutating func number(in range: ClosedRange<Double> = values) throws -> Double {

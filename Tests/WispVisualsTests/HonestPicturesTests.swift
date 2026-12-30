@@ -56,8 +56,8 @@ final class HonestPicturesTests: XCTestCase {
     }
 
     func testAnUnreadRangeIsReported() throws {
-        let odd = visual("@board plot \"Cost\" 0..100 0..1e14\n@put f 40*x")
-        XCTAssertEqual(odd.unread.map(\.line), ["0..1e14"])
+        let odd = visual("@board plot \"Cost\" 0..100 0..1e31\n@put f 40*x")
+        XCTAssertEqual(odd.unread.map(\.line), ["0..1e31"])
         XCTAssertEqual(odd.stage?.view?.x, 0 ... 100, "the good one beside it is used")
         let large = try stage("@board plot \"Cost\" 0..100 0..5000000\n@put c 1000000+40000*x\n@put r 65000*x")
         XCTAssertEqual(large.view, StageView(x: 0 ... 100, y: 0 ... 5e6))
@@ -93,6 +93,19 @@ final class HonestPicturesTests: XCTestCase {
         let wide = try XCTUnwrap(stage("@board plot \"A\" 0..40\n@put f 5000000+100000*x").view)
         XCTAssertEqual(wide.x, 0 ... 40)
         XCTAssertTrue(wide.y.contains(9e6) && wide.y.upperBound < 1.1e7)
+    }
+
+    func testACurveThatAMatrixMovesStaysOnThePaper() throws {
+        for (matrix, tip) in [("0,-1 1,0", Spot(-4, 2)), ("2,0 0,3", Spot(4, 12)), ("-1,0 0,-1", Spot(-2, -4))] {
+            for kind in ["plot", "grid"] {
+                let view = try XCTUnwrap(stage("@board \(kind) \"A\"\n@put f x^2 -2..2\n@put T matrix \(matrix)").view)
+                XCTAssertTrue(view.x.contains(tip.x) && view.y.contains(tip.y), "\(kind) \(matrix): \(view)")
+                XCTAssertTrue(view.x.contains(2) && view.y.contains(4), "where it was is seen as well")
+            }
+        }
+        // What runs away does not decide.
+        XCTAssertLessThan(try XCTUnwrap(stage("@board grid \"A\"\n@put f 1/x 0..1\n@put T matrix 0,-1 1,0").view).x.lowerBound, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(stage("@board grid \"A\"\n@put f 1/x 0..1\n@put T matrix 0,-1 1,0").view).x.lowerBound, -100)
     }
 
     /// The view is settled with the first words, and the step comes after them. What moves has to be on the paper all the same.

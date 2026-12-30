@@ -2,6 +2,7 @@ import CoreGraphics
 
 extension BoardLayout {
     private static let rowHeights: ClosedRange<CGFloat> = 28 ... 46
+    private static let rowGap: CGFloat = 8
     private static let smallestPlot = CGSize(width: 280, height: 200)
     private static let chartGap: CGFloat = 28
     /// How much wider bold words are.
@@ -11,10 +12,13 @@ extension BoardLayout {
     static func chartDrawing(of board: Board, area: CGSize, measure: Measure) -> Drawing {
         let rows = CGFloat(board.bars.count)
         let plotRoom = board.dots.isEmpty ? 0 : smallestPlot.height + (rows > 0 ? chartGap : 0)
+        // A name on several lines needs a higher row, or it would run into the next one.
+        let tallest = board.bars.map { name($0.label, width: area.width * 0.3, measure: measure).size.height }.max() ?? 0
+        let least = max(rowHeights.lowerBound, tallest + rowGap)
         // Too many rows are laid out in a larger area, which is then scaled down.
-        let shrink = min(1, area.height / (rows * rowHeights.lowerBound + plotRoom), area.width / smallestPlot.width)
+        let shrink = min(1, area.height / (rows * least + plotRoom), area.width / smallestPlot.width)
         let room = CGSize(width: area.width / shrink, height: area.height / shrink)
-        let rowHeight = max(rowHeights.lowerBound, min(rowHeights.upperBound, (room.height - plotRoom) / max(rows, 1)))
+        let rowHeight = max(least, min(rowHeights.upperBound, (room.height - plotRoom) / max(rows, 1)))
         let bars = placedBars(board.bars, width: room.width, rowHeight: rowHeight, measure: measure)
         guard !board.dots.isEmpty else { return Drawing(bars: bars) }
         let top = rows > 0 ? rows * rowHeight + chartGap : 0

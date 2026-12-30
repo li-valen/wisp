@@ -37,7 +37,7 @@ enum VectorInk {
         guard length > 1 else { return brush.room.reach.contains(end) ? [zero(at: end, ink)] : [] }
         // Where it is dotted, the last dash would end anywhere under the head.
         let line = figure.isDashed
-            ? StageStroke.dashes([start, end], grip, on: 8, off: 6, seed: figure.id).filter { brush.room.reach.contains($0.course.first ?? .zero) }
+            ? brush.room.visible([start, end]).flatMap { StageStroke.dashes($0, grip, on: 8, off: 6, seed: figure.id) }
             : brush.room.visible([start, end]).map { StageStroke.line($0, grip, seed: figure.id) }
         guard brush.room.reach.contains(end) else { return line.map { .pen($0, ink) } }
         let back = CGPoint(x: end.x + (start.x - end.x) / length, y: end.y + (start.y - end.y) / length)

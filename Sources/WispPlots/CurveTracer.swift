@@ -107,7 +107,7 @@ extension CurveTracer {
         let tracer = CurveTracer(places: { across in
             zip(across, graph.heights(at: across)).map { room.point(graph.placement(Spot($0, $1))) }
         }, box: room.reach, unit: 1 / room.scale.width)
-        return tracer.trace(evenly(from: span.from, to: span.to, spacing: Fine.spacing / room.scale.width))
+        return tracer.trace(evenly(from: span.from, to: span.to, spacing: max(Fine.spacing / room.scale.width, (span.to - span.from) / Double(mostSamples / 2))))
     }
 
     static func traced(_ trail: Trail, in room: StageRoom) -> TracedCurve {

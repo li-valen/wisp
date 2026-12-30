@@ -47,6 +47,15 @@ final class AxisTicksTests: XCTestCase {
         }
     }
 
+    /// Far out, every number is close to a quarter of pi. Taken for one, an axis had millions of numbers and Wisp stood still.
+    func testLargeRangesNeverCountInPi() {
+        for range in [2.07e9 + 0.3 ... 8.25e9 + 0.7, -2.79e10 - 0.4 ... 3.77e11 + 0.5, 0 ... 1e30, -4e8 - 0.1 ... 4e8 + 0.1] {
+            let ticks = AxisTicks(range, length: 333, isUpright: true)
+            XCTAssertTrue((1 ... 14).contains(ticks.ticks.count), "\(ticks.ticks.count) in \(range)")
+            XCTAssertFalse(ticks.ticks.contains { $0.text.contains("pi") })
+        }
+    }
+
     func testNumbersNeverTouchEachOther() {
         for size in stride(from: -5.0, through: 6, by: 0.21) {
             let ticks = AxisTicks(-pow(10, size) ... pow(10, size) * 1.7, length: 584, isUpright: false)

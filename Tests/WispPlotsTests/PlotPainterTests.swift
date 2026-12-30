@@ -5,6 +5,28 @@ import XCTest
 @testable import WispVisuals
 
 final class PlotPainterTests: XCTestCase {
+    /// `PlotPainter` draws the axes, so only with it do numbers of every size count.
+    func testValuesInTheBillionsAndTrillionsAreOnThePaper() throws {
+        for (range, formula) in [("1950..2020", "2.5e9*e^(0.0163*(x-1950))"), ("0..40", "2^x"), ("2000..2020 0..3e13", "1e13+5.5e11*(x-2000)"), ("0..5", "6.022e23*x")] {
+            let start = ContinuousClock.now, scene = try stageScene("@board plot \"A\" \(range)\n@put f \(formula) \"f\"")
+            XCTAssertFalse(scene.ink("f").isEmpty, formula)
+            XCTAssertLessThan(start.duration(to: .now), .seconds(1), formula)
+        }
+    }
+
+    func testANumberOfTheAxisNeverLeavesTheSheet() throws {
+        let scene = try stageScene("@board plot \"Profit\" 0..10\n@put p 60000*(x-4)^2-1200000 \"profit\"\n@put z 4,-1200000 \"worst\"")
+        let sheet = CGRect(origin: .zero, size: scene.size)
+        for mark in scene.still.flatMap(\.marks) where mark.isWords { XCTAssertTrue(sheet.contains(mark.bounds), "\(mark.bounds)") }
+    }
+
+    /// A matrix that is nearly flat brings a very long piece of the curve onto the paper.
+    func testACurveUnderAFlatMatrixIsQuick() throws {
+        let start = ContinuousClock.now
+        _ = try stageScene("@board plot \"A\" -5..5 0..1e6\n@put f x \"f\"\n@put T matrix 0,1 1,0")
+        XCTAssertLessThan(start.duration(to: .now), .seconds(1))
+    }
+
     func testLeavesWhatItDoesNotKnowToTheOthers() throws {
         let scene = try stageScene("@board sketch \"A\" -3..3 -2..2\n@put p polygon 0,0 1,0 1,1\n@put P 1,2\n@put u arrow 1,1\n@put l line 0,0 1,1")
         for figure in scene.reel.still.figures { XCTAssertNil(PlotPainter().marks(figure, scene.brush), figure.id) }

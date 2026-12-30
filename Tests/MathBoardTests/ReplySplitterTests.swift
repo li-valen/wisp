@@ -105,7 +105,7 @@ final class ReplySplitterTests: XCTestCase {
             "@circle 1 2 3", "@circle 1 2 0 5", "@box 1 2 5 -5", "@underline 1 2 0", "@step -1 2 3", "@step 1.5 2 3",
             "@step 1000 2 3", "@board", "@board pie", #"@board "x""#, "@node a", #"@node a """#, #"@node a "  ""#,
             #"@node "a" "x""#, #"@node a "x" blob"#, #"@node a "x" step y"#, "@edge a", "@edge a b c",
-            "@group g a b", #"@group g "T""#, #"@group g "T" a "b""#, #"@bar "x""#, "@bar x 1", #"@bar "x" 5%"#,
+            "@group g a b", #"@group g "T""#, #"@group g "T" a "b""#, #"@bar "x""#, "@bar x 1", #"@bar "x" 5,0"#,
             #"@bar "x" 1e300"#, #"@bar "" 1"#, #"@dot "x" 1"#, "@col", "@col x", "@item", #"@item """#, "@focus",
             "@focus a b", "@clear now",
         ]

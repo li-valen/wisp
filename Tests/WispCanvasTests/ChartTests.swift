@@ -32,11 +32,32 @@ final class ChartTests: XCTestCase {
     func testANameHasRoomToBecomeBold() {
         let names = ["Finland", "Netherlands", "Bosnia and Herzegovina", "Saint Vincent and the Grenadines", "WWW", "Illinois"]
         let board = Board(kind: .chart, bars: names.map { .init(label: $0, value: 3) })
-        for bar in BoardLayout.layout(board, in: CGSize(width: 420, height: 460)).bars {
-            let size = bar.label.frame.size
+        let laidOut = BoardLayout.layout(board, in: CGSize(width: 420, height: 460))
+        for bar in laidOut.bars {
+            // Text is set at its normal size, and the drawing of it is scaled.
+            let size = CGSize(width: bar.label.frame.width / laidOut.scale, height: bar.label.frame.height / laidOut.scale)
             let (quiet, loud) = (InkText(bar.label.text, type: .node(.note), width: size.width), InkText(bar.label.text, type: .loudName, width: size.width))
             XCTAssertLessThanOrEqual(loud.size.height, quiet.size.height, bar.label.text)
         }
+    }
+
+    func testLongNamesNeverRunIntoEachOther() {
+        let names = ["Not enough pay for the work they do every day", "No opportunities for advancement or for learning new things", "Feeling disrespected at work"]
+        for count in [3, 12] {
+            let bars = (0 ..< count).map { Board.Bar(label: names[$0 % 3] + " \($0)", value: 3) }
+            let laidOut = BoardLayout.layout(Board(kind: .chart, title: "Why people leave", bars: bars), in: CGSize(width: 680, height: 560))
+            for (first, second) in zip(laidOut.bars, laidOut.bars.dropFirst()) {
+                XCTAssertLessThanOrEqual(first.label.frame.maxY, second.label.frame.minY, first.label.text)
+            }
+            XCTAssertLessThanOrEqual(laidOut.bars.last?.label.frame.maxY ?? .infinity, 560)
+        }
+    }
+
+    func testYearsOnAnAxisHaveNoComma() throws {
+        let board = Board(kind: .chart, dots: [2010.0, 2017, 2023].map { .init(label: "", x: $0, y: $0 * 20) })
+        let plot = try XCTUnwrap(BoardLayout.layout(board, in: wide).plot)
+        XCTAssertTrue(plot.xTicks.map(\.label.text).contains("2010"), "\(plot.xTicks.map(\.label.text))")
+        XCTAssertTrue(plot.yTicks.allSatisfy { $0.label.text.contains(",") })
     }
 
     // MARK: Axes

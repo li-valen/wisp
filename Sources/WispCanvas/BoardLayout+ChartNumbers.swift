@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Rounding and writing of the numbers on a chart.
 enum ChartNumber {
@@ -93,7 +94,9 @@ struct ChartScale {
     }
 
     func text(_ tick: Double) -> String {
-        ChartNumber.text(tick, decimals: max(0, min(6, -ChartNumber.floorLog10(step))))
+        let text = ChartNumber.text(tick, decimals: max(0, min(6, -ChartNumber.floorLog10(step))))
+        // With four digits there is no comma, or a year would get one.
+        return ticks.allSatisfy { abs($0) < 1e4 } ? text.replacingOccurrences(of: ",", with: "") : text
     }
 }
 

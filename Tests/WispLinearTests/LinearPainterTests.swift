@@ -5,6 +5,15 @@ import XCTest
 @testable import WispLinear
 
 final class LinearPainterTests: XCTestCase {
+    /// A dashed arrow that goes far beyond the paper has dashes only where it is seen.
+    func testADashedArrowThatLeavesThePaperIsQuick() throws {
+        var splitter = VisualSplitter()
+        let visual = (splitter.feed("@board grid \"A\" 0..1e-6 0..1e-6\n@put a arrow 0,0 5,5 dashed\n") + splitter.finish()).reduce(LiveVisual()) { $0.applying($1) }.finished()
+        let start = ContinuousClock.now, scene = StageScene(Reel(try XCTUnwrap(visual.stage)), painters: [LinearPainter()])
+        XCTAssertLessThan(scene.still.first { $0.id == "a" }?.marks.count ?? .max, 200)
+        XCTAssertLessThan(start.duration(to: .now), .seconds(1))
+    }
+
     private let board = """
     @board grid "All of it" -3..4 -2..3
     @put s polygon 0,0 1,0 1,1 0,1

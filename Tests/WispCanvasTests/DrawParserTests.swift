@@ -101,7 +101,7 @@ final class DrawParserTests: XCTestCase {
             "@circle 1 2 3", "@circle 1 2 0 5", "@box 1 2 5 -5", "@underline 1 2 0", "@step -1 2 3", "@step 1.5 2 3",
             "@step 1000 2 3", "@board", "@board pie", #"@board "x""#, "@node a", #"@node a """#, #"@node a "  ""#,
             #"@node "a" "x""#, #"@node a "x" blob"#, #"@node a "x" step y"#, "@edge a", "@edge a b c",
-            "@group g a b", #"@group g "T""#, #"@group g "T" a "b""#, #"@bar "x""#, "@bar x 1", #"@bar "x" 5%"#,
+            "@group g a b", #"@group g "T""#, #"@group g "T" a "b""#, #"@bar "x""#, "@bar x 1", #"@bar "x" 5,0"#,
             #"@bar "x" 1e300"#, #"@bar "" 1"#, #"@dot "x" 1"#, "@col", "@col x", "@item", #"@item """#, "@focus",
             "@focus a b", "@clear now",
         ]
@@ -109,6 +109,14 @@ final class DrawParserTests: XCTestCase {
             XCTAssertEqual(pieces(line), [], line)
             XCTAssertEqual(pieces("Hi\n\(line)\nBye"), [.speech("Hi\nBye")], line)
         }
+    }
+
+    func testReadsAmountsAsPeopleWriteThem() {
+        for (word, value) in [("$1,200", 1200.0), ("42%", 42), ("35€", 35), ("1,234,567.5", 1_234_567.5), ("-3", -3), ("~7", 7)] {
+            XCTAssertEqual(draw("@bar \"x\" \(word)"), .bar(label: "x", value: value), word)
+        }
+        XCTAssertEqual(draw(#"@dot "x" 1,300 $25,000"#), .dot(label: "x", x: 1300, y: 25000))
+        for word in ["1,2", "1,2,3", ",100", "$", "%", "1,0000"] { XCTAssertEqual(pieces("@bar \"x\" \(word)"), [], word) }
     }
 
     func testAnUnclosedQuoteEndsWithItsLine() {

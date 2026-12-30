@@ -54,7 +54,8 @@ struct AxisTicks {
     /// Whether an end of the range was written with pi, also when it was rounded: `2pi`, `6.28`. No other number that anybody writes is that close.
     private static func isInPi(_ range: ClosedRange<Double>) -> Bool {
         [range.lowerBound, range.upperBound].contains { end in
-            guard end != 0, end != end.rounded() else { return false }
+            // Far out every number is close to a quarter of pi, and there is no step for that many.
+            guard end != 0, abs(end) <= 1000 * .pi, end != end.rounded() else { return false }
             let halves = (end / (.pi / 2)).rounded(), quarters = (end / (.pi / 4)).rounded()
             let isRounded = halves != 0 && abs(halves) <= 8 && abs(end - halves * .pi / 2) < 0.004
             return isRounded || (quarters != 0 && abs(end - quarters * .pi / 4) < 1e-9 * max(1, abs(end)))

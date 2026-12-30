@@ -87,7 +87,7 @@ public struct VisualSplitter: Sendable {
     private func read(_ text: String, into pieces: inout [VisualPiece]) {
         do {
             pieces.append(.stage(try StageLine.command(in: text)))
-            pieces += StageLine.lostRanges(in: text).map { .unread(line: $0, reason: "a range goes from one number to another one, between -10^12 and 10^12") }
+            pieces += StageLine.lostRanges(in: text).map { .unread(line: $0, reason: "a range goes from one number to another one, between -10^30 and 10^30") }
         } catch {
             pieces.append(.unread(line: text.filter { $0 != "\r" }, reason: error.localizedDescription))
         }

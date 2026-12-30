@@ -74,8 +74,17 @@ extension Reel {
         case let .path(spots): return Outline.smooth(spots, isClosed: false)
         case let .blob(spots): return Outline.smooth(spots, isClosed: true)
         case let .area(graph, _): return [Spot(graph.from ?? 0, 0)]
+        case let .graph(graph) where graph.placement != .still: return moved(graph)
         default: return form.corners
         }
+    }
+
+    /// Where a matrix has taken a curve with ends, without the pieces that run away. One without ends is seen in part, wherever it is.
+    private static func moved(_ graph: Graph) -> [Spot] {
+        guard let from = graph.from, let to = graph.to, from.isFinite, to.isFinite else { return [] }
+        let kept = heights(graph, min(from, to) ... max(from, to)), places = (0 ... Fit.samples).map { from + (to - from) * Double($0) / Double(Fit.samples) }
+        guard let low = kept.min(), let high = kept.max() else { return [] }
+        return zip(places, graph.heights(at: places)).filter { low <= $1 && $1 <= high }.map { graph.placement(Spot($0, $1)) }
     }
 
     private static func graphs(_ form: StageForm) -> [Graph] {
