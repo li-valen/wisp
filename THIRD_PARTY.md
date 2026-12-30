@@ -13,6 +13,14 @@ the app.
 
 SwiftMath is a Swift translation of iosMath by Kostub Deshmukh (MIT). WispMath does not change it.
 
+## Used if it is there, and not part of Wisp
+
+| Program | License | Source | How |
+| --- | --- | --- | --- |
+| Stockfish | GPL 3.0 | https://stockfishchess.org, by Homebrew | If the person has installed it, Wisp starts it as a process of its own and talks to it over UCI, a public protocol. None of its code, networks or files are in this repository or in the app, and it is only fetched by Homebrew after a click on a question that names it. |
+
+The rules of chess in `Tests/ReflexCoreTests/Solving/Fixtures` were written by Claude for the tests, and those in `Tests/ReflexMacTests/Pages/boards` for Wisp.
+
 ## Fonts
 
 SwiftMath puts these fonts in `SwiftMath_SwiftMath.bundle/Contents/Resources/mathFonts.bundle`. **Wisp draws with KpMath

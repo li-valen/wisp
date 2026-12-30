@@ -35,6 +35,7 @@ draw line. The prompt and `HandsLoop` have to use the same mark; both take `Step
     @do click "Sound"      T can be the name of something that Claude has not seen, for click, double, right, type and scroll
     @do read html T        code and layout of one element. html "name", or html alone for the outline
     @do reflex 60 "Playing" order()   a program that Wisp carries out by itself, see section 12
+    @do solver "sudoku" {…}           a solver for something with rules, tried out beside everything else, see section 13
 
 - `read` is no step: PAGES.md.
 - `T` is an element, `e12`, or a pixel of the picture, `640 312` or `640,312` as the list writes it, on another screen
@@ -836,3 +837,67 @@ Those other pages are in `Trials/Arena`, with a player: `python3 play.py all 3`.
 
 **Not known until somebody tries it in the app:** how long the way of a real click takes and whether 3 ms between two of them lose any; how long a page takes to answer an Apple event; the stream of a whole page beside the one of the task; whether any of the rules stops it on a harmless page. For up to half a second a new button without words that somebody
 would call risky could be clicked. "Find the odd one" has no function, and Claude writes something wrong for it. On the pages of real games nothing was tried.
+
+## 13. Solvers
+
+For anything with rules on a board of rows and columns: chess, a sudoku, whatever comes next. Claude is slow and weak at working out moves, and quick at writing a program that does. So there is **one way for all of them, and no code for a game**:
+
+    @do solver "sudoku" {after(s,[r,c,d]){…},won(s){…},solve(s){…},act(m){…},tests:[…]}
+    @do reflex 300 "Filling the sudoku" play({what:"sudoku",against:"nobody",from:[94,174],to:[590,670],see:["53..7....",…],say:"Solved."})
+
+**1. See** (`BoardReader`). Claude reads the board once, a name for each cell, and says where the middles of the first and last cell are. From then on only this Mac looks. `BoardGrid` finds the lines between the cells. `CellLook` is how a cell looks: what stands on it, and its ground, so that a piece is the same
+on a light field, a dark one and one that is marked. `LookBook` is which look has which name; whether the ground says something (a lamp) or nothing (a chessboard) it finds out from the board. Claude's reading is checked before anything is touched: what looks the same must have the same name, and digits and letters are read by Apple's recognizer as well. What the others make certain is put right, and
+what stays open goes back to Claude with the cell. Something new later on is what the rules say it is, or is read.
+
+**2. Think** (`MoveGiving`). A solver that was kept, one that Claude writes, or an engine. `SolverWorld` is a JavaScript world for it alone: no network, files, timers or system, a limit for each call (5 s for a move, 10 s for a whole plan), 400 MB at most, an end within 20 ms of a stop. The `solver` line stands before `play`, also in the same reply as the step that
+opens the page, so it is tried out while that goes on.
+
+**3. Check** (`SolverCheck`). `after` has the rules, written apart from `solve`. The solver plays on paper first, on its examples and on the board at hand: each move has to be one that `after` allows, and a puzzle has to end with `won`. One wrong digit, and nothing is typed. `replies` says what the other side can make of a board, and where the numbers of positions are known
+(20 and 400 for chess) they are counted. What is wrong goes back to Claude in a sentence, twice at most (`ReflexLimits.corrections`).
+
+**4. Act** (`BoardPlay`). A move is made and has to be seen: the next picture must be the board that `after` gave, `*` for what nobody could know. Lost clicks go out again, and if two clicks move nothing it drags. A board that is different is read anew, three times; then the rules are wrong. Where somebody else moves, it waits for one of the boards in `replies`, so an arrow, a mark or a piece
+halfway is never taken for a move. All of it runs as a program of section 12, with the same gate, fence, lookout, stops and limits: five minutes for a task.
+
+**5. Remember** (`SolverShelf`). What has worked is kept in `~/Library/Application Support/Wisp/solvers.json`, by what the thing is: the code and up to three boards that it has solved, which it has to solve again before it is used. 30 at most. Under More the person sees and deletes them. Claude hears only names, the signs of a board and names of facts, all so short that no sentence
+fits in (`SolvingHelp.Kept`), and never the code.
+
+**When Claude hears of it.** Only if `SolverWords.mayNeed` says that their words may be about something of the kind, as with reflexes: some 1,100 tokens (`SolverPrompt`).
+
+**Engines.** Nobody writes a good chess program on the spot. `EngineCatalog` has those that Wisp may ask, one so far: Stockfish. It is GPL, so nothing of it is in Wisp: it runs as a process of its own (`UCIEngine`), with two threads and at low priority, half a second a move, less when `clock` says that their time runs out. Its moves count only if the rules allow them. If it is not there, or goes away
+in the middle of a game, `solve` goes on. After the first game without it a question comes up with its name, source, license and size (`EnginePanel`), not while Wisp plays: the mouse is lent then. One click, and Homebrew gets it in the background (`EngineShop`). A no lasts. A path of one's own: `defaults write com.valen.wisp engine.stockfish /path`.
+The rules of chess come from Claude like all others. Both of its programs gave the known numbers of positions for five boards (`ChessGameTests`), so Wisp has none of its own.
+
+**Coaching.** `advise({…})` is `play` that touches nothing: the best move with its pixels, how it goes on, and what is wrong with the move that they ask about. Claude then marks the squares and explains it by that.
+
+**Fair play** (`FairPlay`). Neither in a live game against another person. Claude has to say against whom it is, and what stands in the window must not say otherwise ("Offer draw", "Rated"). Then it says so in one sentence.
+
+**Files.** `WispHandsCore/Solve`: the line, the words, the prompt, fair play. `ReflexCore/Solve`: everything else that needs no Mac. `ReflexMac/Engines`: the process and Homebrew. Whole tasks with the real loop and pages of our own: `SolverTrials`.
+
+**How well.** Night of 29 December 2026, M5 Pro, the real Sonnet 5.6 over the plan, pages of our own in a headless Chrome, input over DevTools and not through macOS. Developed with a sudoku, a game of doubling tiles and chess only:
+
+| | first move after | all of it | requests | |
+| --- | --- | --- | --- | --- |
+| Sudoku, 52 open cells | 5.5 s | 8.4 s for one of 50 | 1 | each digit is seen before the next, 2.2 to 2.8 s for all |
+| the same with the solver kept from before | 1.9 s | 4.0 s | 1 | |
+| Doubling tiles to 512 | 12.8 s | 95 s, 251 moves | 1 | no push that did nothing |
+| Chess as black against a simple computer, Stockfish 19 | 19 s | 35 s, 13 moves | 2 | 0.6 s from their move to ours, 0.5 of it for the engine |
+| "What should I do here?" at chess | | 16 s | 2 | |
+
+Five more were kept aside and played once with what was there by then, each twice, against Wisp without solvers on the same pages (eight replies at most):
+
+| | with solvers | first move, all | without | first move, all |
+| --- | --- | --- | --- | --- |
+| Covered field (9 x 9, 10 mines) | 2 of 2 | 14 and 28 s, 25 and 40 s, 3 and 4 requests | 2 of 2 | 3 and 2 s, 33 and 24 s, 5 and 6 requests |
+| Picture from clues, 10 x 10 | 2 of 2 | 8 and 9 s, 11 and 23 s, 1 and 2 | 1 of 2 | 22 and 32 s, 36 and 43 s, 4 and 4 |
+| Four in a line against the computer | 2 of 2 | 16 and 13 s, 30 and 24 s, 2 and 2 | 0 of 2 | 3 and 11 s, 41 s without an end and 40 s, 8 and 1 |
+| Lamps, 5 x 5 | 2 of 2 | 5 and 5 s, 5 and 5 s, 1 and 1 | 2 of 2 | 4 and 8 s, 6 and 10 s, 2 and 2 |
+| A word game with rules of its own | **0 of 2** | 12 and 10 s, lost after six tries | 2 of 2 | 9 and 9 s, 13 and 12 s, 1 and 1 |
+
+So 8 of 10 with solvers and 7 of 10 without. No wrong cell was ever filled in, and no move was against the rules. The word game was lost because letters that had never been there were taken for empty cells, and the covered field cost a request more for the same reason: see below.
+
+Made-up games of chess on drawn boards, four sets of pieces, both sides, marks, arrows over the board, pieces halfway: 200 games, 11,565 positions, none read wrong. One went back to Claude, where an arrow hid both ends of a move.
+
+    WISP_SOLVER_GAMES=200 swift test -c release -Xswiftc -enable-testing --filter ChessGameTests
+
+**Known limits.** As long as a board has only one kind of cell, `BoardReader.doubt` takes something new for that kind, because it asks how much nearer another one is and there is none. Five minutes for a task are too few for a long game against somebody slow. Boards of six sides, cards and pieces of several cells are no rows and columns.
+Clues beside the board are read by Claude alone, and a wrong one only shows when nothing solves the puzzle. Nothing of it was tried in the app, with real clicks, or on a page of a real site.

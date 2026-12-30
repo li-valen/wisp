@@ -225,6 +225,26 @@ The mark stays while you think, for up to five minutes. It goes with your next q
 scroll there or switch to another app, because it would then sit on the wrong line. Esc removes it,
 too, until 20 seconds after Wisp stops talking. After that, Esc goes to the app in front again.
 
+### Games and puzzles
+
+"Solve this sudoku." "Play chess for me against the computer." "What should I do here?" "Why was that bad?"
+
+Claude looks at the board once and writes a small solver for it. Wisp tries that out before it touches
+anything, reads the board by itself from then on, and plays to the end. Move the mouse or press Esc twice
+to stop it. It works for boards of rows and columns, whatever stands on them.
+
+If you only ask what to do, Wisp touches nothing: it marks the best move and says why.
+
+**Chess** needs a real engine. Wisp asks once whether to get [Stockfish](https://stockfishchess.org), which
+is free and comes by [Homebrew](https://brew.sh). `brew install stockfish` does the same. Without it Wisp
+plays, but not well. "Play like a beginner" works too.
+
+**Against another person** in a live game Wisp doesn't help: it would be unfair, and sites close accounts
+for it.
+
+A solver that has worked is kept on your Mac, so the next game starts sooner. You see and delete them
+under More, **Games and puzzles**.
+
 ## What Wisp keeps
 
 Everything that is kept, and where, is in [Privacy](privacy.md).
