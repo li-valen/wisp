@@ -934,16 +934,31 @@ Both came from the same place, and were put right afterwards (`BoardReader.doubt
 **What falls by itself** (`Solve/Falling`). A board that does not wait, such as Tetris. It is the same line and the same `play`, with `keys:{left,right,turn,drop}` in it, and that makes it such a game:
 
 - *The solver* gets `s.b`, which lies still, and `s.p`, the cells of the piece. A move is the cells where it comes to rest. `solve` gives all of them, best first, so there is another one if the first can't be reached any more. `tests` has each piece once. On paper (`FallingRules`) 120 pieces are played with them: a place has to be free, with something below it, and have the cells of the piece; fewer than 40 pieces, or more than 50 ms for each, and it goes back to Claude.
-- *Seeing* (`FallingEyes`, `FallingSight`). A cell is empty if it has a color of the empty board, and full otherwise. The piece is what is new above the pile, in one color and in one part. The same shape once more farther down is its ghost. A new piece counts once the pile is exactly what `after` said, so a flash is waited out. If the board is another one, two pictures tell what has moved, and it goes on from there.
-- *Steering* (`FallingPlay+Steering`). All keys for a place go out at once, and count once a picture shows them. How the game turns its pieces shows the first time that each is turned, so nobody has to know. A key that got lost goes out again, a little slower. It drops only what it has seen over its place. Whether `drop` goes all the way or only faster shows as well; without one it waits.
-- *The end.* Nothing falls for three seconds, or the five minutes or the 2,000 keys of a task are used up: then `say` is the last sentence, with the number from `count`, or the rows that went, for `#`.
+- *Seeing* (`FallingEyes`, `FallingSight`). A cell is empty if it has a color of the empty board, and full otherwise. The piece is what is new above the pile, in one color and in one part. The same shape once more farther down is its ghost. A new piece counts once the pile is what `after` said. Light where the last piece came down is left out until it is gone. A piece of which only the lowest row can be seen goes on as the one that was shown as the next. It need not be in `tests`: Claude often gives an example or two, and any piece as large as those counts.
+- *When it doubts.* If the pictures fit neither the old pile nor the next, two of them tell what has moved, and after a second of doubt whatever hangs in the air at the top is the piece and everything else the pile. So it goes on from what is there, and no wrong cell ends a game.
+- *Steering* (`FallingPlay+Steering`). All keys for a place go out at once, and count once a picture shows them. How the game turns its pieces shows the first time that each is turned, so nobody has to know. A key that got lost goes out again, a little slower and held for a moment. It drops only what it has seen over its place. The drop key stays down for 50 ms: a page that looks at its keys once a frame misses that it went up otherwise, and drops the next piece as well. It is not pressed again while a piece lies where it had to. Whether `drop` goes all the way or only faster shows as well; without one it waits.
+- *The end.* Nothing at all happens on the board for three seconds, no piece is seen for twenty, or the five minutes or the 2,000 keys of a task are used up: then `say` is the last sentence, with the number from `count`, or the rows that went, for `#`.
+- *Above the board.* Many games let a piece begin where nobody sees it, or only its lowest row. If the page draws where it will land, that tells its shape and column, and it is steered by that.
 - *Colors that count* go into `paint`, and the cells of a piece have names.
 
 Pages of our own in a headless Chrome, input over DevTools: the real Sonnet 5.6 played three games with three looks and two key layouts to 40 rows in 3 of 3, one request each, first key after 12 s, then 0.24 to 0.41 s for each piece. At 17 ms a row it dies after some pieces, and when it gets faster step by step at 12 ms a row. Kept aside until the end and played once: a shaft in which three jewels of a color have to meet (`jewels.html`), won with 3 requests, but after the last jewel a flash was taken for a piece. That and wrong counting there were put right afterwards.
 
 Where it ends in the made-up world: `WISP_FALLING_SPEEDS=1 swift test -c release -Xswiftc -enable-testing --filter FallingPlayTests`
 
-Not for shooting, racing or anything without rows and columns. Pieces that glide between two rows, tucks below an overhang, spins, hold and pieces that fall to the ground at once are not handled. With a drop key that only goes faster 2,000 keys are used up after some 37 rows. A page that asks which keys are held down, instead of hearing them, may miss them: they are pressed and let go at once.
+Real sites, 30 December 2026, the same Chrome, with solvers that Claude had written, two tests in them instead of seven. The goal was 40 rows:
+
+| | rows | |
+| --- | --- | --- |
+| play.tetris.com | 100 and 103 by the page | over at level 11, after 167 and 170 s, 0.7 s for each piece |
+| chvin.github.io/react-tetris | 126 and 176 | still alive after five minutes |
+| simonlc.github.io/tetr.js, never seen before, the real Sonnet | **0** | 14 pieces. Claude named a key that turns nothing, keys that went up at once were missed, and new pieces begin out of sight |
+| the same after that was put right, with a replayed solver and the right key | 41 | the sprint of 40, in 79 s |
+
+Until then every game on a real site was lost after some pieces: pieces that no test had were not taken for any, a drop that seemed to stay down dropped the next piece too, light after a drop was taken for cells, and one wrong cell ended it.
+
+**The limit of keys.** Some five keys for a piece, so 2,000 are used up after about 170 rows. For five minutes at full speed it would have to be 6,000, and 12,000 where the drop key only goes faster.
+
+Not for shooting, racing or anything without rows and columns. Pieces that glide between two rows, tucks below an overhang, spins, hold and pieces that fall to the ground at once are not handled. With a drop key that only goes faster 2,000 keys are used up after some 37 rows.
 
 **Known limits.** Five minutes for a task are too few for a long game against somebody slow. Boards of six sides, cards and pieces of several cells are no rows and columns.
 Clues beside the board are read by Claude alone, and a wrong one only shows when nothing solves the puzzle. Nothing of it was tried in the app, with real clicks, or on a page of a real site.
