@@ -201,7 +201,17 @@ it.
 A second script of the same kind says where buttons, numbers and texts are while Wisp does something
 [fast](tasks.md#fast-things) for you, if the browser's setting is on. If it is off, Wisp goes by the
 picture, and never asks you to turn it on for this. What that script reads stays on this Mac and is
-forgotten when it is over. Wisp asks a browser nothing else. Which settings it has
+forgotten when it is over.
+
+While Wisp does a task for you in a window or tab that you are not looking at, and the browser's
+setting is on, it asks the browser which windows and tabs it has, with their titles and addresses,
+to find the one of the task. That stays on this Mac. Two more scripts then work in that page: one
+says what there is to click and to fill in, and goes to Anthropic as the list of controls does
+otherwise, without what stands in password fields; the other presses, types, chooses and scrolls. What
+to type and where goes in as plain data. The page notices it like a click of yours, and can tell it
+from one. Risky steps are asked about as ever.
+
+Wisp asks a browser nothing else. Which settings it has
 told you about is kept in Wisp's own settings.
 
 ### Text you selected in the app in front

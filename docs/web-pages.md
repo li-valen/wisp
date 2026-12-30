@@ -42,6 +42,9 @@ You need not do this now. When a question needs it, Wisp tells you what to turn 
 time and each only once, and answers from the text of the page. Wisp cannot click it for you: the
 browser wants a real hand there.
 
+With it on, Wisp can also do things in a page that is on another desktop or behind another tab,
+while you go on with your own work.
+
 The first time, macOS also asks whether Wisp may control that browser. If you said no and changed
 your mind, it is in System Settings under Privacy & Security, Automation.
 

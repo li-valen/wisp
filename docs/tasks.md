@@ -115,7 +115,9 @@ it leaves that alone.
 **Your clipboard.** Wisp does not paste what you have copied since, and while you go on working it
 does not put anything in its place unless you ask for a copy.
 
-**Other desktops.** In a window on another desktop it can only press and type.
+**Other desktops.** In a window on another desktop it can only press and type. In a web page it can
+also choose, scroll and go back, there and in a tab behind the one you look at, if your
+[browser allows it](web-pages.md).
 
 ## Fast things
 
