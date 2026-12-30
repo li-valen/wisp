@@ -17,6 +17,7 @@ struct SolverDesk {
         do {
             let order = try PlayOrder(json: json)
             if let refusal = unfair(order.against) { throw Over(end: .refused(refusal)) }
+            if let keys = order.falling { return try falls(keys, order, call, reflex) }
             let made = try BoardPlay(reflex, order, self)
             play = made
             guard call == .play else {
@@ -37,6 +38,15 @@ struct SolverDesk {
         } catch let stuck as BoardPlay.Stuck {
             throw self.stuck(stuck.words, play, .board, reflex)
         }
+    }
+
+    /// A game that does not wait. However far it got, there is a sentence at the end.
+    private func falls(_ keys: FallingKeys, _ order: PlayOrder, _ call: Call, _ reflex: Reflex) throws -> String? {
+        guard call == .play else { throw BoardPlay.Stuck(words: "There is no advise for something that falls.") }
+        let play = try FallingPlay(reflex, order, keys, self)
+        try play.play()
+        reflex.finding = play.words
+        return play.sentence
     }
 
     private func ending(_ trouble: SolverTrouble, of play: BoardPlay?, _ json: String, _ reflex: Reflex) -> Over {

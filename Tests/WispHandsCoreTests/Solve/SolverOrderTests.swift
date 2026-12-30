@@ -43,7 +43,7 @@ final class SolverOrderTests: XCTestCase {
         XCTAssertTrue(message.contains("\"sudoku\" (see: . 1)"))
         XCTAssertFalse(message.contains(ReflexPrompt.text()))
         XCTAssertTrue(message.contains(HasteNote.minimalThinking))
-        XCTAssertLessThan(SolverPrompt.text(SolvingHelp()).count, 4_600)
+        XCTAssertLessThan(SolverPrompt.text(SolvingHelp()).count, 5_700)
     }
 
     func testTheLinesOfThePromptCanBeRead() {

@@ -2,7 +2,7 @@
 struct BoardPaint: Equatable, Sendable {
     enum Shade: Equatable, Sendable { case exact(PixelColor), named(ColorName) }
 
-    private static let far = 130
+    static let far = 130
     let shades: [String: Shade]
     var isEmpty: Bool { shades.isEmpty }
 
@@ -23,7 +23,7 @@ struct BoardPaint: Equatable, Sendable {
         return near.flatMap { $0.far < Self.far ? $0.name : nil }
     }
 
-    private static func distance(_ color: PixelColor, _ shade: Shade) -> Int {
+    static func distance(_ color: PixelColor, _ shade: Shade) -> Int {
         switch shade {
         case let .exact(other): color.distance(to: other)
         case let .named(name): ColorName(of: color) == name ? 0 : .max

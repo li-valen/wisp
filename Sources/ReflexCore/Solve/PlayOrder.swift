@@ -23,6 +23,8 @@ struct PlayOrder {
     let move: BoardMove?
     /// What to tell the person once a puzzle is solved.
     let say: String?
+    /// For a game in which something falls: what moves it.
+    let falling: FallingKeys?
 
     init(json: String) throws {
         guard json.utf8.count <= 20_000, let all = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { throw Mistake(words: "play needs one object.") }
@@ -43,7 +45,7 @@ struct PlayOrder {
         have = all["have"] as? [String: Any] ?? [:]
         letsThemBegin = (all["first"] as? String)?.lowercased() == "them"
         level = (all["level"] as? NSNumber).map { min(max($0.intValue, 100), 4_000) }
-        clock = (all["clock"] as? [NSNumber]).flatMap { $0.count == 4 ? PixelRect(x: $0[0].intValue, y: $0[1].intValue, width: $0[2].intValue, height: $0[3].intValue) : nil }
+        (clock, falling) = (Self.area(all["clock"]), try FallingKeys(all))
         move = all["move"].flatMap(Self.move)
         say = (all["say"] as? String).map { String($0.prefix(200)) }
     }
@@ -58,6 +60,10 @@ struct PlayOrder {
     private static func place(_ value: Any?) -> (x: Double, y: Double)? {
         guard let two = value as? [NSNumber], two.count == 2 else { return nil }
         return (two[0].doubleValue, two[1].doubleValue)
+    }
+
+    static func area(_ value: Any?) -> PixelRect? {
+        (value as? [NSNumber]).flatMap { $0.count == 4 ? PixelRect(x: $0[0].intValue, y: $0[1].intValue, width: $0[2].intValue, height: $0[3].intValue) : nil }
     }
 
     private static func move(_ value: Any) -> BoardMove? {
