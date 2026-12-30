@@ -899,5 +899,8 @@ Made-up games of chess on drawn boards, four sets of pieces, both sides, marks, 
 
     WISP_SOLVER_GAMES=200 swift test -c release -Xswiftc -enable-testing --filter ChessGameTests
 
-**Known limits.** As long as a board has only one kind of cell, `BoardReader.doubt` takes something new for that kind, because it asks how much nearer another one is and there is none. Five minutes for a task are too few for a long game against somebody slow. Boards of six sides, cards and pieces of several cells are no rows and columns.
+Both came from the same place, and were put right afterwards (`BoardReader.doubt`, `CellLook.standing`): something new was taken for the only thing known, and a white letter on gray for an empty white cell. After that, and so no longer kept aside: the word game 3 of 3 with one request and all of it in 11.7 s, the covered field with
+2 requests in 19 s, and a new one, an area that has to take one color within 17 clicks, solved in 8.8 s with one.
+
+**Known limits.** Five minutes for a task are too few for a long game against somebody slow. Boards of six sides, cards and pieces of several cells are no rows and columns.
 Clues beside the board are read by Claude alone, and a wrong one only shows when nothing solves the puzzle. Nothing of it was tried in the app, with real clicks, or on a page of a real site.
