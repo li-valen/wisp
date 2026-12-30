@@ -14,10 +14,11 @@ final class SpokenTurnTests: XCTestCase {
         return turn.endsAt(hint).map { Int((at(voice).duration(to: $0) / .milliseconds(1)).rounded()) }
     }
 
-    func testAnOrdinaryQuestionNeedsABitMoreThanASecond() {
-        XCTAssertEqual(pause("Where is the chart button"), 1_200)
-        XCTAssertEqual(pause("Where is the chart button", .init(isAsked: true, tellsSettled: true)), 900, "Claude is on it already")
-        XCTAssertEqual(pause("Scroll down", .init(isWhole: true, tellsSettled: true)), 600)
+    func testAnOrdinaryQuestionNeedsLessThanASecond() {
+        XCTAssertEqual(pause("Where is the chart button"), 850)
+        XCTAssertEqual(pause("Where is the chart button", .init(isAsked: true, tellsSettled: true)), 650, "Claude is on it already")
+        XCTAssertEqual(pause("Scroll down", .init(isWhole: true, tellsSettled: true)), 500)
+        XCTAssertEqual(pause("So what then"), 1_200, "After so few words they are more likely to go on")
     }
 
     func testAPauseInTheMiddleOfASentenceCutsNothing() {

@@ -244,4 +244,17 @@ final class LiveReaderTests: XCTestCase {
         sound.append(buffer)
         XCTAssertEqual(sound.samples, [0, 1, 2])
     }
+
+    /// Two questions were not heard at all while a build used all of the Mac: a word needs two readings, and after each it rested for as long as that had taken.
+    func testOnABusyMacItRestsForAMomentOnly() async throws {
+        let live = reader(CountingReader(time: .seconds(1)), pace: .standard), start = ContinuousClock.now
+        live.sound.append([Float](repeating: 0.1, count: 3_000))
+        while news.isEmpty, start.duration(to: .now) < .seconds(5) {
+            live.sound.append([0])
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        while news.last?.text != "w0 w1 w2", start.duration(to: .now) < .seconds(5) { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertLessThan(start.duration(to: .now), .milliseconds(2_800))
+        live.cancel()
+    }
 }

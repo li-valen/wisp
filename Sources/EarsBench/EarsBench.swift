@@ -10,10 +10,12 @@ struct EarsBench {
     EarsBench errors <folder> [conditions] [names] [8]   words that were wrong, and names and commands
     EarsBench live <folder> [conditions] [0.2]   texts while the sound goes on, at the speed of a voice
     EarsBench ahead <folder>           when the question would have gone out in that live trial
+    EarsBench turns <folder>           the same without a key: how long after the last word, and whether a sentence is cut
     EarsBench texts <folder>           the texts of ever longer beginnings, to try rules on
     EarsBench start <folder> [gpu]     how long the model takes to load, and its memory
     EarsBench nothing                  what is written when nobody speaks
     EarsBench room <folder>            what goes out without a key: of rooms where nobody talks, and of soft voices
+    EarsBench over <folder> [reads]    talking over Wisp's own voice, in made-up rooms
     """
 
     static func main() async throws {
@@ -32,6 +34,8 @@ struct EarsBench {
         case ("texts", let folder?): try await PrefixTrial(folder: folder).run()
         case ("ahead", let folder?): try AheadTrial(usesSettled: !words.contains("unsettled"), folder: folder).run()
         case ("room", let folder?): try await RoomTrial(folder: folder).run()
+        case ("turns", let folder?): try TurnTrial(folder: folder).run()
+        case ("over", let folder?): try await OverTrial(folder: folder).run(reads: words.contains("reads"))
         case ("nothing", _): try await NothingTrial().run()
         case ("start", let folder?): try await StartTrial(folder: folder).run(units: words.contains("gpu") ? .cpuAndGPU : .cpuAndNeuralEngine)
         default: print(usage)
