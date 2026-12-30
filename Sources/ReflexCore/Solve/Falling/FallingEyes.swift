@@ -68,26 +68,43 @@ struct FallingSight {
     /// Two cells of a piece differ by less, all three parts together.
     private static let sameColor = 80
 
+    static func isAlike(_ one: PixelColor, _ other: PixelColor) -> Bool { one.distance(to: other) <= sameColor }
+
     let piece: FallingPiece
     /// Where it will land, if the page draws that.
     let ghost: Set<BoardCell>
     let ghostColor: PixelColor?
     /// Full cells that are neither the pile nor the piece nor its ghost.
     let others: Set<BoardCell>
+    /// The same where something fades.
+    let faint: Set<BoardCell>
     /// Cells of the pile that look empty.
     let missing: Set<BoardCell>
 
+    /// Of the piece.
+    let color: PixelColor?
     var isClear: Bool { others.isEmpty && missing.isEmpty }
 
+    /// The same with a piece of which only a part can be seen.
+    func with(_ piece: FallingPiece) -> FallingSight { FallingSight(piece: piece, ghost: ghost, ghostColor: ghostColor, others: others, missing: missing) }
+
+    private init(piece: FallingPiece, ghost: Set<BoardCell>, ghostColor: PixelColor?, others: Set<BoardCell>, missing: Set<BoardCell>) {
+        (self.piece, self.ghost, self.ghostColor, self.others, self.missing, color, faint) = (piece, ghost, ghostColor, others, missing, nil, [])
+    }
+
     /// Nil if there is nothing but the pile. The piece is what lies on top of all that is new, with everything that has its color.
-    init?(_ full: FallingEyes.Colors, _ pile: Set<BoardCell>, _ eyes: FallingEyes) {
-        let new = full.filter { !pile.contains($0.key) }
-        guard let top = new.min(by: { ($0.key.row, $0.key.column) < ($1.key.row, $1.key.column) }) else { return nil }
+    /// - Parameter trail: Cells in which something may fade that says nothing, as the light that a fast piece leaves behind.
+    init?(_ full: FallingEyes.Colors, _ pile: Set<BoardCell>, _ eyes: FallingEyes, trail: Set<BoardCell> = []) {
+        let new = full.filter { !pile.contains($0.key) }, clear = trail.isEmpty ? new : new.filter { !trail.contains($0.key) }
+        guard let top = (clear.isEmpty ? new : clear).min(by: { ($0.key.row, $0.key.column) < ($1.key.row, $1.key.column) }) else { return nil }
         let own = Self.piece(from: top, in: new, eyes)
         guard let piece = FallingPiece(own.reduce(into: [:]) { $0[$1.key] = eyes.name($1.value) }) else { return nil }
-        let rest = new.filter { own[$0.key] == nil }, ghost = Self.ghost(of: piece, in: rest)
-        (self.piece, self.ghost, others) = (piece, ghost, Set(rest.keys).subtracting(ghost))
-        (ghostColor, missing) = (ghost.first.flatMap { full[$0] }, pile.filter { full[$0] == nil })
+        let rest = new.filter { own[$0.key] == nil }, ghosts = [rest, rest.filter { !trail.contains($0.key) }].map { Self.ghost(of: piece, in: $0) }, ghost = ghosts.first { !$0.isEmpty } ?? []
+        faint = Set(rest.keys).subtracting(ghost).intersection(trail)
+        (self.piece, self.ghost, others) = (piece, ghost, Set(rest.keys).subtracting(ghost).subtracting(trail))
+        // In the color of the piece it is another piece.
+        let pale = ghost.first.flatMap { full[$0] }.flatMap { $0.distance(to: top.value) > Self.sameColor / 2 ? $0 : nil }
+        (color, ghostColor, missing) = (top.value, pale, pile.filter { full[$0] == nil })
     }
 
     /// Where colors have names a piece can have several.
@@ -108,6 +125,27 @@ struct FallingSight {
         return places == down.subtracting(piece.places) ? places : []
     }
 
+    // MARK: - What is still above the board
+
+    /// A piece often begins above the board, where nobody sees it, or only a part of it. Where the place of its landing is drawn that tells the rest.
+    /// - Parameter isHidden: Whether what lies there can be such a place, and not the piece itself.
+    func completed(on pile: FallingPile, isHidden: Bool) -> FallingSight? {
+        guard missing.isEmpty else { return nil }
+        // Where light fades the place of landing may be as well.
+        if let whole = [others.union(ghost), others.union(ghost).union(faint)].lazy.compactMap({ self.whole($0, on: pile) }).first { return whole }
+        guard others.isEmpty else { return nil }
+        guard isHidden, piece.row > 2, pile.landing(of: piece) == piece else { return self }
+        return piece.shape.at(piece.row - piece.bottom - 1, piece.column).map { FallingSight(piece: $0, ghost: piece.places, ghostColor: color, others: [], missing: []) }
+    }
+
+    /// The piece of which the lowest part can be seen, if this is where all of it would land.
+    private func whole(_ landing: Set<BoardCell>, on pile: FallingPile) -> FallingSight? {
+        // Some pages hide their highest row as well.
+        guard piece.row < 3, landing.count > piece.cells.count, let place = FallingPiece(landing.reduce(into: [:]) { $0[$1] = FallingPiece.full }), pile.landing(of: place) == place else { return nil }
+        guard let whole = place.shape.at(piece.bottom - (place.bottom - place.row), place.column), whole.places.filter({ $0.row >= piece.row }) == piece.places else { return nil }
+        return FallingSight(piece: whole, ghost: landing, ghostColor: ghostColor, others: [], missing: [])
+    }
+
     // MARK: - Without a known pile
 
     /// Tells what falls from what lies by two pictures: it is a piece of one color that was higher up before, and nothing else has moved but its ghost.
@@ -123,6 +161,16 @@ struct FallingSight {
             }
         }
         return nil
+    }
+
+    /// The same by one picture: what is at the top and hangs in the air is the piece, and everything else lies.
+    static func floating(_ now: FallingEyes.Colors, _ eyes: FallingEyes) -> (piece: FallingPiece, pile: Set<BoardCell>)? {
+        guard let sight = FallingSight(now, [], eyes) else { return nil }
+        let rest = Set(now.keys).subtracting(sight.piece.places), other = now.filter { rest.contains($0.key) }
+        let pile = rest.subtracting(ghost(of: sight.piece, in: other, on: rest))
+        let below = sight.piece.by(1).places.subtracting(sight.piece.places)
+        guard below.allSatisfy({ $0.row < eyes.grid.rows && !pile.contains($0) }) else { return nil }
+        return (sight.piece, pile)
     }
 
     /// The same shape in one other color, right where the piece would come to rest.

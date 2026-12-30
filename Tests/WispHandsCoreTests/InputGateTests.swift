@@ -16,6 +16,15 @@ final class InputGateTests: XCTestCase {
         XCTAssertNoThrow(try gate.check())
     }
 
+    func testAKeyThatWasHeldComesUpOnce() throws {
+        let poster = RecordingPoster(), gate = InputGate(poster: poster)
+        try gate.post(.keyDown(copy))
+        try gate.lifts(copy)
+        try gate.stop(.escape)
+        try gate.lifts(copy)
+        XCTAssertEqual(poster.events, [.keyDown(copy), .keyUp(copy)])
+    }
+
     func testStoppingADragTakesItBackToWhereItBegan() throws {
         let poster = RecordingPoster()
         let gate = InputGate(poster: poster)

@@ -9,10 +9,12 @@ enum FallingPreview {
     static func shape(_ picture: ColorPicture, _ area: PixelRect, among shapes: Set<FallingPiece.Shape>) -> FallingPiece.Shape? {
         guard let area = area.intersection(picture.frame), area.width > 8, area.height > 8 else { return nil }
         let ground = ground(picture, area), step = max(1, min(area.width, area.height) / 60)
-        var dots: [(x: Int, y: Int)] = []
+        var found: [(x: Int, y: Int, far: Int)] = []
         for y in stride(from: area.y, to: area.maxY, by: step) {
-            for x in stride(from: area.x, to: area.maxX, by: step) where picture.color(x, y).distance(to: ground) > 75 { dots.append((x, y)) }
+            for x in stride(from: area.x, to: area.maxX, by: step) { found.append((x, y, picture.color(x, y).distance(to: ground))) }
         }
+        // Some draw the empty cells there as well, only paler.
+        let least = max(75, (found.map(\.far).max() ?? 0) * 45 / 100), dots = found.filter { $0.far > least }.map { (x: $0.x, y: $0.y) }
         guard let left = dots.map(\.x).min(), let right = dots.map(\.x).max(), let top = dots.map(\.y).min(), let bottom = dots.map(\.y).max() else { return nil }
         let box = PixelRect(x: left, y: top, width: right - left + step, height: bottom - top + step)
         return shapes.map { (shape: $0, far: misfit($0, box, dots, step)) }.filter { $0.far != nil }.min { ($0.far ?? 1, $0.shape.cells.count) < ($1.far ?? 1, $1.shape.cells.count) }?.shape

@@ -65,6 +65,37 @@ final class FallingPlayTests: XCTestCase {
         }
     }
 
+    /// As play.tetris.com does it: found there on 30 December 2026.
+    func testAPageWithLightAndKeysThatStick() {
+        var style = FallingStyle()
+        (style.sticks, style.hasTrail, style.ghost, style.showsNext) = (true, true, .outline, true)
+        _ = plays(style)
+    }
+
+    /// As chvin.github.io/react-tetris does it: one color, and only the lowest row of a new piece can be seen for a while.
+    func testPiecesThatComeInFromAbove() {
+        var style = FallingStyle(ground: PixelColor(red: 139, green: 153, blue: 118), colors: [PixelColor(red: 35, green: 38, blue: 32)], ghost: .none)
+        style.comesIn = true
+        _ = plays(style)
+        style.showsNext = true
+        XCTAssertLessThan(plays(style).time, 60, "What was shown as the next one says how it goes on")
+    }
+
+    /// As simonlc.github.io/tetr.js does it: a new piece cannot be seen at all, only the place where it would land, and keys count if they are down when it looks.
+    func testPiecesThatBeginOutOfSight() {
+        var style = FallingStyle(ground: PixelColor(red: 0, green: 0, blue: 0), line: nil, ghost: .gray, flash: 0)
+        (style.hides, style.asksForKeys, style.showsNext) = (true, true, true)
+        XCTAssertLessThan(plays(style).time, 60)
+    }
+
+    /// Claude often gives an example or two, and not every piece that there is.
+    func testATestForOnePieceIsEnough() {
+        let some = code.components(separatedBy: "tests:")[0] + "tests:[{b:Array(20).fill(\"..........\"),p:[[0,3],[0,4],[0,5],[0,6]]}]}", world = FallingWorld(FallingStyle())
+        world.goal = 40
+        let result = world.run(world.call(), some)
+        XCTAssertGreaterThanOrEqual(world.lines, 40, "\(result)")
+    }
+
     func testOtherShapes() {
         var style = FallingStyle()
         style.shapes = [["###"], ["#.", "##"], ["##"], ["#"], ["##", "##", "#."]]

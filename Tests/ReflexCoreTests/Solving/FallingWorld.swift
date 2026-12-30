@@ -6,7 +6,7 @@ import WispHandsCore
 
 /// How a made-up game of falling pieces looks and behaves.
 struct FallingStyle {
-    enum Ghost { case none, pale, outline }
+    enum Ghost { case none, pale, outline, gray }
     var cell = 30, ground = PixelColor(red: 16, green: 18, blue: 24), other: PixelColor?, line: PixelColor? = PixelColor(red: 44, green: 46, blue: 56)
     var colors = [0x00E5E5, 0xE5E500, 0xA020E0, 0x20D040, 0xE03030, 0x3050E0, 0xE58A10].map { PixelColor(red: $0 >> 16, green: $0 >> 8 & 255, blue: $0 & 255) }
     var ghost = Ghost.pale
@@ -19,6 +19,14 @@ struct FallingStyle {
     var loses = 0
     /// Seconds for a row at the beginning, and how much faster it gets with every ten rows.
     var row = 0.8, faster = 0.85
+    /// The page looks at the keys once a frame, so one that goes up at once seems to stay down, and drops the next piece as well.
+    var sticks = false
+    /// The page looks at the keys once a frame, and takes only those that are down then.
+    var asksForKeys = false
+    /// Light that fades where a piece came down, and new pieces that come in from above row by row.
+    var hasTrail = false, comesIn = false
+    /// New pieces begin above the board, where nobody sees them.
+    var hides = false
     var showsNext = false, extraRows = 0
     var shapes = FallingStyle.four
 
@@ -63,7 +71,10 @@ final class FallingWorld: ReflexClock, ReflexEyes, PictureReading, ReflexActing,
         (kind, following) = (following, roll())
         let shape = style.shapes[kind], wide = shape[0].count, left = (columns - wide) / 2
         piece = shape.enumerated().flatMap { r, row in row.enumerated().filter { $0.element == "#" }.map { (r, left + $0.offset) } }
+        let above = style.hides ? shape.count : style.comesIn ? shape.count - 1 : 0
+        piece = piece.map { ($0.r - above, $0.c) }
         middle = wide == 4 ? (0.5, Double(left) + 1.5) : wide == 2 ? (0.5, Double(left) + 0.5) : (1, Double(left) + 1)
+        middle.r -= Double(above)
         (due, isDirty) = (time + rowTime, true)
         spawned.append(time)
         if !fits(piece) { (isOver, diedAt) = (true, time) }
@@ -101,6 +112,15 @@ final class FallingWorld: ReflexClock, ReflexEyes, PictureReading, ReflexActing,
         if lines >= goal { (isOver, isDirty) = (true, true) } else { spawn() }
     }
 
+    private var again = Double.infinity, trail: (cells: [(r: Int, c: Int)], begin: Double) = ([], 0)
+
+    func press(_ chord: KeyChord, held seconds: Double) throws {
+        if style.asksForKeys, seconds < 1.0 / 60 { pressed += 1; return }
+        try press(chord)
+        advance(to: time + seconds)
+        if seconds >= 1.0 / 60 { again = .infinity }
+    }
+
     func press(_ chord: KeyChord) throws {
         pressed += 1
         advance(to: time + 0.001)
@@ -111,8 +131,17 @@ final class FallingWorld: ReflexClock, ReflexEyes, PictureReading, ReflexActing,
         case "right": move(0, 1)
         case "turn": turn()
         default:
-            if style.isSoft { if !move(1, 0) { lies() } } else { while move(1, 0) {}; lies() }
+            if style.isSoft { if !move(1, 0) { lies() } } else { drops() }
+            if style.sticks { again = time + 0.2 }
         }
+    }
+
+    private func drops() {
+        var cells: [(r: Int, c: Int)] = []
+        repeat { cells += piece } while move(1, 0)
+        let place = piece
+        lies()
+        if style.hasTrail { trail = (cells.filter { cell in !place.contains { $0.r == cell.r && $0.c == cell.c } }, time) }
     }
 
     // MARK: - Time
@@ -124,6 +153,7 @@ final class FallingWorld: ReflexClock, ReflexEyes, PictureReading, ReflexActing,
         while time < moment {
             time = [moment, Double(frame + 1) / 60, coming.first?.at ?? .infinity].filter { $0 > time }.min() ?? moment
             if let lit, lit.until <= time { clears() }
+            if again <= time { again = .infinity; if !piece.isEmpty, !isOver { drops() } }
             if !isOver, !piece.isEmpty, due <= time {
                 due += rowTime
                 if !move(1, 0) { lies() }
@@ -145,7 +175,7 @@ final class FallingWorld: ReflexClock, ReflexEyes, PictureReading, ReflexActing,
 
     private func draw() {
         frame += 1
-        guard isDirty || lit != nil else { return }
+        guard isDirty || lit != nil || time < trail.begin + 0.5 else { return }
         (isDirty, serial) = (false, serial + 1)
         coming.append((ColorPicture(frame: area, at: time, serial: serial) { [self] in paint($0) }, time + 0.015))
     }
@@ -161,12 +191,13 @@ final class FallingWorld: ReflexClock, ReflexEyes, PictureReading, ReflexActing,
             if cells[r][c] >= 0 { block(context, box(r, c), style.colors[cells[r][c] % style.colors.count]) }
             if let lit, lit.rows.contains(r) { fill(context, box(r, c), Int(time * 20) % 2 == 0 ? PixelColor(red: 255, green: 255, blue: 255) : PixelColor(red: 190, green: 190, blue: 190)) }
         } }
+        for cell in trail.cells where time < trail.begin + 0.4 { fill(context, box(cell.r, cell.c), PixelColor(red: 200, green: 200, blue: 200), 0.5 * (1 - (time - trail.begin) / 0.4)) }
         let color = style.colors[kind % style.colors.count]
         var down = 0
         while !piece.isEmpty, fits(piece.map { ($0.r + down + 1, $0.c) }) { down += 1 }
         for cell in piece where style.ghost != .none && cell.r + down >= 0 {
             let place = box(cell.r + down, cell.c).insetBy(dx: 1, dy: 1)
-            if style.ghost == .pale { fill(context, place, color, 0.3) } else { context.setStrokeColor(cg(color, 1)); context.stroke(place.insetBy(dx: 1, dy: 1), width: 2) }
+            if style.ghost == .gray { block(context, place, PixelColor(red: 200, green: 200, blue: 200)) } else if style.ghost == .pale { fill(context, place, color, 0.3) } else { context.setStrokeColor(cg(color, 1)); context.stroke(place.insetBy(dx: 1, dy: 1), width: 2) }
         }
         for cell in piece where cell.r >= 0 { block(context, box(cell.r, cell.c), color) }
         guard style.showsNext else { return }

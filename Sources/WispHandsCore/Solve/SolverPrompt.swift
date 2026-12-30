@@ -40,7 +40,7 @@ public enum SolverPrompt {
     If pieces fall by themselves, as in Tetris: s.b is what lies still, "#" for a full cell and "." for an empty one, and s.p the falling piece, [[r,c],…]. m is the cells where it comes to rest, straight down from above, in any of its turns. \
     after(s,m) puts m into b and takes full rows out. solve(s) gives every such m, the best first, in 20 ms: weigh holes, heights, bumps, full rows. tests:[{b,p},…], an empty b with each piece that there is. No won, no act. If colors count, name them in paint: b has these names in place of "#", and p and m are [[r,c,name],…]. \
     Add keys:{left:"left",right:"right",turn:"up",drop:"space"} to play, as the page says, \
-    next:[x,y,w,h] around the next piece alone if it is shown (then s.next has its cells), and count:[x,y,w,h] around the number for # in say, which has to be true as well if the game still goes on when the time is up: say:"I made # lines." \
+    next:[x,y,w,h] around the next piece alone if it is shown (then s.next has its cells), and count:[x,y,w,h] around the number of rows that went, for # in say, which has to be true as well if the game still goes on when the time is up: say:"I made # lines." \
     Begin the game in the same line: click(640,500);play({…}), with see as it is then. Wisp steers. Not for shooting or racing.
     against is "nobody", "chance", "computer" or "person". In a live game against another person use none of this and give no hint: say in one short sentence that this would be unfair, and that sites close accounts for it.
     If they only ask what to do or why something was bad, write advise({…}) in place of play, with the same in it, and move:m for a move that they ask about. It touches nothing. You get the best move with its pixels, \

@@ -38,15 +38,17 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
         try connect(port: try launch())
         for name in ["Page.enable", "Runtime.enable"] { call(name) }
         call("Emulation.setDeviceMetricsOverride", ["width": Self.size.width, "height": Self.size.height, "deviceScaleFactor": 1, "mobile": false])
-        // Ads are seen, as in any browser, and a click on one of them goes nowhere: a trial must not cost anybody money.
+        // Ads are seen, as in any browser, a game may be in a frame of the same site, and a click on one of them goes nowhere: a trial must not cost anybody money.
         call("Page.addScriptToEvaluateOnNewDocument", ["source": """
         new MutationObserver((_, me) => { if (!document.documentElement) return; me.disconnect(); const style = document.createElement("style");
-          style.textContent = "iframe, ins, [id*=google_ads], a[target=_blank] { pointer-events: none !important }"; document.documentElement.append(style) }).observe(document, { childList: true })
+          style.textContent = "iframe:not([src*='\(page.host ?? "-")/']):not([src^='/']):not([src^='.']), iframe[src^='//'], ins, [id*=google_ads], a[target=_blank] { pointer-events: none !important }"; document.documentElement.append(style) }).observe(document, { childList: true })
         """])
         call("Page.navigate", ["url": page.absoluteString])
         Thread.sleep(forTimeInterval: 0.5)
         call("Page.startScreencast", ["format": "jpeg", "quality": 100, "everyNthFrame": 1])
         Thread.sleep(forTimeInterval: 0.4)
+        // A page from the net takes a while.
+        for _ in 0..<80 where newest == nil { Thread.sleep(forTimeInterval: 0.1) }
         if newest == nil { throw Trouble(what: "no picture") }
     }
 
@@ -203,9 +205,10 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
         case let .buttonDown(_, point, clicks): mouse("mousePressed", point, ["button": "left", "clickCount": clicks])
         case let .buttonUp(_, point, clicks): mouse("mouseReleased", point, ["button": "left", "clickCount": clicks])
         case let .text(text): for letter in text { key("\(letter)", code: Int("\(letter)".uppercased().utf8.first ?? 0), text: "\(letter)") }
-        case let .keyDown(chord): if let (name, code, text) = Self.key(chord) { key(name, code: code, text: text) }
+        case let .keyDown(chord): if let (name, code, text) = Self.key(chord) { down(name, code: code, text: text) }
         case let .drag(_, point): mouse("mouseMoved", point, ["button": "left", "buttons": 1])
-        case .keyUp, .scroll: break
+        case let .keyUp(chord): if let (name, code, _) = Self.key(chord) { send("Input.dispatchKeyEvent", ["key": name, "windowsVirtualKeyCode": code, "type": "keyUp"]) }
+        case .scroll: break
         }
     }
 
@@ -214,9 +217,13 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
     }
 
     private func key(_ name: String, code: Int, text: String?) {
+        down(name, code: code, text: text)
+        send("Input.dispatchKeyEvent", ["key": name, "windowsVirtualKeyCode": code, "type": "keyUp"])
+    }
+
+    private func down(_ name: String, code: Int, text: String?) {
         let facts: [String: Any] = ["key": name, "windowsVirtualKeyCode": code]
         send("Input.dispatchKeyEvent", facts.merging(text.map { ["type": "keyDown", "text": $0] } ?? ["type": "rawKeyDown"]) { one, _ in one })
-        send("Input.dispatchKeyEvent", facts.merging(["type": "keyUp"]) { one, _ in one })
     }
 
     private static func key(_ chord: KeyChord) -> (String, Int, String?)? {

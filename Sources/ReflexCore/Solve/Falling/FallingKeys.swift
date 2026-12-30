@@ -36,6 +36,10 @@ struct FallingPace {
     private(set) var gap = 0.02, answer = 0.08
     /// For one row.
     private(set) var row = 1.0
+    /// How long a key stays down. Mostly no time at all is enough.
+    private(set) var hold = 0.0
+    /// The same for the drop. Nobody waits for that: the next piece is not there yet. A page that takes it for a key that stays down drops the next piece as well.
+    private(set) var dropHold = 0.05
     private var isMeasured = false, good = 0
 
     /// So long nobody takes a key for lost.
@@ -49,9 +53,16 @@ struct FallingPace {
         return next
     }
 
+    var holdingLonger: FallingPace {
+        var next = self
+        next.dropHold = min(dropHold * 1.6, 0.16)
+        return next
+    }
+
     /// Something got lost, so the page wants more time for each.
     var slower: FallingPace {
         var next = self
+        next.hold = min(max(hold * 1.7, 0.02), 0.08)
         (next.gap, next.answer, next.good) = (min(gap * 1.5, 0.12), min(answer * 1.2, 0.2), 0)
         return next
     }
@@ -64,12 +75,16 @@ struct FallingPace {
     }
 
     /// How far a piece comes down while so many keys are pressed and seen.
-    func falls(during keys: Int) -> Int { Int(((Double(keys) * gap + answer * 1.5) / max(row, 0.005)).rounded(.up)) }
+    func falls(during keys: Int) -> Int { Int(((Double(keys) * (gap + hold) + answer * 1.5) / max(row, 0.005)).rounded(.up)) }
 }
 
 /// What the turn key has made of each shape so far. How a game turns its pieces nobody has to know before: it shows.
 struct FallingTurns {
     private var known: [FallingPiece.Shape: (to: FallingPiece.Shape, across: Int)] = [:]
+
+    /// How often the key was pressed. If it has never turned anything it is not the one.
+    var presses = 0
+    var isDead: Bool { known.isEmpty && presses > 3 }
 
     enum Way: Equatable { case known(presses: Int, across: Int), unknown, never }
 

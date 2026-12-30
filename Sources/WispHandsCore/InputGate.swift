@@ -97,6 +97,9 @@ public final class InputGate: @unchecked Sendable {
         }
     }
 
+    /// Lets go of a key, also if nothing may be pressed any more by now. After a stop that has been done.
+    public func lifts(_ chord: KeyChord, to target: EventTarget = .screen) throws { try letGo(of: HeldInput().after(.keyDown(chord), to: target)) }
+
     /// Lets go of what a plan holds that broke off, also when the front is not borrowed any more. After a stop that has been done.
     func letGo(of held: HeldInput) throws {
         try lock.withLock {

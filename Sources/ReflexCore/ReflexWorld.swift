@@ -79,6 +79,8 @@ protocol ReflexActing {
     /// The pointer goes there, and nothing is pressed.
     func hover(_ x: Int, _ y: Int) throws
     func press(_ chord: KeyChord) throws
+    /// The same, but the key stays down for so many seconds. A game that looks at the keys once a frame would miss that it went up.
+    func press(_ chord: KeyChord, held seconds: Double) throws
     func type(_ letters: String) throws
 }
 
@@ -86,6 +88,7 @@ extension ReflexActing {
     func getReady(for burst: [PixelRect]) {}
     func drag(_ from: (x: Int, y: Int), _ to: (x: Int, y: Int)) throws {}
     func hover(_ x: Int, _ y: Int) throws {}
+    func press(_ chord: KeyChord, held seconds: Double) throws { try press(chord) }
 }
 
 /// The program is over. Thrown through the script, whatever it catches.

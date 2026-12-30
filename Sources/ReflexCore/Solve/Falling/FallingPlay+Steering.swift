@@ -19,6 +19,8 @@ struct Steering {
 // The hands: every key is only believed once a picture shows it, and before the drop, which nothing can take back, the piece has to be over its place.
 extension FallingPlay {
     private static let mostMisses = 4
+    /// A second drop for a piece that lies already would send the next one down, so this key is not soon taken for lost.
+    private static let dropPatience = 0.3, lyingPatience = 1.0
 
     func steers(_ piece: FallingPiece) throws {
         if steering.isDropping { return try dropsOn(piece) }
@@ -86,6 +88,7 @@ extension FallingPlay {
 
     private func send(_ piece: FallingPiece, turns: Int, across: Int, to shape: FallingPiece.Shape?, _ column: Int) throws {
         let deeds = [FallingKeys.Deed](repeating: .turn, count: turns) + [FallingKeys.Deed](repeating: across < 0 ? .left : .right, count: abs(across))
+        self.turns.presses += turns
         try press(deeds)
         steering.sent = Steering.Sent(from: piece, at: reflex.now, shape: shape, column: column)
     }
@@ -98,7 +101,7 @@ extension FallingPlay {
             try reflex.check()
             // They have talked meanwhile, and the piece is elsewhere by now.
             guard reflex.rested == rested else { return }
-            try reflex.parts.hands.press(key)
+            try reflex.parts.hands.press(key, held: deed == .drop && !isSoft ? pace.dropHold : pace.hold)
             reflex.acted()
         }
     }
@@ -107,6 +110,8 @@ extension FallingPlay {
 
     private func drops(_ piece: FallingPiece) throws {
         (steering.isDropping, steering.dropped, steering.presses) = (true, reflex.now, 0)
+        // Some pages show it a moment later than the piece before it.
+        next = preview ?? next
         guard keys[.drop] != nil else { return }
         // A key that only goes a little faster goes as often as there are rows, and the last of it lets the piece lie.
         let rows = isSoft ? min(pile.landing(of: piece).row - piece.row + 1, 24) : 1
@@ -117,13 +122,19 @@ extension FallingPlay {
 
     /// It still falls although it was dropped: the key was lost, or it is one that only goes faster.
     private func dropsOn(_ piece: FallingPiece) throws {
-        guard keys[.drop] != nil, let sent = steering.sent, reflex.now > steering.dropped + pace.patience else { return }
+        guard keys[.drop] != nil, let sent = steering.sent, reflex.now > steering.dropped + patience(for: piece) else { return }
         let rows = piece.row - sent.from.row, byItself = Int(((reflex.now - sent.at) / pace.row).rounded(.up))
         if steering.presses == 1, rows > 0 { softly += rows > byItself || pace.row > 0.3 ? 1 : 0 }
         if piece.column == steering.place?.column ?? piece.column { return try drops(piece) }
         // It went aside after all, by a key that came late.
         (steering.isDropping, steering.sent) = (false, nil)
         try steers(piece)
+    }
+
+    /// Where it lies it only has to stay, and the next one may come at any moment.
+    private func patience(for piece: FallingPiece) -> Double {
+        if isSoft { return pace.patience }
+        return pile.landing(of: piece) == piece ? Self.lyingPatience : max(pace.patience, Self.dropPatience)
     }
 
     /// Three times in a row one press has only brought it a little farther down.

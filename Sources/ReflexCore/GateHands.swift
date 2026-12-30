@@ -96,6 +96,16 @@ final class GateHands: ReflexActing {
         try count()
     }
 
+    func press(_ chord: KeyChord, held seconds: Double) throws {
+        guard seconds > 0 else { return try press(chord) }
+        try checkFocus(presses: [ChordKey.named(.enter), .named(.space)].contains(chord.key))
+        try post([.keyDown(chord)])
+        clock.sleep(until: clock.now() + seconds)
+        // Whatever has happened meanwhile, it must not stay down.
+        do { try way.gate.lifts(chord) } catch { throw Over(end: .broken("Error")) }
+        try count()
+    }
+
     func type(_ letters: String) throws {
         try checkFocus(presses: false)
         try post([.text(letters)])

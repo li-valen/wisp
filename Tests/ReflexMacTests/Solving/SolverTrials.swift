@@ -35,7 +35,7 @@ final class SolverTrials: XCTestCase {
     private func play(_ page: String, asking words: String, _ command: String) async throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Pages/boards")
         let own = Self.world["WISP_SOLVER_FOLDER"].map { URL(fileURLWithPath: $0) } ?? folder
-        let url = try XCTUnwrap(URL(string: own.absoluteString + page)), browser = try OwnBrowser(url, area: Self.area), clock = HostClock()
+        let url = try XCTUnwrap(URL(string: page.hasPrefix("http") ? page : own.absoluteString + page)), browser = try OwnBrowser(url, area: Self.area), clock = HostClock()
         defer { browser.close() }
         let brain = try OutsideBrain(command + " '" + StepMark.ofThisLaunch.text + "'")
         defer { brain.close() }
