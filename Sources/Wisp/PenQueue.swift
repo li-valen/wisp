@@ -35,14 +35,16 @@ struct PenQueue {
     /// How much time there is for one thing. It is always drawn, however little that is.
     enum Haste {
         case none
+        /// Nothing of the answer was seen yet, and they wait for it. The line itself is as calm as any.
+        case first
         /// The voice has just begun its sentence, while the pen was still busy.
         case some
         /// The voice is past its sentence already.
         case most
 
         /// The longest flight there, and the longest stroke, in seconds.
-        var flight: TimeInterval { [.none: 0.5, .some: 0.28, .most: 0.12][self] ?? 0.5 }
-        var stroke: TimeInterval { [.none: 0.62, .some: 0.42, .most: 0.16][self] ?? 0.62 }
+        var flight: TimeInterval { [.none: 0.5, .first: 0.28, .some: 0.28, .most: 0.12][self] ?? 0.5 }
+        var stroke: TimeInterval { [.none: 0.62, .first: 0.62, .some: 0.42, .most: 0.16][self] ?? 0.62 }
     }
 
     enum Pace {
@@ -155,7 +157,7 @@ struct PenQueue {
         if !isLate, now < freeAt.addingTimeInterval(reading) { return .wait }
         // Lines without a label that belong to the same words are one drawing.
         let goesOn = !hasLabel && job.place == sentence && freeAt != .distantPast
-        return .begin(job, voice != nil && newest.place > job.place ? .most : isHurried || goesOn ? .some : .none)
+        return .begin(job, voice != nil && newest.place > job.place ? .most : isHurried || goesOn ? .some : freeAt == .distantPast ? .first : .none)
     }
 
     mutating func begins(_ job: Job, until end: Date, hasLabel: Bool = true) {

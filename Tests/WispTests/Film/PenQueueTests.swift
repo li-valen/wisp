@@ -31,7 +31,10 @@ final class PenQueueTests: XCTestCase {
         for voice in 0 ... 5 { XCTAssertEqual(queue.next(voice: voice, at: start), .none, "\(voice)") }
         let (job, haste) = try XCTUnwrap(begun(queue.next(voice: 6, at: start)))
         XCTAssertEqual(job, .init(place: 6, kind: mark(0)))
-        XCTAssertEqual(haste, .none)
+        XCTAssertEqual(haste, .first)
+        // They wait for it, so the way there is short, and the line itself as calm as any.
+        XCTAssertLessThanOrEqual(haste.flight, 0.28)
+        XCTAssertEqual(haste.stroke, PenQueue.Haste.none.stroke)
     }
 
     func testTwoForOneSentenceComeOneAfterTheOther() throws {
@@ -69,7 +72,7 @@ final class PenQueueTests: XCTestCase {
         var (queue, now, drawn) = (queue(), 0.0, [PenQueue.Job]())
         while !queue.isEmpty, now < 10 {
             if let (job, haste) = begun(queue.next(voice: nil, at: at(now))) {
-                XCTAssertEqual(haste, .none)
+                XCTAssertEqual(haste, drawn.isEmpty ? .first : .none)
                 drawn += [job]
                 queue.begins(job, until: at(now + 0.8))
             }
