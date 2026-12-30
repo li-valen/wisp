@@ -19,6 +19,8 @@ struct LoanMac: Sendable {
     let pointer: @Sendable () -> CGPoint?
     let movePointer: @Sendable (CGPoint) -> Void
     let keys: KeyHold.Mac
+    /// How often something was put on the clipboard.
+    var copies: @Sendable () -> Int = { 0 }
 
     /// Whether the person would hardly notice it now.
     var canLend: Bool { quiet() >= HandsTiming.rest && !keys.isProtected() && !isMenuOpen() && !isKeyboardElsewhere() }
@@ -49,7 +51,7 @@ struct LoanMac: Sendable {
                 CGWarpMouseCursorPosition(place)
                 CGAssociateMouseAndMouseCursorPosition(1)
                 person.posts()
-            }, keys: .live
+            }, keys: .live, copies: person.person.clipboard
         )
     }
 

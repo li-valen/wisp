@@ -98,7 +98,7 @@ final class BehindHandsTests: XCTestCase {
             .key(KeyChord(.character("w"), .command)), .key(KeyChord(.character("c"), .control)),
         ]
         for command in commands { await assertNeedsHands(command, "\(command)") }
-        await assertFails(.click(one, .right), with: HandsFailure.onlyInFront)
+        await assertNeedsHands(.click(one, .right), "its menu would have their keyboard")
         XCTAssertEqual(mac.posted, [])
     }
 

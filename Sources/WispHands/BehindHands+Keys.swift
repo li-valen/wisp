@@ -12,8 +12,12 @@ extension BehindHands {
     func type(_ text: String, into target: HandTarget?) async throws {
         let field = try await control(at: target)
         if let field, field.outline.kind == .popup { return try await choose(text, in: field.node) }
+        if let field, let kind = field.outline.kind, kind.takesNumber { return try await NumberSetter(probe: probe, gate: step.gate).set(text, on: field.node, kind: kind) }
         if let field { try checkTakesText(field) }
-        try await field == nil ? takeKeysForFocus(.type(text: text)) : takeKeys(for: field)
+        do { try await field == nil ? takeKeysForFocus(.type(text: text)) : takeKeys(for: field) } catch is NeedsHands {
+            guard let field, sight != .behind else { throw NeedsHands() }
+            return try await fills(text, in: field)
+        }
         if let field {
             guard try await takesFocus(field) else { throw NeedsHands() }
         } else if try await probe.focus() == nil {
@@ -82,6 +86,7 @@ extension BehindHands {
     // MARK: - Keys
 
     func press(_ chord: KeyChord, _ command: HandCommand) async throws {
+        if step.aim.context.shortcutItem(as: Node.self) != nil, case let .key(_, times) = command { return try await choose(for: times) }
         let isSelectAll = chord == KeyChord(.character("a"), .command)
         guard isSelectAll || chord.isPlain || chord.movesInText else { throw NeedsHands() }
         try await takeKeysForFocus(command)
@@ -132,6 +137,10 @@ extension BehindHands {
         }
     }
 
+    private func getsKeys() async throws -> Bool {
+        try await probe.waits(Self.takingKeys) { try await probe.answer(probe.desktop.hasKeys) }
+    }
+
     /// Whatever they are addressed to, keys go to the window that the app names as its focused one. If that is another one, the window of the task
     /// takes them, but never from the person: not in the app that they are using, and not on another desktop, where they could be taken along.
     func takeKeys(for field: Control?) async throws {
@@ -145,17 +154,13 @@ extension BehindHands {
             try step.gate.check()
             try probe.desktop.takeKeys()
         }
-        guard try await probe.waits(Self.takingKeys, until: { try await probe.answer(probe.desktop.hasKeys) }) else { throw NeedsHands() }
+        if try await getsKeys() { return }
+        // Some windows only become the first of their app when they are raised. That puts none over the app in front.
+        guard field == nil, let window = try await probe.answer(probe.desktop.frontWindow), try window.does(.raise, through: step.gate), try await getsKeys() else { throw NeedsHands() }
     }
 }
 
 private extension KeyChord {
     /// No shortcut: letters, Return, Tab, arrows and the like, with Shift or Option too.
     var isPlain: Bool { modifiers.isDisjoint(with: [.command, .control]) }
-
-    /// Moves the cursor in a text or deletes there. These are no items of a menu, so an app does them although it is not active.
-    var movesInText: Bool {
-        guard modifiers.contains(.command), !modifiers.contains(.control), case let .named(key) = key else { return false }
-        return [.left, .right, .up, .down, .delete].contains(key)
-    }
 }

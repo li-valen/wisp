@@ -36,6 +36,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     let letters = LetterChoice<Desktop.Node>()
     /// What pages have not reacted to.
     private let unmoved = UnmovedPresses()
+    private let menus: OpenedMenus
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
@@ -55,6 +56,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         findNode = node
         (self.apps, self.starting) = (EarlyPage(apps, sinceUse: lender.sinceUse), starting)
         loan = FrontLoan(probe: probe, fronts: fronts, mac: lender)
+        menus = OpenedMenus(lender)
         starting.isWatched(by: loan.late)
         self.waking = waking
         self.pauseInputMethod = pauseInputMethod
@@ -133,7 +135,10 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         loan.keeper.begins(at: moment, onReturn: onReturn)
     }
 
-    public func taskEnds() async { await loan.keeper.ends() }
+    public func taskEnds() async {
+        menus.close()
+        await loan.keeper.ends()
+    }
 
     public func comeForward() async {
         loan.late.isOver()
@@ -224,7 +229,18 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     private func behind(_ step: Step, _ sight: Sight) -> BehindHands<Desktop> {
-        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, keeper: loan.keeper, node: { try await node($0) })
+        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, keeper: loan.keeper, unmoved: unmoved, menus: menus,
+                             watchesFront: { [self] in watchFront(sight) }, counts: { [loan] in [loan.mac.copies(), loan.late.returns] }, node: { try await node($0) })
+    }
+
+    /// An item of a menu may bring its app forward by itself, now or in a moment. Then the person gets back what they had in front.
+    private func watchFront(_ sight: Sight) {
+        do {
+            guard let theirs = loan.fronts.front(), let own = try probe.desktop.eventTarget()?.pid, own != theirs else { return }
+            loan.late.watch(own, for: HandsTiming.late, since: .now, theirs: theirs, toldWithin: sight == .behind ? .zero : HandsTiming.desktop)
+        } catch {
+            // It does not answer, and so the step does not begin either.
+        }
     }
 
     /// The same hands, whose pauses are those of a loan.

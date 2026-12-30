@@ -94,8 +94,6 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
 
     public func dismiss() throws { try checkIsElement(); try Self.check(AXUIElementPerformAction(element, kAXCancelAction as CFString)) }
 
-    public func select() throws { try set(kAXSelectedAttribute, to: kCFBooleanTrue) }
-
     /// Not with cmd+a: an app that is not in front does nothing with that.
     public func selectAll() throws -> Bool {
         let values = try values(of: [kAXValueAttribute, kAXSelectedTextRangeAttribute])
@@ -106,7 +104,7 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
         return false
     }
 
-    private func actions() throws -> [String] {
+    func actions() throws -> [String] {
         var names: CFArray?
         try Self.check(AXUIElementCopyActionNames(element, &names))
         return names as? [String] ?? []
@@ -164,7 +162,7 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
     }
 
     /// Nothing in a tab is told anything through accessibility.
-    private func checkIsElement() throws { if tabNode != nil { throw AccessError.unsupported } }
+    func checkIsElement() throws { if tabNode != nil { throw AccessError.unsupported } }
 
     static func check(_ error: AXError) throws {
         switch error {

@@ -20,7 +20,11 @@ final class FakeMac: @unchecked Sendable {
         /// Whether it takes text although it is no field.
         var isEditable = false
         /// Of the shortcut of a menu item.
-        var letter: String?
+        var letter: String?, modifiers = KeyModifiers.command
+        /// Of an item: whether the app itself does something about it, and not only its windows.
+        var isForApp = false
+        /// What it does besides being pressed.
+        var offers: [AccessAction: Action] = [:]
         /// Of a link.
         var address: String?
         /// The text next to it that says what it is for.
