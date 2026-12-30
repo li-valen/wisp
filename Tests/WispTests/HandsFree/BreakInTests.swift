@@ -38,8 +38,10 @@ final class BreakInTests: HandsFreeTestCase {
         XCTAssertEqual(openMicrophones, 1)
         try await eventually("the slip says so") { app.handsFree.board.news == ListeningNews(stage: .talking(isHeard: true)) }
         XCTAssertFalse(app.handsFree.isEarOpen, "Nothing is read")
-        rig.output.finishAll()
-        try await eventually("it listens again") { app.handsFree.isEarOpen && app.handsFree.board.news?.stage == .listening }
+        try await eventually("it listens again") {
+            rig.output.finishAll()  // the rest of the answer can come after the first part of it was heard
+            return app.handsFree.isEarOpen && app.handsFree.board.news?.stage == .listening
+        }
         XCTAssertEqual(ears.microphones.count, 1, "It was never closed in between")
         await end(app)
     }
@@ -83,8 +85,10 @@ final class BreakInTests: HandsFreeTestCase {
         }
         try await eventually("three times are enough, and then the microphone is off") { self.openMicrophones == 0 }
         XCTAssertEqual(app.handsFree.board.news?.stage, .talking(isHeard: false))
-        rig.output.finishAll()
-        try await eventually("it listens again") { app.handsFree.isEarOpen }
+        try await eventually("it listens again") {
+            rig.output.finishAll()  // the rest of the answer can come after the first part of it was heard
+            return app.handsFree.isEarOpen
+        }
         XCTAssertEqual(StubAPI.questions.count, 1)
         await end(app)
     }
