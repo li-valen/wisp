@@ -11,6 +11,7 @@ extension StepRunner {
         guard reflexes.count <= ReflexLimits.programs, left > 0 else { return ReflexReport(end: .refused(.tooMany)) }
         try await rests()
         if !isActing { try await startActing() }
+        await asksForPage()
         if try await makeRoom() { throw HasToLook() }
         guard await parts.listing.sight() == .inFront, let app = view, let screen = Self.screen(of: app, in: look) else {
             return ReflexReport(end: .refused(.notInFront))

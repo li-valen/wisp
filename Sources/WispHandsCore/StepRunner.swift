@@ -74,6 +74,8 @@ final class StepRunner {
     var isOftenDisturbed = false
     var memory = StepMemory()
     private var isWatching = false
+    /// Whether an app was asked to show what is in its windows.
+    var hasAskedForPage = false
     /// Whether they have pressed or clicked something since Claude's picture and before anybody listened, so that nobody knows where that was.
     private(set) var hasUnheardInput = false
     /// Whether Claude can look once more and write new steps, or all of them are there from the start.
@@ -185,6 +187,7 @@ final class StepRunner {
         memory.stepBegins()
         try await rests()
         try await begins(with: written.command)
+        await asksForPage(before: written.command)
         let step = try await withNumber(written)
         if case let .wait(seconds) = step.command {
             try await wait(seconds)
@@ -235,7 +238,7 @@ final class StepRunner {
     /// moment ago means whatever is there now.
     private func begins(with command: HandCommand) async throws {
         guard !isActing else { return }
-        try await startActing()
+        try await startActing(with: command)
         if !ShortDoing.isOn, !command.standsAlone, try await makeRoom() { throw HasToLook() }
     }
 
@@ -278,7 +281,8 @@ final class StepRunner {
 
     // MARK: - Watching for a stop
 
-    func startActing() async throws {
+    /// - Parameter command: The first step, if that is known.
+    func startActing(with command: HandCommand? = nil) async throws {
         guard !isActing else { return }
         do { try startWatching() } catch { throw CannotStart(reason: error) }
         isActing = true
@@ -290,7 +294,7 @@ final class StepRunner {
         let place = if let view { view } else { await parts.listing.inFront() }
         await parts.listing.work(in: place)
         await parts.listing.judges(settings.askBeforeRisky || !ShortDoing.isOn)
-        await parts.listing.taskBegins()
+        if let command { await asksForPage(before: command) }
         await parts.hands.taskBegins(at: theirs.askedAt) { [weak self, sentBack] app, moment in
             sentBack.note(app, at: moment)
             Task { @MainActor in self?.tellWhatWentBack() }
