@@ -1,4 +1,5 @@
 import CoreGraphics
+import ReflexCore
 import ReflexMac
 import WispHandsCore
 
@@ -22,8 +23,8 @@ extension AppState {
 
 extension Drawings {
     /// For live pictures, clicks and the page itself. Never clicks on the slip with the Stop button.
-    var reflexes: any ReflexRunning {
-        MacReflexes.running { [weak self] in
+    func reflexes(shelf: any SolverKeeping, engines: any EngineOpening) -> any ReflexRunning {
+        MacReflexes.running(shelf: shelf, engines: engines) { [weak self] in
             self?.framesThatStop.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) } ?? []
         }
     }

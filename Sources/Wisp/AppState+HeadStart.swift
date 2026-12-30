@@ -85,7 +85,8 @@ extension AppState {
         let turn = Hands.firstTurn(
             prompt(
                 for: question, board: subject.note ?? recalledNote(for: question), marked: marked, check: check, page: pageNote?.text, on: screens
-            ), on: screens, list: mayAct ? now.list : nil, mayReflex: mayAct && ReflexWords.mayNeed(question)
+            ), on: screens, list: mayAct ? now.list : nil, mayReflex: mayAct && ReflexWords.mayNeed(question),
+            solving: mayAct ? solvers.help(for: question) : nil
         )
         let extras = marked.closeUps + pictures(of: now.covered, for: question)
         return screenQuestion(for: turn, Answering(closeUps: extras, model: model, system: system))

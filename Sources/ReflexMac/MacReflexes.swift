@@ -21,8 +21,8 @@ public struct MacReflexes: ReflexOpening {
     }
 
     /// All of it: what a task gets.
-    public static func running(closed: @escaping @MainActor @Sendable () -> [CGRect]) -> any ReflexRunning {
-        Reflexes(opener: MacReflexes(closed: closed), reader: PictureReader(VisionReader()), clock: HostClock())
+    public static func running(shelf: any SolverKeeping, engines: any EngineOpening, closed: @escaping @MainActor @Sendable () -> [CGRect]) -> any ReflexRunning {
+        Reflexes(opener: MacReflexes(closed: closed), reader: PictureReader(VisionReader()), clock: HostClock(), shelf: shelf, engines: engines)
     }
 
     public func getReady() {

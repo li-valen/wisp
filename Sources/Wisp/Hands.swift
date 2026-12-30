@@ -121,6 +121,7 @@ final class Hands {
         settings.mayCopy = CopyingWords.askForIt(words, after: last)
         settings.mayLose = LosingWords.askForIt(words, after: last)
         settings.mayReflex = ReflexWords.mayNeed(words)
+        settings.solving = link.state?.solvers.help(for: words)
         return settings
     }
 
@@ -174,8 +175,8 @@ final class Hands {
     func answerWasHeard() { pages.answerWasHeard() }
 
     /// What `run` would ask first, if it were called now.
-    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?, mayReflex: Bool = false) -> HandsTurn {
-        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list, mayReflex: mayReflex)
+    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?, mayReflex: Bool = false, solving: SolvingHelp? = nil) -> HandsTurn {
+        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list, mayReflex: mayReflex, solving: solving)
     }
 
     static func frames(of screens: [CapturedScreen]) -> [ScreenFrame] {

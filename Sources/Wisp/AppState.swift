@@ -77,6 +77,7 @@ final class AppState: ObservableObject {
     let shelf: BoardShelf
     let diary: Diary
     let memory: Memory
+    let solvers: Solvers
     let clipboard: Clipboard
     let loginItem: LoginItem
     /// Lets Claude Code use Wisp.
@@ -178,6 +179,7 @@ final class AppState: ObservableObject {
         (diary, memory) = (senses.diary, senses.memory)
         (ownProofs, ownTutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard, loginItem, door) = (senses.shelf, senses.clipboard, senses.loginItem, senses.door)
+        solvers = senses.solvers
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
         instant = InstantHands(isBrowser: senses.isBrowser, knob: senses.knob)
         frontWindow = senses.frontWindow
