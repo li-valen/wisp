@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Double up</title><body><header></header><main><h1>Double up</h1><div id="b"></div><p class="note" id="n">Arrow keys push all tiles. Two of the same become one.</p></main>
+<script src="board.js"></script><script>
+const N = 4, size = num("cell", 110), gap = 12, slide = num("slide", 100), goal = num("goal", 512);
+const colors = { 2: "#eee4da", 4: "#ede0c8", 8: "#f2b179", 16: "#f59563", 32: "#f67c5f", 64: "#f65e3b", 128: "#edcf72", 256: "#edcc61", 512: "#edc850", 1024: "#edc53f", 2048: "#edc22e" };
+n.textContent += ` Reach ${goal}.`;
+document.head.insertAdjacentHTML("beforeend", `<style>#b { position: relative; width: ${N * (size + gap) + gap}px; height: ${N * (size + gap) + gap}px; background: #bbada0; border-radius: 6px }
+ .hole, .t { position: absolute; width: ${size}px; height: ${size}px; border-radius: 4px; background: #cdc1b4 } .t { display: grid; place-items: center; font: bold ${size * .42}px -apple-system; transition: left ${slide}ms, top ${slide}ms }
+ .new { animation: in ${slide}ms } @keyframes in { from { transform: scale(0) } }</style>`);
+let tiles = [], busy = false; const place = i => gap + i * (size + gap) + "px";
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const h = el("div", "hole", b); h.style.left = place(c); h.style.top = place(r) }
+const show = t => { t.e.textContent = t.v; t.e.style.background = colors[t.v]; t.e.style.color = t.v < 8 ? "#776e65" : "#fff"; t.e.style.left = place(t.c); t.e.style.top = place(t.r); if (t.v > 99) t.e.style.fontSize = size * (t.v > 999 ? .3 : .36) + "px" };
+const add = () => { const free = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!tiles.some(t => t.r == r && t.c == c)) free.push([r, c]); const [r, c] = free[chance(free.length)], t = { r, c, v: chance(10) ? 2 : 4, e: el("div", "t new", b) }; tiles.push(t); show(t) };
+const push = (dr, dc, really) => { let any = false, gone = []; const was = new Set(), order = [...tiles].sort((x, y) => (y.r - x.r) * dr + (y.c - x.c) * dc);
+  for (const t of order) { let { r, c } = t, into = null; for (;;) { const y = r + dr, x = c + dc; if (y < 0 || x < 0 || y >= N || x >= N) break; const o = tiles.find(o => o != t && o.r == y && o.c == x && !gone.includes(o));
+      if (o) { if (o.v == t.v && !was.has(o)) { into = o; r = y; c = x } break } r = y; c = x }
+    if (r != t.r || c != t.c) { any = true; if (!really) return true; t.r = r; t.c = c; if (into) { was.add(into); gone.push(t) } } }
+  return really ? { any, gone, was } : any };
+const ways = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+onkeydown = e => { const w = ways[e.key]; if (!w || busy || R.over) return; e.preventDefault(); if (!push(...w, false)) { R.wrong++; return } moved(); busy = true; const { gone, was } = push(...w, true); tiles.forEach(show);
+  setTimeout(() => { gone.forEach(t => t.e.remove()); tiles = tiles.filter(t => !gone.includes(t)); was.forEach(t => { t.v *= 2; show(t) }); add(); busy = false; R.board = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => tiles.find(t => t.r == r && t.c == c)?.v ?? ".").join(" ")).join(" / "); R.best = Math.max(...tiles.map(t => t.v));
+    if (R.best >= goal) { R.won = R.over = true; n.textContent = "You made it!" } else if (!Object.values(ways).some(w => push(...w, false))) { R.over = true; n.textContent = "Game over" } }, slide) };
+add(); add();
+</script>

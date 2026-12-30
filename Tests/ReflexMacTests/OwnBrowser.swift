@@ -168,6 +168,14 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
         }
     }
 
+    /// All of the page as a JPEG, as Claude gets it.
+    func whole() -> Data? { (call("Page.captureScreenshot", ["format": "jpeg", "quality": 85])["data"] as? String).flatMap { Data(base64Encoded: $0) } }
+
+    /// When something was first and last pressed, by the system's uptime.
+    var firstAct: Double? { condition.withLock { acts.first } }
+    var lastAct: Double? { condition.withLock { acts.last } }
+    private var acts: [Double] = []
+
     // MARK: - ReflexEyes
 
     var newest: ColorPicture? { condition.withLock { picture } }
@@ -187,12 +195,17 @@ final class OwnBrowser: NSObject, ReflexEyes, EventPosting, @unchecked Sendable 
     func post(_ event: InputEvent) throws {
         note("\(event)")
         switch event {
+        case .buttonDown, .keyDown, .text: condition.withLock { acts.append(ProcessInfo.processInfo.systemUptime) }
+        default: break
+        }
+        switch event {
         case let .move(point): mouse("mouseMoved", point, [:])
         case let .buttonDown(_, point, clicks): mouse("mousePressed", point, ["button": "left", "clickCount": clicks])
         case let .buttonUp(_, point, clicks): mouse("mouseReleased", point, ["button": "left", "clickCount": clicks])
         case let .text(text): for letter in text { key("\(letter)", code: Int("\(letter)".uppercased().utf8.first ?? 0), text: "\(letter)") }
         case let .keyDown(chord): if let (name, code, text) = Self.key(chord) { key(name, code: code, text: text) }
-        case .keyUp, .drag, .scroll: break
+        case let .drag(_, point): mouse("mouseMoved", point, ["button": "left", "buttons": 1])
+        case .keyUp, .scroll: break
         }
     }
 

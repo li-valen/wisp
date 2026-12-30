@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Sudoku</title><body><header></header><main><h1>Sudoku of the day</h1><div id="b"></div><p class="note" id="n">Click a cell and type a digit.</p></main>
+<script src="board.js"></script><script>
+// A full board, shuffled, of which as many digits are taken away as leaves one solution only.
+const size = num("cell", 62), base = r => c => (r * 3 + Math.floor(r / 3) + c) % 9;
+const shuffled = all => { const a = [...all]; for (let i = a.length - 1; i > 0; i--) { const j = chance(i + 1);[a[i], a[j]] = [a[j], a[i]] } return a };
+const lines = () => shuffled([0, 1, 2]).flatMap(b => shuffled([0, 1, 2]).map(i => b * 3 + i)), digits = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9]), rows = lines(), cols = lines();
+const full = rows.map(r => cols.map(c => digits[base(r)(c)])), board = full.map(r => [...r]);
+const fits = (b, r, c, d) => { for (let i = 0; i < 9; i++) if (b[r][i] == d || b[i][c] == d || b[3 * Math.floor(r / 3) + Math.floor(i / 3)][3 * Math.floor(c / 3) + i % 3] == d) return false; return true };
+const count = b => { let best = null; for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (!b[r][c]) { const o = digits.filter(d => fits(b, r, c, d)); if (!best || o.length < best.o.length) best = { r, c, o } }
+  if (!best) return 1; let n = 0; for (const d of best.o) { b[best.r][best.c] = d; n += count(b); b[best.r][best.c] = 0; if (n > 1) break } return n };
+let left = num("open", 50);
+for (const i of shuffled([...Array(81).keys()])) { if (!left) break; const r = Math.floor(i / 9), c = i % 9, d = board[r][c]; board[r][c] = 0; if (count(board) > 1) board[r][c] = d; else left-- }
+document.head.insertAdjacentHTML("beforeend", `<style>#b { display: grid; grid-template-columns: repeat(9, ${size}px); width: ${size * 9}px; border: 3px solid #333; background: #fff; color: #222 }
+ .c { height: ${size}px; box-sizing: border-box; border: 1px solid #bbb; display: grid; place-items: center; font-size: ${size * .55}px } .c:nth-child(3n):not(:nth-child(9n)) { border-right: 3px solid #333 }
+ .own { color: #2a62c9 } .peer { background: #e9eef7 } .on { background: #bcd7ff } .bad { color: #d22 } .low { border-bottom: 3px solid #333 }</style>`);
+const given = board.map(r => r.map(d => d > 0)), cells = []; let on = null;
+const draw = () => { cells.forEach((e, i) => { const r = Math.floor(i / 9), c = i % 9, d = board[r][c]; e.textContent = d || ""; e.className = "c" + (r == 2 || r == 5 ? " low" : "") + (given[r][c] ? "" : " own") + (d && d != full[r][c] ? " bad" : "")
+  + (on && r == on[0] && c == on[1] ? " on" : on && (r == on[0] || c == on[1]) ? " peer" : "") }) };
+for (let i = 0; i < 81; i++) { const e = el("div", "c", b); cells.push(e); e.onmousedown = () => { on = [Math.floor(i / 9), i % 9]; draw() } }
+onkeydown = e => { if (!on || !/^[1-9]$/.test(e.key) || given[on[0]][on[1]]) return; board[on[0]][on[1]] = Number(e.key); moved(); if (e.key != full[on[0]][on[1]]) R.wrong++;
+  R.won = R.over = board.every((r, i) => r.every((d, j) => d == full[i][j])); if (R.won) n.textContent = "Well done!"; draw() };
+draw();
+</script>
