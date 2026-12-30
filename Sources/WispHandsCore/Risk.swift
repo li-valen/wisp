@@ -29,6 +29,8 @@ public struct HandsSettings: Equatable, Sendable {
     public var mayReflex = false
     /// The same for a game or puzzle with rules: `SolverWords`.
     public var solving: SolvingHelp?
+    /// The same if none of their words say so, and the title of a window that a step has opened does.
+    public var solvingOnceSeen: SolvingHelp?
     /// Whether an answer that is only an excuse is asked for once more. Not while hints are given: "where would you look?" is one.
     public var catchesExcuses = true
 

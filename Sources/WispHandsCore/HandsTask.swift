@@ -12,6 +12,8 @@ final class HandsTask {
     private let looksAhead: Bool, catchesExcuses: Bool
     /// Also once they have asked for it in the middle of the task.
     private var mayReflex: Bool, solving: SolvingHelp?
+    /// What Claude hears of solvers once a game is in front, whatever they have called it.
+    private let solvingOnceSeen: SolvingHelp?
     /// The pages that Claude reads for this answer.
     private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
@@ -28,7 +30,7 @@ final class HandsTask {
     ) {
         (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
         (mayReflex, catchesExcuses) = (canAct && settings.mayReflex, canAct && settings.catchesExcuses)
-        solving = canAct ? settings.solving : nil
+        (solving, solvingOnceSeen) = canAct ? (settings.solving, settings.solvingOnceSeen) : (nil, nil)
         self.parts = parts
         self.reading = reading
         self.limits = limits
@@ -122,6 +124,7 @@ final class HandsTask {
             var turn = HandsTurn(
                 number: tally.number, request: request, look: look, results: results, earlier: earlier, isAgain: tally.isAgain, isSecondTry: isSecondTry, said: said
             )
+            if solving == nil, turn.number > 1, let title = look.list.app?.window, SolverWords.isGame(title) { solving = solvingOnceSeen }
             (turn.mayReflex, turn.solving, turn.reflex) = (mayReflex, solving, reflex)
             let ending = ReplyEnding(), overlap = overlap(on: look.screens, after: ending)
             defer { overlap.stop() }

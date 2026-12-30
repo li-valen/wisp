@@ -17,7 +17,10 @@ final class Solvers: ObservableObject {
 
     /// What Claude hears of it. Nil if the person's words ask for nothing of the kind.
     func help(for words: String) -> SolvingHelp? {
-        guard SolverWords.mayNeed(words) else { return nil }
+        SolverWords.mayNeed(words) ? help() : nil
+    }
+
+    func help() -> SolvingHelp {
         let engines = engines()
         return shelf?.help(engines: engines) ?? SolvingHelp(engines: engines)
     }

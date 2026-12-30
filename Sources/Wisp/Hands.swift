@@ -122,6 +122,7 @@ final class Hands {
         settings.mayLose = LosingWords.askForIt(words, after: last)
         settings.mayReflex = ReflexWords.mayNeed(words)
         settings.solving = link.state?.solvers.help(for: words)
+        settings.solvingOnceSeen = link.state?.solvers.help()
         return settings
     }
 

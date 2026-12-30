@@ -25,6 +25,23 @@ final class ReflexLoopTests: XCTestCase {
         }
     }
 
+    /// "Get this going", and a step brings up a chessboard: from then on Claude hears of solvers, and not before.
+    func testAGameThatComesIntoSightBringsSolversAlong() async throws {
+        for (title, isGame) in [("Play Chess Online Against the Computer - Chess.com", true), ("Inbox", false)] {
+            let app = FrontApp(name: "Chrome", bundleID: "com.google.Chrome", window: title, frame: game.frame, pid: 5, windowNumber: 9)
+            let brain = ScriptedBrain(["@do wait 1\n", "Done."]), list = ElementList(app: app, elements: [])
+            var settings = HandsSettings()
+            settings.solvingOnceSeen = SolvingHelp(kept: [], engines: ["stockfish"])
+            let loop = HandsLoop(
+                brain: brain, pictures: FakePictures(log: kit.log), listing: ScriptedListing(list: list) { _, _ in Aim() }, hands: FakeHands(log: kit.log),
+                settling: InstantSettling(log: kit.log), watcher: kit.watcher, stage: kit.stage, poster: kit.poster, settings: settings, mark: .plain
+            )
+            _ = try await loop.run("Get this going", pictures: LoopKit.onePicture)
+            let turns = await brain.turns
+            XCTAssertEqual(turns.map { $0.solving != nil }, [false, isGame], title)
+        }
+    }
+
     private func run(
         _ replies: [String], _ runner: Runner, may: Bool = true, names: [String] = ["Start"], page: PageStart = PageStart()
     ) async throws -> (outcome: HandsOutcome, turns: [HandsTurn]) {

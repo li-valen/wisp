@@ -20,12 +20,17 @@ final class SolverOrderTests: XCTestCase {
 
     func testWhichWordsAskForIt() {
         let yes = """
-        Play chess for me|Solve this sudoku|What should I do here?|why was that bad|what's the best move|beat this level for me|finish the puzzle|Is that a good move?|Löse das Rätsel|\
+        Play chess for me|Beat Magnus for me|Do you not have stockfish?|win against this bot|Solve this sudoku|What should I do here?|why was that bad|what's the best move|beat this level for me|finish the puzzle|Is that a good move?|Löse das Rätsel|\
         Spiel eine Partie Schach|joue aux échecs|帮我解这个数独|play this|whose move is it
         """
         for words in yes.split(separator: "|").map(String.init) { XCTAssertTrue(SolverWords.mayNeed(words), words) }
         let no = "What's the weather tomorrow?|Send Anna the file|Play some music|open Notes|summarize this page|play the next song|What are the opening hours?"
         for words in no.split(separator: "|").map(String.init) { XCTAssertFalse(SolverWords.mayNeed(words), words) }
+    }
+
+    func testATitleTellsAGame() {
+        for title in ["Play Chess Online Against the Computer - Chess.com", "Sudoku.com", "2048"] { XCTAssertTrue(SolverWords.isGame(title), title) }
+        for title in ["", "Inbox (3) - Mail", "Board meeting", "Game of Thrones - Netflix"] { XCTAssertFalse(SolverWords.isGame(title), title) }
     }
 
     func testOnlyATurnThatNeedsItHearsOfIt() {
