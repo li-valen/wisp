@@ -41,6 +41,7 @@ public struct LoudWord: Equatable, Sendable {
         }
         guard end - start < longest, start >= before else { return nil }
         let around = levels[max(0, start - looksBack) ..< start].sorted()
-        return around[around.count * 9 / 10] < limit ? start ... end : nil
+        // Some of it may be as loud: "Wisp", and then "stop", or a bang in a game.
+        return around[around.count * 6 / 10] < limit ? start ... end : nil
     }
 }
