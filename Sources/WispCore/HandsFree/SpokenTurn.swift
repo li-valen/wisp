@@ -10,16 +10,22 @@ public struct SpokenTurn: Equatable, Sendable {
         public var isWhole: Bool
         /// Claude was asked these very words already, so nothing is lost by going on now.
         public var isAsked: Bool
+        /// They are a whole request by themselves. What comes after it is asked together with it.
+        public var isRequest: Bool
         /// The recognizer says by itself when words have settled.
         public var tellsSettled: Bool
 
-        public init(isWhole: Bool = false, isAsked: Bool = false, tellsSettled: Bool = false) { (self.isWhole, self.isAsked, self.tellsSettled) = (isWhole, isAsked, tellsSettled) }
+        public init(isWhole: Bool = false, isAsked: Bool = false, isRequest: Bool = false, tellsSettled: Bool = false) {
+            (self.isWhole, self.isAsked, self.isRequest, self.tellsSettled) = (isWhole, isAsked, isRequest, tellsSettled)
+        }
     }
 
     /// How long nobody has to talk until a sentence counts as over. Whoever was only thinking and goes on before the answer comes is asked as one, so a sentence that
     /// is cut costs a question and not the sentence.
     public struct Pace: Equatable, Sendable {
         public var quiet: Duration = .milliseconds(850), onceAsked: Duration = .milliseconds(650), behindCommand: Duration = .milliseconds(500)
+        /// Behind a whole request: hardly longer than between two words.
+        public var behindRequest: Duration = .milliseconds(450)
         /// Behind one to three words: "so what", and then comes the question.
         public var behindFewWords: Duration = .milliseconds(1200)
         /// Behind "and then".
@@ -32,7 +38,8 @@ public struct SpokenTurn: Equatable, Sendable {
             if HandsFreeWords.goOn(text) { return inTheMiddle }
             if hint.isWhole { return behindCommand }
             if HandsFreeWords.count(in: text) < SpokenTurn.few { return behindFewWords }
-            return hint.isAsked ? onceAsked : quiet
+            let usual = hint.isAsked ? onceAsked : quiet
+            return hint.isRequest ? min(behindRequest, usual) : usual
         }
     }
 
@@ -55,6 +62,7 @@ public struct SpokenTurn: Equatable, Sendable {
     public init(pace: Pace = .standard) { self.pace = pace }
 
     public var isVoiceHeard: Bool { voice == .heard }
+    public var isSettled: Bool { hasSettled }
 
     public func hearing(_ text: String, at now: Instant) -> SpokenTurn {
         guard text != self.text else { return self }

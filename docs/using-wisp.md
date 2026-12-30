@@ -86,10 +86,18 @@ The others are `way.weather`, `way.near`, `way.search` and `way.video`.
 ### Hands-free
 
 Tap your shortcut three times, as quickly as you like within half a second from one tap to the next,
-and you need not hold it. Wisp listens, and your question goes out by itself when you stop talking,
-after a bit less than a second. A pause behind "and then" or a comma may be longer. If you go on
-while Wisp still thinks, both halves are asked as one. After the answer Wisp listens again. Two taps
-open the panel, half a second after the second one, because a third may still come.
+and you need not hold it. Two taps open the panel, half a second after the second one, because a
+third may still come. After each answer Wisp listens again.
+
+**It does things while you talk.** "Open Notes and scroll down and make it louder" is three things,
+and each is done as soon as it is clear that no more words belong to it. Only opening something,
+scrolling, zooming, going to another tab and the volume are done like that: clicks, keys and typing
+wait until your sentence is over.
+
+**A question goes out as soon as it is whole,** half a second after its last word, and after a bit
+less than a second if Wisp cannot tell. A pause behind "and then" or a comma may be longer. If you go
+on while Wisp still thinks, both halves are asked as one, and nothing is clicked or typed before it
+is certain that you are done.
 
 - **A slip under the menu bar is there for as long as this goes on,** and says what Wisp does.
   The microphone on it is coral while the real one is on, and moves with your voice, and gray and

@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import WispCore
+import WispHandsCore
 
 /// What is known while somebody talks to Wisp without holding a key. `AppState+HandsFree.swift` does what follows from it.
 @MainActor
@@ -38,6 +39,10 @@ final class HandsFree: ObservableObject {
     static let fades: Duration = .milliseconds(200), clearly: Duration = .milliseconds(150)
     /// So many times it fell silent for nothing in one answer, and it no longer does.
     static let mostMistakes = 3
+    /// So many words at least make a request that goes out early, and so often in one sentence.
+    static let wholeFrom = 4, mostCuts = 2
+    /// So long at most the hands wait because somebody still talks.
+    static let longestDoubt: Duration = .seconds(3)
     /// So many endless talks, and it stops listening.
     static let mostEndless = 2
 
@@ -69,6 +74,10 @@ final class HandsFree: ObservableObject {
     /// The words that were judged last, so the log has one line for each.
     var judged = ""
     var endless = 0
+    /// The commands that were done while they talked, and what still does them.
+    var live = LiveCommands(), deeds: Task<Void, Never>?
+    /// How often this sentence went out before it was over, and when it is certain that it was.
+    var cuts = 0, certainAt: Instant?
     /// A word that stands out of everything around, while Wisp works.
     var word = LoudWord()
     /// Whether it listened when the shortcut went down.
@@ -95,6 +104,7 @@ final class HandsFree: ObservableObject {
     func begins() {
         (turn, silentSince, spokeAt, unanswered, loudness, endless, wasListening) = (SpokenTurn(), .now, nil, nil, nil, 0, false)
         (breakIn, lastBreakIn, mistakes, wentOutAt, hasGreeted) = (nil, nil, 0, nil, false)
+        (live, deeds, cuts, certainAt) = (LiveCommands(), nil, 0, nil)
     }
 
     func earOpens(from start: Instant) { (isEarOpen, turn, openedAt, soundAt) = (true, SpokenTurn(), start, .now) }

@@ -61,6 +61,10 @@ Rest the pointer on "Head start" under More in the panel to see how often that h
 how many tokens it cost. When more than half of the early ones were wrong lately, Wisp stops trying
 for a while. [Using Wisp](using-wisp.md#head-start) says what the head start is.
 
+[Hands-free](using-wisp.md#hands-free), a question goes out as soon as it can be whole. If you go on
+after that, it is asked once more with the rest, twice at most in one sentence, and each time costs
+as much as any other question. Short commands cost nothing.
+
 ## The models
 
 You can switch models in the panel:

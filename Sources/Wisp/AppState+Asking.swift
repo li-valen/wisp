@@ -56,7 +56,8 @@ extension AppState {
         if press?.way == .handsFree { abandonListening() }  // they hold the keys in the middle of a sentence, and begin anew
         if way != .handsFree { (handsFree.isEarOpen, handsFree.breakIn) = (false, nil) }  // the microphone is for this now
         if way == .keys, handsFree.isThirdAwaited { keepsMicrophoneOpen() }
-        hands.isResting = true  // first, because opening the microphone takes a moment
+        // First, because opening the microphone takes a moment. Without the keys nothing goes on that could rest, and commands are done while they talk.
+        if way != .handsFree { hands.isResting = true }
         let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
@@ -115,6 +116,7 @@ extension AppState {
             mark(.transcript)
             let heard = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let question = press.way == .handsFree ? wordsForHandsFree(heard, after: live) : heard else { return leavesTheRoomAlone(press) }
+            if press.way == .handsFree { await handsFree.deeds?.value }  // what they have said before comes first
             // Also in a hold it can be a guess, if nobody has said anything.
             if press.way != .handsFree, dictation.certainty ?? 1 >= SpokenProof.certain { notesLanguage(of: question) }
             var sentence = Sentence(

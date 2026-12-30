@@ -17,7 +17,7 @@ extension AppState {
     var hasTaskWaiting: Bool { paused != nil && isActing }
 
     /// Holding the keys, and until what was said is done.
-    func talkChanged() { hands.isResting = press != nil || paused != nil }
+    func talkChanged() { hands.isResting = press.map { $0.way != .handsFree } ?? false || paused != nil || mayStillGoOn }
 
     /// Returns once they do not talk any more, and whatever they have said is done. If it was for this answer to end, that is cancelled.
     func waitWhileTheyTalk() async throws {

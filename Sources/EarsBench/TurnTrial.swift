@@ -12,8 +12,11 @@ struct TurnTrial {
         let recordings = try Recording.all(in: folder, sentences: Sentences.all)
         var slow = SpokenTurn.Pace()
         (slow.quiet, slow.onceAsked, slow.behindCommand) = (.milliseconds(1200), .milliseconds(900), .milliseconds(600))
+        var waiting = SpokenTurn.Pace()
+        waiting.behindRequest = waiting.quiet
+        slow.behindRequest = slow.quiet
         print(Report.row(["", "question", "cut", "never", "half", "nine of ten", "most", "final text after that"]))
-        for (name, pace) in [("before", slow), ("now", .standard)] {
+        for (name, pace) in [("before", slow), ("now", waiting), ("now, once it is whole", .standard)] {
             for isAsked in [false, true] {
                 let ends = runs.compactMap { run in recordings.first { $0.sentence.id == run.sentence && $0.voice == run.voice }.map { (run, end(of: run, $0, pace, isAsked)) } }
                 let waits = ends.compactMap { run, end in end.flatMap { end in run.said.last.map { end - $0.end } } }.sorted(), cut = ends.filter { run, end in end ?? .infinity < (run.said.last?.end ?? 0) }
@@ -23,6 +26,9 @@ struct TurnTrial {
             }
         }
     }
+
+    /// As in the app.
+    private func isWhole(_ words: String) -> Bool { HandsFreeWords.count(in: words) >= 4 && !HandsFreeWords.goOn(words) && QuestionPurpose(of: words) != .unclear }
 
     /// Nil if it never counts as over. Behind the recording it stays quiet, and the last text is settled then.
     private func end(of run: LiveRun, _ recording: Recording, _ pace: SpokenTurn.Pace, _ isAsked: Bool) -> Double? {
@@ -41,7 +47,7 @@ struct TurnTrial {
                 if run.texts[read].isSettled == true { turn = turn.settling() }
                 read += 1
             }
-            let hint = SpokenTurn.Hint(isWhole: run.kind == "command" && read == run.texts.count, isAsked: isAsked, tellsSettled: true)
+            let hint = SpokenTurn.Hint(isWhole: run.kind == "command" && read == run.texts.count, isAsked: isAsked, isRequest: isWhole(turn.text), tellsSettled: true)
             if !turn.text.isEmpty, turn.isOver(at: at(time), hint) { return time }
         }
         return nil

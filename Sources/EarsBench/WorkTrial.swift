@@ -11,8 +11,15 @@ struct WorkTrial {
 
     let folder: URL
 
-    func run() async throws {
+    /// - Parameter part: "stops" or "others" for only one half of it.
+    func run(only part: String?) async throws {
         let reader = try await Places.reader(), all = try Recording.all(in: folder, sentences: Sentences.all)
+        if part != "others" { try await missed(in: all, reader) }
+        if part != "stops" { try await madeUp(in: all, reader) }
+    }
+
+    /// How often a real "stop" is not noticed.
+    private func missed(in all: [Recording], _ reader: any SpeechReading) async throws {
         let talk = all.filter { !$0.sentence.isCommand }.map(\.sound), stops = try Self.stops(in: folder)
         for ground in ["room", "talk", "music", "game"] {
             for louder in ground == "room" ? [36.0] : [20, 10, 5] {
@@ -30,10 +37,15 @@ struct WorkTrial {
                 if !missed.isEmpty { print("  " + missed.joined(separator: ", ")) }
             }
         }
-        for ground in ["room", "talk", "music", "game"] {
-            for loud in [-30.0, -40, -50] {
+    }
+
+    /// How often something is done that nobody has said to Wisp.
+    private func madeUp(in all: [Recording], _ reader: any SpeechReading) async throws {
+        let talk = all.filter { !$0.sentence.isCommand }.map(\.sound)
+        for ground in ["talk", "music", "game"] {
+            for loud in [-26.0, -40] {
                 let sound = Mix.scaled(Self.ground(ground, Int(150 * Self.rate), talk, seed: 77), to: pow(10, Float(loud) / 20))
-                Self.tell("\(ground) at \(Int(loud)) dB, 2.5 min", try await Self.events(in: sound, reader))
+                Self.tell("\(ground) at \(Int(loud)) dB, 2.5 min", try await Self.events(in: sound, reader, step: 0.6))
             }
         }
         var others: [(at: Double, event: Event)] = []
@@ -52,7 +64,7 @@ struct WorkTrial {
 
     // MARK: - By the rules of the app
 
-    private static func events(in sound: [Float], _ reader: any SpeechReading, onlyLoudWords: Bool = false) async throws -> [(at: Double, event: Event)] {
+    private static func events(in sound: [Float], _ reader: any SpeechReading, onlyLoudWords: Bool = false, step: Double = Self.step) async throws -> [(at: Double, event: Event)] {
         let start = ContinuousClock.now, at = { (seconds: Double) in start + .seconds(seconds) }
         var band = VoiceBand(sampleRate: rate), room = RoomLevel(), voice = SpeechEnd(), turn = SpokenTurn(), live = LiveText(), opened = 0, heard = 0, hasHeard = false
         var events: [(at: Double, event: Event)] = [], word = LoudWord()

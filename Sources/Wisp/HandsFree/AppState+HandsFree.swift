@@ -47,6 +47,7 @@ extension AppState {
         guard isHandsFree else { return }
         isHandsFree = false
         handsFree.loop?.cancel()
+        handsFree.deeds?.cancel()
         if press?.way == .handsFree { abandonListening() }
         closesEar()
         if handsFree.breakIn != nil { talksOn() }
@@ -119,6 +120,7 @@ extension AppState {
     private func looks(at now: HandsFree.Instant) {
         let state = handsFree
         saysThatItHears()
+        followsDoubt(at: now)
         followOwnVoice()
         if endsBreakIn(at: now) { return }
         // While they talk it waits, so nothing of the answer was heard.
@@ -153,11 +155,13 @@ extension AppState {
             abandonListening()
             return state.endless < HandsFree.mostEndless ? closesEar() : endHandsFree(saying: Self.wordsForEndlessTalk)
         }
-        let words = state.turn.text
-        if state.known.words != words { state.known = (words, instant.isComplete(words, askedIn: frontPlace?.app) || HandsFreeWords.endsIt(words)) }
-        let hint = SpokenTurn.Hint(isWhole: state.known.isWhole, isAsked: headStart.isAsked, tellsSettled: dictation.tellsSettled)
+        doesWhatWasSaid(state.turn.text, isSettled: state.turn.isSettled)
+        let words = state.live.rest(of: state.turn.text)
+        if state.known.words != words { state.known = (words, instant.isComplete(words, askedIn: frontPlace?.app) || HandsFreeWords.endsIt(words) || !state.live.isEmpty && HandsFreeWords.isNothing(words)) }
+        let hint = SpokenTurn.Hint(isWhole: state.known.isWhole, isAsked: headStart.isAsked, isRequest: isWholeRequest(words), tellsSettled: dictation.tellsSettled)
         guard state.turn.isOver(at: now, hint) else { return }
         let loudness = dictation.loudness
+        state.certainAt = state.turn.endsAt(.init(tellsSettled: hint.tellsSettled))
         finishListening()
         (state.isEarOpen, state.wentOutAt) = (false, now)  // and what it heard is still being read
         state.mistakes = 0
@@ -178,6 +182,7 @@ extension AppState {
         guard handsFree.isEarOpen, isSaid(soFar), knows(soFar) || HandsFreeWords.saySomething(soFar) && !handsFree.isFarAway(dictation.loudness) else { return true }
         if phase != .thinking || isActing { handsFree.unanswered = nil }  // that one has got its answer
         let isBreakIn = handsFree.breakIn != nil
+        handsFree.live = LiveCommands()
         beginListening(by: .handsFree)
         if isBreakIn { takesOverFromVoice() }
         return false
@@ -186,6 +191,7 @@ extension AppState {
     func settlesHandsFree() {
         guard isHandsFree else { return }
         handsFree.turn = handsFree.turn.settling()
+        doesWhatWasSaid(handsFree.turn.text, isSettled: true)
         if isActing, press == nil { stopsIfTheySaidSo() }
     }
 
@@ -226,7 +232,10 @@ extension AppState {
         guard isSaid(final), isKnown || HandsFreeWords.saySomething(final) && HandsFreeWords.agree(live, final) else { return nil }
         (handsFree.endless, handsFree.silentSince) = (0, .now)
         // They have paused in the middle of a sentence, and the first half was on its way already.
-        let words = isKnown ? final : [handsFree.unanswered?.text, final].compactMap { $0 }.joined(separator: " ")
+        let rest = handsFree.live.rest(of: final)
+        if !handsFree.live.isEmpty, HandsFreeWords.isNothing(rest) { return nil }  // all of it is done
+        if handsFree.unanswered != nil { handsFree.cuts += 1 } else { handsFree.cuts = 0 }
+        let words = isKnown ? rest : [handsFree.unanswered?.text, rest].compactMap { $0 }.joined(separator: " ")
         handsFree.unanswered = isKnown ? nil : (words, .now)
         return words
     }

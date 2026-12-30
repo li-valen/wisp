@@ -79,7 +79,9 @@ that was interrupted three times by a noise. A short sound tells the beginning a
   is dropped with the text. The last two seconds are always kept there, so that no first word is
   lost, and so are the last four seconds of what Wisp itself has said.
 - A sentence goes to Anthropic like a question that you ask with the keys, with pictures of your
-  screens. With "Head start" on, that can happen in a pause of yours before the sentence is over.
+  screens. It goes out as soon as it can be a whole question, half a second after a word, and once
+  more with the rest if you go on: at most twice in one sentence before the last time. With "Head
+  start" on, that can happen in a shorter pause as well, also twice at most.
 - A sound, a single word that Wisp does not know, and a voice that is much softer than yours go
   nowhere. Neither do words for which no voice was heard, or of which the recognizer is not sure:
   it can make whole sentences out of a silent room. No picture is taken for any of that. But Wisp
