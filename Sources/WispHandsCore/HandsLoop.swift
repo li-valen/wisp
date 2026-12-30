@@ -132,7 +132,8 @@ public final class HandsLoop {
     /// and gets the words with that.
     /// - Parameter settings: What these words ask for. It is added to what they wanted before.
     /// - Returns: False if no task acts any more. Then it is a question of its own.
-    public func hear(_ words: TheirWords, _ settings: HandsSettings) -> Bool { current?.hear(words, settings) ?? false }
+    /// - Parameter canWait: Until the program that plays now is over.
+    public func hear(_ words: TheirWords, _ settings: HandsSettings, canWait: Bool = false) -> Bool { current?.hear(words, settings, canWait: canWait) ?? false }
 
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.
     public func stop(_ reason: StopReason) {

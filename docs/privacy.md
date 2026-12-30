@@ -84,6 +84,8 @@ that was interrupted three times by a noise. A short sound tells the beginning a
   nowhere. Neither do words for which no voice was heard, or of which the recognizer is not sure:
   it can make whole sentences out of a silent room. No picture is taken for any of that. But Wisp
   cannot tell who is meant, so what somebody next to you says can be sent, too.
+- While Wisp does something for you, only a sentence that was said clearly and close by, and that is an
+  order, a correction or has Wisp's name in it, goes to Anthropic.
 - To tell a voice from the room, Wisp keeps in memory how loud the last minute was, and which
   languages you have asked in. Neither is saved. The Mac's own log gets numbers only, such as how many
   words and how sure, and never a word.

@@ -104,9 +104,11 @@ final class DictationSession {
         feed.start()
     }
 
-    func finish(isWhole: @escaping (String) -> Bool) async throws -> String {
+    /// - Parameter isAllHere: The microphone belongs to somebody else by now, so nothing more comes.
+    func finish(isAllHere: Bool = false, isWhole: @escaping (String) -> Bool) async throws -> String {
         self.isWhole = isWhole
         if !isFinishing { wrapUp() }
+        if isAllHere { closeMicrophone() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { waiter in
                 if let outcome { waiter.resume(with: outcome) } else { waiters += [waiter] }
@@ -269,6 +271,7 @@ final class Dictation: ObservableObject {
     /// The one that is listening. One that only waits for its text belongs to the call of `finish()`.
     var session: DictationSession?
     /// See Dictation+Open.swift.
+    var onEverySound: ((SpeechEnd.Sound) -> Void)?
     var open: OpenMicrophone?, mayStayOpen = false, ownVoice: OwnVoice?
 
     init(ears: any Ears = SystemEars()) {
@@ -342,6 +345,14 @@ final class Dictation: ObservableObject {
         let text = try await finishing.finish(isWhole: isWhole)
         lastCertainty = finishing.certainty
         return text
+    }
+
+    /// The same for whoever listens on at once: call it, open the microphone again, and then wait for what it returns, which also says how sure the recognizer is.
+    func handsOver() -> @MainActor () async throws -> (text: String, certainty: Double?) {
+        guard let finishing = session else { return { ("", nil) } }
+        session = nil
+        resetMeter()
+        return { (try await finishing.finish(isAllHere: true) { _ in false }, finishing.certainty) }
     }
 
     /// Stops listening and throws away what was heard since `start()`.

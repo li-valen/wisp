@@ -27,6 +27,7 @@ extension AppState {
 
     /// Whoever unlocks the Mac may be somebody else, who did not see what was shown.
     func macWasLocked() {
+        taskEnd = .lock
         cancel()
         guide.end()
         drawings.handover.forget()

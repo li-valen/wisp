@@ -108,9 +108,9 @@ final class Hands {
 
     /// They say something to the task that goes on. What they want done counts from now on as well.
     /// - Returns: False if there is no task any more. Then it is a question of its own.
-    func hear(_ words: TheirWords) -> Bool {
+    func hear(_ words: TheirWords, canWait: Bool = false) -> Bool {
         guard let state = link.state else { return false }
-        return loop.hear(words, settings(for: words.text, after: state.draft?.interrupted ?? state.conversation.exchanges.last))
+        return loop.hear(words, settings(for: words.text, after: state.draft?.interrupted ?? state.conversation.exchanges.last), canWait: canWait)
     }
 
     /// What the person's own words ask for, of all that Wisp would otherwise ask about or leave alone.

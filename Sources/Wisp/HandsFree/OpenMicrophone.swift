@@ -30,6 +30,8 @@ final class OpenMicrophone: @unchecked Sendable {
     private var isLive = false, isGoing = false
     /// How loud it is while nobody borrows it.
     @MainActor var onLevel: ((Double) -> Void)?
+    /// Every piece of it, whoever borrows it.
+    @MainActor var onEverySound: ((SpeechEnd.Sound) -> Void)?
 
     @MainActor
     init(format: AVAudioFormat, from ears: any Ears) {
@@ -89,6 +91,16 @@ final class OpenMicrophone: @unchecked Sendable {
         return hasAudio
     }
 
+    /// What it has heard in between, if that is not longer ago than `memory`.
+    @MainActor
+    func sound(in range: ClosedRange<ContinuousClock.Instant>) -> [AVAudioPCMBuffer] {
+        let kept = state.withLockUnchecked { $0.kept }
+        // A piece arrives some time after it was made, and always by as much.
+        guard let arrived = kept.last?.arrived, let made = sounds.last?.until else { return [] }
+        let late = made.duration(to: arrived)
+        return kept.filter { range.contains($0.arrived - late) }.map(\.buffer)
+    }
+
     // MARK: - What comes from it
 
     /// On the thread of the microphone.
@@ -105,6 +117,7 @@ final class OpenMicrophone: @unchecked Sendable {
     private func hear(_ sound: SpeechEnd.Sound) {
         sounds = sounds.filter { $0.until.duration(to: sound.until) < Self.memory } + [sound]
         if let borrower { borrower.handlers.onSound(sound) } else { onLevel?(sound.level) }
+        onEverySound?(sound)
     }
 
     @MainActor

@@ -14,11 +14,14 @@ extension AppState {
         guard isForTask(sentence) else { return false }
         let words = await theirWords(sentence, marked: marked, seen: look)
         try Task.checkCancellation()  // they may have pressed the keys once more
-        guard isActing, hands.hear(words) else { return false }
+        let canWait = taskSlip.isPlaying && !TaskTalk.isAboutProgram(sentence.text)
+        guard isActing, hands.hear(words, canWait: canWait) else { return false }
         headStart.stopAnswer()
-        dropsReply(for: sentence.text)
-        goOn()
-        phase = .thinking
+        if canWait { notesWords(sentence.text) } else { dropsReply(for: sentence.text) }
+        if paused != nil || !canWait {
+            goOn()
+            phase = .thinking
+        }
         trail.fade()
         guard sentence.isSpoken, !Secrets.isOne(sentence.text) else { return true }  // others may see the screen
         speaker.paper.show(heard: sentence.text)
@@ -40,12 +43,12 @@ extension AppState {
 
     /// Proofs, LaTeX and hints have pictures and rules of their own, and nothing is clicked for them. So they are no part of a task.
     private func isForTask(_ sentence: Sentence) -> Bool {
-        guard isActing, door.guest == nil, !sentence.text.isEmpty, !stopsTask(sentence) else { return false }
+        guard isActing, door.guest == nil, !sentence.text.isEmpty, !stopsWork(sentence) else { return false }
         return mayAct(on: sentence.text, check: proofs.following(sentence.text).map { _ in "" }, latex: LaTeXWords.wish(in: sentence.text))
     }
 
     /// "Stop", "pause", "stop writing", and also "stop, and say which one it is". Whoever says the word wants an end first of all.
-    private func stopsTask(_ sentence: Sentence) -> Bool {
+    func stopsWork(_ sentence: Sentence) -> Bool {
         let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken, askedIn: sentence.askedIn?.app)
         // "I got it from here", while Wisp does a step of a guide for them, is about both.
         if guide.isOn, GuideWords.wish(in: sentence.text) == .stop { return true }
@@ -81,6 +84,13 @@ extension AppState {
     }
 
     // MARK: - The reply before
+
+    /// The program that plays now goes on, and Claude hears of it when that is over.
+    private func notesWords(_ words: String) {
+        hands.log.heard(words)
+        diary.goesOn(with: words)
+        typed.answered()
+    }
 
     /// Nothing more of it is said, drawn or done. What they have heard of it stays in the talk.
     private func dropsReply(for words: String) {

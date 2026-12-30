@@ -114,6 +114,7 @@ extension AppState {
     /// It is over after all. Whatever has stopped it goes on.
     func dropPaused() {
         guard let waiting = paused else { return }
+        logTaskEnd()
         if isActing { stoppedLog = hands.log }
         waiting.work.cancel()
         paused = nil

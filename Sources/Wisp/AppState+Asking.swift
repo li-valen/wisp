@@ -122,7 +122,8 @@ extension AppState {
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
                 hasStoppedCommand: press.hasStoppedCommand, stillOpening: press.stillOpening, isSpoken: true, askedAt: askedAt, askedIn: askedIn
             )
-            if question.isEmpty, hasTaskWaiting { return leaveTaskAlone(saying: press.nothingHeard(keys: shortcutName)) }
+            // Only a noise, or nothing: then the task goes on as if nobody had held them.
+            if hasTaskWaiting, question.isEmpty || dictation.certainty ?? 1 < SpokenProof.noise { return leaveTaskAlone(saying: nil) }
             if paused != nil, try await doBesideAnswer(sentence) { return }
             if hasTaskWaiting {
                 if try await tellTask(sentence, marked: traced, seen: look) { return }

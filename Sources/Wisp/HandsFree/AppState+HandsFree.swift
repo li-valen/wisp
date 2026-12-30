@@ -134,6 +134,7 @@ extension AppState {
         }
         if dictation.isReady { state.soundAt = now } else if state.soundAt.duration(to: now) > state.timing.gone { return endHandsFree(saying: Self.wordsForNoSound) }
         if isActing || phase == .thinking { state.silentSince = now }  // they look on, or wait
+        if isActing { return looksAtTaskTalk(at: now) }
         // The words can be there before it is certain that somebody has said them.
         if !state.turn.text.isEmpty { hear(state.turn.text, isReleased: false) }
         guard press == nil else { return }
@@ -171,6 +172,7 @@ extension AppState {
         guard isHandsFree, !isReleased, press == nil || press?.way == .handsFree else { return false }
         handsFree.turn = handsFree.turn.hearing(soFar, at: .now)
         guard press == nil else { return false }
+        if isActing { return true }  // see AppState+TaskTalk.swift
         // Two readings in a row have these words, or macOS has them. A sound, a word in passing or somebody far away disturbs nothing.
         // Until then nothing is asked early either, and no picture is taken.
         guard handsFree.isEarOpen, isSaid(soFar), knows(soFar) || HandsFreeWords.saySomething(soFar) && !handsFree.isFarAway(dictation.loudness) else { return true }
@@ -181,14 +183,22 @@ extension AppState {
         return false
     }
 
-    func settlesHandsFree() { if isHandsFree { handsFree.turn = handsFree.turn.settling() } }
+    func settlesHandsFree() {
+        guard isHandsFree else { return }
+        handsFree.turn = handsFree.turn.settling()
+        if isActing, press == nil { stopsIfTheySaidSo() }
+    }
 
     /// Whether somebody was heard saying it. A recognizer writes whole sentences out of a silent room.
     private func isSaid(_ words: String) -> Bool {
         guard !isOwnEcho(words) else { return false }
-        let proof = SpokenProof(voice: handsFree.room.voice(since: handsFree.openedAt), certainty: dictation.certainty)
+        return isSaid(words, by: SpokenProof(voice: handsFree.room.voice(since: handsFree.openedAt), certainty: dictation.certainty))
+    }
+
+    /// - Parameter isAtWork: While Wisp works it takes more.
+    func isSaid(_ words: String, by proof: SpokenProof, isAtWork: Bool = false) -> Bool {
         let isKnownLanguage = !SpokenLanguage.isForeign(words, to: ownLanguages + handsFree.languages)
-        let isEnough = proof.isEnough(for: words, isKnownLanguage: isKnownLanguage)
+        let isEnough = isAtWork ? proof.isClear(for: words, isKnownLanguage: isKnownLanguage) : proof.isEnough(for: words, isKnownLanguage: isKnownLanguage)
         if handsFree.judged != words {
             handsFree.judged = words
             Self.listeningLog.info("\(isEnough ? "Heard" : "Left alone", privacy: .public): \(proof.numbers(for: words), privacy: .public), \(isKnownLanguage ? "own" : "other", privacy: .public) language")

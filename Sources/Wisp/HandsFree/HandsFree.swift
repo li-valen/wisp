@@ -69,6 +69,8 @@ final class HandsFree: ObservableObject {
     /// The words that were judged last, so the log has one line for each.
     var judged = ""
     var endless = 0
+    /// A word that stands out of everything around, while Wisp works.
+    var word = LoudWord()
     /// Whether it listened when the shortcut went down.
     var wasListening = false
     /// When the third tap began.
@@ -76,8 +78,8 @@ final class HandsFree: ObservableObject {
     /// When the last question went out. What is said right after it belongs to the next one.
     var wentOutAt: Instant?
 
-    /// Somebody talks over Wisp, which is silent since then. With what it was just saying.
-    struct BreakIn { let at: Instant, words: String }
+    /// Somebody talks over Wisp, which is silent since then, but for a task. With what it was just saying.
+    struct BreakIn { let at: Instant, words: String, isSilent: Bool }
     var breakIn: BreakIn? { didSet { if let breakIn { lastBreakIn = breakIn } } }
     private(set) var lastBreakIn: BreakIn?
     /// How often there was nobody after all since the last question.

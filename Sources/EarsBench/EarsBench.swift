@@ -15,6 +15,7 @@ struct EarsBench {
     EarsBench start <folder> [gpu]     how long the model takes to load, and its memory
     EarsBench nothing                  what is written when nobody speaks
     EarsBench room <folder>            what goes out without a key: of rooms where nobody talks, and of soft voices
+    EarsBench work <folder>            "stop" and other talk while Wisp works, with noise, talk, music and a game around it
     EarsBench over <folder> [reads]    talking over Wisp's own voice, in made-up rooms
     """
 
@@ -35,6 +36,7 @@ struct EarsBench {
         case ("ahead", let folder?): try AheadTrial(usesSettled: !words.contains("unsettled"), folder: folder).run()
         case ("room", let folder?): try await RoomTrial(folder: folder).run()
         case ("turns", let folder?): try TurnTrial(folder: folder).run()
+        case ("work", let folder?): try await WorkTrial(folder: folder).run()
         case ("over", let folder?): try await OverTrial(folder: folder).run(reads: words.contains("reads"))
         case ("nothing", _): try await NothingTrial().run()
         case ("start", let folder?): try await StartTrial(folder: folder).run(units: words.contains("gpu") ? .cpuAndGPU : .cpuAndNeuralEngine)

@@ -103,7 +103,8 @@ open the panel, half a second after the second one, because a third may still co
   with the natural voice. While the voice of macOS talks the microphone is off, because Wisp could
   not tell that voice from yours. One tap silences either of them, and Wisp listens at once.
 - While Wisp does something for you, what you say [goes into the
-  task](tasks.md#talk-to-it-while-it-works), and "stop" ends the task but not the listening.
+  task](tasks.md#talk-to-it-while-it-works) if it is plainly for Wisp, and "stop" ends the task but
+  not the listening. Noise and other people change nothing.
 - You can hold the keys or type in between, and it goes on afterwards.
 - A single word that Wisp does not know, "thank you" and voices that are much softer than yours are
   left alone. So is everything that no voice was heard for, or that Wisp is not sure to have

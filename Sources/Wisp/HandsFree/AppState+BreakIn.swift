@@ -7,6 +7,7 @@ extension AppState {
     /// From the third tap on, or with the first word of a question that follows two taps.
     func keepsMicrophoneOpen() {
         dictation.staysOpen(without: speaker.natural?.played) { [weak self] in self?.somebodyTalksOver(since: $0) }
+        dictation.onEverySound = { [weak self] in self?.listensForStop($0) }
     }
 
     /// While its own voice sounds. What the voice of macOS plays nobody gets to know, so the microphone is off for that.
@@ -18,8 +19,9 @@ extension AppState {
 
     func somebodyTalksOver(since start: HandsFree.Instant) {
         guard isHandsFree, speaker.isSpeaking, press == nil, paused == nil, handsFree.breakIn == nil else { return }
-        speaker.pause()
-        handsFree.breakIn = .init(at: .now, words: speaker.wordsAround)
+        // In a task it talks on until it is certain that this was for Wisp, or every noise would hold that up.
+        if !isActing { speaker.pause() }
+        handsFree.breakIn = .init(at: .now, words: speaker.wordsAround, isSilent: !isActing)
         opensEar(from: start - HandsFree.lead)
         tellBoard()
     }
@@ -38,8 +40,8 @@ extension AppState {
     }
 
     func talksOn() {
+        if handsFree.breakIn?.isSilent == true { speaker.resume() }
         handsFree.breakIn = nil
-        speaker.resume()
     }
 
     /// From here on it is as with the keys: a command such as "louder" is done beside the answer, and everything else ends it.
@@ -51,7 +53,7 @@ extension AppState {
     /// The last of its own words can still be in the sound. Whoever says just these has to say them once it is quiet.
     func isOwnEcho(_ words: String) -> Bool {
         guard let breakIn = handsFree.breakIn ?? handsFree.lastBreakIn, OwnWords.isPart(words, of: breakIn.words) else { return false }
-        return handsFree.room.voice(since: breakIn.at + HandsFree.fades).length < HandsFree.clearly
+        return !breakIn.isSilent || handsFree.room.voice(since: breakIn.at + HandsFree.fades).length < HandsFree.clearly
     }
 
     // MARK: - The slip
