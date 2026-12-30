@@ -41,7 +41,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
         let lender = LoanMac.live(person), beside = OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)
-        let starting = StillStarting(), apps = AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside) { desktop.opensBehind($0, in: $1) }
+        let starting = StillStarting(), apps = AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside, behind: { desktop.opensBehind($0, in: $1) }) { OwnDocument.app(of: desktop) }
         self.init(
             desktop: desktop, node: { await reader.node(for: $0) }, apps: apps, starting: starting, fronts: .live, lender: lender, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }

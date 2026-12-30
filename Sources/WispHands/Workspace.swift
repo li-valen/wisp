@@ -5,6 +5,8 @@ import WispHandsCore
 struct Workspace: Sendable {
     enum Item: Equatable, Sendable {
         case app(URL), folder(URL), link(URL)
+        /// A document, in this very app.
+        case document(URL, in: URL)
     }
 
     /// What an app shows in front: another page or folder is another title, tab or window.
@@ -62,6 +64,8 @@ extension Workspace {
             NSWorkspace.shared.open(url, configuration: configuration, completionHandler: done)
         case let .folder(url):
             NSWorkspace.shared.open([url], withApplicationAt: finder, configuration: configuration, completionHandler: done)
+        case let .document(url, app):
+            NSWorkspace.shared.open([url], withApplicationAt: app, configuration: configuration, completionHandler: done)
         }
     }
 
@@ -72,6 +76,7 @@ extension Workspace {
         case .app: return nil
         case .folder: app = finder
         case let .link(url): app = NSWorkspace.shared.urlForApplication(toOpen: url)
+        case let .document(_, own): app = own
         }
         guard let path = app?.resolvingSymlinksInPath().path else { return nil }
         return NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath().path == path }?
