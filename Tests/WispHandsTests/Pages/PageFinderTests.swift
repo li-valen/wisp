@@ -4,7 +4,8 @@ import XCTest
 @testable import WispHands
 
 final class PageFinderTests: XCTestCase {
-    private let later = ContinuousClock.now + .seconds(5)
+    /// Counted from each question: all tests are made before the first one runs.
+    private var later: ContinuousClock.Instant { .now + .seconds(5) }
     private let view = CGRect(x: 0, y: 80, width: 900, height: 600)
 
     private func page(_ name: String, in frame: CGRect, isEmpty: Bool = false) -> HandsTestNode {
