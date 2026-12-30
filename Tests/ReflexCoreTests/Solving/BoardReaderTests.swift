@@ -41,8 +41,13 @@ final class BoardReaderTests: XCTestCase {
             let learned = try BoardReader.learned(picture, grid, see: start, paint: BoardPaint(), reader: Reader())
             XCTAssertEqual(learned.corrected, [], "set \(index)")
             XCTAssertFalse(learned.reader.book.groundCounts, "set \(index)")
+            #if DEBUG
+            let rounds = 3
+            #else
+            let rounds = 40
+            #endif
             var dice = Dice(UInt64(index) + 9), wrong: [String: Int] = [:], unsure = 0
-            for round in 0..<40 {
+            for round in 0..<rounds {
                 let cells = (0..<8).map { _ in (0..<8).map { _ in dice.roll(2) == 0 ? "." : String(Array("pnbrqkPNBRQK")[dice.roll(12)]) } }
                 let marked: Set<BoardCell> = [BoardCell(row: round % 8, column: dice.roll(8)), BoardCell(row: dice.roll(8), column: round % 8)]
                 let seen = learned.reader.cells(BoardPainter.picture(cells, style, marked: marked, area: area, at: 0, serial: 2))

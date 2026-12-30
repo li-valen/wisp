@@ -82,6 +82,12 @@ final class ChessGameTests: XCTestCase {
     }
 
     private static var handedBack = 0
+    /// Without the optimizer drawing and reading take thirty times as long, so the games are short then: `swift test -c release -Xswiftc -enable-testing` plays them out.
+    #if DEBUG
+    private static let isSlow = true
+    #else
+    private static let isSlow = false
+    #endif
 
     /// - Returns: How it ended, and how many positions were read wrong.
     @discardableResult
@@ -89,6 +95,7 @@ final class ChessGameTests: XCTestCase {
         _ style: BoardStyle, white: Bool = true, seed: UInt64 = 1, needsDrag: Bool = false, instant: Bool = false, arrows: Bool = false, longest: Int = 60, leaves: Int = .max, code: String = "chess-engine",
         file: StaticString = #filePath, line: UInt = #line
     ) throws -> (world: BoardWorld<Game>, engine: Engine) {
+        let longest = isSlow ? min(longest, 5) : longest
         var game = Game(try page(), white: white, seed: seed, needsDrag: needsDrag, instant: instant)
         game.longest = longest
         let world = BoardWorld(game, style), engine = Engine()
@@ -131,7 +138,7 @@ final class ChessGameTests: XCTestCase {
     func testPlaysOnEveryKindOfBoard() throws {
         for (index, style) in BoardStyle.chess.enumerated() {
             let game = try Self.play(style, white: !style.isTurned, seed: UInt64(index) + 1)
-            XCTAssertGreaterThanOrEqual(game.world.game.plies, 20)
+            XCTAssertGreaterThanOrEqual(game.world.game.plies, Self.isSlow ? 4 : 20)
         }
     }
 
@@ -148,7 +155,7 @@ final class ChessGameTests: XCTestCase {
 
     /// `WISP_SOLVER_GAMES=200` plays so many, on all boards.
     func testNoPositionIsReadWrongInManyGames() throws {
-        let count = ProcessInfo.processInfo.environment["WISP_SOLVER_GAMES"].flatMap(Int.init) ?? 6
+        let count = ProcessInfo.processInfo.environment["WISP_SOLVER_GAMES"].flatMap(Int.init) ?? (Self.isSlow ? 1 : 6)
         var positions = 0, waits: [Double] = []
         for seed in 1...count {
             let style = BoardStyle.chess[seed % BoardStyle.chess.count]

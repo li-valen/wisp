@@ -60,7 +60,7 @@ final class EarlySameQuestionTests: EarlyTestCase {
     }
 
     func testAQuestionThatMayNeedASolver() async throws {
-        try await assertSameQuestion("solve this sudoku", says: " solver \"")
+        try await assertSameQuestion("what is the best move for white here", says: " solver \"")
     }
 
     func testAQuestionAboutAnOpenBoard() async throws {
