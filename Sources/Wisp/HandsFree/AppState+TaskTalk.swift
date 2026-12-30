@@ -8,6 +8,7 @@ extension AppState {
     /// Every look around, while a task goes on and the ear is open.
     func looksAtTaskTalk(at now: HandsFree.Instant) {
         let state = handsFree
+        state.wasWorking = true
         if let begunAt = state.turn.begunAt, begunAt.duration(to: now) > state.timing.stretch { return listensAnew() }  // that is a film, or people who talk
         guard state.turn.isOver(at: now, .init(tellsSettled: dictation.tellsSettled)) else {
             if state.turn.text.isEmpty, state.openedAt.duration(to: now) > state.timing.stretch, !state.room.isLoud(at: now, within: .seconds(1)) { listensAnew() }
@@ -15,6 +16,16 @@ extension AppState {
         }
         guard mayBeForTask(state.turn.text), isSaidClearly(state.turn.text, dictation.certainty, state.openedAt) else { return listensAnew() }
         judgesTaskTalk(saidSince: state.openedAt)
+    }
+
+    /// The task is over in the middle of a sentence. That was said while it went on, so it is no question now unless it is for Wisp.
+    /// - Returns: Whether there was one that is not.
+    func dropsTaskTalk() -> Bool {
+        guard handsFree.wasWorking else { return false }
+        handsFree.wasWorking = false
+        guard !handsFree.turn.text.isEmpty, !mayBeForTask(handsFree.turn.text) else { return false }
+        listensAnew()
+        return true
     }
 
     /// With a game, music or other people around, "stop" is lost in a reading of all of it. So a word that stands out is read by itself, which takes a tenth of a

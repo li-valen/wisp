@@ -137,6 +137,7 @@ extension AppState {
         if dictation.isReady { state.soundAt = now } else if state.soundAt.duration(to: now) > state.timing.gone { return endHandsFree(saying: Self.wordsForNoSound) }
         if isActing || phase == .thinking { state.silentSince = now }  // they look on, or wait
         if isActing { return looksAtTaskTalk(at: now) }
+        if dropsTaskTalk() { return }
         // The words can be there before it is certain that somebody has said them.
         if !state.turn.text.isEmpty { hear(state.turn.text, isReleased: false) }
         guard press == nil else { return }
@@ -176,7 +177,7 @@ extension AppState {
         guard isHandsFree, !isReleased, press == nil || press?.way == .handsFree else { return false }
         handsFree.turn = handsFree.turn.hearing(soFar, at: .now)
         guard press == nil else { return false }
-        if isActing { return true }  // see AppState+TaskTalk.swift
+        if isActing || handsFree.wasWorking { return true }  // see AppState+TaskTalk.swift
         // Two readings in a row have these words, or macOS has them. A sound, a word in passing or somebody far away disturbs nothing.
         // Until then nothing is asked early either, and no picture is taken.
         guard handsFree.isEarOpen, isSaid(soFar), knows(soFar) || HandsFreeWords.saySomething(soFar) && !handsFree.isFarAway(dictation.loudness) else { return true }
@@ -227,7 +228,8 @@ extension AppState {
 
     /// What to ask, or nil if nobody has said anything to Wisp after all.
     /// - Parameter live: What was heard while they talked.
-    func wordsForHandsFree(_ final: String, after live: String) -> String? {
+    func wordsForHandsFree(_ heard: String, after live: String) -> String? {
+        let final = handsFree.lastBreakIn.map { $0.at > handsFree.openedAt ? OwnWords.without(heard, ofIts: $0.words) : heard } ?? heard
         let isKnown = knows(final)
         guard isSaid(final), isKnown || HandsFreeWords.saySomething(final) && HandsFreeWords.agree(live, final) else { return nil }
         (handsFree.endless, handsFree.silentSince) = (0, .now)

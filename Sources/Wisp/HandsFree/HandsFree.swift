@@ -80,6 +80,8 @@ final class HandsFree: ObservableObject {
     var cuts = 0, certainAt: Instant?
     /// A word that stands out of everything around, while Wisp works.
     var word = LoudWord()
+    /// A task went on when it looked around last.
+    var wasWorking = false
     /// Whether it listened when the shortcut went down.
     var wasListening = false
     /// When the third tap began.

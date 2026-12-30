@@ -101,6 +101,13 @@ final class OwnVoiceFilterTests: XCTestCase {
 
     // MARK: - Its own words
 
+    func testItsOwnWordsInFrontOfTheirsAreLeftOut() {
+        let own = "It is up here in the corner, right beside the other buttons."
+        XCTAssertEqual(OwnWords.without("beside the other buttons no I meant the red one", ofIts: own), "no I meant the red one")
+        for words in ["the other one please", "it is wrong", "stop", "beside the other buttons"] { XCTAssertNotEqual(OwnWords.without(words, ofIts: own), "", words) }
+        XCTAssertEqual(OwnWords.without("it is wrong", ofIts: own), "it is wrong")
+    }
+
     func testOnlyItsOwnWordsInTheirOrderAreItsOwn() {
         let own = "It is up here in the corner, right beside the other buttons."
         for words in ["beside the other buttons", "The corner. Right", "here"] { XCTAssertTrue(OwnWords.isPart(words, of: own), words) }
