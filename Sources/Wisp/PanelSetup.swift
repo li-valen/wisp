@@ -142,6 +142,7 @@ struct KeySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             switch state.connection.key {
+            case .reading: Text("Asking the Keychain for your key\u{2026}")
             case .saved:
                 savedRow("API key is saved")
                 Text(Self.storage).panelCaption()

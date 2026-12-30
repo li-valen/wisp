@@ -7,6 +7,7 @@
 - [Build it yourself](#build-it-yourself)
 - [Permissions](#permissions)
 - [The connection to Claude](#the-connection-to-claude)
+- [Other models](#other-models)
 - [Your own shortcut](#your-own-shortcut)
 - [Other apps' shortcuts](#other-apps-shortcuts)
 - [Hearing](#hearing)
@@ -22,7 +23,7 @@
 - macOS 14.2 or later.
 - A Mac with Apple silicon for the download. To build Wisp yourself, Xcode 16 or later (which needs
   macOS 14.5).
-- An Anthropic API key of your own. For your own personal use there is also the sign-in of a Claude
+- An Anthropic API key of your own, or [another model](#other-models). For your own personal use there is also the sign-in of a Claude
   plan, if you build Wisp yourself, see [below](#claude-plan-only-for-yourself).
 
 ## Download
@@ -39,7 +40,7 @@ Wisp does not update itself. When you put a newer one in its place, macOS takes 
 step 4 again. If a permission is on but Wisp says that it is missing, take Wisp out of that list in
 System Settings with the minus button, and add it again.
 
-The download works with an API key only.
+The download works with an API key or with [another model](#other-models), and not with a Claude plan.
 
 ## Build it yourself
 
@@ -113,6 +114,37 @@ Claude Code has to be on this Mac. Wisp looks for it at `/opt/homebrew/bin/claud
 In the panel, click Copy, run the command in Terminal, finish signing in in your browser, then click
 Check again. Wisp uses a sign-in of its own, so signing in or out here does not change your usual
 Claude Code.
+
+## Other models
+
+Wisp is made and tested with Claude. It can also ask any model that sees pictures and is reached
+through OpenAI's kind of chat completions. Expect more marks in the wrong place, more steps that go
+wrong, and longer waits.
+
+1. In the panel, choose "Other models" under Connection, and then a provider.
+2. Paste your key for it and click Save. Wisp asks the provider whether it knows the key first.
+3. Choose a model from the provider's own list, or type its exact name. Wisp leaves out those of
+   which it knows that they cannot see pictures or do not talk.
+
+| Provider | What it needs |
+| --- | --- |
+| OpenAI | [a key](https://platform.openai.com/api-keys) |
+| Google Gemini | [a key](https://aistudio.google.com/apikey) |
+| OpenRouter | [a key](https://openrouter.ai/keys) |
+| Ollama | Ollama open on this Mac, with a model that sees pictures |
+| LM Studio | its server switched on, on port 1234. A token only if you turned that on there |
+| Own address | the address, such as `https://example.com/v1`, and a key if the server wants one |
+
+Which company then gets your screen is in [Privacy](privacy.md#with-another-model).
+
+- **On this Mac,** give the model a long context, 64,000 tokens or more. Wisp's instructions and the
+  pictures take a good part of that. Ollama begins with 4,096 on most Macs and may drop the rest
+  without a word; the slider for it is in its settings.
+- **An own address** needs `https`, unless it is `localhost`. A server on another machine in your home
+  does not work without it. If you leave out the path, Wisp takes `/v1`.
+- **It says that the model can't see pictures?** OpenRouter, Ollama and LM Studio say so beforehand.
+  With the others, only the first question shows it. Choose another model.
+- Wisp never turns to another provider by itself, and not to Claude either.
 
 ## Your own shortcut
 
@@ -215,7 +247,8 @@ Wisp answered, and no key.
 
 ## Uninstall
 
-1. If you saved an API key, open More and Connection in the panel and click Remove.
+1. If you saved an API key, open More and Connection in the panel and click Remove. Do the same for
+   each provider under "Other models".
 2. If "Open at login" is on under More, turn it off.
 3. Quit Wisp, and delete it from Applications.
 4. To sign out of the Claude plan and clear Wisp's permissions, settings, boards, questions and what

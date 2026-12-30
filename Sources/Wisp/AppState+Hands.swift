@@ -89,7 +89,7 @@ extension AppState {
             return words + lastForNow(of: reply)
         } catch {
             if !(error is CancellationError) { try await waitWhilePaused() }  // nobody wants to hear of it in the middle of a sentence
-            let failure = connector.failure(from: error) as? ClaudeError
+            let failure = (connector.failure(from: error) as? ClaudeError)?.alike
             if failure != .refused, !(error is CancellationError), try await asksAnew(reply) { return try await nextPiece(of: reply) }
             if failure == .overloaded, try await standsIn(for: reply) { return try await nextPiece(of: reply) }
             switch failure {

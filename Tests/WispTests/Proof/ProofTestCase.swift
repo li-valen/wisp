@@ -73,7 +73,7 @@ class ProofTestCase: PlanTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(kind)
         let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { [unowned self] in pointer })
         drawings.frontApp = { [unowned self] in frontApp }

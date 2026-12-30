@@ -11,15 +11,14 @@ struct ConnectionSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if state.connection.offersPlan {
-                InkSegments(
-                    title: "Connection", choices: ConnectionKind.allCases.map { ($0, $0.title) },
-                    selection: Binding(get: { state.connection.kind }, set: { state.use($0) })
-                )
-            }
+            InkSegments(
+                title: "Connection", choices: state.connection.kinds.map { ($0, $0.title) },
+                selection: Binding(get: { state.connection.kind }, set: { state.use($0) })
+            )
             switch state.connection.kind {
             case .plan: PlanSection(state: state, isNext: isNext)
             case .apiKey: KeySection(state: state, isNext: isNext)
+            case .other: OtherSection(state: state, isNext: isNext)
             }
         }
     }

@@ -99,6 +99,9 @@ final class Door: ObservableObject {
         state?.connector.endGuests(.visitor)
     }
 
+    /// Their talks begin anew, and whoever is being answered now still gets the answer.
+    func forgetTalks() { visitors.values.forEach { $0.forget() } }
+
     /// The person forgets the conversation, and nobody else shall remember it for them.
     func forget() {
         leave()

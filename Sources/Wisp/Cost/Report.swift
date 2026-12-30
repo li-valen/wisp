@@ -44,7 +44,7 @@ struct Report {
             return ("Look \(index + 1)", "\(Self.seconds(start.duration(to: look.askedAt))), \(tokens.total > 0 ? counts : "nothing counted")")
         }
         // Without a first word there was no answer, whoever was asked.
-        let asked = (times?.reached[.firstText] == nil ? "Asked " : "Answered by ") + first.model.rawValue
+        let asked = (times?.reached[.firstText] == nil ? "Asked " : "Answered by ") + (first.meter.provider.map { "a model through \($0)" } ?? first.model.rawValue)
         let reason = chosen.map { ", because \($0.rawValue) was too busy" } ?? ""
         return [asked + reason + ":"] + Self.columns(rows + (end.map { [("Ended", $0)] } ?? []))
     }

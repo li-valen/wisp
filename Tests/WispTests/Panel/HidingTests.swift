@@ -137,6 +137,7 @@ final class HidingPanelTests: ShortcutAppCase {
     /// A gap in the setup matters more.
     func testAGapInTheSetupIsStillSaid() async throws {
         let app = try app(key: nil)
+        await app.connector.finishKeyCheck()
         app.isHidden = true
         XCTAssertTrue(texts(in: panel(app)).contains("Finish the setup below to start."))
         await app.shutdown()

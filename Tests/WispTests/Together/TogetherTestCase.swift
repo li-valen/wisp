@@ -48,7 +48,7 @@ class TogetherTestCase: HandsTestCase {
             setup: try setup(), keyStore: KeyStore(read: { key }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: session ?? StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(.apiKey)
         var script = SpokenScript()
         if let words { (script, script.finalText) = (isHeardLate ? SpokenScript() : EarlyTestCase.script(words), words) }

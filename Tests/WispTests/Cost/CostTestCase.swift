@@ -69,12 +69,13 @@ class CostTestCase: PlanTestCase {
 
     func app(
         _ session: URLSession, vault: Vault = Vault("sk-ant-test"), via kind: ConnectionKind = .apiKey, permissions: PermissionReader = .allGranted,
-        hearing script: SpokenScript = SpokenScript(), hands: NotedHands = NotedHands()
+        hearing script: SpokenScript = SpokenScript(), hands: NotedHands = NotedHands(),
+        others: OtherDesk? = nil
     ) throws -> AppState {
         let defaults = try settings()
-        let connector = Connector(setup: try setup(), keyStore: vault.store, client: ClaudeClient(session: session), defaults: defaults)
+        let connector = Connector(setup: try setup(), keyStore: vault.store, client: ClaudeClient(session: session), defaults: defaults, others: others)
         connector.choose(kind)
-        do { try connector.loadKey() } catch is KeychainError {}
+        connector.loadKey()
         return AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: permissions), dictation: Dictation(ears: ScriptedEars(script)),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),

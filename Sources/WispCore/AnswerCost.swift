@@ -29,7 +29,8 @@ public struct AnswerCost: Equatable, Sendable {
     private func counts(in locale: Locale) -> String? {
         let total = tokens.total
         guard total > 0 else { return nil }
-        return "\(looks.count) look\(looks.count == 1 ? "" : "s"), \(Self.rounded(total).formatted(.number.locale(locale))) tokens"
+        let price = tokens.credits.map { ", \($0.formatted(.number.precision(.significantDigits(1...2)).locale(locale))) credits" } ?? ""
+        return "\(looks.count) look\(looks.count == 1 ? "" : "s"), \(Self.rounded(total).formatted(.number.locale(locale))) tokens" + price
     }
 
     private static func rounded(_ count: Int) -> Int {

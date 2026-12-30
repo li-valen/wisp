@@ -71,6 +71,8 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
     case stream(String)
     /// Only happens with the Claude plan. See `from(plan:)`.
     case plan(PlanError)
+    /// From a model that is not Claude. See `alike`.
+    case other(OtherError)
 
     private static let maxMessageLength = 300
     /// Why Claude stopped in the middle of an answer.
@@ -122,6 +124,7 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
         case let .http(status, message): "Claude returned error \(status): \(message)"
         case let .stream(message): "The answer did not come through: \(message)"
         case let .plan(error): error.errorDescription
+        case let .other(error): error.errorDescription
         }
     }
 

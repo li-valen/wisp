@@ -128,7 +128,7 @@ class ShelfTestCase: PlanTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         let shelf = BoardShelf(folder: boardsFolder)
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: permissions), dictation: Dictation(ears: ScriptedEars(script)),

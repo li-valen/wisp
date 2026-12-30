@@ -18,6 +18,7 @@ final class ReportTests: CostTestCase {
 
     func testItSaysHowWispIs() async throws {
         let app = try app(CountedAPI.session(.init()))
+        await app.connector.finishKeyCheck()
         let empty = app.report().text
         for line in ["Microphone", "Screen Recording", "Accessibility", "Shortcut", "Control and Option", "API key", "saved", "claude-sonnet-5-6", "Head start", "macOS"] {
             XCTAssertTrue(empty.contains(line), "\(line) in\n\(empty)")
@@ -89,7 +90,7 @@ final class ReportTests: CostTestCase {
         let locked = KeychainError.status(-25_308)
         let app = try app(CountedAPI.session(.init()), vault: Vault("x", refusal: locked, deletion: locked))
         app.loadKey()
-        XCTAssertEqual(app.phase, .failed(locked.localizedDescription))
+        try await eventually("it says so") { app.phase == .failed(locked.localizedDescription) }
         XCTAssertEqual(app.record.trouble?.name, "the Keychain refused (-25308)")
         app.fail("Something else")
         app.removeKey()
@@ -102,6 +103,7 @@ final class ReportTests: CostTestCase {
     func testWithThePlanAKeyThatCannotBeReadIsNoProblem() async throws {
         let app = try app(CountedAPI.session(.init()), vault: Vault("x", refusal: .unreadable), via: .plan)
         app.loadKey()
+        await app.connector.finishKeyCheck()
         XCTAssertEqual(app.phase, .idle)
         XCTAssertNil(app.record.trouble)
         await app.shutdown()
@@ -155,6 +157,7 @@ final class ReportTests: CostTestCase {
 
     func testTheKeyAndWhatTheKeychainSaysStayOut() async throws {
         let unreadable = try app(CountedAPI.session(.init()), vault: Vault(Self.secret, refusal: .otherSecret(expectedPrefix: Self.secret)))
+        await unreadable.connector.finishKeyCheck()
         guard case .unreadable = unreadable.connection.key else { return XCTFail("\(unreadable.connection.key)") }
         assertSecretStays(unreadable, "the Keychain")
         await unreadable.shutdown()

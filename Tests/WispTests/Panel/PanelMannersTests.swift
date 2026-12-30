@@ -86,6 +86,7 @@ final class PanelMannersTests: ShortcutAppCase {
 
     func testItStaysOpenDuringTheSetup() async throws {
         let app = try app(key: nil)
+        await app.connector.finishKeyCheck()
         XCTAssertFalse(app.closesPanel(clickAt: .zero, icon: nil))
         await app.shutdown()
     }

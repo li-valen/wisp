@@ -183,7 +183,7 @@ extension AppState {
             door.note,  // whether another program asks and reads the answer, or what was done for one since the last question
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
             check == nil && guide == nil && door.guest == nil ? hands.log.ways.note(for: question) : nil,  // how something like it was done before
-            check == nil && guide == nil && marked.items.isEmpty ? HasteNote.text(for: question, model: model) : nil,  // begin at once, if it needs no thought
+            check == nil && guide == nil && marked.items.isEmpty && connection.kind != .other ? HasteNote.text(for: question, model: model) : nil,  // begin at once, if it needs no thought
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
     }

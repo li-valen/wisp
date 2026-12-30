@@ -173,6 +173,7 @@ final class KeyCheckTests: CostTestCase {
 
     /// Types a key into the panel's own field, in a window that is never shown, and presses Return.
     private func typeKey(_ app: AppState) async throws -> NSWindow {
+        await app.connector.finishKeyCheck()
         let content = NSHostingView(rootView: KeySection(state: app, isNext: true).frame(width: 284))
         let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 284, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false

@@ -4,6 +4,10 @@
 
 What Wisp sees, what it sends, to whom, and what stays on this Mac.
 
+This page says Anthropic, because Claude answers unless you choose something else. **If you choose
+[another model](#with-another-model), everything that is said here to go to Anthropic goes to that
+company, or to that server, and not to Anthropic.**
+
 - [The pictures of your screens](#the-pictures-of-your-screens)
 - [Before you let go of the keys](#before-you-let-go-of-the-keys)
 - [While Wisp does something for you](#while-wisp-does-something-for-you)
@@ -23,6 +27,7 @@ What Wisp sees, what it sends, to whom, and what stays on this Mac.
     faults](#what-an-answer-cost-how-long-it-took-and-what-went-wrong-last), [your
     voice](#your-voice), [plan sign-in](#your-claude-plan-sign-in)
 - [What Wisp connects to](#what-wisp-connects-to)
+- [With another model](#with-another-model)
 - [With the Claude plan](#with-the-claude-plan)
 - [What Wisp notices on your Mac](#what-wisp-notices-on-your-mac)
 - [The clipboard](#the-clipboard)
@@ -327,6 +332,10 @@ Kept in your login Keychain, which is encrypted and not synced to iCloud, and se
 `api.anthropic.com`, with each question and once when you save it. A backup of your home folder, or
 a move to a new Mac, takes the login Keychain along.
 
+Keys for [other models](#with-another-model) are kept in the same way, one for each server. Each goes
+only to the host that it was saved for, when you save it, with each question, and when Wisp asks for
+the list of models.
+
 ### Your Claude plan sign-in
 
 Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the
@@ -337,6 +346,8 @@ sign-in itself.
 - **With an API key,** apart from the two downloads below, Wisp connects only to `api.anthropic.com`. It
   opens that connection as soon as you hold the keys, so your question does not wait for it. That
   alone sends neither your key nor anything you say or see.
+- **With another model,** it connects to the server that you chose instead, see [With another
+  model](#with-another-model).
 - **The natural voice** comes from its official place, the repository
   `FluidInference/kokoro-82m-coreml` on huggingface.co, at fixed versions. Wisp checks the size and
   SHA-256 of every file. Hugging Face sees your IP address during that one download, and nothing you
@@ -347,6 +358,31 @@ sign-in itself.
   nothing you say.
 - **Nothing else.** Wisp has no analytics, no auto-updater, and no login item unless you turn on
   "Open at login". macOS keeps that setting, and you can also change it in System Settings.
+
+## With another model
+
+Only you turn this on, under Connection in the panel, and Wisp never changes to another company by
+itself, also not after an error. Who gets your questions, the pictures of your screens and
+everything else that this page says goes to Anthropic:
+
+| You choose | It goes to |
+| --- | --- |
+| OpenAI | OpenAI, at `api.openai.com`. Wisp asks it not to store the answers for later use |
+| Google Gemini | Google, at `generativelanguage.googleapis.com`. With a key that is not billed, [Google may use what you send](https://aistudio.google.com/docs/terms) for its products, and people may read it |
+| OpenRouter | OpenRouter, at `openrouter.ai`, which hands it to whoever runs the model |
+| Ollama | Ollama on this Mac. If you choose one of its cloud models, Ollama sends it on to its own servers |
+| LM Studio | LM Studio on this Mac |
+| Own address | the server at the address that you typed |
+
+- How long they keep it is in their terms, not in Anthropic's.
+- Wisp only uses `https`. The one exception is a server on this Mac, at `localhost`, which it reaches
+  without a proxy. It follows no redirect, so nothing goes to a host that you did not choose.
+- When you turn to one of them, choose a provider or save a key, Wisp asks that server for its list of
+  models. For Ollama and LM Studio it also asks whether the model can see pictures.
+- What you talked about with one company is not sent to another one. The conversation begins anew
+  with your next question, and so does the one with each program that uses Wisp. Boards that are still
+  open stay, and what is on them goes along when a question is about them. So does what you asked
+  Wisp to remember.
 
 ## With the Claude plan
 
@@ -455,3 +491,4 @@ shown can no longer be handed over then.
   Claude model instead.
 - **With the Claude plan,** the terms and privacy settings of your Claude account apply to what you
   send.
+- **With [another model](#with-another-model),** Anthropic gets nothing.

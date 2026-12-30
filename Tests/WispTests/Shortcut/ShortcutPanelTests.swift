@@ -116,6 +116,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
     func testAnOrdinaryKeyNeedsNoAccessibility() async throws {
         fake.isListeningAllowed = false
         let app = try app(permissions: PermissionReader(screen: { true }, microphone: { true }, speech: { true }, accessibility: { false }))
+        await app.connector.finishKeyCheck()
         let window = panel(app)
         app.isPanelOpen = true
         XCTAssertTrue(texts(in: window).contains("Allow Accessibility"))

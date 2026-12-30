@@ -122,7 +122,7 @@ final class SpeedBench: PlanTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-bench" }, save: { _ in }, delete: {}),
             client: session.map(ClaudeClient.init(session:)) ?? ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(kind)
         defaults.set(plan.hasHints, forKey: Switch.hintsFirst.rawValue)
         defaults.set(plan.hasHeadStart, forKey: Switch.headStart.rawValue)

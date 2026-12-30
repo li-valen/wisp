@@ -70,15 +70,15 @@ class EarlyTestCase: PlanTestCase {
 
     // MARK: - The app
 
-    func app(_ words: String = "where do I find the chart button", via kind: ConnectionKind = .apiKey, isOn: Bool = true, session: URLSession? = nil) throws -> AppState {
+    func app(_ words: String = "where do I find the chart button", via kind: ConnectionKind = .apiKey, isOn: Bool = true, session: URLSession? = nil, others: OtherDesk? = nil) throws -> AppState {
         ears = ScriptedEars(Self.script(words))
         let defaults = try settings()
         defaults.set(isOn, forKey: Switch.headStart.rawValue)
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
-            client: ClaudeClient(session: session ?? StubAPI.session()), defaults: defaults
+            client: ClaudeClient(session: session ?? StubAPI.session()), defaults: defaults, others: others
         )
-        try connector.loadKey()
+        connector.loadKey()
         connector.choose(kind)
         let mac = mac
         let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { mac.pointer })

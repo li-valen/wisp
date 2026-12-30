@@ -151,7 +151,8 @@ enum ScreenCapture {
     nonisolated static let usualEdge = 1600
     /// The longest side of a picture for reading a proof. Claude looks at up to 2576 pixels. Claude Code (2.1.296) shrinks what is over
     /// 2000 on its way and leaves the label as it was, so marks could land on another line. Up to 2000, the picture stays as it is.
-    nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .plan ? 2000 : 2576 }
+    /// OpenAI shrinks what is over 2048 for many of its models, so other models get no more either.
+    nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .apiKey ? 2576 : 2000 }
     nonisolated private static let rehearsalEdge = 16
     /// Under a picture that leaves something out. It names no app.
     nonisolated static let leftOutNote = "a password manager is open there and left out"

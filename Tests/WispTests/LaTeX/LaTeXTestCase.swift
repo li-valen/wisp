@@ -69,7 +69,7 @@ class LaTeXTestCase: PlanTestCase {
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
-        try connector.loadKey()
+        connector.loadKey()
         let reader = PermissionReader(screen: { canSee }, microphone: { true }, speech: { true }, accessibility: { true })
         return AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: reader), dictation: Dictation(ears: ScriptedEars(script)),

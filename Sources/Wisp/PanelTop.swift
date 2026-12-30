@@ -60,14 +60,14 @@ private struct AskSection: View {
         VStack(alignment: .leading, spacing: 9) {
             InkTextField(hint: "Type a question", text: $typed.text, seed: "question", calls: typed.calls, onSubmit: ask).disabled(!isEnabled)
             HStack(spacing: 8) {
-                ModelMenu(model: $state.model)
+                if state.connection.kind == .other { OtherModelMenu(state: state) } else { ModelMenu(model: $state.model) }
                 TalkButton(isOn: state.isTalking, onPress: state.clickMicrophone).disabled(!isEnabled)
                 Button("Ask", action: ask)
                     .buttonStyle(PillStyle(isProminent: !state.isTalking, seed: "Ask"))  // the microphone is coral then
                     .disabled(!isEnabled || typed.isBlank && !state.isTalking)
             }
             PutAsideRow(typed: typed)
-            ProofTip(proofs: state.ownProofs, model: state.model)
+            if state.connection.kind != .other { ProofTip(proofs: state.ownProofs, model: state.model) }
         }
     }
 

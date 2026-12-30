@@ -61,6 +61,7 @@ final class StandInTests: CostTestCase {
         for _ in 0 ..< 3 {
             let vault = Vault("sk-ant-test")
             let app = try app(CountedAPI.session(.init(status: 529, headers: ["retry-after": "9"]), .init()), vault: vault)
+            try await eventually("the key is known") { app.connection.key == .saved }
             vault.onRead { [weak app] count in
                 guard count == 2 else { return }
                 DispatchQueue.main.async {

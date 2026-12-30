@@ -77,6 +77,7 @@ final class PanelMoreTests: ShortcutAppCase {
 
     func testWhatIsFoldedOpensAndIsFoldedAgainTheNextTime() async throws {
         let app = try app()
+        await app.connector.finishKeyCheck()
         app.isPanelOpen = true
         app.isShowingMore = true
         let window = panel(app)
