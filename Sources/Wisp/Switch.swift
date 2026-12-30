@@ -12,6 +12,7 @@ enum Switch: String, CaseIterable {
     case watchTasks
     case headStart
     case lookAlong
+    case updates = "lookForUpdates"
 
     var title: String {
         switch self {
@@ -25,6 +26,7 @@ enum Switch: String, CaseIterable {
         case .watchTasks: "Watch the screen during tasks"
         case .lookAlong: "Look along during a guide"
         case .headStart: "Head start"
+        case .updates: "Update notice"
         }
     }
 
@@ -36,7 +38,7 @@ enum Switch: String, CaseIterable {
         case .speakAnswers, .hintsFirst: .everyday
         case .sounds, .captions: .hearing
         case .drawings: .talking
-        case .boards: .keeping
+        case .boards, .updates: .keeping
         case .askBeforeRisky, .watchTasks, .lookAlong, .headStart: .tasks
         }
     }
@@ -46,7 +48,7 @@ enum Switch: String, CaseIterable {
     /// What it is until the user chose. A new switch has to say so here.
     var isOnAtFirst: Bool {
         switch self {
-        case .sounds, .speakAnswers, .captions, .drawings, .boards, .askBeforeRisky, .watchTasks, .lookAlong, .headStart: true
+        case .sounds, .speakAnswers, .captions, .drawings, .boards, .askBeforeRisky, .watchTasks, .lookAlong, .headStart, .updates: true
         case .hintsFirst: false
         }
     }

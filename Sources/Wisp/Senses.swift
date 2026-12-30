@@ -32,6 +32,8 @@ struct Senses {
     var memory = Memory()
     /// Solvers for games and puzzles. Keeps nothing and knows none.
     var solvers = Solvers()
+    /// Whether there is a newer Wisp. Never asks, so that no test uses the network.
+    var updates = Updates()
     var clipboard = Clipboard.general
     /// How Claude Code comes in. Leads nowhere, so that no test ever opens the user's own.
     var door = Door()
@@ -70,7 +72,7 @@ struct Senses {
         return Senses(
             loginItem: LoginItem(.mac), dictation: Dictation(ears: SystemEars(model: .standard())),
             speaker: Speaker(natural: NaturalVoice()), drawings: drawings, proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            diary: Diary(folder: Diary.standardFolder), memory: .live, solvers: Solvers(shelf: shelf, engines: { shop.installed }), door: Door(at: .standard),
+            diary: Diary(folder: Diary.standardFolder), memory: .live, solvers: Solvers(shelf: shelf, engines: { shop.installed }), updates: .live, door: Door(at: .standard),
             hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(

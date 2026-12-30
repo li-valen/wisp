@@ -22,7 +22,7 @@ cream paper, for boards, marks, companion, panel and icons. No triangle, no blue
    head start: holding the keys, asking and an answer without steps never start a capture stream. `TaskWatchTests` checks it.
 
 ## Rules
-Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, and FluidAudio 0.18.8 for the natural voice and the hearing, no telemetry, no auto-updater, no login item unless the
+Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, and FluidAudio 0.18.8 for the natural voice and the hearing, no telemetry, no auto-updater (`Updates` only asks api.github.com once a day for the newest number, and says so in the panel), no login item unless the
 user turns it on. Files under 400 lines, functions under 50. Value types and new copies over mutation. Never swallow
 errors. Never print or log the API key, transcripts, responses or screenshots, and neither what is typed or read from the screen. Wisp's own network hosts are
 api.anthropic.com and, for the files of the natural voice and of the model for hearing and nothing else, huggingface.co with its storage hosts (hf.co). With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its

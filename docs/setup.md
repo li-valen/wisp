@@ -36,7 +36,8 @@
 4. Go to System Settings, Privacy & Security, scroll down to Security, and click "Open Anyway" next
    to Wisp. On macOS 14 you can also Control-click Wisp in Applications and choose Open.
 
-Wisp does not update itself. When you put a newer one in its place, macOS takes it for a new app: do
+When there is a newer Wisp, the panel says so, with a button to the download. It does not install it
+by itself. When you put a newer one in its place, macOS takes it for a new app: do
 step 4 again. If a permission is on but Wisp says that it is missing, take Wisp out of that list in
 System Settings with the minus button, and add it again.
 

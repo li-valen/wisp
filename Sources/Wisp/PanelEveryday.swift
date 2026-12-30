@@ -6,6 +6,7 @@ struct EverydaySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            UpdateNotice(updates: state.updates)
             SwitchPair(place: .everyday, defaults: state.defaults)
             KeptRow(shelf: state.shelf, diary: state.diary)
             if let voice = state.speaker.natural { VoiceNotice(voice: voice) }

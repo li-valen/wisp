@@ -10,7 +10,7 @@ final class SavedNamesTests: TogetherTestCase {
     func testTheSwitches() {
         XCTAssertEqual(
             Switch.allCases.map(\.rawValue),
-            ["sounds", "speakAnswers", "captions", "drawings", "keepBoards", "hintsFirst", "askBeforeRisky", "watchTasks", "headStart", "lookAlong"], "A new one goes behind these"
+            ["sounds", "speakAnswers", "captions", "drawings", "keepBoards", "hintsFirst", "askBeforeRisky", "watchTasks", "headStart", "lookAlong", "lookForUpdates"], "A new one goes behind these"
         )
         XCTAssertEqual([Diary.switchKey, Door.switchKey, MotionSetting.key], ["keepQuestions", "letClaudeCodeIn", "motion"])
         XCTAssertEqual([AppState.boardFolderKey, AppState.stopHintKey, ShortcutStore.defaultsKey], ["boardFolder", "hasShownHowToStop", "talkShortcut"])

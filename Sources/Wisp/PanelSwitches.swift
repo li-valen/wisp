@@ -43,6 +43,7 @@ extension Switch {
     /// What the title leaves open, shown when the pointer rests on the line.
     func tip(in defaults: UserDefaults) -> String? {
         switch self {
+        case .updates: "Asks GitHub once a day for the newest number. Installs nothing."
         case .watchTasks:
             "While Wisp does something for you, it follows what happens on the screen. macOS shows that the screen is shared until the task is over."
         case .lookAlong:

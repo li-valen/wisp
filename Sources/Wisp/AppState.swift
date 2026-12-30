@@ -80,6 +80,7 @@ final class AppState: ObservableObject {
     let solvers: Solvers
     let clipboard: Clipboard
     let loginItem: LoginItem
+    let updates: Updates
     /// Lets Claude Code use Wisp.
     let door: Door
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
@@ -180,7 +181,7 @@ final class AppState: ObservableObject {
         (diary, memory) = (senses.diary, senses.memory)
         (ownProofs, ownTutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard, loginItem, door) = (senses.shelf, senses.clipboard, senses.loginItem, senses.door)
-        solvers = senses.solvers
+        (solvers, updates) = (senses.solvers, senses.updates)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
         instant = InstantHands(isBrowser: senses.isBrowser, knob: senses.knob)
         frontWindow = senses.frontWindow
@@ -236,6 +237,7 @@ final class AppState: ObservableObject {
         trail.window = TrailWindow(trail)
         loadKey()
         refreshSetup()
+        updates.begin(in: defaults)
         Task {  // once the menu bar icon is there
             getReady()
             await early.getReady()
