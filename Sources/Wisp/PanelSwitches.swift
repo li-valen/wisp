@@ -23,6 +23,18 @@ struct SwitchPair: View {
     }
 }
 
+/// The first takes the room that the short second one leaves.
+struct KeepingSwitches: View {
+    let defaults: UserDefaults
+
+    var body: some View {
+        HStack(spacing: 14) {
+            SwitchRow(.boards, defaults: defaults)
+            SwitchRow(.updates, defaults: defaults).fixedSize()
+        }
+    }
+}
+
 private struct SwitchRow: View {
     private let title: String, tip: String?
     @AppStorage private var isOn: Bool

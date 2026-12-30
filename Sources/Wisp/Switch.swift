@@ -26,7 +26,7 @@ enum Switch: String, CaseIterable {
         case .watchTasks: "Watch the screen during tasks"
         case .lookAlong: "Look along during a guide"
         case .headStart: "Head start"
-        case .updates: "Update notice"
+        case .updates: "Updates"
         }
     }
 

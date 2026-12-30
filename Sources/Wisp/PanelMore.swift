@@ -77,7 +77,7 @@ struct MoreSection: View {
 
     private var keeping: some View {
         VStack(alignment: .leading, spacing: MoreSpace.line) {
-            SwitchPair(place: .keeping, defaults: state.defaults)
+            KeepingSwitches(defaults: state.defaults)
             DiaryRow(diary: state.diary, isConfirming: asks(.deleteQuestions))
             PictureFolderRow(state: state)
         }

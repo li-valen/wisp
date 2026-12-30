@@ -391,7 +391,7 @@ sign-in itself.
   Homebrew connects to its own servers.
 - **New versions.** Once a day Wisp asks `api.github.com` for the number of the newest version. GitHub sees
   your IP address and that a Wisp asks, and nothing about you or your Mac. Wisp installs nothing by
-  itself. You turn it off under More, **Update notice**.
+  itself. You turn it off under More, **Updates**.
 - **Nothing else.** Wisp has no analytics, installs no updates, and no login item unless you turn on
   "Open at login". macOS keeps that setting, and you can also change it in System Settings.
 
