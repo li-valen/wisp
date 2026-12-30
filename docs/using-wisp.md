@@ -249,6 +249,9 @@ Claude looks at the board once and writes a small solver for it. Wisp tries that
 anything, reads the board by itself from then on, and plays to the end. Move the mouse or press Esc twice
 to stop it. It works for boards of rows and columns, whatever stands on them.
 
+**Falling blocks**, such as Tetris, work too: "Play Tetris for me." Open the game first. Wisp plays until it
+is over, or for five minutes, and then says how far it got. It isn't for shooting or racing games.
+
 If you only ask what to do, Wisp touches nothing: it marks the best move and says why.
 
 **Chess** needs a real engine. Wisp asks once whether to get [Stockfish](https://stockfishchess.org), which

@@ -890,7 +890,7 @@ halfway is never taken for a move. All of it runs as a program of section 12, wi
 **5. Remember** (`SolverShelf`). What has worked is kept in `~/Library/Application Support/Wisp/solvers.json`, by what the thing is: the code and up to three boards that it has solved, which it has to solve again before it is used. 30 at most. Under More the person sees and deletes them. Claude hears only names, the signs of a board and names of facts, all so short that no sentence
 fits in (`SolvingHelp.Kept`), and never the code.
 
-**When Claude hears of it.** Only if `SolverWords.mayNeed` says that their words may be about something of the kind, as with reflexes: some 1,100 tokens (`SolverPrompt`).
+**When Claude hears of it.** Only if `SolverWords.mayNeed` says that their words may be about something of the kind, as with reflexes: some 1,400 tokens (`SolverPrompt`).
 
 **Engines.** Nobody writes a good chess program on the spot. `EngineCatalog` has those that Wisp may ask, one so far: Stockfish. It is GPL, so nothing of it is in Wisp: it runs as a process of its own (`UCIEngine`), with two threads and at low priority, half a second a move, less when `clock` says that their time runs out. Its moves count only if the rules allow them. If it is not there, or goes away
 in the middle of a game, `solve` goes on. After the first game without it a question comes up with its name, source, license and size (`EnginePanel`), not while Wisp plays: the mouse is lent then. One click, and Homebrew gets it in the background (`EngineShop`). A no lasts. A path of one's own: `defaults write com.valen.wisp engine.stockfish /path`.
@@ -930,6 +930,20 @@ Made-up games of chess on drawn boards, four sets of pieces, both sides, marks, 
 
 Both came from the same place, and were put right afterwards (`BoardReader.doubt`, `CellLook.standing`): something new was taken for the only thing known, and a white letter on gray for an empty white cell. After that, and so no longer kept aside: the word game 3 of 3 with one request and all of it in 11.7 s, the covered field with
 2 requests in 19 s, and a new one, an area that has to take one color within 17 clicks, solved in 8.8 s with one.
+
+**What falls by itself** (`Solve/Falling`). A board that does not wait, such as Tetris. It is the same line and the same `play`, with `keys:{left,right,turn,drop}` in it, and that makes it such a game:
+
+- *The solver* gets `s.b`, which lies still, and `s.p`, the cells of the piece. A move is the cells where it comes to rest. `solve` gives all of them, best first, so there is another one if the first can't be reached any more. `tests` has each piece once. On paper (`FallingRules`) 120 pieces are played with them: a place has to be free, with something below it, and have the cells of the piece; fewer than 40 pieces, or more than 50 ms for each, and it goes back to Claude.
+- *Seeing* (`FallingEyes`, `FallingSight`). A cell is empty if it has a color of the empty board, and full otherwise. The piece is what is new above the pile, in one color and in one part. The same shape once more farther down is its ghost. A new piece counts once the pile is exactly what `after` said, so a flash is waited out. If the board is another one, two pictures tell what has moved, and it goes on from there.
+- *Steering* (`FallingPlay+Steering`). All keys for a place go out at once, and count once a picture shows them. How the game turns its pieces shows the first time that each is turned, so nobody has to know. A key that got lost goes out again, a little slower. It drops only what it has seen over its place. Whether `drop` goes all the way or only faster shows as well; without one it waits.
+- *The end.* Nothing falls for three seconds, or the five minutes or the 2,000 keys of a task are used up: then `say` is the last sentence, with the number from `count`, or the rows that went, for `#`.
+- *Colors that count* go into `paint`, and the cells of a piece have names.
+
+Pages of our own in a headless Chrome, input over DevTools: the real Sonnet 5.6 played three games with three looks and two key layouts to 40 rows in 3 of 3, one request each, first key after 12 s, then 0.24 to 0.41 s for each piece. At 17 ms a row it dies after some pieces, and when it gets faster step by step at 12 ms a row. Kept aside until the end and played once: a shaft in which three jewels of a color have to meet (`jewels.html`), won with 3 requests, but after the last jewel a flash was taken for a piece. That and wrong counting there were put right afterwards.
+
+Where it ends in the made-up world: `WISP_FALLING_SPEEDS=1 swift test -c release -Xswiftc -enable-testing --filter FallingPlayTests`
+
+Not for shooting, racing or anything without rows and columns. Pieces that glide between two rows, tucks below an overhang, spins, hold and pieces that fall to the ground at once are not handled. With a drop key that only goes faster 2,000 keys are used up after some 37 rows. A page that asks which keys are held down, instead of hearing them, may miss them: they are pressed and let go at once.
 
 **Known limits.** Five minutes for a task are too few for a long game against somebody slow. Boards of six sides, cards and pieces of several cells are no rows and columns.
 Clues beside the board are read by Claude alone, and a wrong one only shows when nothing solves the puzzle. Nothing of it was tried in the app, with real clicks, or on a page of a real site.
