@@ -56,10 +56,13 @@ final class ShotCommandTests: InstantTestCase {
 
     func testTheWindowInFrontIsCopiedAndSaved() async throws {
         let app = try shooting()
+        // Typed in the panel, so Wisp itself is in front for a moment.
+        var looks = 0
+        app.drawings.frontApp = { looks += 1; return looks < 3 ? nil : 77 }
         let news = try await app.takeShot(ShotWish(), circled: nil)
         _ = try await app.takeShot(ShotWish(), circled: nil)
         XCTAssertEqual(news, .shows(AppState.wordsForShot))
-        XCTAssertEqual(asked.requests.first, .window(number: nil, pid: nil))
+        XCTAssertEqual(asked.requests.first, .window(number: nil, pid: 77))
         XCTAssertEqual(saved.count, 2, "The second does not take the place of the first")
         XCTAssertTrue(saved.allSatisfy { $0.contains("Notes – Groceries") && $0.hasSuffix(".png") }, "\(saved)")
         XCTAssertEqual(asked.copied.count, 2)
@@ -75,9 +78,9 @@ final class ShotCommandTests: InstantTestCase {
         await app.shutdown()
     }
 
-    func testTheDesktopHasNoWindow() async throws {
-        window.app = WispHandsCore.FrontApp(name: "Finder", bundleID: "com.apple.finder", window: "", frame: nil)
+    func testWithNothingInFrontItIsTheDisplay() async throws {
         let app = try shooting()
+        app.drawings.frontApp = { nil }
         _ = try await app.takeShot(ShotWish(), circled: nil)
         XCTAssertEqual(asked.requests, [.display(pointer)])
         await app.shutdown()

@@ -8,7 +8,7 @@ extension AppState {
     static let wordsForShot = "Copied and saved."
     static let wordsForKeptOut = "Passwords stay out, so I took no picture."
     static let wordsForNoPicture = "The picture could not be made."
-    private static let mostShotNumbers = 10_000
+    private static let mostShotNumbers = 10_000, mostWaits = 20, wait: Duration = .milliseconds(50)
 
     /// The camera in the panel, which closes first. Nothing that is going on stops for it.
     func shootFromPanel() {
@@ -22,25 +22,33 @@ extension AppState {
     func takeShot(_ wish: ShotWish, circled: CGRect?) async throws -> InstantHands.News {
         if wish.delay > 0 { try await pause(for: .seconds(wish.delay)) }
         guard let take = camera.snapshot else { return .says(Self.wordsForNoPicture) }
-        let front = await instant.tools?.listing.inFront()
+        let place = try await placeForShot(), front = await instant.tools?.listing.inFront()
         if let front, LeftOutApps.contains(front.bundleID) { return .says(Self.wordsForKeptOut) }
         let area = wish.subject == .this ? circled : nil
         let snapshot: Snapshot
-        do { snapshot = try await take(request(for: wish, area: area, front: front)) } catch is LeftOutWindow { return .says(Self.wordsForKeptOut) }
+        do { snapshot = try await take(request(for: wish, area: area, in: place)) } catch is LeftOutWindow { return .says(Self.wordsForKeptOut) }
         let isWhole = snapshot.display != nil && area == nil
         let names = snapshot.display == nil ? [snapshot.app, snapshot.title] : isWhole ? [] : [front?.name ?? "", front?.window ?? ""]
         guard let png = await Self.png(of: snapshot, area: area, isPlain: wish.isPlain) else { return .says(Self.wordsForNoPicture) }
         return await keep(png, called: Self.title(of: names), withMarks: wish.withMarks)
     }
 
-    private func request(for wish: ShotWish, area: CGRect?, front: WispHandsCore.FrontApp?) -> SnapshotRequest {
+    private func request(for wish: ShotWish, area: CGRect?, in place: FrontPlace?) -> SnapshotRequest {
         let pointer = camera.pointer()
         if let area { return .display(CGPoint(x: area.midX, y: area.midY)) }
         // A board of Wisp's own is not in any picture, and the desktop has no window.
         let isOnBoard = drawings.boards.contains { $0.frame.contains(pointer) }
-        let isDesktop = front.map { $0.windowNumber == nil && $0.frame == nil } ?? false
-        if wish.subject == .screen || isOnBoard || isDesktop { return .display(pointer) }
-        return .window(number: front?.windowNumber, pid: front?.pid)
+        guard wish.subject != .screen, !isOnBoard, let place else { return .display(pointer) }
+        return .window(number: place.window, pid: place.app)
+    }
+
+    /// Whoever types it, or clicks the camera, has Wisp's panel in front until that is gone.
+    private func placeForShot() async throws -> FrontPlace? {
+        for _ in 0 ..< Self.mostWaits {
+            if let place = frontPlace { return place }
+            try await pause(for: Self.wait)
+        }
+        return frontPlace
     }
 
     private nonisolated static func png(of snapshot: Snapshot, area: CGRect?, isPlain: Bool) async -> Data? {
