@@ -39,6 +39,7 @@ model](docs/setup.md#other-models) if you prefer.
 | fills in a web page on another desktop while your screen stays as it is | “Fill in this form, but don’t submit it.” |
 | guides you, one ring at a time, while you click | “How do I export this as a PDF?” |
 | lets you put it right while it works | “No, the other one.” “Also add Sam.” |
+| takes a good-looking screenshot, copied and saved | “Take a screenshot.” “Screenshot this.” |
 | does short commands at once, without Claude | “Scroll down.” “Next tab.” “Volume 40.” |
 | writes a reply, a list or a translation on a sheet of paper | “Write me a reply to this.” |
 | finds the first gap in a proof, or gives one hint at a time | “Check my proof.” |
