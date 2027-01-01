@@ -55,6 +55,10 @@ extension AppState {
     /// be done.
     func carryOut(_ command: InstantHands.Command, for sentence: Sentence, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> InstantHands.News? {
         if command.wish.isAboutSound { noteDeed(command.again) }
+        if case let .shot(shot) = command.wish {
+            noteDeed(command.again)
+            return try await takeShot(shot, circled: sentence.circled)
+        }
         let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt, askedIn: sentence.askedIn) { [self] in
             onChange()
             countAsTheirs(command.wish)
@@ -79,7 +83,7 @@ extension AppState {
             drawings.screenChanges(pointer == nil ? .front : .none)
             pointer.map(drawings.scrolled)
         case .key, .browserKey, .again, .stop: break  // another tab or page has another title
-        case .open, .volume, .answer(.copy): break  // nothing changes in the window that is there
+        case .open, .volume, .answer(.copy), .shot: break  // nothing changes in the window that is there
         }
     }
 
@@ -116,7 +120,7 @@ extension AppState {
         case .volume:
             let isAboutText = instant.changesText(sentence.text) || sentence.board?.isText == true && VolumeWords.isAboutIt(sentence.text)
             return !VolumeWords.namesSound(sentence.text) && (sentence.isAboutScreen || isAboutText)
-        case .scroll, .browserKey, .again, .open, .answer: return false
+        case .scroll, .browserKey, .again, .open, .answer, .shot: return false
         }
     }
 
@@ -124,7 +128,7 @@ extension AppState {
     /// that" would take back what the person has typed, and "make it softer" is about something that only Claude can tell.
     private func isAboutThePerson(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
         switch wish {
-        case .answer: true
+        case .answer, .shot: true
         case .key: InstantWords.undoesThat(sentence.text)
         case .volume: !VolumeWords.namesSound(sentence.text)
         case .scroll, .browserKey, .click, .again, .stop, .open, .type: false
@@ -140,7 +144,7 @@ private extension InstantWish {
         case .key, .browserKey, .answer(.paste): .shortcut
         case .click, .open: .click
         case .type, .answer(.insert): .letters
-        case .again, .stop, .volume, .answer(.copy): nil
+        case .again, .stop, .volume, .answer(.copy), .shot: nil
         }
     }
 }

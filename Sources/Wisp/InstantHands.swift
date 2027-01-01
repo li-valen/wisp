@@ -92,6 +92,7 @@ final class InstantHands {
         atWork += 1
         defer { atWork -= 1 }
         if case let .volume(change) = wish { return await turn(change) }
+        if case .shot = wish { return nil }  // `AppState` takes it, which knows what was circled
         if !wish.isScroll, let askedIn, hasChangedTab(askedIn, since: askedAt) { return .shows(Self.otherTab) }
         let map = PointerMap(displays: state.camera.displayFrames())
         if case let .click(kind, _) = wish, let pointer {
@@ -146,7 +147,7 @@ final class InstantHands {
         case let .open(wish): [HandStep(.open(wish.address), isSafe: true)]
         case let .type(text): [HandStep(.type(text: text), isSafe: true)]
         // `carryOut`, `command(in:)` and `AppState` have made something else of these.
-        case .scroll, .browserKey, .again, .stop, .volume, .answer: []
+        case .scroll, .browserKey, .again, .stop, .volume, .answer, .shot: []
         }
     }
 
@@ -191,7 +192,7 @@ private final class InstantStage: HandsStage {
     func begin(_ wish: InstantWish) {
         sight = nil
         needsKeyboard = switch wish {
-        case .click, .open: false
+        case .click, .open, .shot: false
         case .scroll, .key, .browserKey, .again, .stop, .type, .volume, .answer: true
         }
     }

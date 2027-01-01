@@ -138,6 +138,20 @@ app.
 - Tapping your shortcut asks as well.
 - This also works while VoiceOver is on.
 
+### Take a screenshot
+
+Say "take a screenshot", or click the camera beside the microphone. Wisp takes the window in front at
+once, without Claude, and puts it on cream paper with round corners and a soft shadow. The picture is
+copied, and saved in the folder for pictures of boards, under the name of the app and the window.
+
+- Circle something while you ask, and you get that part.
+- "Screenshot the whole screen" takes the display under the pointer.
+- "Plain screenshot" gives a window without the paper around it.
+- "Take a screenshot in 3 seconds" leaves you time, up to 10 seconds.
+
+Wisp's own windows and drawings are not in the picture, and neither is the pointer. With a password
+manager in front, Wisp takes none.
+
 ### Type instead
 
 Open the panel and type, because the cursor is in the question field already. This needs only Screen

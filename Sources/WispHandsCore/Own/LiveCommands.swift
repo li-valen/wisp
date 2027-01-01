@@ -96,7 +96,7 @@ extension InstantWish {
         switch self {
         case .scroll, .open, .volume: true
         case let .key(chord, _): isZoom || [Self.nextTab, Self.previousTab].contains(chord)
-        case .browserKey, .click, .again, .stop, .type, .answer: false
+        case .browserKey, .click, .again, .stop, .type, .answer, .shot: false
         }
     }
 }

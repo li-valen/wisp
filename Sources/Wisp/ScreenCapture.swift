@@ -88,9 +88,12 @@ struct Camera {
     var windows: (@Sendable () -> [DeskWindow]?)?
     /// Which processes have a window on the screen now that no picture may show. A stand-in has none.
     var leftOut: (@Sendable () -> Set<Int32>)?
+    /// Takes a picture for the person to keep. A stand-in has none, or a made-up one.
+    var snapshot: SnapshotTaker?
 
     static let screens = Camera(
-        find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) }, leftOut: { LeftOutWindows.processes() }
+        find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) }, leftOut: { LeftOutWindows.processes() },
+        snapshot: ScreenShooter.take
     )
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
@@ -175,7 +178,7 @@ enum ScreenCapture {
     }
 
     /// - Parameter hasLimit: Not where macOS asks the person something first. Being cancelled always ends it.
-    private nonisolated static func readingErrors<Result>(hasLimit: Bool = true, _ capture: @escaping @Sendable () async throws -> Result) async throws -> Result {
+    nonisolated static func readingErrors<Result>(hasLimit: Bool = true, _ capture: @escaping @Sendable () async throws -> Result) async throws -> Result {
         // Asking ScreenCaptureKit without permission would put up a system prompt in the middle of a question.
         guard CGPreflightScreenCaptureAccess() else { throw ScreenCaptureError.permissionNeeded }
 
@@ -301,7 +304,7 @@ enum ScreenCapture {
     }
 }
 
-private extension NSScreen {
+extension NSScreen {
     var wispDisplayID: CGDirectDisplayID? {
         deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }

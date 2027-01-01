@@ -11,6 +11,7 @@ extension InstantWords {
     public static func wish(in sentence: String, isSpoken: Bool, among names: OpenNames, language: String = "en") -> InstantWish? {
         if let wish = wish(in: sentence) { return wish }
         guard let first = beginning(plain(String(sentence.prefix(start)))).first else { return nil }
+        if ShotWords.mayBegin(with: first), let wish = ShotWords.wish(in: sentence) { return .shot(wish) }
         if VolumeWords.mayBegin(with: first), let wish = VolumeWords.wish(in: sentence) { return .volume(wish) }
         if AnswerWords.mayBegin(with: first), let use = AnswerWords.use(in: sentence) { return .answer(use) }
         if OpenWords.mayBegin(with: first), let wish = OpenWords.wish(in: sentence, isSpoken: isSpoken, among: names, language: language) { return .open(wish) }
@@ -29,7 +30,7 @@ extension InstantWords {
     public static func mayBecomeWish(_ soFar: String, among names: OpenNames, language: String = "en") -> Bool {
         if mayBecomeWish(soFar) { return true }
         guard let first = beginning(plain(String(soFar.prefix(start)))).first else { return true }
-        return VolumeWords.mayBegin(with: first) && VolumeWords.mayBecomeWish(soFar) || AnswerWords.mayBegin(with: first) && AnswerWords.mayBecomeUse(soFar)
+        return ShotWords.mayBegin(with: first) && ShotWords.mayBecomeWish(soFar) || VolumeWords.mayBegin(with: first) && VolumeWords.mayBecomeWish(soFar) || AnswerWords.mayBegin(with: first) && AnswerWords.mayBecomeUse(soFar)
             || OpenWords.mayBegin(with: first) && OpenWords.mayBecomeWish(soFar, among: names, language: language)
             || TypeWords.mayBegin(with: first) && TypeWords.mayBecomeText(soFar, among: names)
     }

@@ -57,3 +57,17 @@ struct TalkButton: View {
         }
     }
 }
+
+/// The camera beside the microphone. The panel closes, and the window behind it is taken.
+struct ShotButton: View {
+    let onPress: () -> Void
+
+    private static let glyph: CGFloat = 16
+
+    var body: some View {
+        Button(action: onPress) { InkGlyphView(glyph: .camera, side: Self.glyph).frame(width: Self.glyph, height: Self.glyph) }
+            .buttonStyle(PillStyle(seed: "shot"))
+            .help("Take a screenshot of the window in front")
+            .accessibilityLabel("Screenshot")
+    }
+}

@@ -123,7 +123,7 @@ extension AppState {
             if press.way != .handsFree, dictation.certainty ?? 1 >= SpokenProof.certain { notesLanguage(of: question) }
             var sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
-                isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
+                isBoardCircled: !traced.boards.isEmpty, circled: traced.isOnScreen ? traced.places.last?.area : nil, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
                 hasStoppedCommand: press.hasStoppedCommand, stillOpening: press.stillOpening, isSpoken: true, askedAt: askedAt, askedIn: askedIn
             )
             // Only a noise, or nothing: then the task goes on as if nobody had held them.

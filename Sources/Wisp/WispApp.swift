@@ -100,7 +100,7 @@ enum SelfTest {
 
     private static func resourceProblems(_ bundle: Bundle) -> [String] {
         let icon = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String ?? "AppIcon"
-        let files = [(icon, "icns"), ("LICENSE", nil), ("VOICE-LICENSES", "txt"), ("THIRD_PARTY", "md")] as [(String, String?)] + Cue.allCases.map { ($0.rawValue, "wav") }
+        let files = [(icon, "icns"), ("LICENSE", nil), ("VOICE-LICENSES", "txt"), ("THIRD_PARTY", "md")] as [(String, String?)] + Cue.ownFiles.map { ($0.rawValue, "wav") }
         return files
             .filter { bundle.url(forResource: $0.0, withExtension: $0.1) == nil }
             .map { "the resource \($0.0) is missing" }

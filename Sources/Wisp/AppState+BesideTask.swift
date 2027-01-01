@@ -106,7 +106,7 @@ extension AppState {
             return { nil }
         case .answer(.copy): return answer(.copy, saidIn: sentence).map { own in { if case let .says(words) = own { .shows(words) } else { nil } } }
         case let .answer(use): return putting(use, for: sentence)
-        case .scroll, .key, .browserKey, .click, .again, .stop, .open, .type, .volume:
+        case .scroll, .key, .browserKey, .click, .again, .stop, .open, .type, .volume, .shot:
             instant.remember(command)
             return { [self] in try await carryOut(command, for: sentence) { [self] in if !command.wish.isAboutSound { pageMoves() } } }
         }

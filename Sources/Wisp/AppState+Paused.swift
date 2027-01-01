@@ -176,7 +176,7 @@ extension AppState {
         switch command.wish {
         case .scroll: return command
         // "A bit louder" is mostly said while Wisp talks. "Make it softer" can be about what it writes.
-        case .key, .volume: return isAboutSomethingElse(command.wish, sentence) ? nil : command
+        case .key, .volume, .shot: return isAboutSomethingElse(command.wish, sentence) ? nil : command
         case .browserKey, .click, .again, .stop, .open, .type, .answer: return nil
         }
     }

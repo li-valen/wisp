@@ -15,6 +15,8 @@ struct Sentence {
     var isAboutScreen = false
     /// The board was circled. Otherwise the pointer only happens to be on it.
     var isBoardCircled = false
+    /// The place on a screen that was circled last, in AppKit global coordinates.
+    var circled: CGRect?
     /// Where the pointer was when the keys were let go. Nil when it was typed.
     var pointer: CGPoint?
     /// It has ended what Wisp was doing, or holding the keys has stopped what it was saying or writing.

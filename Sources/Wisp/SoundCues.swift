@@ -10,6 +10,10 @@ enum Cue: String, CaseIterable {
     case listen, heard
     /// Wisp waits for a yes before a risky step.
     case ask
+    /// The camera click of macOS, for a screenshot. Its file belongs to the system and not to Wisp.
+    case shutter
+
+    static let ownFiles = allCases.filter { $0 != .shutter }
 }
 
 /// Keeps the cues loaded, so that one is heard the moment the keys go down.
@@ -29,7 +33,8 @@ final class SoundCues: CuePlaying {
     }
 
     static func url(of cue: Cue, in bundle: Bundle) -> URL? {
-        bundle.url(forResource: cue.rawValue, withExtension: "wav")
+        guard cue == .shutter else { return bundle.url(forResource: cue.rawValue, withExtension: "wav") }
+        return URL(filePath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Grab.aif")
     }
 
     func play(_ cue: Cue) {

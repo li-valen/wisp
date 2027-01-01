@@ -17,6 +17,7 @@ public enum InstantWish: Equatable, Sendable {
     case type(String)
     case volume(VolumeWish)
     case answer(AnswerUse)
+    case shot(ShotWish)
 }
 
 public enum InstantRepeat: Equatable, Sendable {
@@ -95,7 +96,7 @@ extension InstantWish {
         switch self {
         case let .key(chord, _): !isZoom && ![Self.nextTab, Self.previousTab].contains(chord)
         case .click, .type, .answer(.insert), .answer(.paste): true
-        case .scroll, .browserKey, .again, .stop, .open, .volume, .answer(.copy): false
+        case .scroll, .browserKey, .again, .stop, .open, .volume, .answer(.copy), .shot: false
         }
     }
 

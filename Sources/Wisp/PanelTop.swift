@@ -62,6 +62,7 @@ private struct AskSection: View {
             HStack(spacing: 8) {
                 if state.connection.kind == .other { OtherModelMenu(state: state) } else { ModelMenu(model: $state.model) }
                 TalkButton(isOn: state.isTalking, onPress: state.clickMicrophone).disabled(!isEnabled)
+                ShotButton(onPress: state.shootFromPanel)
                 Button("Ask", action: ask)
                     .buttonStyle(PillStyle(isProminent: !state.isTalking, seed: "Ask"))  // the microphone is coral then
                     .disabled(!isEnabled || typed.isBlank && !state.isTalking)

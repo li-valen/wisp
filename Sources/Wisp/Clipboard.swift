@@ -37,6 +37,11 @@ struct Clipboard {
         return item.setString(text, forType: .string) && write(item, hasLines: text.contains(where: \.isNewline))
     }
 
+    func write(png: Data) -> Bool {
+        let item = NSPasteboardItem()
+        return item.setData(png, forType: .png) && write(item)
+    }
+
     /// One thing in two forms. Apps take the first that they know, and the picture is what all of them know.
     func write(png: Data, pdf: Data) -> Bool {
         let item = NSPasteboardItem()

@@ -129,7 +129,7 @@ final class AppState: ObservableObject {
 
     private static let modelDefaultsKey = "model"
 
-    let camera: Camera
+    var camera: Camera
     /// See `frontPlace`.
     let frontWindow: Senses.FrontWindowLook
     let defaults: UserDefaults

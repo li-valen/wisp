@@ -350,6 +350,11 @@ Numbers and names in memory on this Mac, gone when you quit Wisp. They leave it 
 report and paste it somewhere. A message from Anthropic or macOS is never in the report, because it
 could quote.
 
+### Screenshots you ask for
+
+A screenshot stays on this Mac, on the clipboard and in your folder for pictures. Wisp sends it to
+nobody, Claude included.
+
 ### Your voice
 
 Turned into text on this Mac, by Parakeet or by macOS. Wisp keeps the sound in memory only, never in

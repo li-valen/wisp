@@ -115,7 +115,7 @@ private extension InstantWish {
     /// Whether it uses the mouse or the keyboard, which the task has just now.
     var needsHands: Bool {
         switch self {
-        case .volume, .answer(.copy), .stop: false
+        case .volume, .answer(.copy), .stop, .shot: false
         case .scroll, .key, .browserKey, .click, .again, .open, .type, .answer: true
         }
     }
